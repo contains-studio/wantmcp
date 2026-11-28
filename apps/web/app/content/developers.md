@@ -20,7 +20,7 @@ tool. Everything here is checked against the live server.
 3. **A key, as the last resort.** For command-line tools and config files that cannot open a browser: the person
    creates a key for one list on the website and pastes it in. Link them straight to that step with
    `https://wantmcp.com/connect/key?app=<your app's name>` (add `&list=<list id>` if you know the list). The page
-   never sends the key anywhere; the person copies it. If your app can open a browser, use sign-in instead.
+   never sends the key anywhere; the person copies it. If your app can open a browser, use sign-in instead. One list can have many keys: one per agent, each named and removable by itself.
 
 ## 1. No account first
 
@@ -212,7 +212,7 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 |---|---|---|
 | Who am I, which lists | `GET /v1/whoami` | |
 | My lists | `GET /v1/me/lists` | `?include=summary` adds counts |
-| A list with its items and entries | `GET /v1/lists/{id}` | |
+| A whole list as JSON (an export): every item with its entries | `GET /v1/lists/{id}` | |
 | Add an item | `POST /v1/lists/{id}/items` | `{ text, details?, due_at? }` |
 | Change an item | `PATCH /v1/items/{id}` | `{ text?, details?, due_at? }` |
 | An item's status | `POST /v1/items/{id}/status` | `{ status: "open" \| "in_progress" \| "done", note?, entry_id? }` |
@@ -252,6 +252,48 @@ Two events are about the list itself:
 
 Over MCP, `get_updates` gives the same since the connection last looked, and can wait for a change
 (`wait_minutes`) in clients that support MCP Tasks.
+
+#### Webhooks
+
+There are two, for two different receivers. Your app's own subscription (`events/subscribe` over MCP) calls your
+app when something happens on lists it writes; it lasts up to 7 days, and your app renews it. A person's URL
+routine (`list_changes`, under Routines below) sends a list's changes to a URL the person saved on the website; it
+does not expire, and only the person sets it up. Use the first when your app does the work, the second when the
+receiver is the person's own system.
+
+`events/subscribe` takes:
+
+- `name`: an event from `events/list` (`entry.listed`, `item.status_changed`, …), or `list.activity` for all of
+  them.
+- `arguments.list`: one list; leave it out for every list the credential writes.
+- `delivery`: `{ "mode": "webhook", "url": "https://…", "secret": "whsec_…" }`. The secret is yours: `whsec_`
+  followed by the base64 of 24 to 64 random bytes. Keep it; we sign with it.
+- `ttlMs` (optional): how long it lasts, 24 hours by default, at most 7 days (`null` for 7 days). `cursor` or
+  `maxAgeMs` (optional) replays events from before the call.
+
+It needs a sign-in token or a key, and a list the person has kept. Before answering, we send your URL a signed
+`{ "type": "verification", "challenge": "…" }`; answer 2xx with `{ "challenge": "<the same value>" }`, or the call
+fails with error `-32027`. Each event then arrives as a signed `POST` with `{ "eventId", "name", "timestamp", "data",
+"cursor" }`, where `data` is the event as the feed above has it. The headers are `webhook-id`, `webhook-timestamp`,
+`webhook-signature` (`v1,<base64 HMAC-SHA256>` of `<id>.<timestamp>.<body>`, keyed with your secret's bytes),
+`X-MCP-Subscription-Id` and `User-Agent: wantmcp-webhooks/1.0`: the same scheme as a URL routine, so the sample under
+"Receiving a URL routine" verifies both.
+
+- **Renew** before the answer's `refreshBefore`: call `events/subscribe` again with the same `name`, list and `url`.
+  It is the same subscription, with a new end (and the new secret, if you send one). `events/unsubscribe` with the
+  same `name`, `arguments` and `delivery.url` ends it.
+- **Failures:** a call that fails is tried twice more within seconds; the events it missed come again with the next
+  call, or within 15 minutes. A `410`, or 20 failed calls in a row, ends the subscription. At most 25 per connection
+  and 50 per person.
+
+```
+curl -s https://mcp.wantmcp.com/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H "Authorization: Bearer $KEY" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"events/subscribe","params":{"name":"list.activity","arguments":{"list":"k3v9q2x7mp"},"delivery":{"mode":"webhook","url":"https://example.com/want-hook","secret":"whsec_REPLACE_WITH_BASE64_OF_32_RANDOM_BYTES"},"ttlMs":604800000}}'
+```
+
+`openssl rand -base64 32` makes the random part of the secret.
 
 ### Routines
 
@@ -359,7 +401,8 @@ Verify every call before you trust it (Node 18+):
 ```ts
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// secret: the whsec_… the website showed your person once. body: the raw request body, unparsed.
+// secret: your subscription's whsec_…, or for a URL routine the one the website showed your person once.
+// body: the raw request body, unparsed.
 export function verifyWantCall(secret: string, headers: Headers, body: string): boolean {
   const id = headers.get("webhook-id") ?? "", ts = headers.get("webhook-timestamp") ?? "";
   if (!id || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // too old or too new: drop it

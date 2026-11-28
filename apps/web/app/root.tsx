@@ -64,6 +64,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+        {/* Search engine ownership checks (Google Search Console, Bing Webmaster Tools). Public by design. */}
+        <meta name="google-site-verification" content="UZ6RZPdhDFKDkPEAbnZqH5eClhRsC5hRH0LeuctUOD4" />
+        <meta name="msvalidate.01" content="528C82300A827236857D5DECBAC7EB00" />
         {/* Before the stylesheets (an inline script after a pending stylesheet would run only once it had failed): reload
             once if one of ours is missing (a deploy's in-between moment). Rendered on both sides so <head> hydrates in
             order; the nonce exists on the server only, where the script runs. */}
