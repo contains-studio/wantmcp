@@ -25,7 +25,9 @@ export default defineConfig({
     extraHTTPHeaders: { "x-wantmcp-check": "1" },
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], channel: process.env.CI ? undefined : "chrome" } },
+    // @phone-only: tests that set a phone's width themselves run on the phone project alone (no second run at the
+    // same width on desktop); @phone tests run on both.
+    { name: "desktop", use: { ...devices["Desktop Chrome"], channel: process.env.CI ? undefined : "chrome" }, grepInvert: /@phone-only/ },
     { name: "phone", use: { ...devices["Pixel 7"], channel: process.env.CI ? undefined : "chrome" }, grep: /@phone/ },
   ],
   webServer: {

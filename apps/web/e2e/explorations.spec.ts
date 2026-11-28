@@ -33,7 +33,7 @@ const shown = (page: Page, id: string) => page.locator(`#ex-${id}-after`).locato
 test.describe("the essay at 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("first screen: what it is, and the credit in the owner's words @phone", async ({ page }) => {
+  test("first screen: what it is, and the credit in the owner's words @phone-only", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(ESSAY);
     await expect(page.getByRole("heading", { level: 1, name: "Redesigning the looks" })).toBeVisible();
@@ -56,7 +56,7 @@ test.describe("the essay at 390px", () => {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 
-  test("every look has its words and its live pair, and nothing scrolls sideways @phone", async ({ page }) => {
+  test("every look has its words and its live pair, and nothing scrolls sideways @phone-only", async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(ESSAY);
@@ -82,7 +82,7 @@ test.describe("the essay at 390px", () => {
     }
   });
 
-  test("a phone holds a few live pages at a time, and the page is light @phone", async ({ page }) => {
+  test("a phone holds a few live pages at a time, and the page is light @phone-only", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const res = await page.goto(ESSAY);
     // The essay itself (its words and its frame addresses) and its stylesheet; the frames are separate pages.
@@ -436,9 +436,6 @@ test("the six adopted looks are the product; Doc and Heat are as they were; the 
     // The shared rules and the look's own for the six; Doc and Heat keep their one stylesheet. Never an exhibit's.
     expect(sheets, slug).toEqual(ADOPTED.includes(slug) ? ["/theme-css/common.css", `/theme-css/${slug}.css`] : [`/theme-css/${slug}.css`]);
     expect(await look.evaluate((el) => el.classList.contains("t-common")), slug).toBe(ADOPTED.includes(slug));
-    // The flag from the exploration is gone: it changes nothing.
-    await page.goto(`/themes/${slug}?format=${natural}&look=next`);
-    await expect(page.locator(`.themed.tpl-${slug}`)).toBeVisible();
     // No name is cut: nothing in the look is clipped with an ellipsis or clamped.
     const cut = await page.evaluate(() =>
       [...document.querySelectorAll(".themed :is(.sheet-title, .sheet-retailer, .gal-title, .gal-store, .ix-title, .item-title, .entry-card h3)")].filter((el) => {

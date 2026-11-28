@@ -189,7 +189,7 @@ test("a tasks list offers only the layouts tasks lists have (no Sheet)", async (
   await expect(look.getByRole("radio", { name: /^Checklist\b/ })).toBeChecked();
 });
 
-test("on a phone the whole picker is one screen: no sideways scroll, full-size targets, nothing scrolls inside @phone", async ({ page }) => {
+test("on a phone the whole picker is one screen: no sideways scroll, full-size targets, nothing scrolls inside @phone-only", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, freshEmail("look-phone"));
   const id = await createList(page, { format: "Shopping", title: "A list with quite a long title to wrap on a phone" });
@@ -223,7 +223,7 @@ test("on a phone the whole picker is one screen: no sideways scroll, full-size t
   }
 });
 
-test("Heat shows its gradient: the picture holds the run of bars from hot to cool, not one bar @phone", async ({ page }) => {
+test("Heat shows its gradient: the picture holds the run of bars from hot to cool, not one bar @phone-only", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, freshEmail("look-heat"));
   const id = await createList(page, { format: "Tasks", title: "Heat" });
@@ -249,7 +249,7 @@ test("Heat shows its gradient: the picture holds the run of bars from hot to coo
   expect(colours.length, `bar colours inside the picture: ${colours.join(" | ")}`).toBeGreaterThanOrEqual(3);
 });
 
-test("the picker still fits under a phone browser's own bars (390 by 664) @phone", async ({ page }) => {
+test("the picker still fits under a phone browser's own bars (390 by 664) @phone-only", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await signIn(page, freshEmail("look-short"));
   const id = await createList(page, { format: "Shopping", title: "Short screen" });

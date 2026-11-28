@@ -36,7 +36,8 @@ async function signIn(email) {
   return pair.slice("wm_session=".length);
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-first-run"] });
+// CI's Ubuntu runner has no user namespaces for Chrome's sandbox ("No usable sandbox!"); Playwright passes the same flag.
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-first-run", ...(process.env.CI ? ["--no-sandbox"] : [])] });
 const found = new Map(); // rule id -> { impact, help, where: Set }
 let checked = 0;
 
