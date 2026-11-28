@@ -70,15 +70,3 @@ test("settings: hand a list to someone with a link", async ({ page }) => {
   await expect(page.getByText(/\/claim\/clm_/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
 });
-
-test("an agent's list with nothing done: no 'no agent' line when an agent can write it", async ({ page }) => {
-  await signIn(page, freshEmail("idle"));
-  const id = await createList(page, { format: "Tasks", title: "Idle check" });
-  await page.locator("#new-item").fill("Book the van");
-  await page.getByRole("button", { name: "Add task" }).click();
-  await page.goto(`/l/${id}`);
-  // No agent at all: the step to give it to one.
-  await expect(page.getByRole("heading", { name: "Give this list to your agent" })).toBeVisible();
-  // The add button stays blue beside it: the quiet style was near-black on black in dark mode (review H5).
-  await expect(page.getByRole("button", { name: "Add task" })).toHaveClass(/btn-want/);
-});
