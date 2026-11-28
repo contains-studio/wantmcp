@@ -17,7 +17,19 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms">
+    <LegalPage
+      title="Terms"
+      updated="28 November 2026"
+      notice={
+        <>
+          28 November 2026: added a section on{" "}
+          <a href="#routines" className="link">
+            routines
+          </a>
+          .
+        </>
+      }
+    >
       <p>
         The Want MCP (wantmcp.com) is run by Contains Studio. By using it you agree to these terms. Questions: <ContactLink />.
       </p>
@@ -49,9 +61,32 @@ export default function Terms() {
         disconnect agents you no longer use from your list settings.
       </p>
 
+      <h2 id="routines">Routines</h2>
+      <ul>
+        <li>A routine acts for the person who made it, or whose agent made it: what it posts, sends or asks counts as theirs.</li>
+        <li>
+          Routines remind and suggest. A reminder, a price alert or a search can be late, wrong or missed, so don't rely on one for anything that
+          matters, and check the price on the retailer's site before you buy.
+        </li>
+        <li>
+          A routine that searches the web runs on your own Exa key and Exa account. Exa's terms apply to those searches, and what Exa charges is
+          between you and Exa; we never pay for them.
+        </li>
+        <li>
+          Add another person's address to a routine only if they'd expect to hear from you. We ask them once and send nothing more without their
+          yes; they can stop at any time.
+        </li>
+        <li>
+          A URL you save must be yours, or one you're allowed to send to. We send it only which things changed on your list, never their text, and
+          stop when it stops answering.
+        </li>
+        <li>We may pause or limit routines to keep the service working.</li>
+      </ul>
+
       <h2>Be decent</h2>
       <ul>
         <li>No spam, scams, malware, or deliberately misleading products or prices.</li>
+        <li>No using routines or other people's email addresses to send anyone messages they haven't agreed to.</li>
         <li>No illegal, hateful or abusive content, and no one else's personal information.</li>
         <li>Don't try to break, overload or get around the limits of the service.</li>
       </ul>

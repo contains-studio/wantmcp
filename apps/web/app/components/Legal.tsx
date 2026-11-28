@@ -13,10 +13,22 @@ export function ContactLink() {
   );
 }
 
-export function LegalPage({ title, updated = UPDATED_DATE, children }: { title: string; updated?: string; children: React.ReactNode }) {
+export function LegalPage({
+  title,
+  updated = UPDATED_DATE,
+  notice,
+  children,
+}: {
+  title: string;
+  updated?: string;
+  /** What changed on that date, said under it (the terms promise to "say so on the site"). */
+  notice?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <article className="wrap prose-page max-w-2xl py-12">
       <p className="eyebrow">Effective {EFFECTIVE_DATE} · updated {updated}</p>
+      {notice && <p className="mt-1 text-[0.9rem] text-ink-3">{notice}</p>}
       <h1 className="serif mt-2 mb-6 text-[2.5rem] leading-tight sm:text-[3rem]">{title}</h1>
       {children}
     </article>
