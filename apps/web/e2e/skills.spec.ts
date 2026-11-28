@@ -22,7 +22,12 @@ test("first run: one line of why, three starters that open the editor with an ex
   // The starter's text is grey example text, not saved as yours (review D1); Save waits for something written.
   const box = page.getByLabel("Instructions");
   await expect(box).toHaveValue("");
-  await expect(box).toHaveAttribute("placeholder", /Ask me before anything over \$200\./);
+  await expect(box).toHaveAttribute("placeholder", /^For example:[^]*Ask me before anything over \$200\./);
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  // Something written by hand is enough to save; emptied again, Save waits again.
+  await box.fill("Mom likes tea.");
+  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+  await box.fill("");
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await expect(page.getByLabel("When should agents use it? (optional)")).toHaveValue("Whenever you shop for me");
   await page.getByRole("button", { name: "Start from the example" }).click();

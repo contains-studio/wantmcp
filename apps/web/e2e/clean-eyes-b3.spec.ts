@@ -11,16 +11,6 @@ test("a new list's agent card shows what the prompt carries: the list's link and
   await expect(facts).toContainText("Server:");
 });
 
-test("Skills: a starter's text is an example, and Save waits for something written", async ({ page }) => {
-  await signIn(page, freshEmail("skills-example"));
-  await page.goto("/app/skills?new=gifts");
-  await expect(page.getByLabel("Instructions")).toHaveValue("");
-  await expect(page.getByLabel("Instructions")).toHaveAttribute("placeholder", /For example:/);
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
-  await page.getByLabel("Instructions").fill("Mom likes tea.");
-  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
-});
-
 test("Account: the country guess is saved without asking; what agents should know lives in Skills", async ({ page }) => {
   await page.setExtraHTTPHeaders({ "cf-ipcountry": "DE" });
   await signIn(page, freshEmail("guess"));
