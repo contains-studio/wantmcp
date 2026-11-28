@@ -13,6 +13,8 @@ const LIST_NAME = { Shopping: "Shopping list", Tasks: "Task list", Research: "Re
 test("the /for index links to persona pages @phone", async ({ page }) => {
   await page.goto("/for");
   await expect(page.getByRole("heading", { level: 1, name: "Lists for every kind of job" })).toBeVisible();
+  // Start a list at the top and again at the bottom.
+  await expect(page.getByRole("main").getByRole("link", { name: "Start a list" })).toHaveCount(2);
   for (const p of PAGES) await expect(page.locator(`a[href="/for/${p.slug}"]`)).toBeVisible();
   // Pages held back with noindex are not linked yet.
   await expect(page.locator('a[href="/for/gift-registry-from-any-store"]')).toHaveCount(0);
