@@ -14,10 +14,11 @@ async function useLook(page: Page, id: string, template: string) {
   await page.goto(`/l/${id}`);
 }
 
+// Shopping ticks through "purchase", tasks through "set-status"; a research list takes the tasks path with its own word
+// ("answered"), which app/lib/formats.test.ts holds.
 for (const [format, word] of [
   ["Shopping", "bought"],
   ["Tasks", "done"],
-  ["Research", "answered"],
 ] as const) {
   test(`Checklist on a ${format.toLowerCase()} list: a box to check off, Undo right after, the Done group folds after three`, async ({ page }) => {
     await signIn(page, freshEmail(`check-${format}`));
