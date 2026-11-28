@@ -17,6 +17,7 @@
     "deploy": "pnpm build && wrangler deploy",
     "test": "node --test app/lib/*.test.ts mock/*.test.ts",
     "test:e2e": "playwright test",
+    "test:e2e:local": "node scripts/test-e2e-local.mjs",
     "check:contract": "node scripts/check-contract.mjs",
     "skill:build": "node scripts/build-skill.mjs",
     "check:skill": "node scripts/build-skill.mjs --check",

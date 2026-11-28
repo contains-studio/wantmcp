@@ -56,7 +56,30 @@ When the API is a local development server that echoes sign-in codes and invite 
 | `pnpm check` | Typecheck and the theme contrast check |
 | `pnpm check:a11y` | axe accessibility check over the main pages and every theme (needs Chrome and a running `pnpm dev`) |
 | `pnpm check:private` | Private-list checks against a running `pnpm dev` |
+| `pnpm test:e2e` | The end-to-end suite (Playwright), with its own dev server and the in-process mock |
+| `pnpm test:e2e:local` | The same, as six shards side by side, each with its own dev server, port (5201-5206) and output folder: about 2½ minutes against 10 one after another. See "End-to-end tests" |
 | `pnpm run deploy` | Build and `wrangler deploy` (`pnpm deploy` is a pnpm command, hence `run`) |
+
+## End-to-end tests
+
+The suite runs against a dev server and the in-process mock API (`API_BASE_URL=mock`), which Playwright starts on
+`E2E_PORT` (default 5190).
+
+- **Every spec file starts from the mock's seed.** Each calls `resetMock()` (e2e/helpers.ts) in `beforeAll`, which
+  posts `/__test/reset`: a route that exists only against the mock. So a file never depends on what ran before it,
+  and a retry, which starts in a new worker, starts clean too. A test that needs the one before it belongs in a
+  `test.describe.serial` group, which a retry runs again from its first test.
+- **Sign in by request.** `signIn()` makes the login page's two posts as requests; `signInThroughPage()` is for the
+  tests whose subject is signing in.
+- **Dates.** Tests that depend on today's date set it with `atTime()` (an `x-wantmcp-now` header the app honours
+  against the mock only); routines launched for everyone, with `x-wantmcp-routines: launched`, the same way.
+- **Side by side.** `pnpm test:e2e:local` runs the shards at once: `--shards <n>` (default 6), `--port <first>`
+  (default 5201), and anything else goes to Playwright (a file, `-g`, …). The dev servers start eight seconds apart
+  (the local Workers runtime locks its database while one starts; started together, some fail to come up). Each
+  shard's log is `test-results/shard-<n>.log`; the summary names every failure and the exit code says if any.
+- **Twice against one mock.** `E2E_REUSE=1` runs against a dev server already on `E2E_PORT`: start one with
+  `pnpm dev --port <port>`, then run the suite twice to see that nothing depends on a first run.
+- CI runs the same suite as six shards (`.github/workflows/ci.yml`).
 
 ## How it's built
 
