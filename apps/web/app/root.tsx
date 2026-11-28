@@ -64,7 +64,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-        {/* Search engine ownership checks (Google Search Console, Bing Webmaster Tools). Public by design. */}
+        {/* Search engine ownership checks (Google Search Console, Bing Webmaster Tools). Public by design. The owner verified
+            wantmcp.com with these two on 28 Nov 2026: do not remove or change them, or the site is un-verified
+            (e2e/search-verification.spec.ts fails if either goes). */}
         <meta name="google-site-verification" content="UZ6RZPdhDFKDkPEAbnZqH5eClhRsC5hRH0LeuctUOD4" />
         <meta name="msvalidate.01" content="528C82300A827236857D5DECBAC7EB00" />
         {/* Before the stylesheets (an inline script after a pending stylesheet would run only once it had failed): reload
