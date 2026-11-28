@@ -13,6 +13,8 @@ test("/app: questions first, then list cards with their counts and latest note",
   const card = page.locator("li", { hasText: "4K panel or 90W charging" });
   await expect(card.getByRole("button", { name: "90W charging" })).toBeVisible();
   await expect(card.getByText("Something else…")).toBeVisible();
+  // One more pill among the options, not a link under them.
+  await expect(card.getByRole("group").locator("summary", { hasText: "Something else…" })).toHaveClass(/\bbtn\b/);
   // Answers are announced in a live region that stays when the answered card goes.
   await expect(page.locator("main").getByRole("status").first()).toBeAttached();
   // The task list's card shows what Claude is doing now (status_note).
