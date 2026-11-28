@@ -15,7 +15,7 @@ import type {
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { seedStore } from "./seed.ts";
-import { emptyRoutineStore, registerRoutineRoutes, routinesFor, scheduleText, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
+import { emptyRoutineStore, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
 import { newId, randomToken, type AgentRow, type ClaimRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
@@ -1884,7 +1884,8 @@ route("GET", "/sitemap", () => ({
   lists: store.lists.filter((l) => vis(l) === "public" && store.items.some((i) => i.list_id === l.id && !i.pending_review)).map((l) => ({ id: l.id, updated_at: l.updated_at })),
 }));
 
-route("GET", "/health", () => ({ ok: true, mock: true }));
+// SPEC 20.14 (server 8692c9a): anyone may read whether routines are launched, following the launch switch only.
+route("GET", "/health", () => ({ ok: true, mock: true, routines_launched: mockRoutinesLaunched() }));
 
 route("POST", "/__reset", () => {
   resetMockStore();

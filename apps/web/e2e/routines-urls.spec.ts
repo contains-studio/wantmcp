@@ -7,6 +7,10 @@ import { signIn } from "./helpers";
  * until it stopped. Mock rules: a name with "nope" never answers the handshake; "private" resolves privately.
  */
 const RT = "routines@example.com";
+// Names unique to this run, so a retried serial group never meets the URLs its first try added.
+const RUN = Date.now().toString(36);
+const TEAM = `Team hook ${RUN}`;
+const NOT_YET = `Not yet ${RUN}`;
 const ME = "bright-wren-2207";
 
 test.describe.serial("URLs", () => {
@@ -33,14 +37,14 @@ test.describe.serial("URLs", () => {
     await urls.locator("summary", { hasText: "Add a URL" }).click();
     // Open, it reads as the form's heading, not as a button above it.
     await expect(urls.locator("summary", { hasText: "Add a URL" })).not.toHaveClass(/\bbtn\b/);
-    await urls.getByRole("textbox", { name: /^Name/ }).fill("Team hook");
+    await urls.getByRole("textbox", { name: /^Name/ }).fill(TEAM);
     await urls.getByRole("textbox", { name: /^URL/ }).fill("https://10.0.0.1/hook");
     await urls.getByRole("button", { name: "Add and check it" }).click();
     await expect(urls.getByRole("alert")).toHaveText("url must be https, a name (not an IP address), with no user, password, port or #fragment");
 
     await urls.getByRole("textbox", { name: /^URL/ }).fill("https://team.example.org/hook");
     await urls.getByRole("button", { name: "Add and check it" }).click();
-    await expect(urls.getByRole("status").first()).toHaveText("Saved. “Team hook” answered the handshake.");
+    await expect(urls.getByRole("status").first()).toHaveText(`Saved. “${TEAM}” answered the handshake.`);
     const secret = urls.getByLabel("Signing secret");
     await expect(secret).toHaveText(/^whsec_/);
     await expect(urls).toContainText("We won't show it again");
@@ -49,15 +53,15 @@ test.describe.serial("URLs", () => {
     expect(page.url()).not.toContain("whsec_");
     await page.reload();
     await expect(urls.getByLabel("Signing secret")).toHaveCount(0);
-    await expect(urls.getByRole("listitem").filter({ hasText: "Team hook" })).toContainText("team.example.org");
+    await expect(urls.getByRole("listitem").filter({ hasText: TEAM })).toContainText("team.example.org");
 
     // One that doesn't echo the challenge is kept, unverified, and says so.
     await urls.locator("summary", { hasText: "Add a URL" }).click();
-    await urls.getByRole("textbox", { name: /^Name/ }).fill("Not yet");
+    await urls.getByRole("textbox", { name: /^Name/ }).fill(NOT_YET);
     await urls.getByRole("textbox", { name: /^URL/ }).fill("https://nope.example.com/hook");
     await urls.getByRole("button", { name: "Add and check it" }).click();
     await expect(urls.getByRole("status").first()).toContainText("hasn't answered the handshake yet");
-    const notYet = urls.getByRole("listitem").filter({ hasText: "Not yet" });
+    const notYet = urls.getByRole("listitem").filter({ hasText: NOT_YET });
     await expect(notYet).toContainText("Hasn't answered the handshake yet");
     await expect(notYet).toContainText("The URL did not answer the handshake: it answered 404.");
     await expect(notYet.getByRole("button", { name: /^Send a test/ })).toHaveCount(0);
@@ -67,15 +71,15 @@ test.describe.serial("URLs", () => {
     await signIn(page, RT);
     await page.goto("/app/account#urls");
     const urls = page.getByRole("region", { name: "URLs" });
-    const team = urls.getByRole("listitem").filter({ hasText: "Team hook" });
+    const team = urls.getByRole("listitem").filter({ hasText: TEAM });
     await team.getByRole("button", { name: /^New secret/ }).click();
     await expect(urls.getByLabel("Signing secret")).toHaveText(/^whsec_/);
     await expect(urls).toContainText("The old one keeps working for 24 hours");
-    const notYet = urls.getByRole("listitem").filter({ hasText: "Not yet" });
+    const notYet = urls.getByRole("listitem").filter({ hasText: NOT_YET });
     await notYet.locator("summary", { hasText: /^Remove/ }).click();
-    await expect(notYet).toContainText("Remove “Not yet”?");
+    await expect(notYet).toContainText(`Remove “${NOT_YET}”?`);
     await notYet.getByRole("button", { name: /^Yes, remove/ }).click();
-    await expect(urls.getByRole("listitem").filter({ hasText: "Not yet" })).toHaveCount(0);
+    await expect(urls.getByRole("listitem").filter({ hasText: NOT_YET })).toHaveCount(0);
   });
 
   test("Send this list's changes to a URL: one of my working URLs, which changes, no follow choice; the card and the list page say whose URL", async ({ page }) => {
@@ -85,7 +89,12 @@ test.describe.serial("URLs", () => {
     await page.getByRole("radio", { name: /Send this list's changes to a URL/ }).check();
     const to = page.getByLabel("Send to");
     // Only URLs that answered the handshake.
-    await expect(to.locator("option:not([disabled])")).toHaveText(["My n8n (hooks.n8n.example)", "Team hook (team.example.org)"]);
+    const offered = await to.locator("option:not([disabled])").allInnerTexts();
+    expect(offered).toContain("My n8n (hooks.n8n.example)");
+    expect(offered).toContain(`${TEAM} (team.example.org)`);
+    // Never one that hasn't answered the handshake. (Old server is left out too, but a retried group finds it working
+    // again after its first try's Resume, so that isn't asserted here.)
+    expect(offered.some((o) => o.startsWith("Not yet"))).toBe(false);
     await to.selectOption({ label: "My n8n (hooks.n8n.example)" });
     for (const on of ["New wants", "New options", "Prices", "Status changes", "Bought or done"]) await expect(page.getByRole("checkbox", { name: on, exact: true })).toBeChecked();
     for (const off of ["Suggestions from outside", "Comments"]) await expect(page.getByRole("checkbox", { name: off, exact: true })).not.toBeChecked();
@@ -105,9 +114,16 @@ test.describe.serial("URLs", () => {
     await signIn(page, RT);
     await page.goto("/app/lists/lst_rt_kitchen/settings#routines");
     const card = page.locator("#routine-rtn_kitchen_url");
-    await expect(card).toContainText("Stopped: its URL stopped answering on");
-    await expect(card.getByRole("link", { name: "Your URLs" })).toHaveAttribute("href", "/app/account#urls");
-    await card.getByRole("button", { name: /^Resume/ }).click();
+    // The Routines section opens for #routines once the page is live: until then the card is in the DOM but hidden.
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(/Stopped: its URL stopped answering on|No calls yet/);
+    // A retried group finds it resumed already by its first try (the mock keeps state): then only the end is checked.
+    const resume = card.getByRole("button", { name: /^Resume/ });
+    if (await resume.count()) {
+      await expect(card).toContainText("Stopped: its URL stopped answering on");
+      await expect(card.getByRole("link", { name: "Your URLs" })).toHaveAttribute("href", "/app/account#urls");
+      await resume.click();
+    }
     await expect(card).toContainText("No calls yet");
     await page.goto("/app/account#urls");
     await expect(page.getByRole("region", { name: "URLs" }).getByRole("listitem").filter({ hasText: "Old server" })).toContainText("Working");

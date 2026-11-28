@@ -312,20 +312,16 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
 let launchedSeen: { at: number; on: boolean } | null = null;
 /**
  * SPEC 20.14: whether routines are launched for everyone, for a reader who isn't signed in (a signed-in reader has
- * GET /me's `routines`). The server has no public flag, so this reads how it answers a signed-out GET
- * /routine-occasions: an unknown path (404) while routines are dark, "Sign in first" (401) once launched. Remembered
- * for a minute per isolate against the real API; never against the mock, whose switch tests set per request.
+ * GET /me's `routines`): GET /v1/health's `routines_launched` (server 8692c9a), which follows the launch switch only.
+ * Absent, or the server unreachable: not launched. Remembered for a minute per isolate against the real API (the
+ * server caches it a minute too); never against the mock, whose switch tests set per request.
  */
 export async function routinesLaunched(request: Request): Promise<boolean> {
   const mock = apiBaseUrl() === "mock";
   if (!mock && launchedSeen && Date.now() - launchedSeen.at < 60_000) return launchedSeen.on;
-  let on = false;
-  try {
-    await api(request, "/routine-occasions", { anonymous: true });
-    on = true;
-  } catch (err) {
-    on = err instanceof ApiError && err.status === 401;
-  }
+  const on = await api<{ routines_launched?: boolean }>(request, "/health", { anonymous: true })
+    .then((h) => h.routines_launched === true)
+    .catch(() => false);
   if (!mock) launchedSeen = { at: Date.now(), on };
   return on;
 }

@@ -21,6 +21,8 @@ export async function signIn(page: Page, email: string) {
  */
 export async function enterCode(page: Page, code: string) {
   const field = page.getByLabel("Code");
+  // The code page first: evaluating while "Email me a code" is still navigating throws (execution context destroyed).
+  await field.waitFor();
   const js = await page.evaluate(() => "__reactRouterContext" in window);
   if (js) await expect.poll(() => field.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
   await field.fill(code);
