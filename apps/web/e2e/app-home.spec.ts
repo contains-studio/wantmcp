@@ -79,5 +79,6 @@ test("share links: public lists carry ?ref=share, visitors' button goes home wit
   await page.goto("/l/lst_desk2026");
   await expect(page.getByRole("link", { name: "Start a list" }).last()).toHaveAttribute("href", "/?ref=share");
   await page.getByRole("button", { name: "Share" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/l\/lst_desk2026\?ref=share$/);
+  // The copy is asynchronous, and the browser's clipboard outlives a test: wait for this page's own link.
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/l\/lst_desk2026\?ref=share$/);
 });
