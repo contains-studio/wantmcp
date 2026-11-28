@@ -48,13 +48,17 @@ test("look tiles stay whole links in the server HTML", async ({ browser }) => {
     expect(empty, `${path}: links with no text`).toBe(0);
   }
   await page.goto("/");
-  // 7 layouts and the season's 5 occasions each link to their previews.
+  // 8 layouts and the season's 5 occasions each link to their previews.
   const layouts = page.locator("section[aria-labelledby=looks-h] .look-tile a.stretched-link");
   await expect(layouts).toHaveCount(8);
   await expect(layouts.first()).toHaveAttribute("href", /^\/themes\//);
   const occasions = page.locator("section[aria-labelledby=season-h] .look-tile a.stretched-link");
   await expect(occasions).toHaveCount(5);
   await expect(occasions.first()).toHaveAttribute("href", /^\/themes\/sheet--/);
-  await expect(page.locator(".look-tile .stretched-link")).toHaveCount(13);
+  // And the seven themes after the looks, each on a layout of its own.
+  const themes = page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link");
+  await expect(themes).toHaveCount(7);
+  await expect(themes.first()).toHaveAttribute("href", "/themes/gallery--birthday");
+  await expect(page.locator(".look-tile .stretched-link")).toHaveCount(20);
   await ctx.close();
 });
