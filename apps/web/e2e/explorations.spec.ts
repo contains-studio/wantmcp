@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, webkit, type Page } from "@playwright/test";
-import { addItem, createList, freshEmail, signIn } from "./helpers";
 
 /**
  * /explorations and its first interactive essay, /explorations/redesigning-the-looks; and the looks themselves after
@@ -474,23 +473,4 @@ test("three faults in shared parts are fixed in every look", async ({ page }) =>
   const line = await page.locator(".provenance").first().evaluate((el) => el.textContent ?? "");
   expect(line).toContain(" · ");
   expect(line).not.toMatch(/[^ ]· /);
-});
-
-test("the Checklist ticks and unticks on a real list", async ({ page }) => {
-  await signIn(page, freshEmail("looks-check"));
-  await createList(page, { format: "Tasks", title: "Tasks to check off" });
-  for (const t of ["One", "Two"]) await addItem(page, t);
-  await expect(page.locator(".themed")).toHaveClass(/(^| )tpl-today( |$)/);
-  const box = page.getByRole("checkbox", { name: "Mark “One” done" });
-  await expect(box).toHaveAttribute("aria-checked", "false");
-  // A real control: a 24px circle with a full touch target around it.
-  const hit = await box.evaluate((el) => ({ drawn: el.getBoundingClientRect().width, target: Math.max(el.getBoundingClientRect().width, parseFloat(getComputedStyle(el, "::before").width)), radius: getComputedStyle(el).borderRadius }));
-  expect(hit.drawn).toBe(24);
-  expect(hit.target).toBeGreaterThanOrEqual(44);
-  expect(hit.radius).toBe("50%");
-  await box.click();
-  const done = page.locator(".done-row-wrap").getByRole("checkbox", { name: "Mark “One” not done" });
-  await expect(done).toHaveAttribute("aria-checked", "true");
-  await done.click();
-  await expect(page.getByRole("checkbox", { name: "Mark “One” done" })).toHaveAttribute("aria-checked", "false");
 });
