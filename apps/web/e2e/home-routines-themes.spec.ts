@@ -1,5 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * The home page (owner, 28 Nov 2026): a Routines section after "Share a list." in the same pattern, and the themes

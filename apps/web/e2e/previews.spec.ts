@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 // Home page previews are pictures of a list: nothing inside them scrolls, they fill their frame,
 // and their header is the title only.

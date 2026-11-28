@@ -37,6 +37,8 @@ function seedAll() {
 /** Reset to the seed data (used by tests and `POST /__reset`). */
 export function resetMockStore() {
   seedAll();
+  // State the store doesn't hold.
+  unsubscribed.clear();
 }
 
 // ---------- helpers

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshEmail, MOCK_CODE } from "./helpers";
+import { freshEmail, MOCK_CODE, resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 25: the sign-in code sends itself once it has six digits; the button still works, and without JavaScript too. */
 

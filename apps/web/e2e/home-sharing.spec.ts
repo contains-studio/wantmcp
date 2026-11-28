@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** The home page's "Share a list" section: right after the three kinds of list, one heading, nothing sideways. */
 const section = (page: import("@playwright/test").Page) => page.locator("section", { has: page.locator("#share-h") });

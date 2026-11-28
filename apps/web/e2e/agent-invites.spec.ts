@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { DEMO, signIn } from "./helpers";
+import { DEMO, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 21.5: the owner's agent invites and the email goes out at once; Sharing says which agent, and it can be cancelled. */
 test("a pending invitation an agent sent says so in Sharing, and the owner can cancel it", async ({ page }) => {

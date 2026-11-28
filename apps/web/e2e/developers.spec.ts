@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 24.3: Build with The Want MCP, the page and its Markdown, from the server's guide. */
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });

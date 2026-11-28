@@ -1,5 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, webkit, type Page } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * /explorations and its first interactive essay, /explorations/redesigning-the-looks; and the looks themselves after

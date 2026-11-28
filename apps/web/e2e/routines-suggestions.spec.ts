@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * SPEC 20.14 items 11 to 13 (owner, 27 Nov 2026): the person's own search routine's suggestions are shown as things

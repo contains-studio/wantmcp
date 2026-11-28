@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { addItem, createList, freshEmail, signIn } from "./helpers";
+import { addItem, createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("sign in with an emailed code, then sign out @phone", async ({ page }) => {
   await signIn(page, freshEmail("auth"));

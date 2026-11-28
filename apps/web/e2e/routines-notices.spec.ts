@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 26.3: what routines tell a person, under "For you" at the top of /app. */
 

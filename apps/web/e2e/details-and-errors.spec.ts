@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { createList, freshEmail, signIn } from "./helpers";
+import { createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("the details prompt is skipped when the add form already had details, and saves when it didn't", async ({ page }) => {
   await signIn(page, freshEmail("details"));

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { atTime, createList, DEMO, freshEmail, signIn } from "./helpers";
+import { atTime, createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 // Each test signs in as a fresh person and works on its own lists; seeded lists are only read.
 

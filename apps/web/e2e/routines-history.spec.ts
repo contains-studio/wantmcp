@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * SPEC 20.9, 26.2 item 8: History says what started each run and how it went. Searching is exa_search's alone: every

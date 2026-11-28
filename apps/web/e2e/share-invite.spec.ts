@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { createList, freshEmail, signIn } from "./helpers";
+import { createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** Owner, 26 Nov 2026: a list shared with nobody says "Share list" (icon and words) with a soft, slow ring. */
 

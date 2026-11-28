@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO, freshEmail, signIn, enterCode } from "./helpers";
+import { DEMO, freshEmail, enterCode, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 23: counting where visitors come from, and the owner's /app/traffic. */
 

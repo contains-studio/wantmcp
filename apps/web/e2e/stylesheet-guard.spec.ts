@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * During a deploy a fresh request can get the previous build's HTML whose stylesheet is gone. The page reloads once to

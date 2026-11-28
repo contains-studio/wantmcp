@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO, freshEmail, signIn } from "./helpers";
+import { DEMO, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 async function saveSkill(page: Page, title: string, body = "Size M.") {
   const res = await page.request.post("/app/skills", {

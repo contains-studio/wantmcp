@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { freshEmail, MOCK_CODE, enterCode } from "./helpers";
+import { freshEmail, MOCK_CODE, enterCode, resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** Bug audit, 27 Nov 2026: without JavaScript a change must not be repeated by a reload or by back/forward. */
 test.use({ javaScriptEnabled: false });

@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { DEMO, freshEmail, MOCK_CODE, signIn, enterCode } from "./helpers";
+import { DEMO, freshEmail, MOCK_CODE, enterCode, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 // The mock makes a fresh list for each clm_e2e_<state>_<id> token (mock/api.ts, e2eClaim), so every test and every
 // retry has its own claim link.

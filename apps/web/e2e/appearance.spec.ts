@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { freshEmail, signIn } from "./helpers";
+import { freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("the top bar has no appearance control; the page follows the device", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });

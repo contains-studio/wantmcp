@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { freshEmail, MOCK_CODE, enterCode } from "./helpers";
+import { freshEmail, MOCK_CODE, enterCode, resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("too many codes says when to try again", async ({ page }) => {
   await page.goto("/login");

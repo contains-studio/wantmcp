@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** Owner, 27 Nov 2026: msgblast's real steps, and every app's section links to the app's own pages. */
 

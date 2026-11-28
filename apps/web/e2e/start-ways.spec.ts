@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { acceptDialogs, createList, freshEmail, MOCK_CODE, signIn, enterCode } from "./helpers";
+import { acceptDialogs, createList, freshEmail, MOCK_CODE, enterCode, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("home: one way in for people, the words for an agent, and a pointer for agents", async ({ page }) => {
   await page.goto("/");

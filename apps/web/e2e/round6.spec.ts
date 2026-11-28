@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { acceptDialogs, createList, DEMO, freshEmail, signIn } from "./helpers";
+import { acceptDialogs, createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("new list: the title is focused and Create is on the first phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

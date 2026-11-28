@@ -15,6 +15,8 @@ export default [
   route("app/routines/:id/runs", "routes/app-routine-runs.tsx"),
   route("app/routines/:id/runs/:runId", "routes/app-routine-run.ts"),
   route("app/notices/:id/open", "routes/app-notice-open.ts"),
+  // Tests only: resets the in-process mock; a 404 unless API_BASE_URL=mock.
+  route("__test/reset", "routes/test-reset.ts"),
   route("routine-asks/:token", "routes/routine-ask.tsx"),
   route("routine-email-stops/:token", "routes/routine-email-stop.tsx"),
   route("recipient-asks/:token", "routes/recipient-ask.tsx"),

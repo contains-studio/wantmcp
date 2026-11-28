@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
 import { createHash } from "node:crypto";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 const INSTALL = "npx skills add contains-studio/wantmcp --skill list-want-mcp -g";
 const MEMORY = "When I talk about things I want, my wish list or gift ideas, use The Want MCP.";

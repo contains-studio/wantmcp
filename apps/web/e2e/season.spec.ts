@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { atTime } from "./helpers";
+import { atTime, resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * The home page's season band (app/lib/season.ts): each occasion leaves the band once its last day is over (midnight

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createList, DEMO, freshEmail, signIn } from "./helpers";
+import { createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("a claim or invite link that can't be checked right now says so, with a reference", async ({ page }) => {
   for (const path of ["/claim/clm_fail_x123", "/invite/inv_fail_x123"]) {

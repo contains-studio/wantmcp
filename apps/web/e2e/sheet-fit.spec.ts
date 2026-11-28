@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 // The Sheet used to be a wide table that scrolled sideways on tablets, with a fading edge to say so. Its products are
 // rows now (owner review, 25 Nov 2026): at every width they fit, so nothing scrolls sideways and nothing fades.

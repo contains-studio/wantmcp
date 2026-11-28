@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * SPEC 20.7, 20.9, 20.14 items 5 and 7: a routine's History, and the two pages the "nobody has looked" email links to.
@@ -26,7 +29,8 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test.describe("the email's links, signed out", () => {
+// Serial: "coming back to a used link" reads what the test before it chose. A retry runs the group again, on a fresh seed.
+test.describe.serial("the email's links, signed out", () => {
   test("opening never acts; one button; afterwards it says what happened and offers the other choice", async ({ page, request }) => {
     const res = await page.goto("/routine-asks/ask_seed_kitchen?action=pause");
     expect(res?.headers()["x-robots-tag"]).toBe("noindex");

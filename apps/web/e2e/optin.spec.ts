@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO, freshEmail, MOCK_CODE, enterCode } from "./helpers";
+import { DEMO, freshEmail, MOCK_CODE, enterCode, resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * "Email me about new features" starts ticked wherever an account is made (owner, 25 Nov 2026), except for visitors

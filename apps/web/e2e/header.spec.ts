@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** The site header is one row: the mark, the name and the links share one centre line. */
 test("header: the logo and the links sit on the same line @phone", async ({ page }) => {

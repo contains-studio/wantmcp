@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 let n = 0;
 const token = (state: string) => `clm_e2e_${state}_${Date.now().toString(36)}${n++}`;

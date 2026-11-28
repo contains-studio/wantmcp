@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { addItem, createList, freshEmail, signIn } from "./helpers";
+import { addItem, createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * List settings › Look. One large picture of the list in the chosen look, the layouts as a small grid of named

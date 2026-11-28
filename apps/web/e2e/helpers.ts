@@ -64,3 +64,13 @@ export const BLACK_FRIDAY_2026 = "2026-11-27T12:00:00-08:00";
 export async function atTime(page: Page, iso = BLACK_FRIDAY_2026) {
   await page.setExtraHTTPHeaders({ "x-wantmcp-now": iso });
 }
+
+/**
+ * Reset the in-process mock to its seed (POST /__test/reset, which exists only against the mock). Called in every
+ * spec file's beforeAll, so each file starts from the same data whatever ran before it, and a retry (which starts in
+ * a new worker) starts clean too.
+ */
+export async function resetMock() {
+  const res = await fetch(`http://localhost:${process.env.E2E_PORT ?? 5190}/__test/reset`, { method: "POST", headers: { "x-wantmcp-check": "1" } });
+  if (res.status !== 204) throw new Error(`mock reset: ${res.status} (needs API_BASE_URL=mock)`);
+}

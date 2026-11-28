@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { freshEmail, signIn } from "./helpers";
+import { freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 // Pages from three different groups, all cleared for search.
 // Each page opens on the kind of list its headline is about.

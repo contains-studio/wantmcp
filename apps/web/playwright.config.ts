@@ -31,7 +31,8 @@ export default defineConfig({
   webServer: {
     command: `node scripts/ensure-dev-vars.mjs && node node_modules/@react-router/dev/bin.cjs dev --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/`,
-    reuseExistingServer: false,
+    // E2E_REUSE=1: run against a dev server already on the port (to run the suite twice against one mock).
+    reuseExistingServer: !!process.env.E2E_REUSE,
     timeout: 120_000,
     stdout: "ignore",
     stderr: "pipe",

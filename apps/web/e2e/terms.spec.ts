@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { resetMock } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** /terms: the Routines section (owner, 28 Nov 2026), dated and said on the page, for everyone. */
 test("Routines in the terms: six points, a Be decent line, the date and a notice that links to it", async ({ page }) => {

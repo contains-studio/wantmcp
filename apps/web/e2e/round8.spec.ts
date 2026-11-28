@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { DEMO, freshEmail, signIn } from "./helpers";
+import { DEMO, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("a Sheet says only what a product has: a coupon shows on the product that has one", async ({ page }) => {
   // The Sheet's columns became one quiet line per product (owner review, 25 Nov); the principle stays: nothing empty.

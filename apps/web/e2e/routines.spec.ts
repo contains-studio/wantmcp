@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { createList, DEMO, freshEmail, signIn } from "./helpers";
+import { createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /**
  * SPEC 20 (routines, step 1), the web's part. Ships dark: until the server says routines are visible for a person

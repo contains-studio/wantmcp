@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createList, freshEmail, signIn } from "./helpers";
+import { createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 20.5, 20.8, 20.14: Keys, Notifications and Time zone on the account page, and the key line in For you. */
 

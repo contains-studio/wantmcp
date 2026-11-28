@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { DEMO, signIn } from "./helpers";
+import { DEMO, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 22: an agent connected with "All my lists, including new ones". */
 test("an all-lists agent says so; removing it here keeps the others, with a quieter way to disconnect it everywhere", async ({ page }) => {

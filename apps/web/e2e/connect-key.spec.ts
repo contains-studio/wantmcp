@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createList, freshEmail, signIn } from "./helpers";
+import { createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 /** SPEC 24.2: a plain key for apps, in the Share step and on /connect/key. */
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });

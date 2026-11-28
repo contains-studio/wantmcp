@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { acceptDialogs, createList, freshEmail, signIn } from "./helpers";
+import { acceptDialogs, createList, freshEmail, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 test("settings › Agents: make a key with the Share step, then remove the agent in two steps", async ({ page }) => {
   await signIn(page, freshEmail("keys"));

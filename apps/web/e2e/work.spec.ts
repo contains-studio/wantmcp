@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { DEMO, signIn } from "./helpers";
+import { DEMO, resetMock, signIn } from "./helpers";
+
+// Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
+test.beforeAll(resetMock);
 
 // These use the mock's seeded demo lists (fresh for every run): outside suggestions on the desk
 // list, open questions, and claims nobody has touched for days.
