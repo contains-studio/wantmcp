@@ -213,7 +213,8 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 | Who am I, which lists | `GET /v1/whoami` | |
 | My lists | `GET /v1/me/lists` | `?include=summary` adds counts |
 | A whole list as JSON (an export): every item with its entries | `GET /v1/lists/{id}` | |
-| Add an item | `POST /v1/lists/{id}/items` | `{ text, details?, due_at? }` |
+| Add an item, or 2 to 20 at once | `POST /v1/lists/{id}/items` | `{ text, details?, due_at? }`, or `{ items: [{ text, details?, due_at? }, …] }`: all or nothing |
+| A list's items, compact: by status, sorted | `GET /v1/lists/{id}/summary` | `?status=open\|in_progress\|waiting_on_owner\|done&sort=added\|due\|changed&cursor=` (50 a page; keep the same status and sort with the cursor) |
 | Change an item | `PATCH /v1/items/{id}` | `{ text?, details?, due_at? }` |
 | An item's status | `POST /v1/items/{id}/status` | `{ status: "open" \| "in_progress" \| "done", note?, entry_id? }` |
 | Entries on an item | `GET /v1/items/{id}/entries` | |
