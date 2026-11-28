@@ -67,9 +67,15 @@ jobs:
   # pages and every look, phone and desktop, light and dark, signed out and in (check:a11y --themes); and what an
   # owner, a member, a stranger and a visitor can reach on a private list (check:private). Both against a dev server
   # on the in-process mock, as the e2e jobs use.
+  # check:a11y's sweep is split over three jobs (--part), each with its own dev server, so the whole sweep still runs
+  # on every push without making the run longer than the e2e shards; part 1 also runs check:private.
   live-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: apps/web
@@ -89,9 +95,10 @@ jobs:
           node node_modules/@react-router/dev/bin.cjs dev --port 5181 --strictPort > dev.log 2>&1 &
           for i in $(seq 1 90); do curl -s -o /dev/null -H "x-wantmcp-check: 1" http://localhost:5181/ && exit 0; sleep 2; done
           cat dev.log; exit 1
-      - name: Accessibility, every page and look, both schemes (check:a11y)
-        run: CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')" node scripts/check-a11y.mjs http://localhost:5181 --themes
+      - name: Accessibility, every page and look, both schemes (check:a11y, part ${{ matrix.part }} of 3)
+        run: CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')" node scripts/check-a11y.mjs http://localhost:5181 --themes --part=${{ matrix.part }}/3
       - name: Private lists stay private (check:private)
+        if: matrix.part == 1
         run: node scripts/check-private.mjs http://localhost:5181
 
   # The one check of the looks in WebKit at phone width (the owner's phone is an iPhone). The e2e jobs install

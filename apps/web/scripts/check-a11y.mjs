@@ -3,7 +3,7 @@
  * at phone and desktop widths, in light and dark. Drives the installed Chrome.
  *
  *   pnpm dev                          # API_BASE_URL=mock
- *   pnpm check:a11y                   # or: node scripts/check-a11y.mjs http://localhost:5173 [--themes]
+ *   pnpm check:a11y                   # or: node scripts/check-a11y.mjs http://localhost:5173 [--themes] [--part=1/3]
  *
  * --themes also checks every theme preview (/themes/:slug) in both schemes.
  * Set CHROME_PATH if Chrome is not in the usual place.
@@ -95,7 +95,12 @@ if (WITH_THEMES) {
   for (const path of looks) for (const scheme of SCHEMES) runs.push([path, { viewport: "desktop", scheme }]);
   runs.push(["/themes?template=board&occasion=christmas", { viewport: "phone", scheme: "dark" }]);
 }
-for (const [p, o] of ONLY ? runs.filter(([p]) => p.startsWith(ONLY)) : runs) {
+// --part=<i>/<n>: every n-th view, starting at the i-th (CI splits the sweep over n jobs; together they are all of it).
+const part = process.argv.find((a) => a.startsWith("--part="))?.slice(7).split("/").map(Number);
+const all = ONLY ? runs.filter(([p]) => p.startsWith(ONLY)) : runs;
+const mine = part ? all.filter((_, k) => k % part[1] === part[0] - 1) : all;
+if (part) console.log(`Part ${part[0]}/${part[1]}: ${mine.length} of ${all.length} page views.`);
+for (const [p, o] of mine) {
   try {
     await audit(p, o);
   } catch (err) {
