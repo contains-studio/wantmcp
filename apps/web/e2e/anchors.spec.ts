@@ -19,6 +19,8 @@ async function live(page: Page) {
 
 /** The top of `heading` against the bottom of the top bar, once scrolling has settled. */
 async function landing(page: Page, heading: string) {
+  // After an in-app link the address changes a moment before the page under it has rendered.
+  await expect(page.locator(heading)).toBeVisible();
   await page.waitForTimeout(400);
   return page.evaluate((sel) => {
     const bar = document.querySelector("body > header, header.sticky")!.getBoundingClientRect().bottom;
