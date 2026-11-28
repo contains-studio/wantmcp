@@ -24,6 +24,8 @@ test("/developers: three ways in as cards, contents, code with a copy button and
   await page.getByRole("tab", { name: "curl" }).first().click();
   const panel = page.locator("[id='code-no-account-first-curl']");
   await panel.getByRole("button", { name: /^Copy/ }).click();
+  // The copy is asynchronous, and the browser's clipboard outlives a test: wait for this panel's own code.
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^API=https:\/\/api\.wantmcp\.com\/v1/);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied.startsWith("API=https://api.wantmcp.com/v1")).toBe(true);
   expect(md).toContain(copied);
