@@ -24,8 +24,14 @@ for (const [format, word] of [
     const id = await createList(page, { format, title: `${format} to check off` });
     for (const t of ["One", "Two", "Three", "Four", "Five"]) await addItem(page, t);
     await useLook(page, id, "today");
+    await expect(page.locator(".themed")).toHaveClass(/(^| )tpl-today( |$)/);
     const box = page.getByRole("checkbox", { name: `Mark “One” ${word}` });
     await expect(box).toHaveAttribute("aria-checked", "false");
+    // A real control: a 24px circle with a full touch target around it.
+    const hit = await box.evaluate((el) => ({ drawn: el.getBoundingClientRect().width, target: Math.max(el.getBoundingClientRect().width, parseFloat(getComputedStyle(el, "::before").width)), radius: getComputedStyle(el).borderRadius }));
+    expect(hit.drawn).toBe(24);
+    expect(hit.target).toBeGreaterThanOrEqual(44);
+    expect(hit.radius).toBe("50%");
     await box.click();
     // Checked off: below the open ones, struck through, and Undo is offered at once.
     const bar = page.getByRole("status").filter({ hasText: "“One”" });
