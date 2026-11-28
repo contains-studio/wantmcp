@@ -52,3 +52,25 @@ export function seasonTiles(season: Season, now: number): string[] {
 export function seasonActive(season: Season, now: number): boolean {
   return seasonTiles(season, now).length > 0;
 }
+
+/** The /for pages written for one of the season's occasions: page slug to occasion slug. */
+export const SEASON_PAGES: Record<string, string> = {
+  "black-friday-shopping-list": "black-friday",
+  "chanukah-gift-planner": "chanukah",
+  "christmas-hosting-checklist": "christmas",
+  "kwanzaa-gift-list": "kwanzaa",
+};
+
+/** Whether a /for page is about an occasion whose last day is over at `now` (the band's own dates). */
+export function occasionPassed(season: Season, pageSlug: string, now: number): boolean {
+  const over = season.over[SEASON_PAGES[pageSlug] ?? ""];
+  return !!over && now >= Date.parse(over);
+}
+
+/**
+ * The same pages in the same order, except that those about an occasion that is over come after all the others: the
+ * day after Black Friday, "Black Friday buying" no longer leads a row of links. The pages themselves stay.
+ */
+export function passedOccasionsLast<T extends { slug: string }>(pages: T[], season: Season, now: number): T[] {
+  return [...pages.filter((p) => !occasionPassed(season, p.slug, now)), ...pages.filter((p) => occasionPassed(season, p.slug, now))];
+}

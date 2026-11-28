@@ -19,7 +19,7 @@ import type { ThemeView } from "~/themes/view";
 import { OFFERED_OCCASIONS, occasionViews, templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
-import { SEASON, seasonTiles } from "~/lib/season";
+import { passedOccasionsLast, SEASON, seasonTiles } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
 
 /**
@@ -88,7 +88,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const tiles = seasonTiles(SEASON, now);
   const season = tiles.length ? { heading: SEASON.heading, sample, occasions: occasionViews("sheet", tiles) } : null;
   // A few of the /for pages, and the way to the rest.
-  const jobs = PERSONAS.filter((p) => p.index).slice(0, 8).map(({ slug, label }) => ({ slug, label }));
+  // A page about an occasion that is over never leads (the band's own clock and dates, app/lib/season.ts).
+  const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).slice(0, 8).map(({ slug, label }) => ({ slug, label }));
   // One kind shown at a time (?kind=, real links): shopping first.
   const askedKind = new URL(request.url).searchParams.get("kind");
   const kind = kinds.some((k) => k.format === askedKind) ? askedKind! : "shopping";

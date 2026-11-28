@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEASON, seasonActive, seasonTiles } from "./season.ts";
+import { SEASON, seasonActive, seasonTiles, occasionPassed, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -28,4 +28,28 @@ test("endsAt switches the whole band off early", () => {
 
 test("every occasion in the band has a last day", () => {
   for (const slug of SEASON.occasions) assert.ok(SEASON.over[slug], slug);
+});
+
+test("a /for page about an occasion that is over goes after the rest, on the band's own dates", () => {
+  const pages = ["black-friday-shopping-list", "wait-for-the-right-price", "christmas-hosting-checklist", "chanukah-gift-planner", "wish-list-to-share"].map((slug) => ({ slug }));
+  const at = (iso: string) => passedOccasionsLast(pages, SEASON, Date.parse(iso)).map((p) => p.slug);
+  // Through Black Friday itself, nothing moves.
+  assert.deepEqual(at("2026-11-27T23:59:00-08:00"), pages.map((p) => p.slug));
+  assert.equal(occasionPassed(SEASON, "black-friday-shopping-list", Date.parse("2026-11-27T23:59:00-08:00")), false);
+  // The day after: Black Friday goes last; the others keep their order.
+  assert.deepEqual(at("2026-11-28T00:00:00-08:00"), ["wait-for-the-right-price", "christmas-hosting-checklist", "chanukah-gift-planner", "wish-list-to-share", "black-friday-shopping-list"]);
+  // After Chanukah, before Christmas; then after both, in their first order.
+  assert.deepEqual(at("2026-12-13T00:00:00-08:00"), ["wait-for-the-right-price", "christmas-hosting-checklist", "wish-list-to-share", "black-friday-shopping-list", "chanukah-gift-planner"]);
+  assert.deepEqual(at("2026-12-26T00:00:00-08:00"), ["wait-for-the-right-price", "wish-list-to-share", "black-friday-shopping-list", "christmas-hosting-checklist", "chanukah-gift-planner"]);
+  // A page that is not about an occasion never counts as passed.
+  assert.equal(occasionPassed(SEASON, "wish-list-to-share", Date.parse("2030-01-01T00:00:00Z")), false);
+});
+
+test("every page named for an occasion exists, and its occasion has a last day", async () => {
+  const { readdirSync } = await import("node:fs");
+  const files = new Set(readdirSync(new URL("../../content/personas", import.meta.url)).map((f) => f.replace(/\.ts$/, "")));
+  for (const [page, occasion] of Object.entries(SEASON_PAGES)) {
+    assert.ok(files.has(page), `${page} is a /for page`);
+    assert.ok(SEASON.over[occasion], `${occasion} has a last day`);
+  }
 });
