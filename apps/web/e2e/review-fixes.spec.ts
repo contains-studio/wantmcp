@@ -54,9 +54,11 @@ for (const [tpl, format] of LAYOUTS) {
     const id = await createList(page, { format, title: `Art check ${tpl}` });
     for (const occ of OFFERED) {
       await setLook(page, id, `${tpl}--${occ}`);
+      // One load per look; the second width is the same page resized (the layout and the art follow the width).
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto(`/l/${id}`);
       for (const width of [390, 1280]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto(`/l/${id}`);
         const problems = await page.evaluate(() => {
           const out: string[] = [];
           // The art is drawn in its own band: never positioned over the header's content.

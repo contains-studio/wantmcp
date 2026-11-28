@@ -138,6 +138,8 @@ test("a frame that has not drawn says so in words, offers a link after eight sec
     await gate;
     await route.continue();
   });
+  // The page's own clock, so its eight seconds can be jumped rather than waited.
+  await page.clock.install();
   await page.goto(ESSAY);
   // In the grid of eight tops, each name is above its frame, so it cannot read as the heading of the frame below.
   const glance = page.locator("#ex-glance-after").locator("xpath=..");
@@ -155,7 +157,10 @@ test("a frame that has not drawn says so in words, offers a link after eight sec
   expect(await wait.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   // Still nothing after eight seconds: a plain link to the example on its own, a full touch target.
   const link = wait.getByRole("link", { name: /^Open it on its own/ });
-  await expect(link).toBeVisible({ timeout: 10_000 });
+  await page.clock.fastForward(7_000);
+  await expect(wait.getByRole("link")).toHaveCount(0);
+  await page.clock.fastForward(1_100);
+  await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", `${FRAME}/after/sheet?format=shopping`);
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // Once the page has drawn, the words go and the example shows.

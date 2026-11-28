@@ -25,13 +25,15 @@ test("320px wide, a 140-character title and 30 wants: nothing scrolls sideways",
   await signIn(page, freshEmail("narrow"));
   const long = "A very long list title that keeps going to see what happens to every header and card when it wraps across lines".slice(0, 140);
   const id = await createList(page, { format: "Shopping", title: long });
+  // The 30 wants are posted as the add form posts them (what is measured is the pages, not typing).
   for (let i = 1; i <= 30; i++) {
-    await page.locator("#new-item").fill(`Want number ${i}: a reasonably descriptive thing with a size, a colour and a budget under ${i * 10} dollars`);
-    await page.getByRole("button", { name: "Add want" }).click();
-    await expect(page.locator(".item-section", { hasText: `Want number ${i}:` })).toBeVisible();
-    const skip = page.getByRole("button", { name: "Skip" });
-    if (await skip.isVisible()) await skip.click();
+    const res = await page.request.post(`/l/${id}`, {
+      form: { intent: "add-item", text: `Want number ${i}: a reasonably descriptive thing with a size, a colour and a budget under ${i * 10} dollars` },
+    });
+    expect(res.ok(), `want ${i}`).toBe(true);
   }
+  await page.goto(`/l/${id}`);
+  for (let i = 1; i <= 30; i++) await expect(page.locator(".item-section", { hasText: `Want number ${i}:` })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 640 });
   const signedIn = ["/", "/app", "/app/new", "/app/activity", `/l/${id}`, `/app/lists/${id}/settings`, "/app/account", "/connect", "/connect?app=claude-code", "/for", "/for/black-friday-shopping-list", "/themes"];
   for (const path of signedIn) await noSidewaysScroll(page, path);

@@ -7,7 +7,23 @@ export const DEMO = "demo@example.com"; // seeded owner of the demo lists
 let n = 0;
 export const freshEmail = (tag: string) => `e2e-${tag}-${Date.now().toString(36)}-${n++}@example.com`;
 
+/**
+ * Sign in for a test that is about something else: the login page's own two posts, made as requests (they share the
+ * page's cookies), then /app. Signing in through the page itself is tested where it is the subject (auth-and-lists,
+ * login-code, optin, signin, claim, no-js-prg); see signInThroughPage.
+ */
 export async function signIn(page: Page, email: string) {
+  const ask = await page.request.post("/login?next=%2Fapp", { form: { email, next: "/app", updates_opt_in: "on" } });
+  expect(ask.ok(), `sign-in code for ${email}: ${ask.status()}`).toBe(true);
+  const done = await page.request.post("/login?next=%2Fapp", { form: { intent: "verify", email, code: MOCK_CODE, next: "/app", updates_opt_in: "on" }, maxRedirects: 0 });
+  expect(done.status(), `sign-in for ${email}`).toBeGreaterThanOrEqual(300);
+  expect(done.status(), `sign-in for ${email}`).toBeLessThan(400);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app/);
+}
+
+/** Sign in the way a person does, through the login page: for the tests whose subject is signing in. */
+export async function signInThroughPage(page: Page, email: string) {
   await page.goto("/login?next=/app");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
