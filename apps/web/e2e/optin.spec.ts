@@ -72,7 +72,9 @@ test("unticked stays unticked when the code was wrong", async ({ page }) => {
   expect(await storedOptIn(page)).toBe(false);
 });
 
-for (const country of ["DE", "GB"]) {
+// One country here proves the visitor's country reaches the box and the stored choice; which countries count is
+// app/lib/consent.test.ts (the EU, the EEA, GB and CH).
+for (const country of ["DE"]) {
   test(`a visitor from ${country} starts unticked, and stores no unless they tick it`, async ({ browser }) => {
     const ctx = await browser.newContext({ extraHTTPHeaders: { "cf-ipcountry": country } });
     const page = await ctx.newPage();
