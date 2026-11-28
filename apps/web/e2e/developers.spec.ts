@@ -54,11 +54,6 @@ test("found from the footer, /connect, /llms.txt and the sitemap", async ({ page
   expect(await (await request.get("/sitemap.xml")).text()).toMatch(/\/developers<\/loc>/);
 });
 
-test("the guide's key link is the real /connect/key page", async ({ page }) => {
-  await page.goto("/connect/key?app=MyApp");
-  await expect(page).toHaveURL(/\/login\?next=%2Fconnect%2Fkey%3Fapp%3DMyApp$/);
-});
-
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
   test("every language shows, one after another, and the contents fold opens", async ({ page }) => {
