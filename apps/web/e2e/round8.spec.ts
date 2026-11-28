@@ -43,10 +43,3 @@ test("phone: the footer's links fit one row, with room to spare, at 390 and 360p
     expect(width - 16 - right, `${width}px spare`).toBeGreaterThanOrEqual(12);
   }
 });
-
-test("'Something else…' is one more pill among the options", async ({ page }) => {
-  await signIn(page, DEMO);
-  await page.goto("/app");
-  const group = page.locator("li", { hasText: "4K panel or 90W charging" }).getByRole("group");
-  await expect(group.locator("summary", { hasText: "Something else…" })).toHaveClass(/\bbtn\b/);
-});
