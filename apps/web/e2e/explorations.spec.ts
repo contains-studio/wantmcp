@@ -417,6 +417,8 @@ test("the same in WebKit, as on an iPhone (dark, touch, Reduce Motion)", async (
   const engine = await webkit.launch({ channel: "" }).catch((e: Error) => ((why = e.message.split("\n")[0]), null));
   // Only a missing browser is a reason to skip; any other failure to start is a failure.
   if (!engine && !/Executable doesn't exist|playwright install/i.test(why)) throw new Error(`WebKit did not start: ${why}`);
+  // CI's webkit job installs it and sets E2E_REQUIRE_WEBKIT: there a missing WebKit fails instead of skipping.
+  if (!engine && process.env.E2E_REQUIRE_WEBKIT) throw new Error(`WebKit is required here and did not start: ${why}`);
   test.skip(!engine, "Playwright's WebKit is not installed here");
   const ctx = await engine!.newContext({ ...PHONE, extraHTTPHeaders: { "x-wantmcp-check": "1" } });
   await expectTitlesWide(await ctx.newPage(), info.project.use.baseURL);

@@ -62,3 +62,55 @@ jobs:
           name: playwright-traces-${{ matrix.shard }}
           path: apps/web/test-results
           retention-days: 7
+
+  # The checks that need the site running, which nothing ran before (test audit, 28 Nov 2026): axe over the main
+  # pages and every look, phone and desktop, light and dark, signed out and in (check:a11y --themes); and what an
+  # owner, a member, a stranger and a visitor can reach on a private list (check:private). Both against a dev server
+  # on the in-process mock, as the e2e jobs use.
+  live-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Start the dev server on the mock
+        run: |
+          node scripts/ensure-dev-vars.mjs
+          node node_modules/@react-router/dev/bin.cjs dev --port 5181 --strictPort > dev.log 2>&1 &
+          for i in $(seq 1 90); do curl -s -o /dev/null -H "x-wantmcp-check: 1" http://localhost:5181/ && exit 0; sleep 2; done
+          cat dev.log; exit 1
+      - name: Accessibility, every page and look, both schemes (check:a11y)
+        run: CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')" node scripts/check-a11y.mjs http://localhost:5181 --themes
+      - name: Private lists stay private (check:private)
+        run: node scripts/check-private.mjs http://localhost:5181
+
+  # The one check of the looks in WebKit at phone width (the owner's phone is an iPhone). The e2e jobs install
+  # Chromium only, where it skips itself; here WebKit is installed and a missing WebKit fails instead of skipping.
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium and WebKit
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: The looks in WebKit, as on an iPhone
+        run: E2E_REQUIRE_WEBKIT=1 pnpm test:e2e e2e/explorations.spec.ts -g "the same in WebKit"

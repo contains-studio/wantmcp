@@ -18,7 +18,7 @@ test("public pages have no accessibility violations @phone", async ({ page }) =>
   for (const path of ["/", "/login", "/connect", "/themes", "/for", "/for/black-friday-shopping-list"]) await audit(page, path);
 });
 
-test("a list page in every layout has no accessibility violations", async ({ page }) => {
+test("a list page in every layout has no accessibility violations, light and dark", async ({ page }) => {
   const layouts: Array<[string, string]> = [
     ["sheet", "shopping"],
     ["today", "tasks"],
@@ -27,8 +27,12 @@ test("a list page in every layout has no accessibility violations", async ({ pag
     ["heat", "tasks"],
     ["doc", "research"],
     ["tracker", "tasks"],
+    ["gallery", "shopping"],
   ];
-  for (const [slug, format] of layouts) await audit(page, `/themes/${slug}?format=${format}`);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const [slug, format] of layouts) await audit(page, `/themes/${slug}?format=${format}`);
+  }
 });
 
 test("/app has no accessibility violations", async ({ page }) => {
