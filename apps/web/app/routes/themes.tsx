@@ -2,7 +2,9 @@ import { Link, redirect } from "react-router";
 import type { Route } from "./+types/themes";
 import { ListView } from "~/components/ListView";
 import { ThemeThumb, type ThemeSample } from "~/components/ThemeThumb";
+import { requestNow } from "~/lib/clock.server";
 import { siteOrigin } from "~/lib/config.server";
+import { occasionsByDate, SEASON } from "~/lib/season";
 import { getThemeView, lookSlug, occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
@@ -27,9 +29,11 @@ export function loader({ request }: Route.LoaderArgs) {
   const occasion = occ?.slug ?? null;
   const slug = lookSlug(template, occasion);
   const chosen = getThemeView(slug);
-  const now = Date.now();
+  const now = requestNow(request);
+  // Coming occasions first, by the home page's dates: the day after Black Friday it no longer leads the row.
+  const occasions = occasionsByDate(occasionViews(template), (o) => o.occasion ?? "", SEASON, now);
   const samples = { shopping: sampleList(now, "shopping"), tasks: sampleList(now, "tasks"), research: sampleList(now, "research") };
-  return { templates: templateViews(), occasions: occasionViews(template), chosen, template, occasion, samples, origin: siteOrigin(request) };
+  return { templates: templateViews(), occasions, chosen, template, occasion, samples, origin: siteOrigin(request) };
 }
 
 export function headers() {

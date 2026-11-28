@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEASON, seasonActive, seasonTiles, occasionPassed, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
+import { SEASON, seasonActive, seasonTiles, occasionPassed, occasionsByDate, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -52,4 +52,16 @@ test("every page named for an occasion exists, and its occasion has a last day",
     assert.ok(files.has(page), `${page} is a /for page`);
     assert.ok(SEASON.over[occasion], `${occasion} has a last day`);
   }
+});
+
+test("the occasions in the order they come: still to come by date, then undated, then passed (none dropped)", () => {
+  // The offered occasions, in the catalogue's order.
+  const offered = ["black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa", "new-year", "birthday"];
+  const order = (iso: string) => occasionsByDate(offered, (s) => s, SEASON, at(iso));
+  assert.deepEqual(order("2026-11-27T12:00:00-08:00"), offered);
+  assert.deepEqual(order("2026-11-28T00:00:00-08:00"), ["cyber-monday", "chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday"]);
+  assert.deepEqual(order("2026-12-13T00:00:00-08:00"), ["christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday", "chanukah"]);
+  assert.deepEqual(order("2027-01-02T00:00:00-08:00"), ["new-year", "birthday", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"]);
+  // By date, not by the order given.
+  assert.deepEqual(occasionsByDate(["kwanzaa", "birthday", "christmas"], (s) => s, SEASON, at("2026-12-01T00:00:00-08:00")), ["christmas", "kwanzaa", "birthday"]);
 });

@@ -6,7 +6,7 @@
  * The Exa key is typed once and never shown again: the field is write-only (empty on every load, never in the
  * address), and afterwards only its last 4 characters and status appear.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useActionData, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
 import { Time } from "./Time";
@@ -296,14 +296,18 @@ export function Notifications({ prefs }: { prefs: EmailPrefs }) {
 /** The person's zone for new routines: the saved one, or the browser's preselected; nothing is saved until Save. */
 export function TimeZoneSection({ saved }: { saved: string | null }) {
   const f = useFetcher<AccountRoutineResult>({ key: "time-zone" });
-  const zones = useMemo(() => {
+  // The browser's own list, filled in after hydration. Each engine's list differs (the Workers runtime has
+  // Africa/Asmera where Safari has Africa/Asmara), and a list rendered on the server made React throw the whole page
+  // away in Safari, and with it the scroll to #keys, #urls or #notifications.
+  const [zones, setZones] = useState<string[]>([]);
+  const [value, setValue] = useState(saved ?? "");
+  useEffect(() => {
     try {
-      return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+      setZones((Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? []);
     } catch {
-      return [];
+      setZones([]);
     }
   }, []);
-  const [value, setValue] = useState(saved ?? "");
   useEffect(() => {
     if (!saved) setValue(browserTimeZone() ?? "");
   }, [saved]);

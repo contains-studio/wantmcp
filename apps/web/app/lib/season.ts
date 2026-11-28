@@ -53,6 +53,19 @@ export function seasonActive(season: Season, now: number): boolean {
   return seasonTiles(season, now).length > 0;
 }
 
+/**
+ * Occasions in the order a person needs them at `now`, by the band's own dates: those still to come first, soonest
+ * first; then those with no date in the season (a birthday is any day); then those whose last day is over. None is
+ * dropped: a passed occasion is still a look you can choose. Each group keeps the order it came in.
+ */
+export function occasionsByDate<T>(items: readonly T[], slugOf: (item: T) => string, season: Season, now: number): T[] {
+  const over = (item: T) => (season.over[slugOf(item)] ? Date.parse(season.over[slugOf(item)]) : null);
+  const coming = items.filter((i) => over(i) !== null && now < over(i)!).sort((a, b) => over(a)! - over(b)!);
+  const undated = items.filter((i) => over(i) === null);
+  const passed = items.filter((i) => over(i) !== null && now >= over(i)!);
+  return [...coming, ...undated, ...passed];
+}
+
 /** The /for pages written for one of the season's occasions: page slug to occasion slug. */
 export const SEASON_PAGES: Record<string, string> = {
   "black-friday-shopping-list": "black-friday",

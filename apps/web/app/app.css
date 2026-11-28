@@ -805,7 +805,9 @@ button.check-toggle:hover { border-color: var(--ink); }
 
   /* Deep links (#ent_…, #itm_…, #cmt_…): a brief highlight on the target. */
   .deep-target { animation: deep-flash 2.2s ease-out; border-radius: 1.1rem; }
-  :target { scroll-margin-top: 6rem; }
+  /* Anything a link can point into lands below the sticky top bar (65px at phone width) with some air. Not only
+     :target: after an in-app link (history.pushState) :target matches nothing, and the heading went under the bar. */
+  [id] { scroll-margin-top: 6rem; }
   tr.deep-target > * { animation: deep-flash-row 2.2s ease-out; }
   @keyframes deep-flash-row { 0%, 35% { background-color: var(--want-soft); } }
   @keyframes deep-flash {

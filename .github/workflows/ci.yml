@@ -119,5 +119,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium and WebKit
         run: pnpm exec playwright install --with-deps chromium webkit
-      - name: The looks in WebKit, as on an iPhone
-        run: E2E_REQUIRE_WEBKIT=1 pnpm test:e2e e2e/explorations.spec.ts -g "the same in WebKit"
+      - name: The looks, and where links into a page land, in WebKit as on an iPhone
+        run: E2E_REQUIRE_WEBKIT=1 pnpm test:e2e e2e/explorations.spec.ts e2e/anchors.spec.ts -g "the same in WebKit"
