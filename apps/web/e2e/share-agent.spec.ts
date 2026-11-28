@@ -30,6 +30,9 @@ test("opening and closing the menu creates nothing; the press creates one key an
   await expect(page.getByRole("status").filter({ hasText: /Paste it to Claude|then paste it to Claude/ })).toBeVisible();
   await expect(page.getByText("The key is shown this once.")).toBeVisible();
 
+  // The copy is asynchronous and the browser's clipboard outlives a test (an earlier one may have copied a prompt):
+  // wait for this list's prompt to be there.
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`/l/${id}`);
   const clip = await page.evaluate(() => navigator.clipboard.readText());
   const key = clip.match(/wk_[A-Za-z0-9]+/)?.[0];
   expect(key).toBeTruthy();
