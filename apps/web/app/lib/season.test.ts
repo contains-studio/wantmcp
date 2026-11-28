@@ -61,7 +61,17 @@ test("the occasions in the order they come: still to come by date, then undated,
   assert.deepEqual(order("2026-11-27T12:00:00-08:00"), offered);
   assert.deepEqual(order("2026-11-28T00:00:00-08:00"), ["cyber-monday", "chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday"]);
   assert.deepEqual(order("2026-12-13T00:00:00-08:00"), ["christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday", "chanukah"]);
-  assert.deepEqual(order("2027-01-02T00:00:00-08:00"), ["new-year", "birthday", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"]);
+  // New Year is dated (through 1 Jan, as Kwanzaa) and comes after it, in the catalogue's order for the same day.
+  assert.deepEqual(order("2026-12-26T00:00:00-08:00"), ["kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday", "chanukah", "christmas"]);
+  assert.deepEqual(order("2027-01-02T00:00:00-08:00"), ["birthday", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa", "new-year"]);
   // By date, not by the order given.
   assert.deepEqual(occasionsByDate(["kwanzaa", "birthday", "christmas"], (s) => s, SEASON, at("2026-12-01T00:00:00-08:00")), ["christmas", "kwanzaa", "birthday"]);
+});
+
+test("New Year has a date but is not in the band: the band is the gift-season row", () => {
+  assert.ok(SEASON.over["new-year"]);
+  assert.ok(!SEASON.occasions.includes("new-year"));
+  for (const iso of ["2026-11-27T12:00:00-08:00", "2026-12-28T12:00:00-08:00", "2027-01-01T12:00:00-08:00"]) assert.ok(!seasonTiles(SEASON, at(iso)).includes("new-year"), iso);
+  // On New Year's Day the band shows Kwanzaa's last day alone.
+  assert.deepEqual(seasonTiles(SEASON, at("2027-01-01T12:00:00-08:00")), ["kwanzaa"]);
 });

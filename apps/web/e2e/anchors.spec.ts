@@ -105,6 +105,12 @@ test("on /themes the occasions come in the order they happen: the day after Blac
   await atTime(page, "2026-12-26T09:00:00-08:00");
   await page.goto("/themes");
   expect(await names()).toEqual(["None", "Kwanzaa", "New Year", "Birthday", "Black Friday", "Cyber Monday", "Chanukah", "Christmas"]);
+  // New Year is dated (through 1 Jan 2027): once it is over it goes with the passed ones, not with Birthday.
+  await atTime(page, "2027-01-02T09:00:00-08:00");
+  await page.goto("/themes");
+  expect(await names()).toEqual(["None", "Birthday", "Black Friday", "Cyber Monday", "Chanukah", "Christmas", "Kwanzaa", "New Year"]);
+  await atTime(page, "2026-12-26T09:00:00-08:00");
+  await page.goto("/themes");
   // A passed one is still a look to choose.
   const blackFriday = page.getByRole("region", { name: "Occasion" }).locator("a.stretched-link", { hasText: /^Black Friday/ });
   await blackFriday.click();

@@ -696,8 +696,9 @@ function ThemePicker({
   return (
     <fetcher.Form method="post" className="look-picker grid gap-4">
       <input type="hidden" name="intent" value="theme" />
-      {/* Every layout's stylesheet is ready before its first tap (each is small, and loaded once). */}
-      {looks.templates.flatMap((t) => t.stylesheets).map((href) => (
+      {/* Every layout's stylesheet is ready before its first tap (each is small, and loaded once). Each once here too:
+          the six adopted layouts all bring common.css. */}
+      {[...new Set(looks.templates.flatMap((t) => t.stylesheets))].map((href) => (
         <link key={href} rel="stylesheet" href={`${href}?v=${BUILD_ID}`} precedence="theme" />
       ))}
       <figure className="look-stage" data-look={shown.template}>

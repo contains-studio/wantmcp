@@ -9,9 +9,10 @@ export interface Season {
   /** The title a new list starts with, per occasion (the person can change it). */
   listTitle: Record<string, string>;
   /**
-   * When each occasion's tile leaves the band: the instant its last day is over (midnight US Pacific, written with
-   * its offset). Past it, the band leads with the next occasion. The occasion itself (its look, its /for page, a list
-   * already dressed for it) is unaffected.
+   * When each occasion's last day is over (midnight US Pacific, written with its offset). Its tile leaves the band
+   * then, and the band leads with the next occasion; /themes puts it after the occasions still to come. The occasion
+   * itself (its look, its /for page, a list already dressed for it) is unaffected. An occasion can have a date here
+   * without being in the band: only `occasions` decides what the band shows (New Year is dated, not in the band).
    */
   over: Record<string, string>;
   /** ISO instant; the whole band is hidden from then on (to switch it off early). null keeps it to `over`. */
@@ -35,6 +36,8 @@ export const SEASON: Season = {
     chanukah: "2026-12-13T00:00:00-08:00", // through Sat 12 Dec 2026 (25 Kislev to 2 Tevet 5787)
     christmas: "2026-12-26T00:00:00-08:00", // through Fri 25 Dec 2026
     kwanzaa: "2027-01-02T00:00:00-08:00", // through Fri 1 Jan 2027
+    // Not in the band (the owner's gift-season row): dated so /themes orders it with the others.
+    "new-year": "2027-01-02T00:00:00-08:00", // through Fri 1 Jan 2027
   },
   endsAt: null,
 };
