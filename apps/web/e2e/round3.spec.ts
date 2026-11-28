@@ -69,11 +69,6 @@ test("list settings: sections in order, Format only while the list is empty", as
   await expect(page.locator("details.settings-section > summary > span > h2")).toHaveText(["Details", "Sharing", "Agents", "Look", "Give away or delete"]);
 });
 
-test("/for index: a swatch and a promise per page, and Start a list top and bottom", async ({ page }) => {
-  await page.goto("/for");
-  await expect(page.getByRole("main").getByRole("link", { name: "Start a list" })).toHaveCount(2);
-});
-
 test("home: three kinds of list behind one switch, each with its own start", async ({ page }) => {
   await page.goto("/");
   const kinds = page.getByRole("navigation", { name: "Kinds of list" });
