@@ -67,3 +67,18 @@ test("without JavaScript the step still makes a key, and the page shows the prom
   await ctx.close();
   await js.close();
 });
+
+test("with an agent on the list, the step to add another says to make a key for each; with none it isn't said", async ({ page }) => {
+  const line = "Working with several agents? Make a key for each, so the list shows who did what.";
+  await signIn(page, DEMO);
+  await page.goto("/app/lists/lst_desk2026/settings#keys-h");
+  const sec = section(page);
+  await expect(sec.getByText(line)).toBeVisible();
+  // Above the step that makes the key.
+  expect((await sec.getByText(line).boundingBox())!.y).toBeLessThan((await sec.getByText("Add another agent").boundingBox())!.y);
+  await page.context().clearCookies();
+  await signIn(page, freshEmail("agents-line"));
+  const id = await createList(page, { format: "Shopping", title: "No agents yet" });
+  await page.goto(`/app/lists/${id}/settings`);
+  await expect(page.getByText(line)).toHaveCount(0);
+});

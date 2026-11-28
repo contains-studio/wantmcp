@@ -6,9 +6,9 @@ export default {
   group: "deals",
   title: "Set a target price and keep every check on record",
   description:
-    "Write down the exact model and the price you'll pay. Each time your agent re-checks, the new price joins the history, so you can see when it's time to buy.",
+    "Write down the exact model and your number. Every price your agent posts joins the history, and a routine tells you when one is at or under it.",
   h1: "Your target price, and every check on record",
-  intro: "Name the model and your number. Ask your agent to re-check, or set up a schedule in your assistant, and every price it posts lands in the item's history.",
+  intro: "Name the model and your number. Every price your agent posts lands in the item's history, and a routine tells you when one is at or under it, in the app or by email if you choose.",
   label: "Waiting for a target price",
   index: true,
   lists: {

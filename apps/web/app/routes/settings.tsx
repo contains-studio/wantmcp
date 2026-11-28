@@ -488,9 +488,13 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         ) : (
           // One element either way, so making the first agent doesn't remount the step (its done state stays put):
           // with agents it is "Add another agent", folded; with none it is open and its summary hidden.
-          <AddAgent open={listAgents.length === 0} hideSummary={listAgents.length === 0}>
-            <ShareWithAgent listId={list.id} listUrl={list.url} existing={keyNames} />
-          </AddAgent>
+          <>
+            {/* SPEC 27.10 item 5: once there is an agent, the next one gets its own key, so posts say who did what. */}
+            {listAgents.length > 0 && <p className="text-[0.9rem] text-ink-2">Working with several agents? Make a key for each, so the list shows who did what.</p>}
+            <AddAgent open={listAgents.length === 0} hideSummary={listAgents.length === 0}>
+              <ShareWithAgent listId={list.id} listUrl={list.url} existing={keyNames} />
+            </AddAgent>
+          </>
         )}
         {result?.intent === "create-key" && !result.key && err("create-key")}
         {/* Not in the summary: a link inside the row that opens the section would be a control inside a control. */}

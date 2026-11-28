@@ -8,7 +8,7 @@ export default {
   description:
     "Write who it's for, the budget and the day it has to arrive. Your agent posts options with each store's delivery date, and the list keeps them for next time.",
   h1: "A good gift, in time for the day",
-  intro: "Put the date in the want. Your agent finds gifts from stores that say they'll deliver before it, and the ideas stay on the list for next year.",
+  intro: "Put the date in the want. Your agent finds gifts from stores that say they'll deliver before it, and a countdown routine tells you the last day to order each one.",
   label: "Gifts on a deadline",
   index: false,
   lists: {
