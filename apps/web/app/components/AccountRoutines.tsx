@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { Link, useActionData, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
 import { Time } from "./Time";
-import { aboutHour, atOnceHint, browserTimeZone, keyCheckCost, routinesOn } from "~/lib/routines";
+import { aboutHour, AT_ONCE_KINDS, atOnceHint, browserTimeZone, keyCheckCost, routinesOn } from "~/lib/routines";
 import { useRootData } from "~/lib/hooks";
 import type { AccountRoutineResult } from "~/lib/routines.server";
 import type { EmailPrefs, RoutineEndpoint, ServiceKey } from "~/lib/types";
@@ -223,11 +223,11 @@ export function Notifications({ prefs }: { prefs: EmailPrefs }) {
                       </span>
                     </span>
                   </label>
-                  {x.routine.kind === "target_price" && (
+                  {AT_ONCE_KINDS.has(x.routine.kind) && (
                     <label className="check rt-check pl-7">
                       <input type="checkbox" name={`follow_at_once:${x.routine_id}`} defaultChecked={x.email && x.at_once} />
                       <span>
-                        <span className="block">At once when it reaches the price</span>
+                        <span className="block">{x.routine.kind === "new_items" ? "At once when something is added" : "At once when it reaches the price"}</span>
                       </span>
                     </label>
                   )}
@@ -257,7 +257,7 @@ export function Notifications({ prefs }: { prefs: EmailPrefs }) {
         <label className="check rt-check">
           <input type="checkbox" name="routine_at_once" defaultChecked={prefs.kinds.routine_at_once} />
           <span>
-            <span className="block">At-once emails for target prices</span>
+            <span className="block">Things I asked to hear at once</span>
             <span className="hint">{atOnceHint(sw)}</span>
           </span>
         </label>

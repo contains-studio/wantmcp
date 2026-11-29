@@ -821,6 +821,8 @@ export type RoutineKind =
   | "weekly_summary"
   | "agent_check"
   | "list_changes"
+  // SPEC 29: "Tell me when something is added" (ahead of the server's shapes; adjust when they arrive).
+  | "new_items"
   | "chase_claims";
 /**
  * The kinds that can exist (SPEC 26.20 item 3: `chase_claims` is reserved, never built: no routine nudges another
@@ -1193,7 +1195,7 @@ export interface RoutineFollow {
 }
 
 /** `url_failing` (SPEC 26.21.6): the person's own URL stopped answering; in the app only, to its owner. */
-export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "chase" | "url_failing";
+export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "chase" | "url_failing" | "new_items";
 
 /**
  * SPEC 26.3: one thing a routine tells one person, in the app ("For you"). The text is ours, with only the list's own

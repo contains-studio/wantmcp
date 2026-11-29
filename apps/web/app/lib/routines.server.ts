@@ -7,7 +7,7 @@ import { data } from "react-router";
 import { api, ApiError, apiOptional, formError } from "./api.server";
 import { apiBaseUrl } from "./config.server";
 import type { EmailPrefs, Routine, RoutineEndpoint, RoutineEndpointCreated, ScheduleInput, ServiceKey, UserSelf, Weekday } from "./types";
-import { routinesOn } from "./routines";
+import { AT_ONCE_KINDS, routinesOn } from "./routines";
 
 export const ROUTINE_INTENTS = new Set([
   "routine-create",
@@ -55,11 +55,14 @@ export async function routineAction(request: Request, form: FormData): Promise<R
         await api(request, `/me/notices/${encodeURIComponent(String(form.get("notice_id") ?? ""))}/seen`, { method: "POST" });
         return done("Dismissed.");
       case "routine-follow":
-        // The card's buttons: follow in the app, add email, or back to the app only. At once stays as it was, unless
-        // email goes (it has no meaning without it).
+        // The card's buttons: follow in the app, add email, at once (for the kinds that have it) or back to the app only.
+        // At once stays as it was, unless email goes (it has no meaning without it).
         await api(request, `/routines/${r}/follow`, {
           method: "PUT",
-          body: { email: form.get("email") === "on", ...(form.get("at_once") === "on" && form.get("email") === "on" ? { at_once: true } : {}) },
+          body: {
+            email: form.get("email") === "on",
+            ...(form.get("email") === "on" && (form.get("at_once") === "on" || form.get("at_once") === "off") ? { at_once: form.get("at_once") === "on" } : {}),
+          },
         });
         return done("You'll see these in the app, under For you.");
       case "recipient-add": {
@@ -85,9 +88,9 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           // Restock and list_changes tell nobody anything (26.10, 26.21.4), so they have no follow choice.
           const tells = kind !== "restock" && kind !== "list_changes";
           if (tells && follow !== "app" && follow !== "email") return data<RoutineResult>({ intent, error: "Choose where you'll see it." }, 400);
-          // "Email me at once" is target_price's alone, and only with email.
-          const atOnce = kind === "target_price" && follow === "email" && form.get("at_once") === "on";
-          const body: Record<string, unknown> = { kind, settings: kindSettings(kind, form), ...(tells ? { follow: { email: follow === "email", ...(kind === "target_price" ? { at_once: atOnce } : {}) } } : {}) };
+          // "Email me at once" is for a price reached and for something added (SPEC 29), and only with email.
+          const atOnce = AT_ONCE_KINDS.has(kind) && follow === "email" && form.get("at_once") === "on";
+          const body: Record<string, unknown> = { kind, settings: kindSettings(kind, form), ...(tells ? { follow: { email: follow === "email", ...(AT_ONCE_KINDS.has(kind) ? { at_once: atOnce } : {}) } } : {}) };
           if (kind === "target_price" || kind === "restock") body.item_id = String(form.get(kind === "restock" ? "restock_item_id" : "item_id") ?? "");
           // agent_check runs on a schedule: the one the form shows (with JavaScript), else the server's default.
           if (kind === "agent_check" && form.get("ac_schedule")) body.schedule = { ...scheduleFromForm(form), ...(tz ? { time_zone: tz } : {}) };
@@ -207,7 +210,7 @@ export async function accountRoutineAction(request: Request, form: FormData) {
           const atOnce = email && on(`follow_at_once:${id}`);
           const was = String(form.get(`follow_was:${id}`) ?? "");
           if (was === `${email ? 1 : 0}${atOnce ? 1 : 0}`) continue;
-          await api(request, `/routines/${encodeURIComponent(id)}/follow`, { method: "PUT", body: { email, ...(form.get(`follow_kind:${id}`) === "target_price" ? { at_once: atOnce } : {}) } });
+          await api(request, `/routines/${encodeURIComponent(id)}/follow`, { method: "PUT", body: { email, ...(AT_ONCE_KINDS.has(String(form.get(`follow_kind:${id}`))) ? { at_once: atOnce } : {}) } });
         }
         return done("Saved.");
       }

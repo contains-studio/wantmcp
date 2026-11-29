@@ -25,14 +25,16 @@ test("the chooser offers exactly the launched kinds, each saying what it does an
   await page.goto(`/app/lists/${id}/settings#routines`);
   await page.locator("summary", { hasText: "New routine" }).click();
   const kinds = page.getByRole("group", { name: "What should it do?" }).getByRole("radio");
-  // A fresh list has no wants yet, so "at my price" has nothing to watch.
-  await expect(kinds).toHaveCount(4);
+  // A fresh list has no wants yet, so "at my price" has nothing to watch. "Tell me when something is added" (SPEC 29)
+  // is launched for this preview account.
+  await expect(kinds).toHaveCount(5);
+  await expect(page.getByText("Tell me when something is added", { exact: true })).toBeVisible();
   await expect(page.getByText("Search the web for these wants")).toBeVisible();
   // A new account has no key and no URL yet: the options say what they need.
   await expect(page.getByText("Needs an Exa key of your own, about 2 cents a search")).toBeVisible();
   await expect(page.getByText("Countdown and order-by dates")).toBeVisible();
   await expect(page.getByText("Remind me before things are due")).toBeVisible();
-  await expect(page.getByText("No key needed")).toHaveCount(2);
+  await expect(page.getByText("No key needed")).toHaveCount(3);
   await expect(page.getByText("Needs a URL of yours")).toBeVisible();
   // Never on a list: the weekly summary is made on the Routines tab.
   await expect(page.getByText("A weekly summary")).toHaveCount(0);
@@ -281,7 +283,7 @@ test.describe("phone", () => {
     await page.goto(`/app/lists/${id}/settings#routines`);
     await page.locator("summary", { hasText: "New routine" }).click();
     const options = page.locator("input[name=kind]");
-    await expect(options).toHaveCount(4);
+    await expect(options).toHaveCount(5);
     for (const name of [/Countdown and order-by dates/, /Remind me before things are due/, /Search the web for these wants/]) {
       await page.getByRole("radio", { name }).check();
       await expect(options).toHaveCount(1);
@@ -297,7 +299,7 @@ test.describe("phone", () => {
       // The chosen kind and the way to make it fit one 844px screen.
       expect(end!.y + end!.height - top!.y).toBeLessThan(844 - 64);
       await page.getByRole("button", { name: /^Change/ }).click();
-      await expect(options).toHaveCount(4);
+      await expect(options).toHaveCount(5);
     }
   });
 });

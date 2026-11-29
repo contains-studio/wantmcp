@@ -168,8 +168,9 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
   if (!launchedForAll && !email.includes("routines")) return undefined;
   const running = !email.includes("paused");
   // SPEC 26.14: kinds_visible says which kinds are launched (server c6278c7: these four for preview accounts).
-  const all = ["exa_search", "due_reminders", "countdown", "target_price", "restock", "weekly_summary", "agent_check", "list_changes"] as const;
-  const built = new Set<string>(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes"]);
+  const all = ["exa_search", "due_reminders", "countdown", "target_price", "restock", "weekly_summary", "agent_check", "list_changes", "new_items"] as const;
+  // SPEC 29: new_items is shown to preview accounts here; on the server it is off until switched on.
+  const built = new Set<string>(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items"]);
   const kinds = Object.fromEntries(all.map((k) => [k, running])) as Record<(typeof all)[number], boolean>;
   const kinds_visible = Object.fromEntries(all.map((k) => [k, built.has(k)])) as Record<(typeof all)[number], boolean>;
   // A kind a later server launches before this web build knows it: the chooser must not offer it.
@@ -352,7 +353,40 @@ const OCCASIONS = [
 ];
 const NO_KEY = "This would run on your own Exa key, and you haven't saved one. Add it at https://wantmcp.com/app/account#keys.";
 
+/** The mock's events, as the server's queue sees them: set once by registerRoutineRoutes, called by api.ts's emit. */
+export let onRoutineEvent: ((type: string, listId: string, actor: ActorRef, item?: { id: string; text: string }) => void) | null = null;
+
 export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
+  /**
+   * SPEC 29: something added to a list with a "Tell me when something is added" routine: one notice per follower, but
+   * never to the person who added it in person (their own agents' additions do tell them). The mock runs at once; the
+   * server gathers 15 minutes into one run.
+   */
+  onRoutineEvent = (type, listId, actor, item) => {
+    if (type !== "item.created" || !item) return;
+    for (const r of rs().routines.filter((x) => x.kind === "new_items" && x.list_id === listId && !x.deleted_at && !x.paused)) {
+      const list = h.getList(listId);
+      const who = actor.kind === "user" ? `@${actor.handle}` : actor.kind === "agent" ? `${actor.name} for @${actor.owner_handle}` : null;
+      const cut = item.text.length > 80 ? `${item.text.slice(0, 80).replace(/\s+\S*$/, "")}…` : item.text;
+      // The server's sentence (routine-new-items.ts newItemsText): straight quotes, "by someone" when nobody is named.
+      const text = `Added to "${list.title}": "${cut}" ${who ? `by ${who}` : "by someone"}`;
+      let told = 0;
+      for (const [userId] of rs().follows.get(r.id) ?? new Map()) {
+        if (actor.kind === "user" && h.userById(userId).handle === actor.handle) continue;
+        rs().notices.push({
+          id: h.newId("ntc"), user_id: userId, routine: { id: r.id, name: r.name, name_by: r.name_by, kind: r.kind }, list: { id: list.id, title: list.title },
+          item: { id: item.id, text: item.text }, what: "new_items", text, link: `${h.webUrl}/l/${list.id}#${item.id}`, due_on: null, created_at: h.nowIso(), seen: false,
+        });
+        told++;
+      }
+      const at = h.nowIso();
+      rs().runs.push({
+        id: h.newId("run"), routine_id: r.id, trigger: "event", run_by: null, state: "ok", attempts: 1, queued_at: at, started_at: at, finished_at: at,
+        wants_searched: 0, suggestions_posted: 0, searches_used: 0, note: told ? `told ${told === 1 ? "1 person" : `${told} people`} about "${cut}"` : "nobody to tell", wants_total: null, current: null, counts: { notices: told },
+      } as RunRow);
+    }
+  };
+
   const userOf = (c: any) => (c ? h.userById(c.user.id) : null);
   /** Routes answer not_found until routines are visible for this person (20.14). */
   const visibleFor = (c: any) => {
@@ -435,6 +469,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     }
     if (r.kind === "countdown") return `Counting down to ${st.occasion_label ?? new Date(`${st.date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`;
     if (r.kind === "due_reminders") return "Every day at about 7:00, for wants with a due date";
+    if (r.kind === "new_items") return "Whenever something is added to the list";
     if (r.kind === "list_changes") return sendsText(st, r.key_user_id ? h.userById(r.key_user_id).handle : "someone");
     if (r.kind === "restock") {
       const item = h.items().find((i: any) => i.id === r.item_id);
@@ -452,6 +487,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (r.kind === "countdown") return `${told} · Next message: ${(st.milestones ?? [14])[0]} days before`;
     if (r.kind === "due_reminders") return `${told} · Next check: tomorrow at about 7:00`;
     if (r.kind === "restock") return "Not bought yet";
+    if (r.kind === "new_items") return last?.finished_at ? `Last told ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}: ${last.note}` : "Nothing added since it was made";
     if (r.kind === "list_changes") {
       if (r.blocked?.reason === "url_failing") return `Stopped: its URL stopped answering on ${new Date(r.blocked.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
       if (r.blocked?.reason === "url_removed") return "Stopped: its URL was removed";
@@ -695,6 +731,13 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     } else {
       const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
       if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+    }
+    if (kind === "new_items") {
+      // SPEC 29: no settings; it starts from now, so it never tells about what was already there.
+      for (const k of Object.keys(st)) delete st[k];
+      // As the server names it (straight quotes, the title cut at 30).
+      name = `Tell me when something is added to "${String(h.getList(listId).title).slice(0, 30)}"`.slice(0, 60);
+      start = "event";
     }
     if (kind === "countdown") {
       const occ = OCCASIONS.find((o) => o.slug === st.occasion);

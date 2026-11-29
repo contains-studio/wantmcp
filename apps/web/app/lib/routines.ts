@@ -172,3 +172,15 @@ export const ROUTINES_INTRO = "Things your lists do by themselves: search the we
 
 /** A handle the server made for a new account (adjective-noun-four digits, e.g. sunny-lemur-3636): nobody would know it. */
 export const generatedHandle = (h: string) => /^[a-z]+-[a-z]+-\d{4}$/.test(h);
+
+/**
+ * The kinds whose followers can be emailed at once (SPEC 26.4, 29): a price reached, and something added. Their
+ * at-once emails share one allowance and one switch in Notifications.
+ */
+export const AT_ONCE_KINDS: ReadonlySet<string> = new Set(["target_price", "new_items"]);
+
+/** The at-once choice in each kind's own words. */
+export const AT_ONCE_WORDS: Record<string, string> = {
+  target_price: "Email me at once when it reaches my price",
+  new_items: "Email me at once when something is added",
+};

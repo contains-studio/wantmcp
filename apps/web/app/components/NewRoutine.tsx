@@ -13,7 +13,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ScheduleFields } from "./RoutineCard";
 import type { RoutineResult } from "~/lib/routines.server";
-import { atOnceHint, browserTimeZone, EXA_NOTICE, EXA_NOTICE_COUNTRY, kindFlag, PAUSED_FOR_EVERYONE, type RoutinesSwitch } from "~/lib/routines";
+import { AT_ONCE_KINDS, AT_ONCE_WORDS, atOnceHint, browserTimeZone, EXA_NOTICE, EXA_NOTICE_COUNTRY, kindFlag, PAUSED_FOR_EVERYONE, type RoutinesSwitch } from "~/lib/routines";
 import type { ListFormat, Occasion, RoutineKind } from "~/lib/types";
 
 type Want = { id: string; text: string };
@@ -26,6 +26,7 @@ const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: List
   { kind: "restock", name: "Bring it back after I buy it", line: "When a want is bought, puts it back on the list after a while, for you to confirm.", lists: ["shopping", "tasks"] },
   { kind: "agent_check", name: "Ask my agent to check", line: "On a schedule, leaves one of your agents a note to re-check old prices and wants that are stuck." },
   { kind: "list_changes", name: "Send this list's changes to a URL", line: "As things change, tells a URL of yours which things changed. Only which, not their text." },
+  { kind: "new_items", name: "Tell me when something is added", line: "Tells you when anyone, or any agent, adds something to this list." },
 ];
 
 /** SPEC 26.21.4: the changes it can send, in the server's words, and the ones ticked to start with. */
@@ -109,6 +110,15 @@ export function NewRoutine({
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
   const [byEmail, setByEmail] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  // After a routine is made, nothing of it stays chosen: the next one starts from the choice of kinds.
+  useEffect(() => {
+    if (f.state !== "idle" || f.data?.intent !== "routine-create" || f.data.error) return;
+    setKind(offered.length === 1 ? offered[0].kind : null);
+    setByEmail(false);
+    form.current?.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.state, f.data]);
   // Opening "New routine", or picking a kind, brings the chooser's heading to the top of the screen.
   const legend = useRef<HTMLLegendElement>(null);
   const toTop = () => requestAnimationFrame(() => legend.current?.scrollIntoView({ block: "start" }));
@@ -315,10 +325,12 @@ export function NewRoutine({
   const needsKey = kind === "exa_search" && !keyOk;
   const needsUrl = kind === "list_changes" && urls.length === 0;
   const paused = !sw.running || (kind !== null && !kindFlag(sw.kinds, kind));
+  const made = f.state === "idle" && f.data?.intent === "routine-create" && !f.data.error;
   return (
-    <details className="rt-fold" open={!!preset.kind || !!preset.open || (f.data?.intent === "routine-create" && !!f.data.error)} onToggle={(e) => e.currentTarget.open && toTop()}>
+    // Made: the fold closes and starts again (the kind just made may not be offered any more: one per list).
+    <details className="rt-fold" open={((!!preset.kind || !!preset.open) && !made) || (f.data?.intent === "routine-create" && !!f.data.error)} onToggle={(e) => e.currentTarget.open && toTop()}>
       <summary className="btn btn-sm w-fit">New routine</summary>
-      <f.Form method="post" className="rt-fold-body grid gap-5">
+      <f.Form method="post" className="rt-fold-body grid gap-5" ref={form}>
         <input type="hidden" name="intent" value="routine-create" />
         {tz && <input type="hidden" name="time_zone" value={tz} />}
         <fieldset className="grid gap-2">
@@ -385,11 +397,12 @@ export function NewRoutine({
                 <span className="hint">One email a day with all your routines. You can change it in Notifications.</span>
               </span>
             </label>
-            {(!live || (kind === "target_price" && byEmail)) && (
+            {(!live || (!!kind && AT_ONCE_KINDS.has(kind) && byEmail)) && (
               <label className={`check rt-check ${live ? "pl-7" : "mt-1"}`}>
                 <input type="checkbox" name="at_once" />
                 <span>
-                  <span className="block">{live ? "Email me at once when it reaches my price" : "Target price: email me at once when it reaches my price"}</span>
+                  {/* Without JavaScript every kind's part shows at once: say which kinds it is for. */}
+                  <span className="block">{live && kind ? AT_ONCE_WORDS[kind] : "A price reached, or something added: email me at once"}</span>
                   <span className="hint">{atOnceHint(sw)}</span>
                 </span>
               </label>

@@ -15,7 +15,7 @@ import type {
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { seedStore } from "./seed.ts";
-import { emptyRoutineStore, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
+import { emptyRoutineStore, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
 import { newId, randomToken, type AgentRow, type ClaimRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
@@ -167,6 +167,8 @@ function touch(listId: string) {
 function emit(type: EventType, listId: string, actor: ActorRef, url: string, extra: Partial<WantEvent> = {}) {
   const seq = (store.events.at(-1)?.seq ?? 0) + 1;
   store.events.push({ seq, type, list_id: listId, created_at: nowIso(), url, actor, ...extra });
+  // Event-started routines (SPEC 29's new_items) see it as the server's queue would.
+  onRoutineEvent?.(type, listId, actor, extra.item ? { id: extra.item.id, text: extra.item.text } : undefined);
 }
 
 function paginate<T>(rows: T[], cursor: string | null): Page<T> {

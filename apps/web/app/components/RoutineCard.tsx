@@ -18,6 +18,7 @@ import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
 import type { RoutineResult } from "~/lib/routines.server";
 import { useRootData } from "~/lib/hooks";
 import {
+  AT_ONCE_KINDS,
   MOVES_TO_YOUR_KEY,
   agentWroteName,
   generatedHandle,
@@ -33,7 +34,7 @@ import {
 import type { Routine, Schedule } from "~/lib/types";
 
 /** The kinds this page knows how to show in full; any other is shown with its name and status (SPEC 26.2). */
-export const KNOWN_KINDS = new Set(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes"]);
+export const KNOWN_KINDS = new Set(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items"]);
 
 /** Blocks a person can lift by resuming (20.10); key blocks lift when the key holder fixes their key. */
 const RESUMABLE = new Set(["key_holder_left", "all_rejected", "unattended"]);
@@ -544,12 +545,15 @@ export function ScheduleFields({ initial, idPrefix, moving }: { initial?: Partia
  */
 function Follow({ f, routine: r }: { f: F; routine: Routine }) {
   const mine = r.my_follow;
-  const put = (email: boolean, label: string, sr: string, cls: string) => (
+  // SPEC 26.4, 29: a price reached and something added can also come by email at once.
+  const atOnceKind = AT_ONCE_KINDS.has(r.kind);
+  const put = (email: boolean, label: string, sr: string, cls: string, atOnce?: boolean) => (
     <f.Form method="post">
       <input type="hidden" name="intent" value="routine-follow" />
       <input type="hidden" name="routine_id" value={r.id} />
       {email && <input type="hidden" name="email" value="on" />}
-      {email && mine?.at_once && <input type="hidden" name="at_once" value="on" />}
+      {email && atOnce === undefined && mine?.at_once && <input type="hidden" name="at_once" value="on" />}
+      {email && atOnce !== undefined && <input type="hidden" name="at_once" value={atOnce ? "on" : "off"} />}
       <button className={cls}>
         {label}
         <span className="sr-only"> {sr}</span>
@@ -563,6 +567,7 @@ function Follow({ f, routine: r }: { f: F; routine: Routine }) {
           <span className="text-ink-2">
             {mine.email ? (mine.at_once ? "You get these in the app and by email, at once" : "You get these in the app and by email") : "You see these in the app"}
           </span>
+          {mine.email && atOnceKind && put(true, mine.at_once ? "In the daily email" : "At once", mine.at_once ? `instead of at once, for ${r.name}` : `by email, for ${r.name}`, "textlink-btn text-[0.88rem]", !mine.at_once)}
           {mine.email ? put(false, "App only", `for ${r.name}`, "textlink-btn text-[0.88rem]") : put(true, "Email me too", `about ${r.name}`, "textlink-btn text-[0.88rem]")}
           <f.Form method="post">
             <input type="hidden" name="intent" value="routine-unfollow" />

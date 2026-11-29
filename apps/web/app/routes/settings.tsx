@@ -935,7 +935,8 @@ function RoutinesSection({
   open: boolean;
 }) {
   // One of these per list (SPEC 26.2 item 13); target_price is one per want, handled by `wants`.
-  const taken = routines.map((r) => r.kind).filter((k) => k === "exa_search" || k === "countdown" || k === "due_reminders");
+  // new_items: one per list too (others follow it from its card); a guess ahead of the server's shapes (SPEC 29).
+  const taken = routines.map((r) => r.kind).filter((k) => k === "exa_search" || k === "countdown" || k === "due_reminders" || k === "new_items");
   const desc = routines.length ? `${routines.length} routine${routines.length === 1 ? "" : "s"}` : "Things this list does for you";
   return (
     <Section id="routines" title="Routines" desc={desc} open={open}>
