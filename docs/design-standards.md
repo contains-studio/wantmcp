@@ -99,6 +99,11 @@ Chrome is not content. Before any item, a person should read only what tells the
    of software? A feature tile's heading is "It" and one such verb, four words at most, with a
    period: "It reminds you.", "It keeps things moving." The same goes for buttons and page
    titles: what the person is doing ("Start your list"), not the mechanism ("Sign in").
+   Two things the rule does not touch. A routine's own name is the person asking, in their
+   voice, and stays as they would say it: "Tell me when it's at my price", "Remind me before
+   things are due". And "tells" is the right word for news the person could not have known (a
+   price reached their number); "reminds" is for something they already know is coming (a due
+   date, the last day to order).
 
 ## Spacing
 
