@@ -83,9 +83,11 @@ test.describe.serial("on: the Routines tab and cards", () => {
     await expect(card).toContainText(/Paused by @bright-wren-2207 on/);
     await card.getByRole("button", { name: /^Resume/ }).click();
     await expect(card).toContainText(/Next: /);
-    await card.getByText("Rename").click();
-    await card.getByLabel("Name").fill("Look for kitchen things");
-    await card.getByRole("button", { name: "Save", exact: true }).click();
+    // Renamed where the name is (owner, 29 Nov 2026: edits inline): tap it, type, Enter.
+    await expect(card.getByText("Rename")).toHaveCount(0);
+    await card.getByRole("heading").getByRole("button").click();
+    await card.getByRole("textbox", { name: "Routine name" }).fill("Look for kitchen things");
+    await card.getByRole("textbox", { name: "Routine name" }).press("Enter");
     await expect(card.getByRole("heading")).toHaveText("Look for kitchen things");
     await card.getByText("Change schedule").click();
     await card.getByLabel("Period").selectOption("day");

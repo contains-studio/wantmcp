@@ -16,7 +16,8 @@ import { CopyButton } from "./CopyButton";
 import { Time } from "./Time";
 import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
 import type { RoutineResult } from "~/lib/routines.server";
-import { useRootData } from "~/lib/hooks";
+import { useHydrated, useRootData } from "~/lib/hooks";
+import { InlineEdit } from "./InlineEdit";
 import {
   AT_ONCE_KINDS,
   MOVES_TO_YOUR_KEY,
@@ -78,6 +79,7 @@ export function RoutineCard({
       : !!r.paused || (!!blockedReason && (RESUMABLE.has(blockedReason) || (KEY_BLOCKS.has(blockedReason) && !r.uses_my_key)));
   const runs = !r.paused && !r.blocked;
   const titleId = `rt-${r.id}-h`;
+  const live = useHydrated();
   return (
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
     <article aria-labelledby={titleId} className={inSettings ? "grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" : "card grid gap-3 p-4 sm:p-5"} id={`routine-${r.id}`}>
@@ -85,7 +87,16 @@ export function RoutineCard({
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {/* An agent's name is shown as a name (in quotes), never as the site's own words. */}
           <h3 id={titleId} className="min-w-0 break-words text-[1.05rem] font-semibold">
-            {agentWroteName(r) ? `“${r.name}”` : r.name}
+            {known ? (
+              // Owner, 29 Nov 2026: renamed where the name is (the API says who may); without JavaScript, "Rename" below.
+              <InlineEdit fields={{ intent: "routine-rename", routine_id: r.id }} name="name" value={r.name} label="Routine name" required maxLength={60}>
+                {(v) => (agentWroteName(r) ? `“${v}”` : v)}
+              </InlineEdit>
+            ) : agentWroteName(r) ? (
+              `“${r.name}”`
+            ) : (
+              r.name
+            )}
           </h3>
           {by && <span className="chip">named by {by}</span>}
         </div>
@@ -182,7 +193,7 @@ export function RoutineCard({
       {known && (
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         <RoutineHistory routineId={r.id} name={r.name} kind={r.kind} latest={r.last_run?.id ?? null} />
-        <Rename f={f} routine={r} />
+        {!live && <Rename f={f} routine={r} />}
         {r.schedule && <ChangeSchedule f={f} routine={r} keyOk={keyOk} schedule={r.schedule} />}
         {inSettings && exa && (
           <f.Form method="post">

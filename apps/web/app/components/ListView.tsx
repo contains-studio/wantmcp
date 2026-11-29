@@ -18,6 +18,7 @@ import { PreviewContext, ReportLink, ReportMenuItem } from "~/components/Report"
 import { closeMenuOf, Icon, Menu, MenuRemove, MenuSub } from "~/components/Actions";
 import { Time } from "~/components/Time";
 import { canManage, EditItem, EntryForm, MarkBoughtElsewhere, MarkBoughtForm } from "~/components/WriteTools";
+import { InlineDate, InlineEdit, startInline } from "~/components/InlineEdit";
 import { discountPercent, formatDate, formatMoney, plural, timeAgo } from "~/lib/format";
 import { formatInfo, visibilityOf, type FormatInfo } from "~/lib/formats";
 import { AcceptedAnswer, DueChip, ItemDetails, ItemStatusBar, OwnerQuestion, StatusOptions, TextEntryCard, TextEntryForm, useActorLabel } from "~/components/ItemWork";
@@ -223,6 +224,8 @@ export function ListView(props: ListViewProps) {
                 {!isWriter && !isPrivate && <ReportLink type="list" id={list.id} label="Report" />}
     </>
   );
+  // Owner, 29 Nov 2026: the owner changes the title and description where they are (the API lets only the owner).
+  const listInline = role === "owner" && !preview && !props.sample && !thumbnail;
   // SPEC 28: reactions, for writers on a list with labels (never on a preview or a sample).
   const reactCtx = isWriter && !preview && user?.handle && (list.reactions?.length ?? 0) >= 2 ? { labels: list.reactions!, me: user.handle } : null;
   // SPEC 30.2: the list's fields for every item's value line, and the items' text for their related items.
@@ -271,7 +274,15 @@ export function ListView(props: ListViewProps) {
           <header className="list-titlebar">
             <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
               <span className="list-title-mark" aria-hidden="true" />
-              <span className="list-title-text">{list.title}</span>
+              <span className="list-title-text">
+                {listInline ? (
+                  <InlineEdit fields={{ intent: "edit-list" }} name="title" value={list.title} label="List title" required maxLength={140}>
+                    {(v) => v}
+                  </InlineEdit>
+                ) : (
+                  list.title
+                )}
+              </span>
             </H1>
             {!preview && (
               <div role="toolbar" aria-label="List" className="list-actions">
@@ -297,7 +308,18 @@ export function ListView(props: ListViewProps) {
               ...meta,
             ]}
           />
-          {list.description && <p className="list-desc mt-3 max-w-2xl text-[0.98rem] text-ink-2">{list.description}</p>}
+          {list.description && (
+            <p className="list-desc mt-3 max-w-2xl text-[0.98rem] text-ink-2">
+              {listInline ? (
+                // Emptied here, it goes (a new one is written in Settings › Details: the header stays two rows).
+                <InlineEdit fields={{ intent: "edit-list" }} name="description" value={list.description} label="Description" multiline maxLength={500} emptyHidden={false}>
+                  {(v) => v}
+                </InlineEdit>
+              ) : (
+                list.description
+              )}
+            </p>
+          )}
           {isWriter && !preview && <RoutineLine list={list} me={user?.handle ?? null} />}
             </>
           )}
@@ -512,6 +534,12 @@ function ItemSection({
 }) {
   const canEditItem = canManage(item.created_by, user, role);
   const fieldsCtx = useContext(FieldsContext);
+  // Owner, 29 Nov 2026: the text, details and due date change in place (the API: the author's or the owner's). Without
+  // JavaScript, and until the page is live, the ⋯ menu's form does it.
+  const live = useHydrated();
+  const inPreview = useContext(PreviewContext);
+  const inline = canEditItem && !inPreview;
+  const itemFields = { intent: "edit-item", item_id: item.id };
   const who = useActorLabel();
   const base = useContext(HeadingBase);
   const H2 = headingTag(base, 1);
@@ -584,7 +612,13 @@ function ItemSection({
             )
           )}
           <H2 id={headingId} tabIndex={-1} className={`item-title min-w-0 flex-1 text-[1.15rem] font-semibold sm:text-[1.35rem] ${done ? "text-ink-2" : ""} ${outsider ? "line-clamp-2" : ""}`}>
-            {item.text}
+            {inline ? (
+              <InlineEdit fields={itemFields} name="text" value={item.text} label={capitalize(fi.item)} required maxLength={500}>
+                {(v) => v}
+              </InlineEdit>
+            ) : (
+              item.text
+            )}
           </H2>
           {/* The item's actions: at the right end of its title row. */}
           <span className="item-actions">
@@ -617,10 +651,21 @@ function ItemSection({
                   <StatusOptions itemId={item.id} status="open" doneWord={fi.format === "research" ? "Answered" : "Done"} claimed={false} canTakeOver={false} outsider={outsider} />
                 </MenuSub>
               )}
-              {canEditItem && (
+              {canEditItem && !live && (
+                // Without JavaScript: the one small form. Live, the text itself is the field.
                 <MenuSub label={`Edit ${fi.item}`}>
                   <EditItem item={item} onDone={() => closeMenuOf(document.getElementById(headingId)?.closest("section")?.querySelector(":popover-open"))} label={`Edit ${fi.item}`} />
                 </MenuSub>
+              )}
+              {inline && live && !item.details && !outsider && (
+                <button type="button" className="menu-item w-full" onClick={(e) => { closeMenuOf(e.currentTarget); startInline(`${item.id}-details-ie`); }}>
+                  Add details
+                </button>
+              )}
+              {inline && live && !item.due_at && (
+                <button type="button" className="menu-item w-full" onClick={(e) => { closeMenuOf(e.currentTarget); startInline(`${item.id}-due-ie`); }}>
+                  Add a due date
+                </button>
               )}
               {/* SPEC 30.2 phase 2: the same rows as the value line's sheet; an item with no values yet has no line to tap. */}
               {fieldsCtx.editable && fieldsCtx.fields.length > 0 && (
@@ -665,7 +710,13 @@ function ItemSection({
               Added by <ActorTag actor={item.created_by} compact /> <Time ts={item.created_at} />
             </span>
           )}
-          <DueChip due={item.due_at} done={done} />
+          {inline ? (
+            <InlineDate id={`${item.id}-due-ie`} fields={itemFields} value={item.due_at ?? null} label={`Due date for “${item.text.slice(0, 60)}”`}>
+              <DueChip due={item.due_at} done={done} />
+            </InlineDate>
+          ) : (
+            <DueChip due={item.due_at} done={done} />
+          )}
           {sortControl("is-inline")}
         </div>
         {/* SPEC 30.2: the item's values, quiet, before its reactions; nothing on a list without fields. */}
@@ -690,7 +741,7 @@ function ItemSection({
             {isWriter && <UndoPurchase itemId={item.id} />}
           </div>
         )}
-        {outsider ? <OutsiderDetails details={item.details} title={item.text} /> : <ItemDetails details={item.details} fold={layout === "sheet"} />}
+        {outsider ? <OutsiderDetails details={item.details} title={item.text} /> : <ItemDetails details={item.details} fold={layout === "sheet"} edit={inline ? { id: `${item.id}-details-ie`, fields: itemFields } : undefined} />}
         <div className="item-indent sm:pl-11 empty:hidden">
           <RelatedItems item={item} />
         </div>
@@ -806,6 +857,8 @@ function ItemSection({
     </section>
   );
 }
+
+const capitalize = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
 
 /** A want with nothing on it yet: a short note for open wants only; the status chip speaks for the rest. */
 function EmptyEntries({ status, fi, quiet }: { status: string; fi: FormatInfo; quiet: boolean }) {

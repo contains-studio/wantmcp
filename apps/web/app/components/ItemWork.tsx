@@ -13,10 +13,12 @@ import type { ActorRef, Comment, Entry, ItemStatus, Question } from "~/lib/types
 import { ActorTag } from "./ActorTag";
 import { CommentForm, CommentList } from "./Comments";
 import { ExtLink, Linkify } from "./ExtLink";
-import { Menu, MenuRemove, MenuSub, useCloseOnDone } from "./Actions";
-import { ReportMenuItem } from "./Report";
+import { closeMenuOf, Menu, MenuRemove, MenuSub, useCloseOnDone } from "./Actions";
+import { PreviewContext, ReportMenuItem } from "./Report";
 import { Time } from "./Time";
 import type { IntentResult } from "./WriteTools";
+import { InlineEdit, startInline } from "./InlineEdit";
+import { useHydrated } from "~/lib/hooks";
 
 export const actorLabel = (a: ActorRef | null | undefined) =>
   !a ? "someone" : a.kind === "user" ? a.handle : a.kind === "agent" ? a.name : a.name ?? "an outside agent";
@@ -40,16 +42,23 @@ export function DueChip({ due, done }: { due: string | null | undefined; done: b
   );
 }
 
-/** The item's longer description, written by a list writer. */
-export function ItemDetails({ details, fold = false }: { details: string | undefined; fold?: boolean }) {
+/** The item's longer description, written by a list writer. `edit`: its writer changes it in place. */
+export function ItemDetails({ details, fold = false, edit }: { details: string | undefined; fold?: boolean; edit?: { id: string; fields: Record<string, string> } }) {
   const [open, setOpen] = useState(false);
-  if (!details) return null;
+  if (!details && !edit) return null;
   // Folded (the Sheet): an agent's long notes take two quiet lines until asked for; the products come first.
-  const long = fold && (details.length > 150 || details.includes("\n"));
+  const long = !!details && fold && (details.length > 150 || details.includes("\n"));
+  const text = (v: string) => <Linkify text={v} />;
   return (
     <div className={`item-details-wrap item-indent max-w-3xl sm:pl-11 ${fold ? "is-folded" : ""}`}>
       <p className={`item-details whitespace-pre-line break-words text-[0.95rem] text-ink-2 ${long && !open ? "line-clamp-2" : ""}`}>
-        <Linkify text={details} />
+        {edit ? (
+          <InlineEdit id={edit.id} fields={edit.fields} name="details" value={details ?? ""} label="Details" multiline maxLength={2000} keyboard="button">
+            {text}
+          </InlineEdit>
+        ) : (
+          text(details ?? "")
+        )}
       </p>
       {long && (
         <button type="button" className="textlink-btn text-[0.82rem] text-ink-3" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -319,16 +328,34 @@ export function TextEntryCard({
   const H3 = headingTag(useContext(HeadingBase), 2);
   const research = fi.format === "research";
   const links = entry.links?.length ? entry.links : entry.product_url ? [entry.product_url] : [];
+  // Owner, 29 Nov 2026: the title and the text change in place (the author's or the owner's, as the API allows); the
+  // links keep a small form. Without JavaScript, and until the page is live, the whole form is in the ⋯ menu.
+  const live = useHydrated();
+  const inPreview = useContext(PreviewContext);
+  const inline = canEdit && !inPreview;
+  const entryFields = { intent: "edit-entry-field", entry_id: entry.id };
   return (
     <article id={entry.id} aria-labelledby={titleId} className={`text-entry card grid scroll-mt-24 gap-3 p-4 sm:p-5 ${accepted ? "ring-2 ring-deal" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <H3 id={titleId} className="min-w-0 font-sans text-[1.02rem] font-semibold leading-snug tracking-normal">
-          {entry.title}
+        <H3 id={titleId} className="min-w-0 flex-1 font-sans text-[1.02rem] font-semibold leading-snug tracking-normal">
+          {inline ? (
+            <InlineEdit fields={entryFields} name="title" value={entry.title} label={research ? "Answer in a sentence" : "Title"} required maxLength={140}>
+              {(v) => v}
+            </InlineEdit>
+          ) : (
+            entry.title
+          )}
         </H3>
         {accepted && <span className="stamp shrink-0">Accepted</span>}
       </div>
-      {entry.description && (
-        <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">{entry.description}</div>
+      {inline ? (
+        <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">
+          <InlineEdit id={`${entry.id}-body-ie`} fields={entryFields} name="description" value={entry.description ?? ""} label={research ? "The answer in full" : "Details"} multiline maxLength={4000}>
+            {(v) => v}
+          </InlineEdit>
+        </div>
+      ) : (
+        entry.description && <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">{entry.description}</div>
       )}
       <Links links={links} />
       <div className="entry-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78rem] text-ink-3">
@@ -343,9 +370,19 @@ export function TextEntryCard({
                 <CommentForm targetType="entry" targetId={entry.id} label={`Comment on this ${fi.entry}`} />
               </MenuSub>
             )}
-            {canEdit && (
+            {canEdit && !live && (
               <MenuSub label={`Edit ${fi.entry}`}>
                 <TextEntryForm itemId={entry.item_id} fi={fi} entry={entry} />
+              </MenuSub>
+            )}
+            {inline && live && !entry.description && (
+              <button type="button" className="menu-item w-full" onClick={(e) => { closeMenuOf(e.currentTarget); startInline(`${entry.id}-body-ie`); }}>
+                {research ? "Add the answer in full" : "Add details"}
+              </button>
+            )}
+            {inline && live && (
+              <MenuSub label={links.length ? "Change links" : "Add links"}>
+                <LinksForm entryId={entry.id} links={links} />
               </MenuSub>
             )}
             <ReportMenuItem type="entry" id={entry.id} author={entry.author} />
@@ -421,6 +458,33 @@ export function AcceptedAnswer({ entry }: { entry: Entry }) {
         </p>
       </div>
     </section>
+  );
+}
+
+/** An update's or answer's links, one per line (its title and text change in place). */
+function LinksForm({ entryId, links }: { entryId: string; links: string[] }) {
+  const fetcher = useFetcher<IntentResult>();
+  const ref = useCloseOnDone(fetcher);
+  const uid = useId();
+  return (
+    <fetcher.Form method="post" ref={ref} className="grid gap-2">
+      <input type="hidden" name="intent" value="edit-entry-field" />
+      <input type="hidden" name="entry_id" value={entryId} />
+      <label className="field" htmlFor={`${uid}-l`}>
+        <span className="label">
+          Links <span className="font-normal text-ink-3">(one per line, up to 8)</span>
+        </span>
+        <textarea id={`${uid}-l`} name="links" defaultValue={links.join("\n")} className="textarea min-h-16 font-mono text-[0.85rem]" placeholder="https://" />
+      </label>
+      {fetcher.data?.error && (
+        <p className="form-error" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+      <button className="btn btn-ghost btn-sm w-fit" disabled={fetcher.state !== "idle"}>
+        {fetcher.state !== "idle" ? "Saving…" : "Save links"}
+      </button>
+    </fetcher.Form>
   );
 }
 
