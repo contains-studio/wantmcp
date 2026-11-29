@@ -1522,3 +1522,8 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .ie-date:has(.ie-date-input:focus-visible) > .chip { outline: 3px solid var(--focus); outline-offset: 2px; }
 .ie-date.is-saving > .chip { opacity: 0.6; }
 .ie-date > .form-error { position: absolute; top: 100%; left: 0; white-space: nowrap; font-size: 0.8rem; }
+/* Settings › Details: without JavaScript the title form (in <noscript>) comes first, with a rule before the note. */
+@media (scripting: none) { .settings-note { border-top: 1px solid var(--line); padding-top: 1rem; } }
+/* The owner's "Add a description" on a list without one: quiet, and gone while the field is open or saving. */
+.list-desc-add { color: var(--ink-3); }
+.ie:not([hidden]) + .list-desc-add { display: none; }

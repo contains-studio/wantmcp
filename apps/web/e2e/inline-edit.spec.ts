@@ -84,16 +84,29 @@ test("details and a due date are added from the ⋯ menu and saved where they sh
   await expect(section.locator(".chip").filter({ hasText: /Dec/ })).toHaveCount(0);
 });
 
-test("the list's title and description change on the list page; Settings shows the same", async ({ page }) => {
-  await signIn(page, DEMO);
-  await page.goto("/l/lst_remodel");
+test("the list's title and description change on the list page, and only there", async ({ page }) => {
+  await signIn(page, freshEmail("ie-list"));
+  const id = await createList(page, { format: "Tasks", title: "Garden jobs" });
   const title = page.locator(".list-title");
   await title.getByRole("button").click();
-  await field(page, "List title").fill("Kitchen remodel: who we hire");
+  await field(page, "List title").fill("Garden jobs this spring");
   await field(page, "List title").press("Enter");
-  await expect(title).toHaveText("Kitchen remodel: who we hire");
-  await page.goto("/app/lists/lst_remodel/settings");
-  await expect(page.locator('input[name="title"]')).toHaveValue("Kitchen remodel: who we hire");
+  await expect(title).toHaveText("Garden jobs this spring");
+  // No description yet: the owner writes one where it will show.
+  await page.getByRole("link", { name: "Add a description" }).click();
+  await expect(field(page, "Description")).toBeFocused();
+  await field(page, "Description").fill("Before the first frost.");
+  await page.locator(".list-meta").click();
+  await expect(page.locator(".list-desc")).toHaveText("Before the first frost.");
+  await expect(page.getByRole("link", { name: "Add a description" })).toHaveCount(0);
+  await page.reload();
+  await expect(title).toHaveText("Garden jobs this spring");
+  await expect(page.locator(".list-desc")).toHaveText("Before the first frost.");
+  // Settings › Details keeps only the note for agents (owner, 29 Nov 2026: the form there was superfluous).
+  await page.goto(`/app/lists/${id}/settings#details-h`);
+  await expect(page.locator("#details-h").locator("xpath=ancestor::details[1]").getByLabel("Note for agents")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Description", exact: true })).toHaveCount(0);
 });
 
 test("an update's title and text change in place; its links keep a small form", async ({ page }) => {
@@ -182,5 +195,20 @@ test.describe("without JavaScript", () => {
     await form.getByRole("button", { name: "Save" }).click();
     expect((await res).status()).toBe(303);
     await expect(page.getByRole("heading", { name: "Wash and wax the car" })).toBeVisible();
+  });
+
+  test("the list's title and description: Settings › Details keeps its form for them", async ({ page }) => {
+    await signIn(page, freshEmail("ie-nojs-list"));
+    const id = await createList(page, { format: "Tasks", title: "No script list" });
+    // "Add a description" is a plain link to that form.
+    await expect(page.getByRole("link", { name: "Add a description" })).toHaveAttribute("href", `/app/lists/${id}/settings#details-h`);
+    await page.goto(`/app/lists/${id}/settings`);
+    await page.locator("summary", { has: page.locator("#details-h") }).click();
+    await page.locator('input[name="title"]').fill("No script list, renamed");
+    await page.locator('textarea[name="description"]').fill("Said without JavaScript.");
+    await page.locator("form", { has: page.locator('input[value="rename"]') }).getByRole("button", { name: "Save" }).click();
+    await page.goto(`/l/${id}`);
+    await expect(page.locator(".list-title")).toHaveText("No script list, renamed");
+    await expect(page.locator(".list-desc")).toHaveText("Said without JavaScript.");
   });
 });

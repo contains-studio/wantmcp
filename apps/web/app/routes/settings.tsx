@@ -419,26 +419,30 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
       </nav>
 
       {isOwner && (
-        <Section id="details-h" title="Details" desc="Title, description, note for agents" open={openFor(["rename", "note"])}>
+        <Section id="details-h" title="Details" desc="Note for agents" open={openFor(["rename", "note"])}>
+        {/* The title and description are changed on the list itself (owner, 29 Nov 2026: this form was superfluous to the
+            edit in place). Without JavaScript the list can't do that, so the form is still here for them alone. */}
+        <noscript>
         <Form method="post" className="grid gap-3">
-          <input type="hidden" name="intent" value="rename" />
-          <label className="field">
-            <span className="label">Title</span>
-            <input name="title" required maxLength={140} defaultValue={list.title} className="input" />
-          </label>
-          <label className="field">
-            <span className="label">Description</span>
-            <textarea name="description" maxLength={500} defaultValue={list.description} className="textarea" />
-          </label>
-          <div aria-live="polite">
-            {err("rename")}
-            {result?.intent === "rename" && result.ok && <p className="form-ok">Saved.</p>}
-          </div>
-          <button className="btn w-fit" disabled={busy("rename")}>
-            {busy("rename") ? "Saving…" : "Save"}
-          </button>
-        </Form>
-          <div className="border-t border-line pt-4">
+            <input type="hidden" name="intent" value="rename" />
+            <label className="field">
+              <span className="label">Title</span>
+              <input name="title" required maxLength={140} defaultValue={list.title} className="input" />
+            </label>
+            <label className="field">
+              <span className="label">Description</span>
+              <textarea name="description" maxLength={500} defaultValue={list.description} className="textarea" />
+            </label>
+            <div aria-live="polite">
+              {err("rename")}
+              {result?.intent === "rename" && result.ok && <p className="form-ok">Saved.</p>}
+            </div>
+            <button className="btn w-fit" disabled={busy("rename")}>
+              {busy("rename") ? "Saving…" : "Save"}
+            </button>
+          </Form>
+        </noscript>
+          <div className="settings-note">
         <Form method="post" className="grid gap-3">
           <input type="hidden" name="intent" value="note" />
           <label className="field">

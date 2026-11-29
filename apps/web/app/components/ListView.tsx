@@ -308,6 +308,25 @@ export function ListView(props: ListViewProps) {
               ...meta,
             ]}
           />
+          {listInline && !list.description && (
+            // No description yet: the owner writes one here (Settings no longer has the form). Without JavaScript the link
+            // goes to Settings › Details, which keeps the form for them.
+            <p className="list-desc mt-3 max-w-2xl text-[0.98rem] text-ink-2">
+              <InlineEdit id="list-desc-ie" fields={{ intent: "edit-list" }} name="description" value="" label="Description" multiline maxLength={500}>
+                {(v) => v}
+              </InlineEdit>
+              <Link
+                to={`/app/lists/${list.id}/settings#details-h`}
+                className="list-desc-add hit link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  startInline("list-desc-ie");
+                }}
+              >
+                Add a description
+              </Link>
+            </p>
+          )}
           {list.description && (
             <p className="list-desc mt-3 max-w-2xl text-[0.98rem] text-ink-2">
               {listInline ? (
