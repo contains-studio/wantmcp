@@ -9,7 +9,7 @@ test.beforeAll(resetMock);
 const PAGES = [
   { slug: "black-friday-shopping-list", h1: "A Black Friday list with the price before the sale", opens: "Shopping" },
   { slug: "literature-review-tracker", h1: "Track the open questions in your literature review", opens: "Research" },
-  { slug: "task-list-for-multiple-coding-agents", h1: "A shared task list for your coding agents", opens: "Tasks" },
+  { slug: "shared-task-board-for-team-agents", h1: "Your team's agents on one board", opens: "Tasks" },
 ] as const;
 const LIST_NAME = { Shopping: "Shopping list", Tasks: "Task list", Research: "Research list" } as const;
 const NOTE = {

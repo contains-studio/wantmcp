@@ -1,12 +1,14 @@
 /**
- * The /for pages: 67 personas, each with three sample lists in US terms. Static data in
- * content/personas; this checks what can be checked mechanically.
+ * The /for pages: 71 personas, each with three sample lists in US terms. Static data in
+ * content/personas; this checks what can be checked mechanically. Five of them are guides: pages
+ * that answer a question people search for and name other products.
  */
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { UK_SPELLINGS } from "./spelling.ts";
-import type { Persona } from "./personas.ts";
+import { guideParts, guidePlain, guideSources, personaPath, type Persona } from "./personas.ts";
+import { CHECKED, SRC } from "./sources.ts";
 import type { SampleListSpec } from "./samples.ts";
 
 const DIR = new URL("../../content/personas/", import.meta.url);
@@ -36,10 +38,10 @@ const texts = (l: SampleListSpec): string[] => [
 ];
 const pageTexts = (p: Persona) => [p.title, p.description, p.h1, p.intro, p.label, ...texts(p.lists.shopping), ...texts(p.lists.tasks), ...texts(p.lists.research)];
 
-test("67 personas, each file named after its slug", () => {
-  assert.equal(personas.length, 67);
+test("71 personas, each file named after its slug", () => {
+  assert.equal(personas.length, 71);
   for (const [i, p] of personas.entries()) assert.equal(`${p.slug}.ts`, files[i]);
-  assert.deepEqual([...personas.map((p) => p.order)].sort((a, b) => a - b), Array.from({ length: 67 }, (_, i) => i + 1));
+  assert.deepEqual([...personas.map((p) => p.order)].sort((a, b) => a - b), Array.from({ length: 71 }, (_, i) => i + 1));
 });
 
 test("slugs, titles, headings and descriptions are unique", () => {
@@ -104,7 +106,77 @@ test("every list names a current layout (no retired Cards, no occasion without a
     }
 });
 
-test("49 pages are indexed; the 18 not yet served stay out", () => {
-  assert.equal(personas.filter((p) => p.index).length, 49);
+test("53 pages are indexed; the 18 not yet served stay out", () => {
+  assert.equal(personas.filter((p) => p.index).length, 53);
   assert.equal(personas.filter((p) => !p.index).length, 18);
+});
+
+const guides = personas.filter((p) => p.guide);
+const guideTexts = (p: Persona) => p.guide!.sections.flatMap((s) => [s.a ?? "", ...(s.rows ?? []).map(([, line]) => line)]).filter(Boolean);
+
+test("five guides, each at its own address, with a browser title of at most 60 characters and a description of at most 155", () => {
+  assert.deepEqual(
+    guides.map(personaPath).sort(),
+    ["/compare", "/compare/todoist", "/for/task-board-for-ai-agents", "/for/to-do-list-for-claude", "/for/track-prices-with-chatgpt-or-claude"],
+  );
+  assert.equal(new Set(personas.map(personaPath)).size, personas.length, "two pages share an address");
+  for (const p of guides) {
+    const title = p.title.includes("The Want MCP") ? p.title : `${p.title} · The Want MCP`;
+    assert.ok(title.length <= 60, `${p.slug}: browser title is ${title.length} characters`);
+    assert.ok(p.description.length <= 155, `${p.slug}: description is ${p.description.length} characters`);
+    assert.ok(p.intro.length <= 100, `${p.slug}: intro is ${p.intro.length} characters`);
+    assert.ok(p.index, `${p.slug}: a guide is indexed`);
+  }
+});
+
+test("a guide is short: answers of two or three lines, rows of a few words and one line", () => {
+  for (const p of guides) {
+    const g = p.guide!;
+    assert.ok(g.sections.length >= 4 && g.sections.length <= 7, `${p.slug}: ${g.sections.length} sections`);
+    assert.equal(new Set(g.sections.map((s) => s.q)).size, g.sections.length, `${p.slug}: a heading is used twice`);
+    for (const s of g.sections) {
+      assert.ok(s.q.length <= 48, `${p.slug}: heading "${s.q}" is ${s.q.length} characters`);
+      assert.ok(s.a || s.rows, `${p.slug}: "${s.q}" has no answer`);
+      if (s.a) assert.ok(guidePlain(s.a).length <= 150, `${p.slug}: the answer to "${s.q}" is ${guidePlain(s.a).length} characters`);
+      assert.ok((s.rows ?? []).length <= 4, `${p.slug}: "${s.q}" has ${(s.rows ?? []).length} rows`);
+      for (const [lead, line] of s.rows ?? []) {
+        assert.ok(lead.length <= 44, `${p.slug}: row "${lead}" is ${lead.length} characters`);
+        assert.ok(guidePlain(line).length <= 130, `${p.slug}: row "${lead}" runs to ${guidePlain(line).length} characters`);
+      }
+    }
+    for (const a of [g.action, g.next.primary, g.next.secondary]) if (a) assert.match(a.to, /^\/(app\/new|connect(\?app=[a-z-]+)?)$/, `${p.slug}: button to ${a.to}`);
+  }
+});
+
+test("a guide says when the other tool is the better choice, and never the words we must not use", () => {
+  // "Use Todoist when", "Use something else when", "When is a price tracker the better choice?"
+  for (const p of guides) assert.ok(p.guide!.sections.some((s) => /^Use (?!The Want MCP).+ when$|the better choice\?$/.test(s.q)), `${p.slug}: no "use the other tool when" part`);
+  const BAD = [/\bthe only\b/i, /\bwe (watch|track|alert|notify)\b/i, /\bprice drop alerts?\b/i, /\bcoming soon\b/i, /\bbetter than\b/i, /\bunlike\b/i];
+  for (const p of guides) for (const t of [p.title, p.description, p.h1, p.intro, ...p.guide!.sections.map((s) => s.q), ...guideTexts(p).map(guidePlain)]) for (const re of BAD) assert.doesNotMatch(t, re, `${p.slug}: "${t}"`);
+});
+
+test("every link in a guide is a page of ours or a source checked on the day the guide says", () => {
+  const known = new Set<string>(Object.values(SRC));
+  const ours = new Set(["/connect", "/connect?app=claude", "/themes/board", ...personas.filter((p) => p.index).map(personaPath)]);
+  const used = new Set<string>();
+  for (const p of guides) {
+    assert.equal(p.guide!.checked, CHECKED);
+    assert.match(CHECKED, /^\d{1,2} [A-Z][a-z]{2} 20\d\d$/);
+    for (const t of guideTexts(p))
+      for (const part of guideParts(t)) {
+        if (!part.href) {
+          // No link left half-written.
+          assert.doesNotMatch(part.text, /[\[\]]|\]\(/, `${p.slug}: "${part.text}"`);
+          continue;
+        }
+        if (part.href.startsWith("/")) assert.ok(ours.has(part.href), `${p.slug}: no page at ${part.href}`);
+        else {
+          assert.ok(known.has(part.href), `${p.slug}: ${part.href} is not in sources.ts`);
+          used.add(part.href);
+        }
+      }
+    assert.ok(guideSources(p.guide!).length >= 3, `${p.slug}: ${guideSources(p.guide!).length} sources`);
+  }
+  // A source nobody cites has nothing to keep true.
+  assert.deepEqual([...known].filter((u) => !used.has(u)), []);
 });
