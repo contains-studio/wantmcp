@@ -381,7 +381,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
         <BigHead id="routines-h" heading="Set a routine." line="Your list keeps working while you're away. A routine never changes a list without asking." />
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
-          <BigTile heading="It tells you." text="When a price reaches your number, something is due or a day is coming. In the app, or by email if you choose.">
+          <BigTile heading="It reminds you." text="When a price reaches your number, something is due or a day is coming. In the app, or by email if you choose.">
             <AccessRow
               mark={ours}
               name={'Tell me when "A stand mixer that can handle…" is at my price'}

@@ -91,6 +91,14 @@ Chrome is not content. Before any item, a person should read only what tells the
 8. **Trust stays.** Who posted a price, when it was checked, its source and "unverified", the
    agent's name on an entry and the private marker are never cut. On a phone, what doesn't fit
    (retailer, coupon, source) moves behind the row, not off the page.
+9. **A heading says what the person gets, in the word they would use.** "It reminds you.", not
+   "It tells you." (owner, 28 Nov 2026). Choose the everyday verb a person would use about
+   their own life ("it reminds me when the price drops") over a verb that only reports the
+   system doing its job: tells, notifies, sends, alerts, runs, processes, manages, handles. The
+   test: said to a friend, would it sound like something that helps them, or like a description
+   of software? A feature tile's heading is "It" and one such verb, four words at most, with a
+   period: "It reminds you.", "It keeps things moving." The same goes for buttons and page
+   titles: what the person is doing ("Start your list"), not the mechanism ("Sign in").
 
 ## Spacing
 

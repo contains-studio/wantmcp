@@ -25,7 +25,7 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
     const [a, b] = await Promise.all([share.locator(sel).first().evaluate((el) => getComputedStyle(el).font + getComputedStyle(el).borderRadius), section.locator(sel).first().evaluate((el) => getComputedStyle(el).font + getComputedStyle(el).borderRadius)]);
     expect(b, sel).toBe(a);
   }
-  await expect(section.locator(".share-tile-h")).toHaveText(["It tells you.", "It keeps things moving."]);
+  await expect(section.locator(".share-tile-h")).toHaveText(["It reminds you.", "It keeps things moving."]);
   // The second tile's line covers its three rows: a search, an agent's check and a want brought back.
   await expect(section.locator(".share-tile").nth(1).locator("> p").nth(1)).toHaveText("Searches the web on your own Exa key, asks an agent to check again, and brings a want back after you buy it. You decide what stays.");
   // Each row is a routine as the server names it, with one sentence the server writes about it.
