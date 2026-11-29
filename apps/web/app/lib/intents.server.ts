@@ -118,6 +118,31 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body });
         return { ok: true, intent };
       }
+      case "set-fields": {
+        // SPEC 30.2 phase 2: the sheet's rows, one per field ("f:<key>"), with its kind ("t:<key>"). An emptied value
+        // is cleared only if the item had one ("had:<key>"); a new label typed in wins over the chips.
+        const values: Record<string, string | number | null> = {};
+        for (const [name, kind] of form.entries()) {
+          if (!name.startsWith("t:")) continue;
+          const key = name.slice(2);
+          const typed = kind === "choice" ? str(form, `new:${key}`) || str(form, `f:${key}`) : str(form, `f:${key}`);
+          const label = fieldLabel(key);
+          if (!typed) {
+            if (form.has(`had:${key}`)) values[key] = null;
+            continue;
+          }
+          if (kind === "number") {
+            const n = Number(typed.replace(/[,\s]/g, "").replace(/^\$/, ""));
+            if (!Number.isFinite(n)) return data({ error: `${label} is a number`, intent }, 400);
+            values[key] = n;
+          } else if (kind === "link") {
+            if (!/^https:\/\//i.test(typed)) return data({ error: `${label}: a link starts with https://`, intent }, 400);
+            values[key] = typed;
+          } else values[key] = typed;
+        }
+        if (Object.keys(values).length) await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body: { fields: values } });
+        return { ok: true, intent };
+      }
       case "answer-question": {
         // SPEC 12.1: a writer answers an agent's question; the item goes back to open.
         const text = str(form, "text");
@@ -207,4 +232,10 @@ function entryFields(form: FormData, editing: boolean): Record<string, unknown> 
   const retailer = str(form, "retailer");
   if (retailer || editing) out.retailer = retailer;
   return out;
+}
+
+/** "launch_date" → "Launch date", for the errors the sheet shows. */
+function fieldLabel(key: string): string {
+  const w = key.replace(/_/g, " ").trim();
+  return w ? w[0].toUpperCase() + w.slice(1) : key;
 }

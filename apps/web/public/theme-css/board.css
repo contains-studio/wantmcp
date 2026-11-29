@@ -13,6 +13,8 @@
 .themed.tpl-board .is-working .ix-column-head::before { border-color: var(--want); background: conic-gradient(var(--want) 50%, transparent 0); }
 .themed.tpl-board .is-waiting .ix-column-head::before { border-color: var(--warn); background: var(--warn); }
 .themed.tpl-board .is-done .ix-column-head::before { border-color: var(--deal); background: var(--deal); }
+/* Columns by a label field (SPEC 30.9): no status mark; the label is the name. */
+.themed.tpl-board .ix-column.is-field .ix-column-head::before { display: none; }
 .themed.tpl-board .ix-cards { gap: 0.5rem; }
 .themed.tpl-board .ix-card .ix-link { gap: 0.5rem; padding: 0.75rem; border-radius: 10px; background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); }
 .themed.tpl-board .ix-card .ix-link:hover { box-shadow: 0 2px 8px rgb(0 0 0 / 0.1), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }

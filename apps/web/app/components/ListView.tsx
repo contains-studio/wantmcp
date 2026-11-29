@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReactionRow, ReactionsContext } from "./Reactions";
-import { FieldLine, FieldsContext, RelatedItems } from "./Fields";
+import { FieldLine, FieldSheet, FieldsContext, RelatedItems, sheetHref } from "./Fields";
 import { SEASON, seasonActive } from "~/lib/season";
 import { MetaLine, type MetaItem } from "~/components/MetaLine";
 import { GiveToAgent } from "~/components/GiveToAgent";
@@ -226,7 +226,27 @@ export function ListView(props: ListViewProps) {
   // SPEC 28: reactions, for writers on a list with labels (never on a preview or a sample).
   const reactCtx = isWriter && !preview && user?.handle && (list.reactions?.length ?? 0) >= 2 ? { labels: list.reactions!, me: user.handle } : null;
   // SPEC 30.2: the list's fields for every item's value line, and the items' text for their related items.
-  const fieldsCtx = useMemo(() => ({ fields: list.fields ?? [], textOf: new Map(items.map((i) => [i.id, i.text])) }), [list.fields, items]);
+  // SPEC 30.2 phase 2: the one sheet, for the item whose values are being changed (?fields=<item> without JavaScript).
+  const location = useLocation();
+  const [sheetFor, setSheetFor] = useState<string | null>(() => new URLSearchParams(location.search).get("fields"));
+  const fieldsCtx = useMemo(() => {
+    const fields = list.fields ?? [];
+    return {
+      openSheet: setSheetFor,
+      fields,
+      textOf: new Map(items.map((i) => [i.id, i.text])),
+      // SPEC 30.9: the Board's columns follow this choice field; anything else (or none): by status.
+      groupBy: fields.find((f) => f.key === list.group_by && f.type === "choice") ?? null,
+      // SPEC 30.2 phase 2: people who write the list set values by tapping the line (never on a preview or a sample).
+      editable: isWriter && !preview && !props.sample,
+    };
+  }, [list.fields, list.group_by, items, isWriter, preview, props.sample]);
+  const sheetItem = fieldsCtx.editable && fieldsCtx.fields.length ? items.find((i) => i.id === sheetFor) : undefined;
+  const closeSheet = () => {
+    setSheetFor(null);
+    // Opened from the address (no JavaScript at the time): take ?fields off, keep the item open.
+    if (new URLSearchParams(window.location.search).has("fields")) window.history.replaceState(window.history.state, "", `${window.location.pathname}#${sheetFor ?? ""}`);
+  };
   return (
     <FieldsContext.Provider value={fieldsCtx}>
     <PreviewContext.Provider value={preview}>
@@ -449,6 +469,7 @@ export function ListView(props: ListViewProps) {
     </ReactionsContext.Provider>
     </CheckedContext.Provider>
     </PreviewContext.Provider>
+      {sheetItem && <FieldSheet item={sheetItem} onClose={closeSheet} closeHref={`${location.pathname}#${sheetItem.id}`} />}
     </FieldsContext.Provider>
   );
 }
@@ -490,6 +511,7 @@ function ItemSection({
   eager?: boolean;
 }) {
   const canEditItem = canManage(item.created_by, user, role);
+  const fieldsCtx = useContext(FieldsContext);
   const who = useActorLabel();
   const base = useContext(HeadingBase);
   const H2 = headingTag(base, 1);
@@ -599,6 +621,21 @@ function ItemSection({
                 <MenuSub label={`Edit ${fi.item}`}>
                   <EditItem item={item} onDone={() => closeMenuOf(document.getElementById(headingId)?.closest("section")?.querySelector(":popover-open"))} label={`Edit ${fi.item}`} />
                 </MenuSub>
+              )}
+              {/* SPEC 30.2 phase 2: the same rows as the value line's sheet; an item with no values yet has no line to tap. */}
+              {fieldsCtx.editable && fieldsCtx.fields.length > 0 && (
+                <a
+                  href={sheetHref(item.id)}
+                  className="menu-item"
+                  aria-haspopup="dialog"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    closeMenuOf(document.getElementById(headingId)?.closest("section")?.querySelector(":popover-open"));
+                    fieldsCtx.openSheet(item.id);
+                  }}
+                >
+                  Fields
+                </a>
               )}
               {/* SPEC 26.8: the most natural place to set a target price is the want itself. */}
               {isWriter && shopping && !p && targetPriceOn && (

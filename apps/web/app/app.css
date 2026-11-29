@@ -381,6 +381,13 @@
 .ix-column { scroll-snap-align: start; display: grid; gap: 0.5rem; padding: 0.6rem; border-radius: var(--r-card, 0.75rem); }
 .ix-column-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.4rem; font-weight: 700; font-size: 0.95rem; }
 .ix-cards { display: grid; gap: 0.5rem; }
+/* SPEC 30.9: on a phone, every column one tap away, in the board's order; from 640px the columns sit side by side. */
+.ix-jumps { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 0; list-style: none; }
+.ix-jump { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; font-size: 0.875rem; font-weight: 550; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.ix-jump-count { display: inline-block; color: var(--ink-3); font-weight: 500; }
+@media (min-width: 640px) { .ix-jumps { display: none; } }
+.ix-status { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+.ix-status.is-warn { color: var(--warn); }
 .ix-card .ix-link { gap: 0.45rem; padding: 0.65rem 0.75rem; border-radius: calc(var(--r-card, 0.75rem) * 0.7); background: var(--card); }
 .ix-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; }
 .ix-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
@@ -406,6 +413,29 @@
 .field-fold[open] > summary { white-space: normal; }
 .field-fold[open] .field-more { display: none; }
 .field-related { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--ink-2); }
+/* SPEC 30.2 phase 2: the line a writer taps to change the values: still text, the whole line its target. */
+.field-tap { display: block; width: 100%; min-height: 2.75rem; margin-block: -0.5rem; padding-block: 0.5rem; text-align: left; background: none; border: 0; cursor: pointer; font: inherit; font-size: 0.875rem; color: var(--ink-2); border-radius: 6px; }
+.field-tap:not(.is-full) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-tap:hover .field-value { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+/* The sheet: from the bottom on a phone, a centred card on a wide screen. */
+.field-sheet { position: fixed; z-index: 70; inset: auto 0 0 0; margin: 0 auto; width: min(32rem, 100%); max-width: 100%; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); border: 1px solid var(--line); border-bottom: 0; border-radius: 1rem 1rem 0 0;
+  background: var(--card); color: var(--ink); box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 0.4); }
+.field-sheet::backdrop { background: rgb(0 0 0 / 0.4); }
+@media (min-width: 640px) { .field-sheet { inset: 0; margin: auto; height: fit-content; border-bottom: 1px solid var(--line); border-radius: 1rem; } }
+.field-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
+.field-sheet-title:focus { outline: none; }
+.field-sheet-title { margin: 0; font-weight: 650; font-size: 1.05rem; min-width: 0; overflow-wrap: anywhere; }
+.field-form { display: grid; gap: 1.1rem; }
+.field-label { font-size: 0.875rem; font-weight: 600; color: var(--ink-2); padding: 0; }
+.field-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.field-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.field-chip { position: relative; display: inline-flex; }
+.field-chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.field-chip span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 0.9rem; color: var(--ink); }
+.field-chip input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--card); font-weight: 600; }
+.field-chip input:focus-visible + span { outline: 2px solid var(--focus, var(--want)); outline-offset: 2px; }
+.field-new { min-height: 2.75rem; width: 9rem; padding: 0 0.9rem; border: 1px dashed var(--line-strong); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 0.9rem; }
 
 /* Heat: full-width bars. */
 .ix-bars { display: grid; gap: 0; }

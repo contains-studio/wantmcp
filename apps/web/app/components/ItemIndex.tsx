@@ -3,7 +3,8 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { PreviewContext } from "~/components/preview";
 import { DueChip } from "~/components/ItemWork";
 import { ReactionMark } from "~/components/Reactions";
-import { CardFields } from "~/components/Fields";
+import { CardFields, FieldsContext } from "~/components/Fields";
+import { fieldName } from "~/lib/fields";
 import { Time } from "~/components/Time";
 import { ChecklistBox, type ItemWithEntries } from "~/components/ListView";
 import { agentHue, formatMoney, plural } from "~/lib/format";
@@ -33,6 +34,7 @@ export function ItemIndex({
 }) {
   useEscapeCloses();
   const preview = useContext(PreviewContext);
+  const { groupBy } = useContext(FieldsContext);
   const shopping = fi.format === "shopping";
   const statusOf = (i: ItemWithEntries) =>
     isDone(i) ? "done" : i.status === "waiting_on_owner" ? "waiting_on_owner" : shopping ? "open" : (i.status ?? "open");
@@ -56,10 +58,22 @@ export function ItemIndex({
   ];
   // Board keeps every column (an empty column is information); Sections hides empty groups.
   const byKey = (k: string) => groups.find((g) => g.key === k);
-  const shown =
-    kind === "board"
+  // SPEC 30.9 phase 3: grouped by a choice field, one column (or section) per label in the field's order, then the
+  // items without a value last (only when there are some: an always-empty "No stage" column says nothing).
+  const fieldGroups = groupBy
+    ? [
+        ...groupBy.options.map((o, n) => ({ key: `f${n}`, name: o, items: items.filter((i) => i.fields?.[groupBy.key] === o) })),
+        { key: "fnone", name: `No ${fieldName(groupBy.key).toLowerCase()}`, items: items.filter((i) => { const v = i.fields?.[groupBy.key]; return v === undefined || v === null || !groupBy.options.includes(String(v)); }) },
+      ].filter((g) => g.key !== "fnone" || g.items.length > 0)
+    : null;
+  const shown = fieldGroups
+    ? kind === "board"
+      ? fieldGroups
+      : fieldGroups.filter((g) => g.items.length > 0)
+    : kind === "board"
       ? ([byKey("waiting"), byKey("open"), byKey("working"), byKey("done")].filter(Boolean) as typeof groups)
       : groups.filter((g) => g.items.length > 0);
+  const addIn = fieldGroups ? shown[0]?.key : "open";
 
   if (kind === "gallery") {
     // Open first (what's waiting on you leads), then the done ones, dimmed, at the end.
@@ -113,20 +127,30 @@ export function ItemIndex({
 
   if (kind === "board") {
     return (
-      <nav id={preview ? undefined : "list-index"} aria-label="Board" className="ix ix-board scroll-mt-24">
+      <nav id={preview ? undefined : "list-index"} aria-label="Board" className={`ix ix-board scroll-mt-24 ${fieldGroups ? "is-by-field" : ""}`}>
+        {/* On a phone the columns scroll sideways: each one is a tap away, with its count, in the board's own order. */}
+        {!preview && shown.filter((g) => g.items.length > 0).length > 1 && <ColumnJumps groups={shown} />}
         <div className="ix-columns">
           {shown.map((g) => (
-            <section key={g.key} className={`ix-column is-${g.key}`} aria-label={`${g.name}, ${g.items.length}`}>
+            <section key={g.key} id={preview ? undefined : `col-${g.key}`} className={`ix-column is-${g.key} ${fieldGroups ? "is-field" : ""}`} aria-label={`${g.name}, ${g.items.length}`}>
               <p className="ix-column-head">
                 <span>{g.name}</span> <span className="ix-count">{g.items.length}</span>
               </p>
               <ul className="ix-cards">
                 {g.items.map((item) => (
-                  <li key={item.id} className={`ix-card ${g.key === "done" ? "is-done" : ""}`}>
+                  <li key={item.id} className={`ix-card ${g.key === "done" || (fieldGroups && statusOf(item) === "done") ? "is-done" : ""}`}>
                     <a href={`#${item.id}`} className="ix-link">
-                      <span className="ix-title">{item.text}</span>
-                      {/* SPEC 30.15: two values at most, then the latest update and when, so the board reads at a glance. */}
-                      <CardFields item={item} />
+                      <span className="ix-title">
+                        {fieldGroups && statusOf(item) === "done" && <span className="sr-only">{names.done}: </span>}
+                        {item.text}
+                      </span>
+                      {/* Grouped by a field, the columns no longer say the status: a card that is waiting or being worked on says so. */}
+                      {fieldGroups && (statusOf(item) === "waiting_on_owner" || statusOf(item) === "in_progress") && (
+                        <span className={`ix-status ${statusOf(item) === "waiting_on_owner" ? "is-warn" : ""}`}>{statusOf(item) === "waiting_on_owner" ? waitingName : names.working}</span>
+                      )}
+                      {/* SPEC 30.15: two values at most, then the latest update and when, so the board reads at a glance.
+                          The column's own label is not said again on its cards. */}
+                      <CardFields item={item} omit={groupBy?.key} />
                       {!shopping && <LatestUpdate item={item} />}
                       <span className="ix-foot">
                         <span className="ix-chips">
@@ -141,7 +165,7 @@ export function ItemIndex({
                 ))}
                 {g.items.length === 0 && <li className="ix-none">Nothing here</li>}
               </ul>
-              {isWriter && g.key === "open" && (
+              {isWriter && g.key === addIn && (
                 <a href="#add-item" className="ix-add">
                   <span aria-hidden="true">+</span> {fi.addItemTitle}
                 </a>
@@ -163,7 +187,7 @@ export function ItemIndex({
         <span>Status</span>
       </div>
       {shown.map((g) => (
-        <details key={g.key} open={g.key !== "done" || shown.length === 1} className={`ix-group is-${g.key}`}>
+        <details key={g.key} open={g.key !== "done" || shown.length === 1} className={`ix-group is-${g.key} ${fieldGroups ? "is-field" : ""}`}>
           <summary className="ix-group-head">
             <span className="ix-chevron" aria-hidden="true" />
             <span>{g.name}</span> <span className="ix-count">{g.items.length}</span>
@@ -192,7 +216,7 @@ export function ItemIndex({
                     <span className="ix-title">{item.text}</span>
                     <span className="ix-meta">{countLabel(item, fi)}</span>
                     <ReactionMark reactions={item.reactions} />
-                    <CardFields item={item} max={3} budget={34} />
+                    <CardFields item={item} max={3} budget={34} omit={groupBy?.key} />
                   </a>
                   {/* Table cells on wide screens; on phones one line under the title, without the empty cells,
                       the bare count (the line above says it) or the status (the group says it). */}
@@ -209,7 +233,7 @@ export function ItemIndex({
               );
             })}
           </ul>
-          {isWriter && g.key === "open" && (
+          {isWriter && g.key === addIn && (
             <a href="#add-item" className="ix-add">
               <span aria-hidden="true">+</span> {fi.addItemTitle}
             </a>
@@ -218,6 +242,37 @@ export function ItemIndex({
       ))}
       {items.length === 0 && <p className="ix-empty">{isWriter ? fi.addItemFirst : `No ${fi.items} yet.`}</p>}
     </nav>
+  );
+}
+
+/**
+ * Phones (SPEC 30.9 phase 3): the Board's columns scroll sideways, so a long quiet column can hide the busy ones. A row
+ * of the columns, each with its count, scrolls straight to one: the board keeps its order (a stage's order is its
+ * meaning, and columns that moved whenever an agent posted would lose the eye's place), and every column is one tap
+ * away. Links to each column's id, so it works without JavaScript; with it, only the board scrolls, not the page.
+ */
+function ColumnJumps({ groups }: { groups: Array<{ key: string; name: string; items: unknown[] }> }) {
+  const jump = (e: React.MouseEvent<HTMLAnchorElement>, key: string) => {
+    const col = document.getElementById(`col-${key}`);
+    const strip = col?.parentElement;
+    if (!col || !strip) return;
+    e.preventDefault();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    strip.scrollTo({ left: col.offsetLeft - strip.offsetLeft, behavior: reduce ? "auto" : "smooth" });
+    col.querySelector<HTMLElement>(".ix-link")?.focus({ preventScroll: true });
+  };
+  return (
+    <ul className="ix-jumps" aria-label="Columns">
+      {groups
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <li key={g.key}>
+            <a href={`#col-${g.key}`} className="ix-jump" onClick={(e) => jump(e, g.key)}>
+              {g.name} <span className="ix-jump-count">{g.items.length}</span>
+            </a>
+          </li>
+        ))}
+    </ul>
   );
 }
 
@@ -279,7 +334,8 @@ function Avatars({ actors, named = false }: { actors: Array<ActorRef | null>; na
 function useEscapeCloses() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !location.hash) return;
+      // A sheet or menu open over the item closes first (the browser does that); the item stays open.
+      if (e.key !== "Escape" || !location.hash || document.querySelector(":popover-open, dialog[open]")) return;
       const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
       if (target?.closest(".ix-panel")) {
         const id = target.closest(".item-section")?.id;
