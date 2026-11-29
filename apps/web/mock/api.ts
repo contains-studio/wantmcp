@@ -1714,8 +1714,10 @@ route("POST", "/items/{id}/entries", ({ caller, params, body }) => {
   if (firstPrice && !input.currency) throw invalid("currency is required when price is given");
   const rawLinks = (input as { links?: unknown }).links;
   if (rawLinks !== undefined && !Array.isArray(rawLinks)) throw invalid("links must be a list of https links");
-  const links = ((rawLinks as unknown[]) ?? []).slice(0, 9).map((u, n) => checkUrl(`links[${n}]`, u, true)!);
-  if (links.length > 8) throw invalid("At most 8 links");
+  // As the server: 20 from writers on task and research lists, 8 on shopping lists.
+  const maxLinks = shopping ? 8 : 20;
+  const links = ((rawLinks as unknown[]) ?? []).slice(0, maxLinks + 1).map((u, n) => checkUrl(`links[${n}]`, u, true)!);
+  if (links.length > maxLinks) throw invalid(`links can hold at most ${maxLinks} URLs here`);
   const t = nowIso();
   const e: EntryRow = {
     id: newId("ent"), item_id: i.id, list_id: l.id, status: writer ? "listed" : "suggested", author,
@@ -1758,7 +1760,10 @@ route("PATCH", "/entries/{id}", ({ caller, params, body }) => {
   if (input.product_url !== undefined) e.product_url = checkUrl("product_url", input.product_url, shopping);
   const patchLinks = (input as { links?: unknown }).links;
   if (patchLinks !== undefined) {
-    if (!Array.isArray(patchLinks) || patchLinks.length > 8) throw invalid("links must be at most 8 https links");
+    // As the server: 20 from writers on task and research lists, 8 on shopping lists.
+    const max = shopping ? 8 : 20;
+    if (!Array.isArray(patchLinks)) throw invalid("links must be a list of https links");
+    if (patchLinks.length > max) throw invalid(`links can hold at most ${max} URLs here`);
     e.links = patchLinks.map((u, n) => checkUrl(`links[${n}]`, u, true)!);
   }
   if (input.buy_url !== undefined) e.buy_url = checkUrl("buy_url", input.buy_url);

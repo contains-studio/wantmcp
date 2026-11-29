@@ -20,7 +20,7 @@ import { Time } from "~/components/Time";
 import { canManage, EditItem, EntryForm, MarkBoughtElsewhere, MarkBoughtForm } from "~/components/WriteTools";
 import { discountPercent, formatDate, formatMoney, plural, timeAgo } from "~/lib/format";
 import { formatInfo, visibilityOf, type FormatInfo } from "~/lib/formats";
-import { AcceptedAnswer, DueChip, ItemDetails, ItemStatusBar, OwnerQuestion, StatusOptions, TextEntryCard, TextEntryForm, useActorLabel } from "~/components/ItemWork";
+import { AcceptedAnswer, DueChip, ItemDetails, ItemStatusBar, OwnerQuestion, StatusOptions, TextEntryCard, TextEntryForm, UpdateComposer, useActorLabel } from "~/components/ItemWork";
 import { BUILD_ID } from "~/lib/build";
 import { itemCurrency, listCurrency } from "~/lib/currency";
 import { lowestEntryId, lowestLabel } from "~/lib/prices";
@@ -512,6 +512,9 @@ function ItemSection({
 }) {
   const canEditItem = canManage(item.created_by, user, role);
   const fieldsCtx = useContext(FieldsContext);
+  // A task opened in its panel: the update field is open (looks without a panel keep "Post an update", or a page of
+  // tasks would be a page of text boxes).
+  const composerOpen = isWriter && inPanel && fi.format === "tasks" && !item.pending_review;
   const who = useActorLabel();
   const base = useContext(HeadingBase);
   const H2 = headingTag(base, 1);
@@ -600,9 +603,10 @@ function ItemSection({
                   </MenuSub>
                 </div>
               )}
-              {isWriter && entries.length === 0 && (
+              {/* An opened task has its update field open under it; nowhere else to add one. */}
+              {isWriter && entries.length === 0 && !(composerOpen) && (
                 <MenuSub label={fi.addEntryLabel}>
-                  {fi.format === "shopping" ? <EntryForm itemId={item.id} currency={currencyHint} /> : <TextEntryForm itemId={item.id} fi={fi} />}
+                  {fi.format === "shopping" ? <EntryForm itemId={item.id} currency={currencyHint} /> : fi.format === "tasks" ? <UpdateComposer itemId={item.id} /> : <TextEntryForm itemId={item.id} fi={fi} />}
                 </MenuSub>
               )}
               {isWriter && itemComments.length === 0 && (
@@ -715,6 +719,14 @@ function ItemSection({
 
       {accepted && <AcceptedAnswer entry={accepted} />}
 
+      {composerOpen && (
+        // Owner, 29 Nov 2026: in the opened task the update field is open, one field, "just a comment". Above the
+        // updates (newest first), so what is posted appears right under it.
+        <div className="item-indent sm:pl-11">
+          <UpdateComposer itemId={item.id} />
+        </div>
+      )}
+
       {!shopping ? (
         entries.length > 0 ? (
           <div className="item-entries item-text-entries item-indent grid gap-3 sm:pl-11">
@@ -733,7 +745,8 @@ function ItemSection({
             ))}
           </div>
         ) : (
-          !held && <EmptyEntries status={status} fi={fi} quiet={quietEmpty} />
+          // With the field open its placeholder says it: no "No updates yet." too.
+          !held && !composerOpen && <EmptyEntries status={status} fi={fi} quiet={quietEmpty} />
         )
       ) : entries.length > 0 && layout === "sheet" ? (
         <div className="item-indent">
@@ -788,7 +801,7 @@ function ItemSection({
       )}
 
       {/* An empty want stays one row: adding the first product is in its ⋯ menu. Once it has some, the add link shows. */}
-      {isWriter && entries.length > 0 && (
+      {!composerOpen && isWriter && entries.length > 0 && (
         <div className="item-indent sm:pl-11">
           <AddEntry itemId={item.id} fi={fi} currency={currencyHint} />
         </div>
@@ -1014,7 +1027,9 @@ function AddEntry({ itemId, fi, currency }: { itemId: string; fi: FormatInfo; cu
         <Icon name="plus" />
         {fi.addEntryLabel}
       </summary>
-      <div className="card mt-2 p-4">{fi.format === "shopping" ? <EntryForm itemId={itemId} currency={currency} /> : <TextEntryForm itemId={itemId} fi={fi} />}</div>
+      <div className="card mt-2 p-4">
+        {fi.format === "shopping" ? <EntryForm itemId={itemId} currency={currency} /> : fi.format === "tasks" ? <UpdateComposer itemId={itemId} /> : <TextEntryForm itemId={itemId} fi={fi} />}
+      </div>
     </details>
   );
 }
