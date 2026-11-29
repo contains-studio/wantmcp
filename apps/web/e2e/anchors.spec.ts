@@ -37,7 +37,7 @@ function expectBelowBar(at: { bar: number; top: number; bottom: number; scrollY:
   expect(at.bottom, `${what}: heading is on screen`).toBeLessThanOrEqual(PHONE.height);
 }
 
-test("All themes on the home page lands on the Occasion heading, wholly below the top bar, at 390; so does the address itself", async ({ page }) => {
+test("All themes on the home page lands on the Theme heading, wholly below the top bar, at 390; so does the address itself", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/");
   await live(page);
@@ -95,7 +95,7 @@ test("the time zone list is the browser's, filled in once the page is live, so t
 });
 
 test("on /themes the occasions come in the order they happen: the day after Black Friday it goes last, and stays choosable", async ({ page }) => {
-  const names = async () => (await page.getByRole("region", { name: "Occasion" }).locator("ul > li > a, ul > li > div > a.stretched-link > span:first-child").allInnerTexts()).map((s) => s.trim());
+  const names = async () => (await page.getByRole("region", { name: "Theme" }).locator("ul > li > a, ul > li > div > a.stretched-link > span:first-child").allInnerTexts()).map((s) => s.trim());
   await atTime(page, "2026-11-27T12:00:00-08:00");
   await page.goto("/themes");
   expect(await names()).toEqual(["None", "Black Friday", "Cyber Monday", "Chanukah", "Christmas", "Kwanzaa", "New Year", "Birthday"]);
@@ -112,7 +112,7 @@ test("on /themes the occasions come in the order they happen: the day after Blac
   await atTime(page, "2026-12-26T09:00:00-08:00");
   await page.goto("/themes");
   // A passed one is still a look to choose.
-  const blackFriday = page.getByRole("region", { name: "Occasion" }).locator("a.stretched-link", { hasText: /^Black Friday/ });
+  const blackFriday = page.getByRole("region", { name: "Theme" }).locator("a.stretched-link", { hasText: /^Black Friday/ });
   await blackFriday.click();
   await expect(page).toHaveURL(/occasion=black-friday/);
   await expect(blackFriday).toHaveAttribute("aria-current", "true");

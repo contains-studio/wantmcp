@@ -734,7 +734,7 @@ function ThemePicker({
         </div>
       </fieldset>
       <label className="field">
-        <span className="label">Occasion</span>
+        <span className="label">Theme</span>
         <select name="occasion" className="select" value={occasion ?? ""} onChange={(e) => setOccasion(e.target.value || null)}>
           <option value="">None</option>
           {looks.occasions.map((o) => (

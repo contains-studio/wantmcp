@@ -297,7 +297,7 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
           <ul className="essay-list">
             <li>A real iPhone. Everything ran in WebKit under automation at 390 by 844 pixels, with touch, dark mode and Reduce Motion, which is close but is not the device.</li>
             <li>People. The reviewers were AI agents, and the only person who has judged these is the owner.</li>
-            <li>Every occasion on every look by eye. Contrast is computed for all of them; a few were looked at.</li>
+            <li>Every theme on every look by eye. Contrast is computed for all of them; a few were looked at.</li>
             <li>Empty lists, very long titles, and lists with dozens of items.</li>
             <li>Firefox, and screens between a phone and a laptop.</li>
           </ul>
@@ -360,7 +360,7 @@ function ViewBar({ view, occasions, showing }: { view: View; occasions: Array<{ 
         {view.mode && <input type="hidden" name="mode" value={view.mode} />}
         {view.width === "desktop" && <input type="hidden" name="width" value="desktop" />}
         <label className="vb-label" htmlFor={`${uid}-occasion`}>
-          Occasion
+          Theme
         </label>
         <span className="vb-occasion">
           <select id={`${uid}-occasion`} name="occasion" defaultValue={view.occasion ?? ""} key={view.occasion ?? "none"} className="select vb-select">
