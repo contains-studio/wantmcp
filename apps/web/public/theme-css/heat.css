@@ -30,8 +30,13 @@
 }
 .themed.tpl-heat.has-occ .ix-bars::before { content: ""; display: block; height: var(--occ-strip-h); background: var(--occ-strip); }
 
-/* November 2026, kept as it was. One fix nobody sees on the page: Heat is always dark, so agents' marks and colours
-   are the ones made for dark surfaces, also when the page around it is light. */
+/* November 2026, kept as it was, with two fixes. The one the owner allowed (28 Nov 2026, "Yes, allow the fix"): on a
+   phone a bar set its words beside its status and count, in about 150px of a 358px bar, so a long title ran to four or
+   five lines. There the words take the bar's whole width and the status and count stand under them. From 640px
+   nothing moves. */
+@media (max-width: 639px) { .themed.tpl-heat .ix-bar .ix-link { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; } }
+/* And one nobody sees on the page: Heat is always dark, so agents' marks and colours are the ones made for dark
+   surfaces, also when the page around it is light. */
 .themed.tpl-heat .brand-logo-light { display: none; }
 .themed.tpl-heat .brand-logo-dark { display: block; }
 .themed.tpl-heat { --agent-0: #b79cff; --agent-1: #5fd0e6; --agent-2: #ff9a62; --agent-3: #6ee391; --agent-4: #ff7fb8; --agent-5: #8fb0ff; --agent-6: #f0c25a; --agent-7: #b5e05a; }

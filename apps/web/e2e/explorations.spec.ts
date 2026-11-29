@@ -389,9 +389,9 @@ function narrowTitles() {
   return { seen, narrow };
 }
 async function expectTitlesWide(page: Page, base = "") {
-  // Heat is kept as it was, and on a phone it still sets a title beside its count (about 150px of a bar). The fix is
-  // easy to see, so it waits for the owner; until then Heat is the one look this does not hold.
-  for (const [slug, name] of LOOKS.filter(([s]) => s !== "heat"))
+  // Heat too: it is kept as it was, but on a phone it set a title beside its count (about 150px of a bar), and the
+  // owner allowed that one fix (28 Nov 2026).
+  for (const [slug, name] of LOOKS)
     for (const kind of KINDS) {
       await page.goto(`${base}/themes/${slug}?format=${kind}`);
       await expect(page.locator(".themed h1")).toBeVisible();
@@ -402,7 +402,7 @@ async function expectTitlesWide(page: Page, base = "") {
     }
 }
 
-test("every look but Heat gives a title at least 60% of its row at 390px", async ({ browser }) => {
+test("every look gives a title at least 60% of its row at 390px", async ({ browser }) => {
   test.setTimeout(120_000);
   const ctx = await browser.newContext(PHONE);
   await expectTitlesWide(await ctx.newPage(), test.info().project.use.baseURL);
@@ -463,6 +463,38 @@ test("the six adopted looks are the product; Doc and Heat are as they were; the 
   for (const t of ["Muse", "checked 3 hr. ago", "checked on the store's page", "Lowest", "Brightline 65\" QLED 4K", "Harbor Electronics", "Code HOLIDAY25", "$649.99"]) expect(words).toContain(t);
   expect(await page.locator(".sheet-title .lowest").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11);
   await ctx.close();
+});
+
+test("Heat: on a phone a bar's words take its whole width, its status and count under them; from 640px nothing moved", async ({ browser }) => {
+  // On a phone (the owner, 28 Nov 2026: "Yes, allow the fix"): the title is as wide as the bar allows, and the status
+  // and count stand under it, starting at its left edge.
+  const phone = await browser.newContext({ ...PHONE, javaScriptEnabled: false });
+  const page = await phone.newPage();
+  await page.goto("/themes/heat?format=tasks");
+  const bars = (p: Page) =>
+    p.locator(".themed.tpl-heat .ix-bar").evaluateAll((els) =>
+      els.map((e) => {
+        const r = (x: Element) => x.getBoundingClientRect();
+        const link = e.querySelector(".ix-link")!, title = e.querySelector(".ix-title")!, sub = e.querySelector(".ix-sub")!;
+        const pad = parseFloat(getComputedStyle(link).paddingLeft) + parseFloat(getComputedStyle(link).paddingRight);
+        return { title: r(title).width, room: r(link).width - pad, under: r(sub).top >= r(title).bottom, beside: r(sub).left >= r(title).right, left: Math.round(r(sub).left - r(title).left), words: (title.textContent ?? "").trim() };
+      }),
+    );
+  const narrow = await bars(page);
+  expect(narrow.length).toBeGreaterThanOrEqual(4);
+  for (const b of narrow) expect({ full: Math.abs(b.title - b.room) <= 1, under: b.under, left: b.left }, b.words).toEqual({ full: true, under: true, left: 0 });
+  // A long title is no longer four lines of a narrow column: at most two at this width.
+  const lines = await page.locator(".themed.tpl-heat .ix-bar .ix-title").first().evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; });
+  expect(lines).toBeLessThanOrEqual(2);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await phone.close();
+  // On a desktop Heat is as it was: the words at the left, the status and count at the right of the same row.
+  const wide = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const desk = await wide.newPage();
+  await desk.goto("/themes/heat?format=tasks");
+  for (const b of await bars(desk)) expect({ beside: b.beside, under: b.under }, b.words).toEqual({ beside: true, under: false });
+  expect(await desk.locator(".themed.tpl-heat .ix-bar .ix-link").first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(2);
+  await wide.close();
 });
 
 test("three faults in shared parts are fixed in every look", async ({ page }) => {
