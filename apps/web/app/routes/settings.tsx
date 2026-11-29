@@ -531,25 +531,26 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         {err("revoke-member")}
         {err("member-role")}
         {isOwner && (
-          <Form method="post" className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end" key={result?.intent === "invite" && result.ok ? "sent" : "form"}>
+          // With owners, the choice is part of what's sent: email, "Invite as an owner", then the button (one column).
+          <Form method="post" className={`grid gap-2 ${ownersOn ? "" : "sm:grid-cols-[1fr_auto] sm:items-end"}`} key={result?.intent === "invite" && result.ok ? "sent" : "form"}>
             <input type="hidden" name="intent" value="invite" />
             <label className="field">
               <span className="label">Invite by email</span>
               <input name="email" type="email" required autoComplete="off" className="input" />
             </label>
-            <button className="btn" disabled={busy("invite")}>
-              {busy("invite") ? "Sending…" : "Send invite"}
-            </button>
             {/* SPEC 31.3: an owner can invite someone to own the list with them. */}
             {ownersOn && (
-              <label className="flex min-h-11 items-start gap-3 py-2 text-[0.9rem] sm:col-span-2">
+              <label className="flex min-h-11 items-start gap-3 py-2 text-[0.9rem]">
                 <input type="checkbox" name="as_owner" value="1" className="mt-0.5 size-5 shrink-0 accent-[var(--want)]" />
                 <span>
                   Invite as an owner <span className="text-ink-3">(they can change settings and invite people too)</span>
                 </span>
               </label>
             )}
-            <div className="sm:col-span-2" aria-live="polite">
+            <button className={`btn ${ownersOn ? "w-full sm:w-fit" : ""}`} disabled={busy("invite")}>
+              {busy("invite") ? "Sending…" : "Send invite"}
+            </button>
+            <div className={ownersOn ? "" : "sm:col-span-2"} aria-live="polite">
               {err("invite")}
               {result?.intent === "invite" && result.ok && (
                 <p className="form-ok">

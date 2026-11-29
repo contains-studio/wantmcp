@@ -79,6 +79,10 @@ test("invite as an owner: the row says so, and the invitation says they'd own it
   await page.goto(SETTINGS);
   await openSharing(page);
   await page.getByLabel("Invite by email").fill("co-owner@example.com");
+  // The choice sits between the address and the button: it is part of what is sent.
+  const [field, choice, send] = await Promise.all([page.getByLabel("Invite by email").boundingBox(), page.getByText("Invite as an owner").boundingBox(), page.getByRole("button", { name: "Send invite" }).boundingBox()]);
+  expect(field!.y).toBeLessThan(choice!.y);
+  expect(choice!.y).toBeLessThan(send!.y);
   await page.getByText("Invite as an owner").click();
   await page.getByRole("button", { name: "Send invite" }).click();
   await expect(page.getByText("Invite sent.")).toBeVisible();
