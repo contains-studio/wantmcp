@@ -1655,3 +1655,10 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .view-switch { max-width: 100%; }
 /* The tabs row scrolls inside its column; it never widens the column (and pushes "New list" off a phone). */
 .grid:has(> .view-switch) { grid-template-columns: minmax(0, 1fr); }
+
+/* SPEC 33: Leave this list, the red section at the bottom of a list's settings. */
+.leave-section { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
+.leave-confirm > summary { list-style: none; }
+.leave-confirm > summary::-webkit-details-marker { display: none; }
+.leave-confirm .leave-open, .leave-confirm[open] .leave-closed { display: none; }
+.leave-confirm[open] .leave-open { display: inline; }

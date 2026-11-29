@@ -244,6 +244,8 @@ function sentence(e: ActivityEvent): React.ReactNode {
     }
     case "list.claimed":
       return <>{claimWords(t)}</>;
+    case "member.left":
+      return <>left the list</>;
     case "item.reacted":
     case "entry.reacted": {
       const r = reactionWords(t, item);

@@ -9,7 +9,7 @@
  *
  * Sign-in: any email, code 123456.
  */
-import type { NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage,
+import type { LeavePreview, LeaveResult, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage,
   ActivityEvent, ActorRef, AgentInfo, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent,
 } from "../app/lib/types.ts";
@@ -722,6 +722,8 @@ route("GET", "/me/activity", ({ caller, url }) => {
     });
     for (const p of prices.slice(1)) ev("price.posted", p.posted_at, e.list_id, e.item_id, p.posted_by, { entry_title: e.title, price: { amount: p.price, currency: p.currency, verified: p.verified ?? false } });
   }
+  // SPEC 33: "@pat left the list".
+  for (const d of store.departures.filter((x) => ids.has(x.list_id))) ev("member.left", d.at, d.list_id, null, { kind: "user", handle: d.handle }, {});
   for (const cm of store.comments.filter((x) => ids.has(x.list_id))) {
     const item = cm.target_type === "item" ? cm.target_id : store.entries.find((e) => e.id === cm.target_id)?.item_id;
     ev("comment.created", cm.created_at, cm.list_id, item, cm.author, { comment: cm.body.length > 280 ? `${cm.body.slice(0, 277).replace(/\s+\S*$/, "")}…` : cm.body });
@@ -2433,4 +2435,38 @@ route("GET", "/me/needs-you/{card}", ({ caller, params }) => {
   const card = needsYouCards(requireSession(caller)).find((x) => x.id === decodeURIComponent(params[0]));
   if (!card) throw notFound("Nothing here needs you any more");
   return card;
+});
+
+// ---- SPEC 33: leave a list. A person on the website only; the last owner can't (they hand it over or delete it).
+function leaveFor(c: Caller, listId: string) {
+  if (!c) throw unauthorized();
+  if (c.kind !== "user") throw forbidden("Only the person can leave a list, on the website.");
+  const l = store.lists.find((x) => x.id === listId);
+  const mine = l && store.members.find((m) => m.list_id === l.id && m.user_id === c.user.id && m.status === "active");
+  if (!l || (!mine && !isPublic(listId))) throw notFound("Not found");
+  if (!mine) throw conflict("You're not on this list");
+  const owners = store.members.filter((m) => m.list_id === l.id && m.role === "owner" && m.status === "active");
+  const lastOwner = mine.role === "owner" && owners.length <= 1;
+  const agents = store.agents.filter((a) => a.owner_id === c.user.id && a.list_ids.includes(l.id)).map((a) => ({ id: a.id, name: a.name, kind: a.kind }));
+  const routines = routineStore.routines.filter((r) => r.list_id === l.id && !r.deleted_at && r.key_user_id === c.user.id);
+  return { l, mine, lastOwner, agents, routines, c };
+}
+route("GET", "/lists/{id}/leave", ({ caller, params }) => {
+  const { lastOwner, agents, routines } = leaveFor(caller, params[0]);
+  return { agents, routines: routines.length, can_leave: !lastOwner, reason: lastOwner ? "You're the only owner: hand the list over or delete it instead." : null } satisfies LeavePreview;
+});
+route("POST", "/lists/{id}/leave", ({ caller, params }) => {
+  const { l, mine, lastOwner, agents, routines, c } = leaveFor(caller, params[0]);
+  if (lastOwner) throw conflict("You're the only owner: hand the list over or delete it instead.");
+  store.members = store.members.filter((m) => m !== mine);
+  // Their agents lose the list; an account key keeps the person's other lists.
+  for (const a of store.agents.filter((x) => x.owner_id === c.user.id)) a.list_ids = a.list_ids.filter((id) => id !== l.id);
+  for (const r of routines) r.deleted_at = nowIso();
+  // A first owner leaving (another owner is left): the longest-standing other owner becomes the first owner.
+  if (l.owner_id === c.user.id) {
+    const next = store.members.filter((m) => m.list_id === l.id && m.role === "owner" && m.status === "active" && m.user_id).sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+    if (next) l.owner_id = next.user_id!;
+  }
+  store.departures.push({ list_id: l.id, handle: c.user.handle, at: nowIso() });
+  return { left: true, agents_disconnected: agents, routines_stopped: routines.length } satisfies LeaveResult;
 });

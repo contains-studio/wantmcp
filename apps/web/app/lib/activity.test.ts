@@ -55,8 +55,8 @@ test("a folded run says how many changes, and the routine's name when they were 
   assert.equal(routineBurst([ev("routine.changed", 0), ev("routine.changed", 1)]), "made 2 changes to routines");
 });
 
-test("the known types are exactly the ones the feed returns (server 20fc40b)", () => {
-  assert.deepEqual([...SHOWN].sort(), ["comment.created", "entry.listed", "entry.reacted", "entry.suggested", "item.created", "item.purchased", "item.reacted", "item.status_changed", "list.claimed", "price.posted", "question.answered", "question.asked", "routine.changed"]);
+test("the known types are exactly the ones the feed returns (server 20fc40b; member.left, SPEC 33)", () => {
+  assert.deepEqual([...SHOWN].sort(), ["comment.created", "entry.listed", "entry.reacted", "entry.suggested", "item.created", "item.purchased", "item.reacted", "item.status_changed", "list.claimed", "member.left", "price.posted", "question.answered", "question.asked", "routine.changed"]);
 });
 
 test("a kept list says how it was kept", () => {

@@ -772,6 +772,8 @@ export type ActivityType =
   | "question.answered"
   | "list.claimed"
   | "routine.changed"
+  // SPEC 33: someone left the list ("@pat left the list").
+  | "member.left"
   // SPEC 28.4: a person tapped (or cleared) a reaction; writers only.
   | "item.reacted"
   | "entry.reacted";
@@ -1577,4 +1579,24 @@ export interface NeedsYouPage {
   cards: NeedsYouCard[];
   counts: NeedsYouCounts;
   next_cursor: string | null;
+}
+
+// ---- SPEC 33: leaving a list (a signed-in person, on the website).
+export interface LeaveAgent {
+  id: string;
+  name: string;
+  kind: "key" | "oauth" | "account";
+}
+/** GET /v1/lists/{id}/leave: what leaving would take with it. The last owner can't (reason says what to do instead). */
+export interface LeavePreview {
+  agents: LeaveAgent[];
+  routines: number;
+  can_leave: boolean;
+  reason: string | null;
+}
+/** POST /v1/lists/{id}/leave. */
+export interface LeaveResult {
+  left: true;
+  agents_disconnected: LeaveAgent[];
+  routines_stopped: number;
 }

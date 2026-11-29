@@ -183,6 +183,8 @@ export interface Store {
   prices: PriceRow[];
   /** SPEC 12.1: never shown to anyone who cannot write the list. */
   questions: Question[];
+  /** SPEC 33 (mock): who left which list, for Activity's member.left. */
+  departures: Array<{ list_id: string; handle: string; at: string }>;
   comments: Comment[];
   events: WantEvent[];
   reports: Array<{ target_type: string; target_id: string; reason: string; created_at: Timestamp }>;
@@ -233,6 +235,7 @@ export function emptyStore(): Store {
     entries: [],
     prices: [],
     questions: [],
+    departures: [],
     comments: [],
     events: [],
     reports: [],

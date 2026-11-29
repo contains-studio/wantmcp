@@ -28,6 +28,8 @@ export const SHOWN = new Set<string>([
   "item.status_changed",
   "list.claimed",
   "routine.changed",
+  // SPEC 33: someone left the list.
+  "member.left",
   // SPEC 28.4: a person's reaction, writers only.
   "item.reacted",
   "entry.reacted",

@@ -12,7 +12,7 @@ import { api, ApiError, apiOptional, formError, toRouteError } from "~/lib/api.s
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult } from "~/lib/types";
+import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -64,6 +64,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // SPEC 30: the list's fields, who added each and how many items have a value. While fields are off the route is
   // "not found": no Fields section.
   const fieldList = await apiOptional<FieldList>(request, `/lists/${id}/fields`).catch(() => null);
+  // SPEC 33: what leaving would take with it (an API without Leave: no section).
+  const leave = await apiOptional<LeavePreview>(request, `/lists/${id}/leave`).catch(() => null);
   // SPEC 20.3: the list's routines and the viewer's key, once routines are launched for this person (20.14).
   const sw = routinesOn(me);
   const [routines, exaKey, occasions, urls] = sw
@@ -116,6 +118,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       list: summary,
       role: list.my_role,
       fieldList,
+      leave,
       members,
       agents,
       invitedBy: Object.fromEntries((access?.pending_invites ?? []).filter((p) => p.invited_by).map((p) => [p.id, p.invited_by!])) as Record<string, ActorRef>,
@@ -284,6 +287,14 @@ async function act({ request, params }: Route.ActionArgs) {
           query: s("scope") === "list" ? { list_id: params.id } : undefined,
         });
         return { ok: true, intent } satisfies ActionData;
+      case "leave": {
+        // SPEC 33: leave the list; back to /app with one line saying so (a cookie, not the URL: titles can be private).
+        const list = await api<ListDetail>(request, `/lists/${id}`);
+        const res = await api<LeaveResult>(request, `/lists/${id}/leave`, { method: "POST" });
+        const names = res.agents_disconnected.map((a) => a.name);
+        const agents = names.length ? ` ${joinNames(names)} ${names.length === 1 ? "was" : "were"} disconnected from it.` : "";
+        return redirect("/app", { headers: { "Set-Cookie": flashCookie(request, `You left “${list.title}”.${agents}`) } });
+      }
       case "delete-list": {
         const list = await api<ListDetail>(request, `/lists/${id}`);
         if (s("confirm") !== "yes") return data({ error: "Confirm to delete.", intent } satisfies ActionData, 400);
@@ -648,6 +659,10 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           </Section>
         </>
       )}
+
+      {/* SPEC 33 (owner, 29 Nov 2026: "a user can't leave a list. we should allow for that in settings in RED section"):
+          anyone on the list but its only owner. Two steps, the second naming what goes; works without JavaScript. */}
+      {loaderData.leave?.can_leave && <LeaveSection title={list.title} preview={loaderData.leave} />}
     </div>
   );
 }
@@ -1290,5 +1305,48 @@ function FieldsControl({ list, me, groupBy, canGroup, groupNoun }: { list: Field
         </div>
       )}
     </div>
+  );
+}
+
+/** "Claude", "Claude and ChatGPT", "Claude, ChatGPT and Codex". */
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** SPEC 33: leave the list. What goes is said before the second tap: access, this person's agents on it, their routines. */
+function LeaveSection({ title, preview }: { title: string; preview: LeavePreview }) {
+  const nav = useNavigation();
+  const busy = nav.state !== "idle" && nav.formData?.get("intent") === "leave";
+  const names = preview.agents.map((a) => a.name);
+  return (
+    <section aria-labelledby="leave-h" className="leave-section card grid gap-3 p-5 sm:p-6">
+      <h2 id="leave-h" className="text-xl font-semibold text-danger">
+        Leave this list
+      </h2>
+      <p className="text-[0.9rem] text-ink-2">You'll lose access to it. What you've added stays.</p>
+      <details className="leave-confirm">
+        <summary className="textlink-btn inline-flex min-h-11 w-fit items-center text-[0.95rem]">
+          <span className="leave-closed text-danger">Leave this list…</span>
+          <span className="leave-open text-ink-2">Cancel</span>
+        </summary>
+        <Form method="post" className="mt-2 grid gap-3">
+          <input type="hidden" name="intent" value="leave" />
+          <p className="text-[0.95rem]">
+            Leave “{title}”? You'll lose access
+            {names.length > 0 ? (
+              <>
+                , and {names.length === 1 ? "this agent of yours" : "these agents of yours"} will be disconnected from it: <strong>{joinNames(names)}</strong>.
+              </>
+            ) : (
+              "."
+            )}
+            {preview.routines > 0 && <> {preview.routines === 1 ? "Your routine on it stops." : `Your ${preview.routines} routines on it stop.`}</>} What you've added stays.
+          </p>
+          <button className="btn btn-danger w-fit" disabled={busy}>
+            {busy ? "Leaving…" : "Leave the list"}
+          </button>
+        </Form>
+      </details>
+    </section>
   );
 }
