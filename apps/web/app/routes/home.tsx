@@ -42,7 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const kinds = [
     { format: "shopping" as const, title: "To buy", line: "Agents find products with prices and coupons. You compare and buy.", start: "Start a shopping list", theme: getThemeView("sheet") },
     { format: "tasks" as const, title: "To get done", line: "Agents start a task, post updates and mark it done.", start: "Start a task list", theme: getThemeView("today") },
-    { format: "research" as const, title: "To find out", line: "Agents answer with sources. You accept the best one.", start: "Start a research list", theme: getThemeView("doc") },
+    { format: "research" as const, title: "To research", line: "Agents answer with sources. You accept the best one.", start: "Start a research list", theme: getThemeView("doc") },
   ].map((k) => {
     const sample = sampleList(now, k.format);
     const picture = kindPicture(k.format, sample);
@@ -221,7 +221,9 @@ function WorksWith() {
 }
 
 /**
- * "Three kinds of list." (owner, 28 Nov 2026, of an earlier one made of rows of text: "They don't feel like Apple
+ * "Lists for any type of want." (owner, 29 Nov 2026: "more weight to the section titles than the fact that there are 3
+ * lists": To buy. To get done. To research., side by side, each with its picture and its button). Before that, "Three
+ * kinds of list." (owner, 28 Nov 2026, of an earlier one made of rows of text: "They don't feel like Apple
  * designed"; of this one: "I like D. Ship it."). Three tiles, a wide one and two under it from 768px. The list itself is
  * the picture: each kind's sample list as the page draws it, at a readable size, running off the bottom of its tile, so
  * who posted, when, and "checked on the store's page" are in the picture, where they are real. Outside it a kind has a
@@ -231,24 +233,23 @@ type Kind = { format: ListFormat; title: string; line: string; start: string; th
 function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; origin: string }) {
   return (
     <section aria-labelledby="kinds-h">
-      <div className="wrap sec grid gap-10 sm:gap-14">
-        <h2 id="kinds-h" className="display text-center text-[2.6rem] sm:text-[3.6rem]">
-          Three kinds of list.
+      <div className="wrap sec grid gap-6 sm:gap-8">
+        {/* Quieter than the three names under it: they are what the section says (owner, 29 Nov 2026). */}
+        <h2 id="kinds-h" className="kinds-h">
+          Lists for any type of want.
         </h2>
         <div className="kind-tiles">
           {kinds.map((k, i) => (
             <div key={k.format} className="kind-tile">
-              <div className="kind-tile-text">
-                <h3 className="share-tile-h">{k.title}.</h3>
-                <p className="text-ink-2">{k.line}</p>
-                <Link to={signedIn ? `/app/new?format=${k.format}` : `/login?next=${encodeURIComponent(`/app/new?format=${k.format}`)}`} className="link-more">
-                  {k.start}
-                  <span aria-hidden="true">&nbsp;›</span>
-                </Link>
-              </div>
+              <h3 className="kind-name">{k.title}.</h3>
+              <p className="kind-line">{k.line}</p>
               <div role="img" aria-label={k.label} className="kind-shot">
                 <ThemeThumb theme={k.theme} sample={k.picture} origin={origin} items={i === 0 ? 4 : 3} className="h-full" />
               </div>
+              <Link to={signedIn ? `/app/new?format=${k.format}` : `/login?next=${encodeURIComponent(`/app/new?format=${k.format}`)}`} className="btn btn-lg kind-start">
+                {k.start}
+                <span aria-hidden="true">+</span>
+              </Link>
             </div>
           ))}
         </div>

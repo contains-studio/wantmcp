@@ -1,5 +1,5 @@
 /**
- * The pictures in the home page's "Three kinds of list.": each kind's sample list as the page draws it. The words are
+ * The pictures in the home page's "Lists for any type of want.": each kind's sample list as the page draws it. The words are
  * inside the picture, so each picture is named for people who cannot see it: the first want it shows, what an agent
  * posted on it, and (for a price) who checked it, when and where.
  */

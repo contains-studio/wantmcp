@@ -1399,25 +1399,23 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .notice-x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -0.6rem -0.75rem -0.6rem 0; border-radius: 999px; color: var(--ink-3); }
 .notice-x:hover { color: var(--ink); background: var(--sunk); }
 
-/* The home page's "Three kinds of list.": the list itself, drawn at a readable size and cropped by its tile, is the
-   picture. Tiles as "Share a list." draws them: 28px corners on the sunk ground, no rules. A phone stacks three; from
-   768px one is wide with two under it, all three with their words above the picture. */
-.kind-tiles { display: grid; gap: 1rem; }
-.kind-tile { position: relative; display: grid; grid-template-rows: auto 1fr; overflow: hidden; border-radius: 28px; background: var(--sunk); }
-.kind-tile-text { display: grid; justify-items: center; gap: 0.5rem; padding: 2rem 1.25rem 1rem; text-align: center; }
-.kind-tile-text > p { max-width: 22rem; }
-/* The action sits on the tile's gray, where the accent alone is 4.4:1: a tenth darker, it is 5:1. */
-.kind-tile .link-more { color: color-mix(in srgb, var(--want) 90%, #000); }
-:root[data-theme="dark"] .kind-tile .link-more { color: var(--want); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kind-tile .link-more { color: var(--want); } }
-/* A sheet: the list on its own surface, its top corners round, running off the bottom of its tile. */
-.kind-shot { height: 21rem; margin-inline: 1.25rem; overflow: hidden; border-radius: 18px 18px 0 0; background: var(--paper); box-shadow: 0 12px 40px rgb(0 0 0 / 0.1); }
-:root[data-theme="dark"] .kind-shot { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kind-shot { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07); } }
+/* The home page's "Lists for any type of want." (owner, 29 Nov 2026, with a mockup): a quiet heading; three columns,
+   each its name (the biggest words in the section), one line, its list drawn as a card, and a full-width button. The
+   names, lines, cards and buttons line up across the columns (a subgrid). A phone stacks them. */
+.kinds-h { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); }
+.kind-tiles { display: grid; gap: 2.5rem; }
+.kind-tile { display: grid; grid-template-rows: auto auto 1fr auto; align-content: start; gap: 0.5rem; min-width: 0; }
+.kind-name { font-family: var(--font-display); font-size: 2.25rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
+.kind-line { color: var(--ink-2); max-width: 26rem; }
+/* The list on its own surface, as a card; it runs off its bottom edge and fades there, never through a line. */
+.kind-shot { position: relative; height: 21rem; margin-top: 0.75rem; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: var(--paper); box-shadow: 0 12px 40px rgb(0 0 0 / 0.08); }
+:root[data-theme="dark"] .kind-shot { box-shadow: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kind-shot { box-shadow: none; } }
+.kind-shot::after { content: ""; position: absolute; inset: auto 0 0; z-index: 2; height: 3rem; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--paper) 92%); }
 .kind-shot .theme-thumb-inner { --z: 0.8; }
-/* A picture never ends through a line of text: it fades into the tile. */
 .kind-shot .theme-thumb-fade { display: none; }
-.kind-tile::after { content: ""; position: absolute; inset: auto 0 0; z-index: 2; height: 3rem; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--sunk) 92%); }
+/* The button under each card: the quiet secondary, full width, 44px and up, with a hairline so it reads on the page. */
+.kind-start { width: 100%; margin-top: 0.75rem; box-shadow: inset 0 0 0 1px var(--line); }
 /* Doc draws its paper on a desk; here the sheet is the paper, so the desk above and beside it goes. */
 .kind-shot .themed.tpl-doc { --desk: var(--card); }
 .kind-shot .themed.tpl-doc .list-hero { padding-top: 0; }
@@ -1430,19 +1428,25 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .kind-shot .sheet-meta-dot { display: none; }
 .kind-shot .sheet-meta-piece { position: relative; }
 .kind-shot .sheet-meta-piece::before { content: "·"; position: absolute; left: -0.6rem; }
-@media (min-width: 768px) {
-  .kind-tiles { grid-template-columns: 1fr 1fr; gap: 1.25rem; }
-  .kind-tile { height: 36rem; }
-  .kind-tile:first-child { grid-column: 1 / -1; }
-  .kind-tile-text { padding: 2.75rem 2rem 1.5rem; }
-  .kind-shot { height: auto; margin-inline: 2rem; }
-  .kind-tile::after { height: 4.5rem; }
-  .kind-shot .theme-thumb-inner { --z: 0.9; }
+/* A card is a phone's width at most: the Sheet's rows take their phone arrangement at every width (the window's width
+   would give a third-width card the wide table, and the product's name a word a line). */
+.kind-shot .sheet-main { display: contents; }
+.kind-shot .sheet-title { grid-row: 1; }
+.kind-shot .sheet-row .sheet-meta { grid-row: 2; grid-column: 1 / -1; margin-top: 0; }
+.kind-shot .sheet-row.has-photo .sheet-meta { grid-column: 2 / -1; }
+.kind-shot .sheet-row.has-photo .sheet-thumb { grid-row: 1 / span 2; }
+.kind-shot :is(.sheet-price, .row-toggle) { grid-row: 1; }
+.kind-shot .sheet-meta-piece:has(> .sheet-meta-store) { display: inline; }
+.kind-shot .sheet-price .sheet-retailer { display: none; }
+@media (min-width: 640px) {
+  /* Smaller than the display headings the section rhythm was set for: 4px more lead keeps the one distance (72px). */
+  .kinds-h { font-size: 1.25rem; margin-top: 0.25rem; }
+  .kind-name { font-size: 2.75rem; }
 }
-@media (min-width: 1024px) {
-  .kind-tile:first-child { height: 34.5rem; }
-  .kind-tile:first-child .kind-shot { margin-inline: 5rem; }
-  .kind-tile:first-child .kind-shot .theme-thumb-inner { --z: 1; }
+@media (min-width: 960px) {
+  .kind-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; column-gap: 1.5rem; row-gap: 0; }
+  .kind-tile { grid-row: span 4; grid-template-rows: subgrid; row-gap: 0.5rem; }
+  .kind-shot { height: 26rem; }
 }
 
 /* The home page's one distance between sections (owner, 28 Nov 2026: "we don't need so much space", and of two sizes

@@ -6,21 +6,22 @@ import { freshEmail, resetMock, signIn } from "./helpers";
 test.beforeAll(resetMock);
 
 /**
- * The home page's "Three kinds of list." (owner, 28 Nov 2026: "I like D. Ship it."): three tiles at once, no tabs. In
- * each the kind's real list is the picture, with a name, one line and one action outside it.
+ * The home page's "Lists for any type of want." (owner, 29 Nov 2026, with a mockup: "more weight to the section titles
+ * than the fact that there are 3 lists"): three columns at once, no tabs. Each: its name (the biggest words in the
+ * section), one line, the kind's real list as the picture, and a full-width button.
  */
 const STARTS = ["Start a shopping list", "Start a task list", "Start a research list"];
 const FORMATS = ["shopping", "tasks", "research"];
 const section = (page: import("@playwright/test").Page) => page.locator("section[aria-labelledby=kinds-h]");
 
-test("three tiles at once: a name, one line, one action and the real list as the picture, with no script @phone", async ({ browser }) => {
+test("three at once: a name, one line, the picture and a button and the real list as the picture, with no script @phone", async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 }, colorScheme: "dark", reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto("/");
   const s = section(page);
-  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Three kinds of list.");
-  await expect(s.getByRole("heading", { level: 3 })).toHaveText(["To buy.", "To get done.", "To find out."]);
-  await expect(s.locator(".kind-tile-text > p")).toHaveText(["Agents find products with prices and coupons. You compare and buy.", "Agents start a task, post updates and mark it done.", "Agents answer with sources. You accept the best one."]);
+  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Lists for any type of want.");
+  await expect(s.getByRole("heading", { level: 3 })).toHaveText(["To buy.", "To get done.", "To research."]);
+  await expect(s.locator(".kind-line")).toHaveText(["Agents find products with prices and coupons. You compare and buy.", "Agents start a task, post updates and mark it done.", "Agents answer with sources. You accept the best one."]);
   // No tabs, and nothing to press but the three actions: the pictures are not controls.
   await expect(page.getByRole("navigation", { name: "Kinds of list" })).toHaveCount(0);
   await expect(s.locator(":is(a, button, summary, input, select):not(.kind-shot *)")).toHaveCount(3);
@@ -28,8 +29,17 @@ test("three tiles at once: a name, one line, one action and the real list as the
   for (const [i, name] of STARTS.entries()) {
     const link = s.getByRole("link", { name });
     await expect(link).toHaveAttribute("href", `/login?next=${encodeURIComponent(`/app/new?format=${FORMATS[i]}`)}`);
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // A full-width button under its picture, 44px and up.
+    const box = (await link.boundingBox())!;
+    const tile = (await s.locator(".kind-tile").nth(i).boundingBox())!;
+    const shot = (await s.locator(".kind-shot").nth(i).boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box.width)).toBe(Math.round(tile.width));
+    expect(box.y).toBeGreaterThan(shot.y + shot.height);
   }
+  // The heading is quieter than the three names.
+  const sizes = await s.evaluate((el) => [el.querySelector("h2")!, el.querySelector("h3")!].map((h) => parseFloat(getComputedStyle(h).fontSize)));
+  expect(sizes[1]).toBeGreaterThanOrEqual(sizes[0] * 1.8);
   // Each picture is the product's own list, and says so to a screen reader: the want it shows first, what an agent
   // posted on it, and for a price who checked it, when and where.
   const labels = await s.getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
@@ -68,17 +78,8 @@ test("three tiles at once: a name, one line, one action and the real list as the
     return n;
   });
   expect(outside).toBeLessThanOrEqual(60);
-  // A tile is mostly picture, and the picture is drawn to be read (not a miniature).
-  const tiles = await s.locator(".kind-tile").evaluateAll((ts) =>
-    ts.map((t) => {
-      const q = t.getBoundingClientRect(), p = t.querySelector(".kind-shot")!.getBoundingClientRect();
-      return { share: (p.width * (q.bottom - p.top)) / (q.width * q.height), zoom: Number(getComputedStyle(t.querySelector(".theme-thumb-inner")!).zoom) };
-    }),
-  );
-  for (const t of tiles) {
-    expect(t.share).toBeGreaterThanOrEqual(0.55);
-    expect(t.zoom).toBeGreaterThanOrEqual(0.8);
-  }
+  // The picture is drawn to be read (not a miniature).
+  for (const z of await s.locator(".kind-shot .theme-thumb-inner").evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).zoom)))) expect(z).toBeGreaterThanOrEqual(0.8);
   // Nothing moves sideways, on the page or inside a picture.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   // The sections around it: the logo row above (no band of gift lists between them), "Share a list." next.
@@ -89,7 +90,7 @@ test("three tiles at once: a name, one line, one action and the real list as the
 test("an old link to one kind (/?kind=tasks) still lands on the home page, with all three", async ({ page }) => {
   const res = await page.goto("/?kind=tasks#kinds-h");
   expect(res!.status()).toBe(200);
-  await expect(section(page).getByRole("heading", { level: 3 })).toHaveText(["To buy.", "To get done.", "To find out."]);
+  await expect(section(page).getByRole("heading", { level: 3 })).toHaveText(["To buy.", "To get done.", "To research."]);
   // The heading it points at is clear of the top bar.
   await expect(page.locator("#kinds-h")).toBeInViewport();
   const top = (await page.locator("#kinds-h").boundingBox())!.y;
@@ -99,21 +100,25 @@ test("an old link to one kind (/?kind=tasks) still lands on the home page, with 
   expect(await page.locator("a[href*='kind=']").count()).toBe(0);
 });
 
-test("at 1280: one wide tile and two under it, all three with their words centered above the picture", async ({ page }) => {
+test("at 1280: three equal columns side by side, names left-aligned, the names, pictures and buttons in line", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const tiles = await section(page).locator(".kind-tile").evaluateAll((ts) =>
+  const cols = await section(page).locator(".kind-tile").evaluateAll((ts) =>
     ts.map((t) => {
-      const q = t.getBoundingClientRect(), h = t.querySelector("h3")!.getBoundingClientRect(), p = t.querySelector(".kind-shot")!.getBoundingClientRect();
-      return { left: Math.round(q.left), top: Math.round(q.top), width: Math.round(q.width), align: getComputedStyle(t.querySelector(".kind-tile-text")!).textAlign, off: Math.round(Math.abs(h.left + h.width / 2 - (q.left + q.width / 2))), below: p.top >= h.bottom };
+      const q = t.getBoundingClientRect();
+      const top = (sel: string) => Math.round(t.querySelector(sel)!.getBoundingClientRect().top);
+      return { left: Math.round(q.left), width: Math.round(q.width), h3: top("h3"), shot: top(".kind-shot"), button: top(".kind-start"), align: getComputedStyle(t.querySelector("h3")!).textAlign };
     }),
   );
-  expect(tiles[0]!.width).toBeGreaterThan(1000);
-  expect(tiles[1]!.top).toBe(tiles[2]!.top);
-  expect(tiles[1]!.top).toBeGreaterThan(tiles[0]!.top);
-  expect(tiles[1]!.width).toBe(tiles[2]!.width);
-  // The three agree: centered words, the picture under them.
-  for (const t of tiles) expect({ align: t.align, centered: t.off <= 1, below: t.below }).toEqual({ align: "center", centered: true, below: true });
+  expect(cols).toHaveLength(3);
+  expect(new Set(cols.map((c) => c.width)).size).toBe(1);
+  expect(cols[0]!.left).toBeLessThan(cols[1]!.left);
+  expect(cols[1]!.left).toBeLessThan(cols[2]!.left);
+  for (const k of ["h3", "shot", "button"] as const) expect(new Set(cols.map((c) => c[k])).size, k).toBe(1);
+  for (const c of cols) expect(c.align).toMatch(/^(start|left)$/);
+  // Even the shopping card's product names read whole (a card takes the Sheet's narrow rows at any width).
+  const title = section(page).locator(".kind-shot .sheet-title").first();
+  expect((await title.boundingBox())!.height).toBeLessThan(60);
 });
 
 test("signed in: each action goes straight to a new list of its kind", async ({ page }) => {

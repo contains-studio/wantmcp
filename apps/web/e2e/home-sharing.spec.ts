@@ -7,7 +7,7 @@ test.beforeAll(resetMock);
 /** The home page's "Share a list" section: right after the three kinds of list, one heading, nothing sideways. */
 const section = (page: import("@playwright/test").Page) => page.locator("section", { has: page.locator("#share-h") });
 
-test("Share a list follows Three kinds of list, with one heading", async ({ page }) => {
+test("Share a list follows Lists for any type of want, with one heading", async ({ page }) => {
   await page.goto("/");
   const kinds = page.locator("section", { has: page.locator("#kinds-h") });
   await expect(section(page)).toBeVisible();
