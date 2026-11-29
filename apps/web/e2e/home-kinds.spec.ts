@@ -19,8 +19,8 @@ test("three at once: a name, one line, the picture and a button and the real lis
   const page = await ctx.newPage();
   await page.goto("/");
   const s = section(page);
-  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Lists for any type of want.");
-  await expect(s.getByRole("heading", { level: 3 })).toHaveText(["To buy.", "To get done.", "To research."]);
+  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Lists for any type of want");
+  await expect(s.getByRole("heading", { level: 3 })).toHaveText(["To buy", "To get done", "To research"]);
   await expect(s.locator(".kind-line")).toHaveText(["Agents find products with prices and coupons. You compare and buy.", "Agents start a task, post updates and mark it done.", "Agents answer with sources. You accept the best one."]);
   // No tabs, and nothing to press but the three actions: the pictures are not controls.
   await expect(page.getByRole("navigation", { name: "Kinds of list" })).toHaveCount(0);
@@ -90,7 +90,7 @@ test("three at once: a name, one line, the picture and a button and the real lis
 test("an old link to one kind (/?kind=tasks) still lands on the home page, with all three", async ({ page }) => {
   const res = await page.goto("/?kind=tasks#kinds-h");
   expect(res!.status()).toBe(200);
-  await expect(section(page).getByRole("heading", { level: 3 })).toHaveText(["To buy.", "To get done.", "To research."]);
+  await expect(section(page).getByRole("heading", { level: 3 })).toHaveText(["To buy", "To get done", "To research"]);
   // The heading it points at is clear of the top bar.
   await expect(page.locator("#kinds-h")).toBeInViewport();
   const top = (await page.locator("#kinds-h").boundingBox())!.y;

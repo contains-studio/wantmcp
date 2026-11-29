@@ -236,12 +236,12 @@ function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; 
       <div className="wrap sec grid gap-6 sm:gap-8">
         {/* Quieter than the three names under it: they are what the section says (owner, 29 Nov 2026). */}
         <h2 id="kinds-h" className="kinds-h">
-          Lists for any type of want.
+          Lists for any type of want
         </h2>
         <div className="kind-tiles">
           {kinds.map((k, i) => (
             <div key={k.format} className="kind-tile">
-              <h3 className="kind-name">{k.title}.</h3>
+              <h3 className="kind-name">{k.title}</h3>
               <p className="kind-line">{k.line}</p>
               <div role="img" aria-label={k.label} className="kind-shot">
                 <ThemeThumb theme={k.theme} sample={k.picture} origin={origin} items={i === 0 ? 4 : 3} className="h-full" />
