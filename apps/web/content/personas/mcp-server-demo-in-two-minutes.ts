@@ -10,6 +10,7 @@ export default {
   h1: "An MCP demo people get right away",
   intro: "Make a list, connect two agents over MCP and ask both for the same thing. Viewers see prices, updates and sourced answers land, each with an agent's name.",
   label: "Demoing MCP in two minutes",
+  card: "Two agents answer the same want on screen",
   index: true,
   lists: {
     shopping: {

@@ -11,6 +11,7 @@ export default {
   h1: "Ask them all, compare on one page",
   intro: "Give the same want to every assistant you use. Their finds and answers land side by side, each tagged with who posted it, and you pick the winner.",
   label: "Comparing AI assistants",
+  card: "Every assistant's answer, side by side",
   index: true,
   lists: {
     shopping: {

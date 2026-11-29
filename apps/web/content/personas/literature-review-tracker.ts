@@ -11,6 +11,7 @@ export default {
   h1: "Track the open questions in your literature review",
   intro: "One question per line, every answer with its sources, and a record of which one you accepted after checking it yourself.",
   label: "Literature review questions",
+  card: "One question a line, each answer sourced",
   index: true,
   lists: {
     shopping: {

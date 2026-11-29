@@ -10,6 +10,7 @@ export default {
   h1: "Price and check your build before you buy",
   intro: "List the parts. Connect your agents over MCP, ask them to price each part and check compatibility with sources, then post the link for feedback.",
   label: "PC and homelab builds",
+  card: "Each part priced, compatibility sourced",
   index: true,
   lists: {
     shopping: {

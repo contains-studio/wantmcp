@@ -44,19 +44,20 @@ test("a passed occasion keeps its preview, and a list can still start in its loo
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("A Black Friday list with the price before the sale");
 });
 
-// "Lists for every kind of job" follows the same clock: a page about an occasion that is over does not lead the row.
+// "Lists for every kind of job" follows the same clock: a page about an occasion that is over goes to the end of the row.
 test("the home page's row of jobs never leads with an occasion that is over", async ({ page }) => {
-  const chips = page.locator("section[aria-labelledby=jobs-h] li a");
+  // The row a screen reader reads (the moving copy is hidden from it).
+  const titles = page.locator("section[aria-labelledby=jobs-h] .jobs-row:not([aria-hidden]) .job-card-title");
   await atTime(page, "2026-11-27T23:59:00-08:00");
   await page.goto("/");
-  await expect(chips.first()).toHaveText("Black Friday buying");
+  await expect(titles.first()).toHaveText("Black Friday buying");
+  const all = await titles.count();
   await atTime(page, "2026-11-28T00:00:00-08:00");
   await page.goto("/");
-  await expect(chips.first()).toHaveText("Waiting for a target price");
-  await expect(page.locator("section[aria-labelledby=jobs-h]").getByRole("link", { name: "Black Friday buying" })).toHaveCount(0);
-  // Occasions still to come keep their places, and the row is as long as before (eight, then "See all").
-  await expect(page.locator("section[aria-labelledby=jobs-h]").getByRole("link", { name: "Hosting Christmas" })).toHaveCount(1);
-  await expect(chips).toHaveCount(9);
+  await expect(titles.first()).toHaveText("Waiting for a target price");
+  // Every page is in the row: the one that is over goes to the end, and nothing else moves out.
+  await expect(titles.last()).toHaveText("Black Friday buying");
+  await expect(titles).toHaveCount(all);
   // The page itself stays, and is still in the full list.
   await page.goto("/for");
   await expect(page.getByRole("link", { name: "Black Friday buying" }).first()).toBeVisible();

@@ -11,6 +11,7 @@ export default {
   h1: "Every claim, its sources and its answer",
   intro: "Write each claim you need to check as a question on a private list. Your agents post answers with links; you accept the one you'll stand behind.",
   label: "Checking claims for a story",
+  card: "You accept the answer you'll stand behind",
   index: true,
   lists: {
     shopping: {

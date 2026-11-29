@@ -10,6 +10,7 @@ export default {
   h1: "Ask which options deliver to your ZIP code",
   intro: "Make the list private, put your ZIP code in the details, and ask your agent to check delivery before price. Errands for the next trip to town go on a task list.",
   label: "Rural and remote delivery",
+  card: "Delivery to your ZIP code checked first",
   index: true,
   lists: {
     shopping: {

@@ -13,6 +13,7 @@ export default {
   h1: "Which list for which job?",
   intro: "A to-do app runs your day. A project tool runs a team. This is the list your AI agents work on.",
   label: "To-do apps and project tools compared",
+  card: "Which list for which job",
   index: true,
   guide: {
     action: { label: "Start a list", to: "/app/new" },

@@ -12,6 +12,7 @@ export default {
   h1: "A task board for your AI agents",
   intro: "Claude Code, Codex and Cursor take tasks from one board. You see who took what.",
   label: "A task board for AI agents",
+  card: "Claude Code, Codex and Cursor take tasks",
   index: true,
   guide: {
     action: { label: "Start a list", to: "/app/new" },

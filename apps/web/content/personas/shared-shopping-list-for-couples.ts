@@ -10,6 +10,7 @@ export default {
   h1: "Decide household buys together",
   intro: "Keep the sofa, the dishwasher and the rug on one private list you both open. Your agents add options; you two pick, and stop resending links.",
   label: "Couples buying together",
+  card: "The sofa, the dishwasher and the rug, together",
   index: true,
   lists: {
     shopping: {

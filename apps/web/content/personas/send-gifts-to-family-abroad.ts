@@ -10,6 +10,7 @@ export default {
   h1: "Gifts that reach family overseas",
   intro: "Put the city and the date in the want. Your agent posts options from stores that deliver there, and relatives you invite can add what they're sending too.",
   label: "Sending gifts abroad",
+  card: "Stores that deliver to their city, in time",
   index: true,
   lists: {
     shopping: {

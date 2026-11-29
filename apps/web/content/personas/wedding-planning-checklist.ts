@@ -11,6 +11,7 @@ export default {
   h1: "Plan the wedding together, in one place",
   intro: "Write down each decision still ahead. Your agents gather options and sourced answers, and you both see the same list.",
   label: "Wedding planning",
+  card: "Each decision ahead, on a list you both see",
   index: true,
   lists: {
     shopping: {

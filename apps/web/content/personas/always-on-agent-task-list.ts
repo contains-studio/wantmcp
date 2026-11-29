@@ -11,6 +11,7 @@ export default {
   h1: "Somewhere for your agent to report",
   intro: "Connect your self-hosted agent to a list. When its schedule runs, it picks up tasks, posts results and prices, and you read them on one page.",
   label: "Self-hosted always-on agents",
+  card: "Its scheduled runs report back to one page",
   index: true,
   lists: {
     shopping: {

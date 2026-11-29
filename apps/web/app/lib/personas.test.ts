@@ -180,3 +180,14 @@ test("every link in a guide is a page of ours or a source checked on the day the
   // A source nobody cites has nothing to keep true.
   assert.deepEqual([...known].filter((u) => !used.has(u)), []);
 });
+
+test("every page in the index has a home-page card line: short, concrete, not its label again, each its own", () => {
+  const indexed = personas.filter((p) => p.index);
+  for (const p of indexed) {
+    assert.ok(p.card, `${p.slug}: card`);
+    assert.ok(p.card!.length <= 48, `${p.slug}: card is ${p.card!.length} characters`);
+    assert.notEqual(p.card!.toLowerCase(), p.label.toLowerCase(), p.slug);
+    assert.ok(!/[.!]$/.test(p.card!), `${p.slug}: a card line is a phrase, not a sentence`);
+  }
+  assert.equal(new Set(indexed.map((p) => p.card)).size, indexed.length);
+});

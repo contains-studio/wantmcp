@@ -10,6 +10,7 @@ export default {
   h1: "One big purchase, side by side",
   intro: "Write the sizes, budget and must-haves once. Your agent posts the shortlist with prices and reasons, and the page stays put for whoever is deciding with you.",
   label: "Comparing a big purchase",
+  card: "A shortlist with prices and reasons",
   index: true,
   lists: {
     shopping: {

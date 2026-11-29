@@ -11,6 +11,7 @@ export default {
   h1: "Run operations through your agents",
   intro: "Queue the non-code work. Claude, Codex, Cursor and others connect over MCP, claim a task, and leave results with links where you can review them.",
   label: "Solo founder ops queue",
+  card: "Claude, Codex and Cursor claim the non-code work",
   index: true,
   lists: {
     tasks: {

@@ -10,6 +10,7 @@ export default {
   h1: "Get ready for a baby, one list",
   intro: "Write down what you need and the questions you have. Your agent adds options and points to the official sources, so you can check the answers yourself.",
   label: "Getting ready for a baby",
+  card: "What to buy, with official sources to check",
   index: true,
   lists: {
     shopping: {

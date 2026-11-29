@@ -65,6 +65,11 @@ export interface Persona {
   intro: string;
   /** A short label for the index page, 2 to 6 words. */
   label: string;
+  /**
+   * The home page's card under the label (owner, 29 Nov 2026): one short concrete line, at most 48 characters, never
+   * the label again ("You, Sam and both your agents"). Every page in the index has one.
+   */
+  card?: string;
   /** False keeps the page out of search engines (noindex) until the owner confirms it. */
   index: boolean;
   /** One sample list per format, each with at least three wants. */

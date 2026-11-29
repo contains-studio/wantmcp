@@ -10,6 +10,7 @@ export default {
   h1: "A Black Friday list with the price before the sale",
   intro: "List the few things you meant to buy anyway. Ask your agent before and during the sale, and each price it finds lands next to the last one.",
   label: "Black Friday buying",
+  card: "Each sale price next to the one before",
   index: true,
   lists: {
     shopping: {

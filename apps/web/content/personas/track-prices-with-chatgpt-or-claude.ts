@@ -11,6 +11,7 @@ export default {
   h1: "Can ChatGPT or Claude track prices?",
   intro: "Yes, when you ask or on a schedule. A list keeps every check and reminds you at your number.",
   label: "Prices with ChatGPT or Claude",
+  card: "Every check kept; told when it's at your number",
   index: true,
   guide: {
     action: { label: "Start a list", to: "/app/new" },

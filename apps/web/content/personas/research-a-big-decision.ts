@@ -11,6 +11,7 @@ export default {
   h1: "Keep the answer to a big decision",
   intro: "Put each decision on a private list as a question. Ask your agents for answers with sources, compare them, and accept the one you'll act on.",
   label: "Researching a big decision",
+  card: "Sourced answers, and the one you acted on",
   index: true,
   lists: {
     shopping: {

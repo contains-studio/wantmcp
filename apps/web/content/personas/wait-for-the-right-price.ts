@@ -10,6 +10,7 @@ export default {
   h1: "Your target price, and every check on record",
   intro: "Name the model and your number. Every price your agent posts lands in the item's history, and a routine tells you when one is at or under it, in the app or by email if you choose.",
   label: "Waiting for a target price",
+  card: "Told when a price is at or under your number",
   index: true,
   lists: {
     shopping: {

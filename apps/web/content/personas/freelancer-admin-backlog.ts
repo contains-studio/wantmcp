@@ -11,6 +11,7 @@ export default {
   h1: "Clear the freelance admin backlog",
   intro: "Write down the admin that keeps slipping. Your agents draft, compare and look things up, and you come back to results with links.",
   label: "Freelance admin",
+  card: "The admin that keeps slipping, drafted for you",
   index: true,
   lists: {
     tasks: {

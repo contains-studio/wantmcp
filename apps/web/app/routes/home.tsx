@@ -1,5 +1,6 @@
 import { BrandLogo } from "~/components/BrandLogo";
 import { Link } from "react-router";
+import { useEffect, useRef } from "react";
 import type { Route } from "./+types/home";
 import { LookFrame } from "~/components/LookFrame";
 import { ThemeThumb } from "~/components/ThemeThumb";
@@ -17,6 +18,7 @@ import type { ThemeView } from "~/themes/view";
 import { OFFERED_OCCASIONS, occasionViews, templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
+import { personaPath } from "~/lib/personas";
 import { occasionsByDate, passedOccasionsLast, SEASON } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
 
@@ -68,9 +70,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     SEASON,
     now,
   );
-  // A few of the /for pages, and the way to the rest.
-  // A page about an occasion that is over never leads (the season's clock and dates, app/lib/season.ts).
-  const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).slice(0, 8).map(({ slug, label }) => ({ slug, label }));
+  // Every /for page in the index, as a card in a moving row (owner, 29 Nov 2026: "make it a carousel that moves with
+  // all the lists so we dont have to have a see all button"). One that is about an occasion that is over never leads
+  // (the season's clock and dates, app/lib/season.ts).
+  const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).map((p) => ({ slug: p.slug, href: personaPath(p), label: p.label, card: p.card ?? "" }));
   return { accountDeleted, kinds, looks, themes, jobs, origin: siteOrigin(request) };
 }
 
@@ -156,25 +159,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <Themes themes={themes} origin={origin} />
 
-      <section aria-labelledby="jobs-h" className="wrap sec grid gap-6">
-        <h2 id="jobs-h" className="serif text-[2rem] sm:text-[2.4rem]">
+      <section aria-labelledby="jobs-h" className="sec grid gap-6">
+        <h2 id="jobs-h" className="wrap serif text-[2rem] sm:text-[2.4rem]">
           Lists for every kind of job
         </h2>
-        <ul className="flex flex-wrap gap-2">
-          {jobs.map((j) => (
-            <li key={j.slug}>
-              <Link to={`/for/${j.slug}`} className="btn btn-sm">
-                {j.label}
-              </Link>
-            </li>
-          ))}
-          {/* (A flex box, so the link's own height is the row's when it stands alone on the last line.) */}
-          <li className="flex">
-            <Link to="/for" className="btn-quiet sec-tail">
-              See all
-            </Link>
-          </li>
-        </ul>
+        <JobsMarquee jobs={jobs} />
       </section>
 
       <section aria-labelledby="end-h" className="wrap sec sec-last grid justify-items-center gap-4 text-center">
@@ -255,6 +244,65 @@ function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; 
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Every /for page as a soft card, in a row that moves on its own (owner, 29 Nov 2026, with a reference: "make it a
+ * carousel that moves with all the lists so we dont have to have a see all button"). A slow CSS loop: the row is drawn
+ * twice, the second copy hidden from screen readers and out of the tab order, and the track moves by one copy. It stops
+ * under the pointer, while a card has keyboard focus (and comes back to where the browser can show that card), and
+ * for a few seconds after a finger touches it; a finger can also swipe it. With Reduce Motion it doesn't move: one
+ * row, scrolled by hand, snapping to each card. Works without JavaScript (only the touch pause needs it).
+ */
+function JobsMarquee({ jobs }: { jobs: Array<{ slug: string; href: string; label: string; card: string }> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let t = 0;
+    const hold = () => {
+      el.classList.add("is-held");
+      clearTimeout(t);
+    };
+    const release = () => {
+      clearTimeout(t);
+      t = window.setTimeout(() => el.classList.remove("is-held"), 3000);
+    };
+    const onDown = (e: PointerEvent) => e.pointerType !== "mouse" && hold();
+    const onUp = (e: PointerEvent) => e.pointerType !== "mouse" && release();
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    // Swiped by hand: stays where it was left for a moment.
+    el.addEventListener("scroll", release, { passive: true });
+    return () => {
+      clearTimeout(t);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("scroll", release);
+    };
+  }, []);
+  const row = (copy: boolean) => (
+    <ul className="jobs-row" {...(copy ? { "aria-hidden": true, inert: true } : {})}>
+      {jobs.map((j) => (
+        <li key={j.slug}>
+          <Link to={j.href} className="job-card" tabIndex={copy ? -1 : undefined}>
+            <span className="job-card-title">{j.label}</span>
+            <span className="job-card-line">{j.card}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div ref={ref} className="jobs-marquee" style={{ ["--jobs-dur" as string]: `${jobs.length * 9}s` }}>
+      <div className="jobs-track">
+        {row(false)}
+        {row(true)}
+      </div>
+    </div>
   );
 }
 

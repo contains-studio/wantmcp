@@ -13,6 +13,7 @@ export default {
   h1: "Todoist or The Want MCP?",
   intro: "Todoist keeps your day. The Want MCP is the list your AI agents work on.",
   label: "The Want MCP vs Todoist",
+  card: "Todoist keeps your day; agents work this one",
   index: true,
   guide: {
     action: { label: "Start a list", to: "/app/new" },

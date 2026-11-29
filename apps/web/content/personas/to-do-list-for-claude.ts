@@ -12,6 +12,7 @@ export default {
   h1: "A to-do list Claude works through",
   intro: "Claude takes a task, does it and writes back what it did. Free, on any Claude plan.",
   label: "A to-do list for Claude",
+  card: "Claude takes a task and writes back what it did",
   index: true,
   guide: {
     action: { label: "Connect Claude", to: "/connect?app=claude" },

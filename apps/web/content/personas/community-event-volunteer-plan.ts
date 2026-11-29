@@ -11,6 +11,7 @@ export default {
   h1: "Run the block party from one list",
   intro: "Put every job, supply and open question on the list. Volunteers you invite take their part, and next year's team starts from it.",
   label: "Community event organizing",
+  card: "Volunteers take their part; next year reuses it",
   index: true,
   lists: {
     shopping: {
