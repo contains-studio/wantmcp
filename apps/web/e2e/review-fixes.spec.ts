@@ -93,6 +93,9 @@ test("a bad invite link says so before anyone signs in", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "This invite link doesn't work" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Sign in to accept/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Start a list" }).last()).toBeVisible();
+  // Someone who accepted already and opens the link again is told where the list is.
+  await expect(page.getByText("Accepted it already?")).toBeVisible();
+  await expect(page.locator('a[href="/login?next=/app"]')).toHaveText("Sign in");
 });
 
 test("price history plots when prices were checked, and says how much they changed", async ({ page }) => {

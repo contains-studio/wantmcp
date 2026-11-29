@@ -83,6 +83,23 @@ export default function Invite({ loaderData, params }: Route.ComponentProps) {
           <Link to={user ? "/app/new" : "/login?next=/app/new"} className="btn btn-want mt-2">
             Start a list
           </Link>
+          {user ? (
+            <p className="hint">
+              Accepted it already? It's in{" "}
+              <Link to="/app" className="link">
+                your lists
+              </Link>
+              .
+            </p>
+          ) : (
+            <p className="hint">
+              Accepted it already?{" "}
+              <Link to="/login?next=/app" className="link">
+                Sign in
+              </Link>{" "}
+              to find the list.
+            </p>
+          )}
         </div>
       </div>
     );
