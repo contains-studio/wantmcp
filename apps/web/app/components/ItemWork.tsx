@@ -2,6 +2,7 @@
  * Items on task and research lists (SPEC 11): status (open, in progress, done), details and due
  * dates, text entries (updates and answers with links) and accepted answers.
  */
+import { ReactionRow } from "./Reactions";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { HeadingBase, headingTag } from "./preview";
 import { useFetcher } from "react-router";
@@ -366,6 +367,8 @@ export function TextEntryCard({
           </div>
         </details>
       )}
+      {/* SPEC 28.6: tasks and research react on the item; a reaction set on this update or answer through the API shows as text. */}
+      <ReactionRow target={{ kind: "entry", id: entry.id, itemId: entry.item_id }} reactions={entry.reactions} buttons={false} label={`Your reaction to “${entry.title}”`} />
     </article>
   );
 }

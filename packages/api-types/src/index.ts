@@ -96,6 +96,12 @@ export interface ListSummary {
   note?: string;
   /** Who wrote the note, for writers. */
   note_by?: "person" | "agent" | null;
+  /**
+   * SPEC 28.2: the list's reaction labels (2 to 5, in order), for everyone who can read the list; null when off.
+   * `reactions_by`: who set them. Absent from older API builds.
+   */
+  reactions?: string[] | null;
+  reactions_by?: "person" | "agent" | null;
   /** Present only for the signed-in caller. */
   my_role?: "owner" | "member" | null;
   /** SPEC 20.10: the list's routines, for writers only; null for everyone else. Absent from older API builds. */
@@ -126,6 +132,8 @@ export interface Item {
   routine_stops?: RoutineStop[];
   /** SPEC 26.10: a held want a restock routine brought back (writers only): "Add it back" or "Not this time". */
   proposed_by?: { routine_id: string; routine_name: string; name_by: RoutineNameBy; note: string } | null;
+  /** SPEC 28.4: writers only; `[]` on a list with labels and none tapped; left out otherwise. */
+  reactions?: Reaction[];
   url: string; // https://wantmcp.com/l/{list_id}#itm_...
   text: string;
   /** Plain text, 0..2000, written by list writers. */
@@ -231,6 +239,19 @@ export interface Entry {
   updated_at: Timestamp;
   promoted_by: ActorRef | null;
   promoted_at: Timestamp | null;
+  /** SPEC 28.4: writers only, as on Item. */
+  reactions?: Reaction[];
+}
+
+/**
+ * SPEC 28: a person's one-tap judgement on an item or an entry, from the list's labels. `retired`: its label is no
+ * longer on the list (still shown, never matched by the filter). Ordered by `at`.
+ */
+export interface Reaction {
+  choice: string;
+  by: { kind: "user"; handle: string };
+  at: Timestamp;
+  retired?: true;
 }
 
 export interface Comment {
@@ -732,7 +753,10 @@ export type ActivityType =
   | "question.asked"
   | "question.answered"
   | "list.claimed"
-  | "routine.changed";
+  | "routine.changed"
+  // SPEC 28.4: a person tapped (or cleared) a reaction; writers only.
+  | "item.reacted"
+  | "entry.reacted";
 export interface ActivityEvent {
   /** The event's seq; the last one on a page is the next page's cursor. */
   id: string;
@@ -760,6 +784,8 @@ export interface ActivityEvent {
     change?: RoutineChangeKind;
     /** list.claimed (server 20fc40b): how the person kept the list. Absent from older API builds. */
     claim?: "unclaimed" | "handover";
+    /** item.reacted / entry.reacted (SPEC 28.4): the label tapped (null: cleared) and the one before; entry_title names an entry's. */
+    reaction?: { choice: string | null; previous: string | null };
   };
 }
 

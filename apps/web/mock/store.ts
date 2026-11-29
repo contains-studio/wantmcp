@@ -36,8 +36,21 @@ export interface ListRow {
   visibility?: ListVisibility;
   /** SPEC 12.2: writers only. */
   note?: string;
+  /** SPEC 28.2: the list's reaction labels (2 to 5), or null when off. */
+  reactions?: string[] | null;
   created_at: Timestamp;
   updated_at: Timestamp;
+}
+
+/** SPEC 28: one person's reaction on an item or an entry (one per person per target). */
+export interface ReactionRow {
+  target_kind: "item" | "entry";
+  target_id: string;
+  list_id: string;
+  item_id: string;
+  user_id: string;
+  choice: string;
+  at: Timestamp;
 }
 
 export interface MemberRow {
@@ -161,6 +174,10 @@ export interface Store {
   visits: Array<{ at: Timestamp; path: string; ref_host: string; tag: string | null; signed_in: boolean }>;
   /** Events of a type the web doesn't know, for GET /me/activity (a newer server can add types): seeded to test against. */
   unknownEvents: Array<{ type: string; list_id: string; at: Timestamp; by: ActorRef }>;
+  /** SPEC 28. */
+  reactions: ReactionRow[];
+  /** SPEC 28.4: item.reacted and entry.reacted, as /me/activity reads them. */
+  reactionLog: Array<{ type: "item.reacted" | "entry.reacted"; list_id: string; item_id: string; entry_title?: string; by: ActorRef; at: Timestamp; choice: string | null; previous: string | null }>;
 }
 
 let counter = 0;
@@ -201,6 +218,8 @@ export function emptyStore(): Store {
     skills: [],
     visits: [],
     unknownEvents: [],
+    reactions: [],
+    reactionLog: [],
   };
 }
 

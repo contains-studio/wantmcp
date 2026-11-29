@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ReactionRow, ReactionsContext } from "./Reactions";
 import { SEASON, seasonActive } from "~/lib/season";
 import { MetaLine, type MetaItem } from "~/components/MetaLine";
 import { GiveToAgent } from "~/components/GiveToAgent";
@@ -220,9 +221,12 @@ export function ListView(props: ListViewProps) {
                 {!isWriter && !isPrivate && <ReportLink type="list" id={list.id} label="Report" />}
     </>
   );
+  // SPEC 28: reactions, for writers on a list with labels (never on a preview or a sample).
+  const reactCtx = isWriter && !preview && user?.handle && (list.reactions?.length ?? 0) >= 2 ? { labels: list.reactions!, me: user.handle } : null;
   return (
     <PreviewContext.Provider value={preview}>
     <CheckedContext.Provider value={setJustChecked}>
+    <ReactionsContext.Provider value={reactCtx}>
     <div
       className={className}
       style={{ ...theme.style, ["--list-progress" as string]: items.length - heldCount > 0 ? items.filter(isDone).length / (items.length - heldCount) : 0 } as React.CSSProperties}
@@ -437,6 +441,7 @@ export function ListView(props: ListViewProps) {
         )}
       </div>
     </div>
+    </ReactionsContext.Provider>
     </CheckedContext.Provider>
     </PreviewContext.Provider>
   );
@@ -619,6 +624,12 @@ function ItemSection({
           <DueChip due={item.due_at} done={done} />
           {sortControl("is-inline")}
         </div>
+        {/* SPEC 28.1: tasks and research lists react on the item; a shopping list's item shows only what was set on it. */}
+        {!held && (
+          <div className="item-indent sm:pl-11">
+            <ReactionRow target={{ kind: "item", id: item.id, itemId: item.id }} reactions={item.reactions} buttons={!shopping} label={`Your reaction to “${item.text}”`} />
+          </div>
+        )}
         {p && (
           // In an opened done row, one plain line with Undo beside it, not a box (review F9).
           <div className={`item-indent mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9rem] sm:ml-11 ${inDoneRow ? "" : "rounded-md border border-deal/40 bg-deal-soft px-4 py-3"}`}>

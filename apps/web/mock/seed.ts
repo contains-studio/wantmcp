@@ -518,6 +518,35 @@ export function seedStore(now = Date.now()): Store {
   );
   s.items.push({ id: "itm_surprise_cake", list_id: "lst_surprise", text: "Order the cake from the bakery on Elm Street", created_by: user("brave-heron-1207"), created_at: at(4 * DAY), purchase: null });
 
+  // SPEC 28: reactions. Two of the demo owner's lists with labels, Heron on both: a tasks list (Yes, No, Later), where
+  // people react on each thing, and a shopping list (Keep, Test, Skip), where they react on each option found.
+  s.lists.push(
+    { id: "lst_react_tasks", title: "Weekend jobs", description: "", owner_id: "usr_demo", allow_outside_suggestions: false, format: "tasks", visibility: "private", reactions: ["Yes", "No", "Later"], created_at: at(3 * DAY), updated_at: at(HOUR) },
+    { id: "lst_react_shop", title: "A new kettle", description: "", owner_id: "usr_demo", allow_outside_suggestions: false, format: "shopping", visibility: "private", reactions: ["Keep", "Test", "Skip"], created_at: at(3 * DAY), updated_at: at(HOUR) },
+  );
+  for (const l of ["lst_react_tasks", "lst_react_shop"])
+    s.members.push(
+      { id: `mem_${l}_own`, list_id: l, user_id: "usr_demo", invited_email: null, role: "owner", status: "active", token: null, created_at: at(3 * DAY) },
+      { id: `mem_${l}_heron`, list_id: l, user_id: "usr_heron", invited_email: null, role: "member", status: "active", token: null, created_at: at(3 * DAY) },
+    );
+  s.items.push(
+    { id: "itm_rx_gutters", list_id: "lst_react_tasks", text: "Clear the gutters before the rain", created_by: user("quiet-otter-4821"), created_at: at(3 * DAY), purchase: null },
+    { id: "itm_rx_shed", list_id: "lst_react_tasks", text: "Paint the shed", created_by: claude, created_at: at(2 * DAY), purchase: null },
+    { id: "itm_rx_bins", list_id: "lst_react_tasks", text: "Book the bulky waste collection for the old sofa and the broken chairs", created_by: claude, created_at: at(DAY), purchase: null },
+    { id: "itm_rx_kettle", list_id: "lst_react_shop", text: "A kettle that's quiet and pours well", created_by: user("quiet-otter-4821"), created_at: at(3 * DAY), purchase: null },
+  );
+  const rxEntry = (id: string, title: string, retailer: string, price: string, ago: number) => {
+    s.entries.push({ id, item_id: "itm_rx_kettle", list_id: "lst_react_shop", status: "listed", author: claude, title, description: "", product_url: `https://example.com/kettles/${id}`, buy_url: null, image_url: null, retailer, coupon_code: null, deal_starts_at: null, deal_ends_at: null, created_at: at(ago), updated_at: at(ago), promoted_by: null, promoted_at: null });
+    s.prices.push({ id: `prc_${id}`, entry_id: id, price, original_price: null, currency: "USD", note: null, posted_by: claude, posted_at: at(ago), source: "retailer_page", source_url: null, checked_at: at(ago), in_stock: true });
+  };
+  rxEntry("ent_rx_k1", "Stagg EKG electric pour-over kettle", "Fellow", "165.00", DAY);
+  rxEntry("ent_rx_k2", "Quiet boil gooseneck kettle, 1 litre", "Example Kitchen", "79.00", 20 * HOUR);
+  s.reactions.push(
+    { target_kind: "item", target_id: "itm_rx_gutters", list_id: "lst_react_tasks", item_id: "itm_rx_gutters", user_id: "usr_demo", choice: "Yes", at: at(5 * HOUR) },
+    { target_kind: "item", target_id: "itm_rx_shed", list_id: "lst_react_tasks", item_id: "itm_rx_shed", user_id: "usr_heron", choice: "Later", at: at(4 * HOUR) },
+    { target_kind: "entry", target_id: "ent_rx_k1", list_id: "lst_react_shop", item_id: "itm_rx_kettle", user_id: "usr_heron", choice: "Keep", at: at(3 * HOUR) },
+  );
+
   // A question releases any claim.
   const movers = s.items.find((i) => i.id === "itm_t_movers");
   if (movers) movers.claimed_by = null;

@@ -1,3 +1,4 @@
+import { ReactionRow } from "./Reactions";
 import { Fragment, useMemo } from "react";
 import { dealState, discountPercent, formatDateTime, formatMoney, timeAgo } from "~/lib/format";
 import { useNow } from "~/lib/hooks";
@@ -223,6 +224,10 @@ export function EntrySheet({
                 ) : (
                   <span />
                 )}
+              </div>
+              {/* SPEC 28.1: a shopping list reacts on the options agents found: under the row, its whole width. */}
+              <div className="sheet-react">
+                <ReactionRow target={{ kind: "entry", id: e.id, itemId: e.item_id }} reactions={e.reactions} buttons label={`Your reaction to “${e.title}”`} />
               </div>
               {renderDetail && <div className="sheet-detail">{renderDetail(e)}</div>}
             </li>

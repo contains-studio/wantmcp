@@ -1016,6 +1016,22 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 /* On a list page anchors land under the list's bar, not the taller site header. */
 [data-list-page] [id] { scroll-margin-top: calc(4.25rem + env(safe-area-inset-top)); }
 
+/* SPEC 28: reactions. One compact row of quiet choices, the chosen one filled; every one 44px to tap; the same box in
+   both states (only colours change), so a tap moves nothing. Other people's as small text; a retired one muted. */
+.react-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.5rem; }
+.react-row.is-text { margin-top: 0.25rem; }
+/* Light to look at (a 32px pill, a faint fill), 44px to tap (the invisible ::after reaches 6px above and below). */
+.react-choices { display: flex; flex-wrap: wrap; gap: 0.75rem 0.375rem; }
+.react-choice { position: relative; min-height: 2rem; min-width: var(--ctl); padding: 0 0.875rem; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink-2); font: inherit; font-size: 0.875rem; font-weight: 550; line-height: 1.2; cursor: pointer; }
+.react-choice::after { content: ""; position: absolute; inset: -6px 0; }
+.react-choice:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.react-choice[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.react-others { font-size: 0.8rem; color: var(--ink-3); }
+.react-mark { font-size: 0.75rem; font-weight: 600; opacity: 0.85; white-space: nowrap; }
+.react-others .is-retired { opacity: 0.6; }
+.sheet-react:empty { display: none; }
+.sheet-react { padding: 0 0 0.75rem; }
+
 /* "Something else…" sits with the options; open, its answer box takes the whole row. */
 .choice-other[open] { flex-basis: 100%; }
 .choice-other > summary { list-style: none; }

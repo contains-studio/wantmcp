@@ -88,6 +88,13 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
       case "delete-entry":
         await api(request, `/entries/${encodeURIComponent(str(form, "entry_id"))}`, { method: "DELETE" });
         return { ok: true, intent };
+      case "react": {
+        // SPEC 28.3: one of the list's labels, or empty to clear. The item to come back to without JavaScript.
+        const kind = str(form, "target_kind") === "entry" ? "entries" : "items";
+        const choice = str(form, "choice") || null;
+        await api(request, `/${kind}/${encodeURIComponent(str(form, "target_id"))}/reaction`, { method: "PUT", body: { choice } });
+        return { ok: true, intent, itemId: str(form, "item_id") || undefined };
+      }
       case "post-price": {
         const price = str(form, "price");
         if (!price) return data({ error: "Enter the price", intent }, 400);

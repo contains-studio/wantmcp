@@ -28,6 +28,9 @@ export const SHOWN = new Set<string>([
   "item.status_changed",
   "list.claimed",
   "routine.changed",
+  // SPEC 28.4: a person's reaction, writers only.
+  "item.reacted",
+  "entry.reacted",
 ]);
 
 /** Kinds that come in bursts from one agent run: a run of them by one actor on one list is one row. */
@@ -99,4 +102,14 @@ export function routineBurst(g: Array<{ text: ActivityText }>): string {
   const names = new Set(g.map((e) => e.text.routine?.id ?? ""));
   const one = names.size === 1 && !names.has("") ? routineChange(g[0].text).name : null;
   return `made ${g.length} changes to ${one ?? "routines"}`;
+}
+
+/**
+ * SPEC 28.4: a reaction, as the words after the actor and what it was on: 'marked "Brightline 65-inch QLED" Keep',
+ * or "cleared their reaction on" it. The thing's name is quoted; the label is the list's own word.
+ */
+export function reactionWords(t: ActivityText, itemText: string | undefined): { did: string; on: string; label: string | null } {
+  const on = t.entry_title ?? itemText ?? "something";
+  const choice = t.reaction?.choice ?? null;
+  return choice ? { did: "marked", on, label: choice } : { did: "cleared their reaction on", on, label: null };
 }

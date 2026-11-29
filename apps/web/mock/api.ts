@@ -11,7 +11,7 @@
  */
 import type {
   ActivityEvent, ActorRef, AgentInfo, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
-  ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, UserSelf, WantEvent,
+  ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent,
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { seedStore } from "./seed.ts";
@@ -277,6 +277,9 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
     created_at: l.created_at,
     updated_at: l.updated_at,
   };
+  // SPEC 28.2: the labels are part of how the list looks: for everyone who can read it.
+  out.reactions = l.reactions ?? null;
+  out.reactions_by = l.reactions ? "person" : null;
   if (c) out.my_role = roleOf(c, l.id);
   // SPEC 12.2: the note is for writers only.
   if (canWrite(c, l.id)) out.note = l.note ?? "";
@@ -352,9 +355,24 @@ function pricesFor(entryId: string): PriceObservation[] {
     });
 }
 
-function entryOut(e: EntryRow): Entry {
+/**
+ * SPEC 28.4: a target's reactions, writers only: present ([] when empty) on a list with labels, or when any are stored;
+ * left out otherwise. `retired` when the label is no longer on the list. Ordered by `at`.
+ */
+function reactionsOn(kind: "item" | "entry", id: string, listId: string, c: Caller): { reactions?: Reaction[] } {
+  if (!canWrite(c, listId)) return {};
+  const labels = getList(listId).reactions ?? null;
+  const rows = store.reactions.filter((r) => r.target_kind === kind && r.target_id === id).sort((a, b) => a.at.localeCompare(b.at));
+  if (!labels && !rows.length) return {};
+  return {
+    reactions: rows.map((r) => ({ choice: r.choice, by: { kind: "user" as const, handle: userById(r.user_id).handle }, at: r.at, ...(labels?.includes(r.choice) ? {} : { retired: true as const }) })),
+  };
+}
+
+function entryOut(e: EntryRow, c: Caller = null): Entry {
   const prices = pricesFor(e.id);
   return {
+    ...reactionsOn("entry", e.id, e.list_id, c),
     id: e.id,
     item_id: e.item_id,
     list_id: e.list_id,
@@ -419,6 +437,7 @@ function itemOut(i: ItemRow, c: Caller): Item {
     comment_count: store.comments.filter((x) => x.target_type === "item" && x.target_id === i.id).length,
     // SPEC 26.10: a held want a restock routine brought back, for writers.
     ...(writer && i.proposed_by ? { proposed_by: i.proposed_by } : {}),
+    ...reactionsOn("item", i.id, i.list_id, c),
     // SPEC 20.14: routines that stopped looking for this want, for writers who can see routines.
     ...(writer && c && routinesFor(c.user.email)?.visible
       ? { routine_stops: routineStore.routines.filter((r) => !r.deleted_at && r.stopped_items.includes(i.id)).map((r) => ({ routine_id: r.id, routine_name: r.name, name_by: r.name_by })) }
@@ -694,6 +713,8 @@ route("GET", "/me/activity", ({ caller, url }) => {
       ev("routine.changed", x.at, r.list_id, null, x.by, { routine: { id: r.id, name: x.name ?? r.name, name_by: x.name_by ?? r.name_by }, change: x.change });
     }
   }
+  // SPEC 28.4: reactions, writers only (ids holds only lists the caller writes).
+  for (const x of store.reactionLog.filter((r) => ids.has(r.list_id))) ev(x.type, x.at, x.list_id, x.item_id, x.by, { reaction: { choice: x.choice, previous: x.previous }, ...(x.entry_title ? { entry_title: x.entry_title } : {}) });
   // A type this page doesn't know yet, as a newer server might send (seeded for routines@example.com's Kitchen only):
   // the page must show no row for it.
   for (const u of store.unknownEvents.filter((x) => ids.has(x.list_id))) ev(u.type as ActivityEvent["type"], u.at, u.list_id, null, u.by, {});
@@ -939,7 +960,7 @@ route("GET", "/lists/{id}", ({ caller, params }) => {
   if (!items.length && !writer) throw notFound("List not found");
   const detail: ListDetail = {
     ...listSummary(l, caller),
-    items: items.map((i) => ({ ...itemOut(i, caller), entries: visibleEntries(i.id, caller, true).map(entryOut) })),
+    items: items.map((i) => ({ ...itemOut(i, caller), entries: visibleEntries(i.id, caller, true).map((e) => entryOut(e, caller)) })),
   };
   return detail;
 });
@@ -952,6 +973,18 @@ route("PATCH", "/lists/{id}", ({ caller, params, body }) => {
   if (body.note !== undefined) l.note = text("note", body.note, 600);
   if (typeof body.allow_outside_suggestions === "boolean") l.allow_outside_suggestions = body.allow_outside_suggestions;
   if (body.theme !== undefined) l.theme = themeSlug(body.theme);
+  // SPEC 28.2: 2 to 5 labels of 1 to 16 characters, unique without regard to case; null or [] turns them off.
+  if (body.reactions !== undefined) {
+    const r = body.reactions;
+    if (r === null || (Array.isArray(r) && r.length === 0)) l.reactions = null;
+    else {
+      if (!Array.isArray(r) || r.length < 2 || r.length > 5) throw invalid("reactions: 2 to 5 labels, or null to turn them off");
+      const labels = r.map((x: unknown) => (typeof x === "string" ? x.trim() : ""));
+      if (labels.some((x: string) => x.length < 1 || x.length > 16 || /[\u0000-\u001f\u007f]/.test(x))) throw invalid("reactions: each label is 1 to 16 characters, on one line");
+      if (new Set(labels.map((x: string) => x.toLowerCase())).size !== labels.length) throw invalid("reactions: each label once");
+      l.reactions = labels;
+    }
+  }
   if (body.visibility !== undefined) {
     l.visibility = listVisibility(body.visibility);
     // Private lists take no outside suggestions.
@@ -1617,7 +1650,7 @@ route("GET", "/items/{id}/entries", ({ caller, params, url }) => {
   const i = getItem(params[0]);
   readableList(i.list_id, caller);
   const inc = url.searchParams.get("include_suggested") === "1";
-  return { item: itemOut(i, caller), entries: visibleEntries(i.id, caller, inc).map(entryOut) };
+  return { item: itemOut(i, caller), entries: visibleEntries(i.id, caller, inc).map((e) => entryOut(e, caller)) };
 });
 
 route("POST", "/items/{id}/entries", ({ caller, params, body }) => {
@@ -1984,3 +2017,30 @@ export async function handleMockRequest(req: Request): Promise<Response> {
     return json({ error: { code: "internal", message: "Mock API error" } }, 500);
   }
 }
+
+// ---- SPEC 28.3: a person who writes the list taps one of its labels (null clears). Errors in the server's order.
+function react(caller: Caller, kind: "item" | "entry", id: string, body: any) {
+  if (!caller) throw unauthorized();
+  const target = kind === "item" ? store.items.find((i) => i.id === id) : store.entries.find((e) => e.id === id);
+  const listId = target?.list_id;
+  if (!target || !listId || (!isPublic(listId) && !canWrite(caller, listId))) throw notFound("Not found");
+  if (caller.kind !== "user") throw forbidden("Only a person can react. If your person told you what they think, write it in a comment.");
+  if (!canWrite(caller, listId)) throw forbidden("Only people on this list can react.");
+  const l = getList(listId);
+  if (!l.reactions) throw invalid("This list has no reactions. Its owner turns them on in the list's settings.");
+  const choice = body?.choice ?? null;
+  if (choice !== null && !l.reactions.includes(choice)) throw invalid(`choice must be one of: ${l.reactions.join(", ")}`);
+  const itemId = kind === "item" ? id : (target as EntryRow).item_id;
+  const mine = store.reactions.find((r) => r.target_kind === kind && r.target_id === id && r.user_id === caller.user.id);
+  const previous = mine?.choice ?? null;
+  if (previous !== choice) {
+    if (choice === null) store.reactions = store.reactions.filter((r) => r !== mine);
+    else if (mine) (mine.choice = choice), (mine.at = nowIso());
+    else store.reactions.push({ target_kind: kind, target_id: id, list_id: listId, item_id: itemId, user_id: caller.user.id, choice, at: nowIso() });
+    l.updated_at = nowIso();
+    store.reactionLog.push({ type: kind === "item" ? "item.reacted" : "entry.reacted", list_id: listId, item_id: itemId, ...(kind === "entry" ? { entry_title: (target as EntryRow).title } : {}), by: actorRef(caller), at: nowIso(), choice, previous });
+  }
+  return kind === "item" ? itemOut(target as ItemRow, caller) : entryOut(target as EntryRow, caller);
+}
+route("PUT", "/items/{id}/reaction", ({ caller, params, body }) => react(caller, "item", params[0], body));
+route("PUT", "/entries/{id}/reaction", ({ caller, params, body }) => react(caller, "entry", params[0], body));

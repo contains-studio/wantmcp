@@ -2,6 +2,7 @@ import { productsOf } from "~/lib/routines";
 import { useContext, useEffect, useRef, useState } from "react";
 import { PreviewContext } from "~/components/preview";
 import { DueChip } from "~/components/ItemWork";
+import { ReactionMark } from "~/components/Reactions";
 import { ChecklistBox, type ItemWithEntries } from "~/components/ListView";
 import { agentHue, formatMoney, plural } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
@@ -85,6 +86,7 @@ export function ItemIndex({
                   {statusOf(item) === "waiting_on_owner" && <span className="ix-pill">{waitingName}</span>}
                   {statusOf(item) === "in_progress" && <span className="ix-pill">{names.working}</span>}
                   {countLabel(item, fi)}
+                  <ReactionMark reactions={item.reactions} />
                 </span>
               </a>
             </li>
@@ -124,6 +126,7 @@ export function ItemIndex({
                         <span className="ix-chips">
                           <DueChip due={item.due_at} done={g.key === "done"} />
                           <span className="ix-meta">{countLabel(item, fi)}</span>
+                          <ReactionMark reactions={item.reactions} />
                         </span>
                         <Avatars actors={[item.claimed_by ?? null, item.created_by]} />
                       </span>
@@ -182,6 +185,7 @@ export function ItemIndex({
                   <a href={`#${item.id}`} className="ix-link">
                     <span className="ix-title">{item.text}</span>
                     <span className="ix-meta">{countLabel(item, fi)}</span>
+                    <ReactionMark reactions={item.reactions} />
                   </a>
                   {/* Table cells on wide screens; on phones one line under the title, without the empty cells,
                       the bare count (the line above says it) or the status (the group says it). */}

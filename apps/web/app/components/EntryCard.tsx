@@ -6,6 +6,7 @@ import { useNow } from "~/lib/hooks";
 import type { Comment, Entry, PriceObservation } from "~/lib/types";
 import { ActorTag } from "./ActorTag";
 import { CommentForm, CommentList } from "./Comments";
+import { ReactionRow } from "./Reactions";
 import { CopyButton } from "./CopyButton";
 import { ExtLink } from "./ExtLink";
 import { PriceSparkline, PriceTable } from "./PriceHistory";
@@ -139,6 +140,9 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
           )}
         </div>
 
+        {/* SPEC 28.1: a shopping list reacts on the options agents found. */}
+        {/* Opened under a Sheet row (anchor off), the row above already carries them. */}
+        {anchor && <ReactionRow target={{ kind: "entry", id: entry.id, itemId: entry.item_id }} reactions={entry.reactions} buttons label={`Your reaction to “${entry.title}”`} />}
         <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-line pt-2">
           {entry.buy_url && (
             <ExtLink href={entry.buy_url} className="btn-quiet">

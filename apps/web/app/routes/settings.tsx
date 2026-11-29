@@ -205,6 +205,14 @@ async function act({ request, params }: Route.ActionArgs) {
       case "outside":
         await api(request, `/lists/${id}`, { method: "PATCH", body: { allow_outside_suggestions: s("allow") === "true" } });
         return { ok: true, intent } satisfies ActionData;
+      case "reactions": {
+        // SPEC 28.2: off (null), a preset ("Keep|Test|Skip"), or the owner's own 2 to 5 labels; the server checks them.
+        const pick = s("preset");
+        const labels =
+          pick === "off" ? null : pick === "own" ? form.getAll("label").map((v) => String(v).trim()).filter(Boolean) : pick.split("|").map((v) => v.trim()).filter(Boolean);
+        await api(request, `/lists/${id}`, { method: "PATCH", body: { reactions: labels } });
+        return { ok: true, intent } satisfies ActionData;
+      }
       case "invite": {
         let devInvite: string | undefined;
         // A local API server echoes the invite token. Only surfaced in development builds.
@@ -349,6 +357,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         <a href="#keys-h" className="link">Agents</a>
         {loaderData.routines && <a href="#routines" className="link">Routines</a>}
         {isOwner && <a href="#theme-h" className="link">Look</a>}
+        {isOwner && <a href="#reactions-h" className="link">Reactions</a>}
         {isOwner && canChangeFormat && <a href="#format-h" className="link">Format</a>}
         {isOwner && <a href="#danger-h" className="link">Give away or delete</a>}
       </nav>
@@ -535,6 +544,12 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
               format={formatOf(list)}
               listId={list.id}
             />
+          </Section>
+
+          {/* SPEC 28.6: reactions, the owner's, under the look. */}
+          <Section id="reactions-h" title="Reactions" desc={list.reactions?.length ? list.reactions.join(", ") : "Off: one tap to say what you think of each thing"} open={openFor(["reactions"])}>
+            <ReactionsControl current={list.reactions ?? null} format={formatOf(list)} />
+            {err("reactions")}
           </Section>
 
           {/* The format can only change while the list is empty: hidden afterwards, not explained. */}
@@ -946,5 +961,74 @@ function RoutinesSection({
         preset={preset}
       />
     </Section>
+  );
+}
+
+/** SPEC 28.6: the presets offered, the format's own first (a tasks list: "Yes, No, Later"). */
+function reactionPresets(format: ListFormat): string[][] {
+  const spec = [["Keep", "Test", "Skip"], ["Yes", "Maybe", "No"], ["1", "2", "3", "4", "5"]];
+  return format === "tasks" ? [["Yes", "No", "Later"], ...spec] : spec;
+}
+
+/**
+ * Reactions for this list (SPEC 28.2, 28.6): Off, the presets, or "Your own" (2 to 5 labels, each up to 16 characters).
+ * People on the list then tap one on each thing (shopping: each option found; tasks and research: each item). A plain
+ * form: it works without JavaScript; the server answers in its own words if a label won't do.
+ */
+function ReactionsControl({ current, format }: { current: string[] | null; format: ListFormat }) {
+  const fetcher = useFetcher<ActionData>();
+  const presets = reactionPresets(format);
+  const key = (l: string[]) => l.join("|");
+  const currentKey = current ? key(current) : "off";
+  const isPreset = currentKey === "off" || presets.some((p) => key(p) === currentKey);
+  const [pick, setPick] = useState(isPreset ? currentKey : "own");
+  // Before JavaScript runs every choice's part shows; with it, the label boxes only once "Your own" is picked.
+  const [live, setLive] = useState(false);
+  useEffect(() => setLive(true), []);
+  const own = !isPreset && current ? current : [];
+  const busy = fetcher.state !== "idle";
+  const saved = fetcher.state === "idle" && fetcher.data?.ok;
+  const words = format === "shopping" ? "each option an agent finds" : "each thing on the list";
+  return (
+    <fetcher.Form method="post" className="grid gap-3">
+      <input type="hidden" name="intent" value="reactions" />
+      <p className="text-[0.92rem] text-ink-2">People on this list tap one on {words}. Agents read them and never set them.</p>
+      <fieldset className="grid gap-1.5">
+        <legend className="sr-only">Reactions</legend>
+        <label className="check">
+          <input type="radio" name="preset" value="off" checked={pick === "off"} onChange={() => setPick("off")} />
+          <span>Off</span>
+        </label>
+        {presets.map((p) => (
+          <label key={key(p)} className="check">
+            <input type="radio" name="preset" value={key(p)} checked={pick === key(p)} onChange={() => setPick(key(p))} />
+            <span>{p.length === 5 && p[0] === "1" ? "1 to 5" : p.join(", ")}</span>
+          </label>
+        ))}
+        <label className="check">
+          <input type="radio" name="preset" value="own" checked={pick === "own"} onChange={() => setPick("own")} />
+          <span>Your own</span>
+        </label>
+        <div className="grid gap-1.5 pl-7 sm:grid-cols-5" role="group" aria-label="Your own labels, 2 to 5" hidden={live && pick !== "own"}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <input key={i} name="label" className="input" maxLength={16} defaultValue={own[i] ?? ""} aria-label={`Label ${i + 1}`} placeholder={i < 2 ? `Label ${i + 1}` : "(optional)"} onFocus={() => setPick("own")} />
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex items-center gap-3">
+        <button className="btn btn-sm w-fit" disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        <span aria-live="polite" className="text-[0.85rem] text-deal">
+          {saved ? "Saved." : ""}
+        </span>
+      </div>
+      {/* The server's own words when a label won't do (with JavaScript; without it the section shows the page's). */}
+      {fetcher.data?.error && (
+        <p className="form-error" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+    </fetcher.Form>
   );
 }
