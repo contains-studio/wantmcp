@@ -6,11 +6,13 @@ import { invitationFor, listNotFound } from "~/lib/invites.server";
 import { AgentPrompt } from "~/components/AgentPrompt";
 import { CopyButton } from "~/components/CopyButton";
 import { Time } from "~/components/Time";
+import { fieldName } from "~/lib/fields";
+import { formatDate } from "~/lib/format";
 import { api, ApiError, apiOptional, formError, toRouteError } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult } from "~/lib/types";
+import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, FieldDetail, FieldList, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -59,6 +61,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // SPEC 21.5: who sent each pending invitation (an agent sends at once), joined on the invitation's id. Owner only.
     list.my_role === "owner" ? apiOptional<ListAccess>(request, `/lists/${id}/access`).catch(() => null) : Promise.resolve(null),
   ]);
+  // SPEC 30: the list's fields, who added each and how many items have a value. While fields are off the route is
+  // "not found": no Fields section.
+  const fieldList = await apiOptional<FieldList>(request, `/lists/${id}/fields`).catch(() => null);
   // SPEC 20.3: the list's routines and the viewer's key, once routines are launched for this person (20.14).
   const sw = routinesOn(me);
   const [routines, exaKey, occasions, urls] = sw
@@ -110,6 +115,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     {
       list: summary,
       role: list.my_role,
+      fieldList,
       members,
       agents,
       invitedBy: Object.fromEntries((access?.pending_invites ?? []).filter((p) => p.invited_by).map((p) => [p.id, p.invited_by!])) as Record<string, ActorRef>,
@@ -204,6 +210,14 @@ async function act({ request, params }: Route.ActionArgs) {
         return { ok: true, intent } satisfies ActionData;
       case "outside":
         await api(request, `/lists/${id}`, { method: "PATCH", body: { allow_outside_suggestions: s("allow") === "true" } });
+        return { ok: true, intent } satisfies ActionData;
+      case "field-remove": {
+        // SPEC 30.6: a person removes a field here; its values are kept for 30 days and it can be brought back.
+        await api(request, `/lists/${id}/fields/${encodeURIComponent(s("key"))}`, { method: "DELETE" });
+        return { ok: true, intent } satisfies ActionData;
+      }
+      case "field-restore":
+        await api(request, `/lists/${id}/fields/${encodeURIComponent(s("key"))}/restore`, { method: "POST" });
         return { ok: true, intent } satisfies ActionData;
       case "reactions": {
         // SPEC 28.2: off (null), a preset ("Keep|Test|Skip"), or the owner's own 2 to 5 labels; the server checks them.
@@ -321,6 +335,16 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
   const [searchParams] = useSearchParams();
   const browsingLooks = false;
   const canChangeFormat = list.item_count === 0;
+  // SPEC 30: shown once the list has a field, or had one removed in the last 30 days.
+  const fieldList = loaderData.fieldList;
+  const hasFields = !!fieldList && (fieldList.fields.length > 0 || (fieldList.removed?.length ?? 0) > 0);
+  const fieldsSection = hasFields ? (
+    <Section id="fields-h" title="Fields" desc={fieldList!.fields.length ? fieldList!.fields.map((f) => fieldName(f.key)).join(", ") : "None now"} open={openFor(["field-remove", "field-restore"])}>
+      <FieldsControl list={fieldList!} me={user?.handle ?? null} />
+      {err("field-remove")}
+      {err("field-restore")}
+    </Section>
+  ) : null;
   const currentView = loaderData.looks?.views[loaderData.currentTheme];
   const currentLookName = currentView?.name ?? "";
   // Closed, the row says which look the list has, as its siblings say what they hold: the look's swatch (its layout,
@@ -358,6 +382,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         {loaderData.routines && <a href="#routines" className="link">Routines</a>}
         {isOwner && <a href="#theme-h" className="link">Look</a>}
         {isOwner && <a href="#reactions-h" className="link">Reactions</a>}
+        {hasFields && <a href="#fields-h" className="link">Fields</a>}
         {isOwner && canChangeFormat && <a href="#format-h" className="link">Format</a>}
         {isOwner && <a href="#danger-h" className="link">Give away or delete</a>}
       </nav>
@@ -532,6 +557,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         />
       )}
 
+      {!isOwner && fieldsSection}
+
       {isOwner && (
         <>
           <Section id="theme-h" title="Look" desc={lookDesc} open={openFor(["theme"]) || browsingLooks}>
@@ -551,6 +578,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
             <ReactionsControl current={list.reactions ?? null} format={formatOf(list)} />
             {err("reactions")}
           </Section>
+
+          {fieldsSection}
 
           {/* The format can only change while the list is empty: hidden afterwards, not explained. */}
           {canChangeFormat && (
@@ -1031,5 +1060,69 @@ function ReactionsControl({ current, format }: { current: string[] | null; forma
         </p>
       )}
     </fetcher.Form>
+  );
+}
+
+const KIND_NAME: Record<FieldDetail["type"], string> = { number: "Number", date: "Date", choice: "Labels", link: "Link" };
+
+/**
+ * SPEC 30.6: the list's fields. Each says its kind and who added it; Remove says how many items have a value first,
+ * and a removed field can be brought back for 30 days.
+ */
+function FieldsControl({ list, me }: { list: FieldList; me: string | null }) {
+  const by = (a: ActorRef) => (a.kind === "agent" ? a.name : a.kind === "user" ? (a.handle === me ? "you" : a.handle) : (a.name ?? "an outside agent"));
+  const restore = useFetcher<{ ok?: boolean; error?: string }>();
+  return (
+    <div className="grid gap-4">
+      {list.fields.length > 0 && (
+        <ul className="grid gap-1">
+          {list.fields.map((f) => (
+            <AccessRow
+              key={f.key}
+              mark={<span className="field-kind-mark">{f.type === "number" ? "#" : f.type === "date" ? "◷" : f.type === "link" ? "↗" : "≡"}</span>}
+              name={fieldName(f.key)}
+              meta={
+                <>
+                  Added by {by(f.created_by)} · {KIND_NAME[f.type]}
+                  {f.type === "choice" && f.options.length ? `: ${f.options.join(", ")}` : ""}
+                </>
+              }
+              action={
+                <RemoveInTwoSteps
+                  who={fieldName(f.key)}
+                  question={`${f.items_with_value === 0 ? "No items have" : f.items_with_value === 1 ? "1 item has" : `${f.items_with_value} items have`} a value. Remove ${fieldName(f.key)}? You can bring it back for 30 days.`}
+                  fields={{ intent: "field-remove", key: f.key }}
+                />
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {(list.removed?.length ?? 0) > 0 && (
+        <div className="grid gap-1">
+          <h3 className="text-[0.95rem] font-semibold">Removed</h3>
+          <ul className="grid gap-1">
+            {list.removed!.map((f) => (
+              <AccessRow
+                key={f.key}
+                mark={<span className="field-kind-mark">–</span>}
+                name={fieldName(f.key)}
+                meta={<>Values kept until {formatDate(f.restore_until)} · {f.items_with_value === 1 ? "1 item" : `${f.items_with_value} items`}</>}
+                action={
+                  <restore.Form method="post">
+                    <input type="hidden" name="intent" value="field-restore" />
+                    <input type="hidden" name="key" value={f.key} />
+                    <button className="hit textlink-btn text-[0.85rem]" disabled={restore.state !== "idle"}>
+                      Bring back<span className="sr-only"> {fieldName(f.key)}</span>
+                    </button>
+                  </restore.Form>
+                }
+              />
+            ))}
+          </ul>
+          {restore.data?.error && <p className="form-error" role="alert">{restore.data.error}</p>}
+        </div>
+      )}
+    </div>
   );
 }

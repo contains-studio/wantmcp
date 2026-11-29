@@ -3,6 +3,8 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { PreviewContext } from "~/components/preview";
 import { DueChip } from "~/components/ItemWork";
 import { ReactionMark } from "~/components/Reactions";
+import { CardFields } from "~/components/Fields";
+import { Time } from "~/components/Time";
 import { ChecklistBox, type ItemWithEntries } from "~/components/ListView";
 import { agentHue, formatMoney, plural } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
@@ -88,6 +90,7 @@ export function ItemIndex({
                   {countLabel(item, fi)}
                   <ReactionMark reactions={item.reactions} />
                 </span>
+                <CardFields item={item} max={3} budget={44} />
               </a>
             </li>
           ))}
@@ -122,6 +125,9 @@ export function ItemIndex({
                   <li key={item.id} className={`ix-card ${g.key === "done" ? "is-done" : ""}`}>
                     <a href={`#${item.id}`} className="ix-link">
                       <span className="ix-title">{item.text}</span>
+                      {/* SPEC 30.15: two values at most, then the latest update and when, so the board reads at a glance. */}
+                      <CardFields item={item} />
+                      {!shopping && <LatestUpdate item={item} />}
                       <span className="ix-foot">
                         <span className="ix-chips">
                           <DueChip due={item.due_at} done={g.key === "done"} />
@@ -186,6 +192,7 @@ export function ItemIndex({
                     <span className="ix-title">{item.text}</span>
                     <span className="ix-meta">{countLabel(item, fi)}</span>
                     <ReactionMark reactions={item.reactions} />
+                    <CardFields item={item} max={3} budget={34} />
                   </a>
                   {/* Table cells on wide screens; on phones one line under the title, without the empty cells,
                       the bare count (the line above says it) or the status (the group says it). */}
@@ -211,6 +218,19 @@ export function ItemIndex({
       ))}
       {items.length === 0 && <p className="ix-empty">{isWriter ? fi.addItemFirst : `No ${fi.items} yet.`}</p>}
     </nav>
+  );
+}
+
+/** A task's or question's newest update or answer: its first line and how long ago. */
+function LatestUpdate({ item }: { item: ItemWithEntries }) {
+  const latest = item.entries.filter((e) => e.kind !== "guide").reduce<ItemWithEntries["entries"][number] | null>((a, e) => (!a || e.created_at > a.created_at ? e : a), null);
+  if (!latest) return null;
+  const line = (latest.title || latest.description).split("\n")[0].trim();
+  if (!line) return null;
+  return (
+    <span className="ix-latest">
+      <span className="ix-latest-text">{line}</span> · <Time ts={latest.created_at} className="ix-latest-when" />
+    </span>
   );
 }
 
@@ -346,6 +366,8 @@ function GalleryCard({
               {store && <span className="gal-store"> at {store}</span>}
             </span>
           )}
+          {/* SPEC 30.2: a photo card has room for its first value only. */}
+          <CardFields item={item} max={1} />
           <span className="gal-meta">{n ? plural(n, fi.entry) : `No ${fi.entries} yet`}</span>
         </span>
       </a>

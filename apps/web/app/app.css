@@ -386,6 +386,26 @@
 .ix-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .ix-none { font-size: 0.85rem; color: var(--ink-3); padding: 0.5rem 0.4rem; }
 .ix-card.is-done .ix-title { text-decoration: line-through; color: var(--ink-3); }
+/* SPEC 30.2: a card's values (two at most), then its latest update; one line each, quiet. */
+.ix-fields, .ix-latest { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--ink-2); }
+.ix-fields .field-more { color: var(--ink-3); }
+.ix-latest { color: var(--ink-3); }
+.ix-latest-text { color: var(--ink-2); }
+.ix-bar .ix-fields { grid-column: 1 / -1; margin-top: -0.5rem; color: inherit; opacity: 0.85; }
+.ix-row .ix-fields { font-size: 0.8125rem; }
+.gal-body .ix-fields { font-size: 0.78rem; }
+/* The item's own value line: one line, "+N" opens the rest; an opened item shows every value, wrapping. */
+.field-line { margin: 0; font-size: 0.875rem; color: var(--ink-2); min-width: 0; }
+.field-line:not(.is-full) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field-line .field-sep, .field-more { color: var(--ink-3); }
+.field-fold > summary { list-style: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; padding-block: 0.75rem; margin-block: -0.55rem; }
+.field-fold > summary::-webkit-details-marker { display: none; }
+.field-fold:not([open]) :is(.field-value.is-rest, .field-sep.is-rest) { display: none; }
+.field-line.is-full .field-value, .field-fold[open] .field-value { white-space: nowrap; }
+.field-fold .field-more { text-decoration: underline; text-underline-offset: 2px; }
+.field-fold[open] > summary { white-space: normal; }
+.field-fold[open] .field-more { display: none; }
+.field-related { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--ink-2); }
 
 /* Heat: full-width bars. */
 .ix-bars { display: grid; gap: 0; }

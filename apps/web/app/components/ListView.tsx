@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReactionRow, ReactionsContext } from "./Reactions";
+import { FieldLine, FieldsContext, RelatedItems } from "./Fields";
 import { SEASON, seasonActive } from "~/lib/season";
 import { MetaLine, type MetaItem } from "~/components/MetaLine";
 import { GiveToAgent } from "~/components/GiveToAgent";
@@ -25,7 +26,7 @@ import { itemCurrency, listCurrency } from "~/lib/currency";
 import { lowestEntryId, lowestLabel } from "~/lib/prices";
 import { moneyPlaceholder, useCurrency, useHydrated, useNow } from "~/lib/hooks";
 import { useRootData } from "~/lib/hooks";
-import type { Comment, Entry, Item, ListAccess, ListSummary, Page, PriceObservation, RoutineSummary, UserSelf } from "~/lib/types";
+import type { Comment, Entry, Field, Item, ListAccess, ListSummary, Page, PriceObservation, RoutineSummary, UserSelf } from "~/lib/types";
 import { agentWroteName, guidesOf, kindFlag, productsOf, routinesOn } from "~/lib/routines";
 import { RoutineSuggestion } from "~/components/RoutineSuggestion";
 import { GuideNotes } from "~/components/GuideNotes";
@@ -45,7 +46,8 @@ function sortByPrice(entries: Entry[]): Entry[] {
 }
 
 export interface ListViewProps {
-  list: ListSummary;
+  /** SPEC 30.4: `fields`, the list's live fields, when it has any (absent while fields are off). */
+  list: ListSummary & { fields?: Field[] };
   items: ItemWithEntries[];
   suggestions: Array<{ entry: Entry; item: Pick<Item, "id" | "text"> }>;
   comments: Comment[];
@@ -223,7 +225,10 @@ export function ListView(props: ListViewProps) {
   );
   // SPEC 28: reactions, for writers on a list with labels (never on a preview or a sample).
   const reactCtx = isWriter && !preview && user?.handle && (list.reactions?.length ?? 0) >= 2 ? { labels: list.reactions!, me: user.handle } : null;
+  // SPEC 30.2: the list's fields for every item's value line, and the items' text for their related items.
+  const fieldsCtx = useMemo(() => ({ fields: list.fields ?? [], textOf: new Map(items.map((i) => [i.id, i.text])) }), [list.fields, items]);
   return (
+    <FieldsContext.Provider value={fieldsCtx}>
     <PreviewContext.Provider value={preview}>
     <CheckedContext.Provider value={setJustChecked}>
     <ReactionsContext.Provider value={reactCtx}>
@@ -444,6 +449,7 @@ export function ListView(props: ListViewProps) {
     </ReactionsContext.Provider>
     </CheckedContext.Provider>
     </PreviewContext.Provider>
+    </FieldsContext.Provider>
   );
 }
 
@@ -494,7 +500,8 @@ function ItemSection({
   const targetPriceOn = !!kindFlag(routinesOn(useRootData().user)?.kinds_visible, "target_price");
   const entries = sortByPrice(productsOf(item.entries));
   const guides = guidesOf(item.entries);
-  const textEntries = productsOf(item.entries);
+  // A task's updates read newest first (the API gives them oldest first): the latest is what the person wants to see.
+  const textEntries = fi.format === "tasks" ? [...productsOf(item.entries)].sort((a, b) => b.created_at.localeCompare(a.created_at)) : productsOf(item.entries);
   const lowest = lowestEntryId(entries, now);
   const lowestText = lowestLabel(entries, lowest, now);
   const itemComments = commentsFor("item", item.id);
@@ -624,6 +631,10 @@ function ItemSection({
           <DueChip due={item.due_at} done={done} />
           {sortControl("is-inline")}
         </div>
+        {/* SPEC 30.2: the item's values, quiet, before its reactions; nothing on a list without fields. */}
+        <div className="item-indent sm:pl-11 empty:hidden">
+          <FieldLine item={item} opened={inPanel} />
+        </div>
         {/* SPEC 28.1: tasks and research lists react on the item; a shopping list's item shows only what was set on it. */}
         {!held && (
           <div className="item-indent sm:pl-11">
@@ -643,6 +654,9 @@ function ItemSection({
           </div>
         )}
         {outsider ? <OutsiderDetails details={item.details} title={item.text} /> : <ItemDetails details={item.details} fold={layout === "sheet"} />}
+        <div className="item-indent sm:pl-11 empty:hidden">
+          <RelatedItems item={item} />
+        </div>
         {!held && (!shopping || status === "waiting_on_owner" || !!item.status_note) && (
           <ItemStatusBar
             itemId={item.id}
