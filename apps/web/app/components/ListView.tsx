@@ -149,30 +149,10 @@ export function ListView(props: ListViewProps) {
   if (role !== "owner" && !props.sample) meta.push(<>by {list.owner_handle}</>);
   if (!isWriter && !props.sample && now - Date.parse(list.updated_at) > 24 * 3600_000) meta.push(<>updated <Time ts={list.updated_at} /></>);
 
-  return (
-    <PreviewContext.Provider value={preview}>
-    <CheckedContext.Provider value={setJustChecked}>
-    <div
-      className={className}
-      style={{ ...theme.style, ["--list-progress" as string]: items.length - heldCount > 0 ? items.filter(isDone).length / (items.length - heldCount) : 0 } as React.CSSProperties}
-      data-list-theme={theme.slug}
-      data-list-format={fi.format}
-    >
-      {/* Only what this look needs: its template's and its occasion's stylesheets (React hoists them into <head> and loads each once). */}
-      {theme.stylesheets.map((href) => (
-        <link key={href} rel="stylesheet" href={`${href}?v=${BUILD_ID}`} precedence="theme" />
-      ))}
-      {/* data-year: the year ahead (from October on), for themes that print it. */}
-      <section className="list-hero border-b border-line" data-year={yearAhead(list.created_at)}>
-        <div className="wrap py-5 sm:py-7">
-          {/* Two rows at most: the title with its icon-only actions, then one quiet line. */}
-          <header className="list-titlebar">
-            <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
-              <span className="list-title-mark" aria-hidden="true" />
-              <span className="list-title-text">{list.title}</span>
-            </H1>
-            {!preview && (
-              <div role="toolbar" aria-label="List" className="list-actions">
+  // The title bar's actions, as this viewer has them: in the list's header, and again in the compact bar that takes the
+  // top of the screen once the title has scrolled away (owner, 29 Nov 2026).
+  const actionButtons = preview ? null : (
+    <>
                 {/* Public: the link carries ?ref=share so sign-ups from shared lists can be counted. Private: the plain link, and who can open it. */}
                 {isWriter ? (
                   // A private list's link opens for no one else: Share says so and offers the two ways to change that.
@@ -238,6 +218,35 @@ export function ListView(props: ListViewProps) {
                   </Link>
                 )}
                 {!isWriter && !isPrivate && <ReportLink type="list" id={list.id} label="Report" />}
+    </>
+  );
+  return (
+    <PreviewContext.Provider value={preview}>
+    <CheckedContext.Provider value={setJustChecked}>
+    <div
+      className={className}
+      style={{ ...theme.style, ["--list-progress" as string]: items.length - heldCount > 0 ? items.filter(isDone).length / (items.length - heldCount) : 0 } as React.CSSProperties}
+      data-list-theme={theme.slug}
+      data-list-format={fi.format}
+      data-list-page={preview ? undefined : ""}
+    >
+      {/* Only what this look needs: its template's and its occasion's stylesheets (React hoists them into <head> and loads each once). */}
+      {theme.stylesheets.map((href) => (
+        <link key={href} rel="stylesheet" href={`${href}?v=${BUILD_ID}`} precedence="theme" />
+      ))}
+      {!preview && <ListBar title={list.title}>{actionButtons}</ListBar>}
+      {/* data-year: the year ahead (from October on), for themes that print it. */}
+      <section className="list-hero border-b border-line" data-year={yearAhead(list.created_at)}>
+        <div className="wrap py-5 sm:py-7">
+          {/* Two rows at most: the title with its icon-only actions, then one quiet line. */}
+          <header className="list-titlebar">
+            <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
+              <span className="list-title-mark" aria-hidden="true" />
+              <span className="list-title-text">{list.title}</span>
+            </H1>
+            {!preview && (
+              <div role="toolbar" aria-label="List" className="list-actions">
+                {actionButtons}
               </div>
             )}
           </header>
@@ -1591,6 +1600,46 @@ function RestockProposal({ itemId, itemText, proposal }: { itemId: string; itemT
           {f.data.error}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The list's own bar (owner, 29 Nov 2026: "the title of the list gets fixed to the top with share and settings"). The
+ * site header scrolls away on a list page; once the list's title has scrolled out of view this compact bar is fixed to
+ * the top: the title on one line (a button back to the top) and this viewer's header actions, in the list's look.
+ * Server-rendered hidden, so without JavaScript there is none. Shown or not, never half: under Reduce Motion it just
+ * appears (app.css fades it in briefly otherwise). Hidden, it is out of the tab order and the accessibility tree.
+ */
+function ListBar({ title, children }: { title: string; children: React.ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const h1 = bar.current?.parentElement?.querySelector<HTMLElement>(".list-titlebar .list-title");
+    if (!h1 || !("IntersectionObserver" in window)) return;
+    // Shown once the whole title is above the top of the screen; hidden as soon as any of it is back.
+    const io = new IntersectionObserver(([e]) => setShown(!e.isIntersecting && e.boundingClientRect.bottom <= 0), { threshold: 0 });
+    io.observe(h1);
+    return () => io.disconnect();
+  }, []);
+  const toTop = () => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  };
+  return (
+    <div ref={bar} className="list-bar" hidden={!shown}>
+      <div className="wrap list-bar-inner">
+        <button type="button" className="list-bar-title" onClick={toTop}>
+          <span className="list-bar-title-text">{title}</span>
+          <span className="sr-only">, back to the top</span>
+        </button>
+        {/* Only while shown: hidden, the bar holds no second copy of the header's menus. */}
+        {shown && children && (
+          <div role="toolbar" aria-label="List" className="list-bar-actions">
+            {children}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -689,7 +689,9 @@ function ThemePicker({
   const slug = slugFor(template, occasion);
   // The control answers the tap at once; the picture follows as deferred work.
   const shownSlug = useDeferredValue(slug);
-  const shown = looks.views[shownSlug] ?? looks.views[current];
+  // A stored look this format isn't offered (a Sheet on a tasks list) has no view here: show the first layout offered
+  // rather than fail the whole settings page.
+  const shown = looks.views[shownSlug] ?? looks.views[current] ?? looks.templates[0];
   const layout = looks.templates.find((t) => t.template === shown.template);
   const saving = fetcher.state !== "idle";
   const changed = currentTemplate !== template || currentOccasion !== occasion;

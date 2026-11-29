@@ -98,10 +98,12 @@ function Header({ minimal = false }: { minimal?: boolean }) {
   // Every app page under "Lists" (lists, Activity, Skills, a list and its settings) marks it, so the header always says
   // where you are (review C2); Account marks its own link.
   const listsOn = (pathname.startsWith("/app") && !pathname.startsWith("/app/account")) || pathname.startsWith("/l/");
+  const onListPage = /^\/l\/[^/]+\/?$/.test(pathname);
   const navCls = ({ isActive }: { isActive: boolean }) =>
     `whitespace-nowrap px-1.5 py-2.5 text-[0.92rem] font-medium sm:px-3 ${isActive ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-2 hover:text-ink"}`;
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-paper">
+    // A list page: the site header scrolls away with the page; the list's own bar takes the top (ListView's ListBar).
+    <header className={`${onListPage ? "relative" : "sticky top-0"} z-30 border-b border-line bg-paper`}>
       <div
         aria-hidden="true"
         className={`absolute inset-x-0 top-0 h-0.5 origin-left bg-want transition-transform duration-500 ${nav.state === "idle" ? "scale-x-0" : "scale-x-75"}`}
@@ -129,7 +131,8 @@ function Header({ minimal = false }: { minimal?: boolean }) {
               </NavLink>
             </>
           ) : (
-            <NavLink to="/login" className={navCls}>
+            // On a list's address, signing in comes back to it (an invited person lands on the invitation).
+            <NavLink to={onListPage ? `/login?next=${encodeURIComponent(pathname)}` : "/login"} className={navCls}>
               Sign in
             </NavLink>
           )}

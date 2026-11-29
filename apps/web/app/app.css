@@ -1000,6 +1000,22 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
   .tap-44-list + .tap-44-row { margin-top: calc(var(--ctl) - 1lh - 0.75rem); }
 }
 
+/* A list's own bar (ListView's ListBar): fixed to the top once the list's title has scrolled away; the site header
+   scrolls away on a list page. In the list's look (its paper, ink and line), a hairline under it, the top safe area
+   respected; it overlays the page, so nothing jumps. Reduce Motion: it just appears; otherwise a brief fade. */
+.list-bar { position: fixed; inset: 0 0 auto; z-index: 25; padding-top: env(safe-area-inset-top); background: var(--paper); color: var(--ink); border-bottom: 1px solid var(--line); }
+.list-bar[hidden] { display: none; }
+.list-bar-inner { display: flex; align-items: center; gap: 0.5rem; min-height: 3.25rem; }
+.list-bar-title { flex: 1; min-width: 0; min-height: var(--ctl); display: flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.01em; text-align: left; cursor: pointer; }
+.list-bar-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-bar-actions { display: flex; flex: none; align-items: center; gap: 0.25rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .list-bar:not([hidden]) { animation: list-bar-in 120ms ease-out; }
+}
+@keyframes list-bar-in { from { opacity: 0; } }
+/* On a list page anchors land under the list's bar, not the taller site header. */
+[data-list-page] [id] { scroll-margin-top: calc(4.25rem + env(safe-area-inset-top)); }
+
 /* "Something else…" sits with the options; open, its answer box takes the whole row. */
 .choice-other[open] { flex-basis: 100%; }
 .choice-other > summary { list-style: none; }
