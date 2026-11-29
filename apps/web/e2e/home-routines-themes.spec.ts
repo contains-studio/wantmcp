@@ -79,7 +79,11 @@ test("Themes: directly after the looks, in the order the days come, each occasio
   const tiles = row.locator(".look-tile a.stretched-link");
   const hrefs = await tiles.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   expect(hrefs).toEqual(["/themes/heat--black-friday", "/themes/tracker--cyber-monday", "/themes/sections--chanukah", "/themes/board--christmas", "/themes/doc--kwanzaa", "/themes/today--new-year", "/themes/gallery--birthday"]);
-  await expect(tiles.first()).toHaveText("Black Fridayon Heat");
+  // A tile is named for its occasion alone: the picture shows the layout (owner, 28 Nov 2026: "Too much info").
+  await expect(tiles).toHaveText(["Black Friday", "Cyber Monday", "Chanukah", "Christmas", "Kwanzaa", "New Year", "Birthday"]);
+  await expect(row.locator(".look-note")).toHaveCount(0);
+  // The looks row above keeps its one line under each name: there it says what the layout is for.
+  expect(await page.locator("section[aria-labelledby=looks-h] .look-note").count()).toBeGreaterThan(0);
   // A theme is shown on some look other than Sheet, each on a different one.
   expect(hrefs.some((h) => h!.includes("/sheet--"))).toBe(false);
   expect(new Set(hrefs.map((h) => h!.split("/")[2]!.split("--")[0])).size).toBe(hrefs.length);

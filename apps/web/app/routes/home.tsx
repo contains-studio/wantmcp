@@ -73,7 +73,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     THEME_ROW.flatMap(([occasion, layout]) => {
       const view = occasionViews(layout, [occasion])[0];
       const on = looks.layouts.find((l) => l.template === layout);
-      return view && on && OFFERED_OCCASIONS.some((o) => o.slug === occasion) ? [{ occasion, view, on: on.name, sample: samples[on.natural] }] : [];
+      return view && on && OFFERED_OCCASIONS.some((o) => o.slug === occasion) ? [{ occasion, view, sample: samples[on.natural] }] : [];
     }),
     (t) => t.occasion,
     SEASON,
@@ -409,11 +409,12 @@ function Routines({ signedIn }: { signedIn: boolean }) {
 /**
  * Themes, directly after the looks (owner, 28 Nov 2026). A look is how a list is laid out; a theme is how it is dressed
  * for an occasion, on any look. So each tile is an occasion on a different layout, with that layout's own kind of list,
- * and says which: "Christmas" over "on Board". Until 28 Nov 2026 a band of gift lists for the season sat under the hero;
+ * and is named for the occasion alone: the picture shows the layout, and naming it too was "too much info" (owner,
+ * 28 Nov 2026). Until 28 Nov 2026 a band of gift lists for the season sat under the hero;
  * the owner took it out, and this row is where the page shows the season. A gift list still starts from an occasion's
  * Sheet preview on /themes.
  */
-function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: ThemeView; on: string; sample: ThemeSample }>; origin: string }) {
+function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: ThemeView; sample: ThemeSample }>; origin: string }) {
   if (!themes.length) return null;
   return (
     <section aria-labelledby="themes-h">
@@ -428,13 +429,12 @@ function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: Th
         </div>
         {/* The looks row's own pattern: one row that scrolls sideways on a phone, a grid on wider screens. */}
         <ul className="looks-row -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {themes.map(({ view, on, sample }) => (
+          {themes.map(({ view, sample }) => (
             <li key={view.slug} className="w-40 flex-none snap-start sm:w-auto">
               <div className="look-tile look-captioned relative grid gap-2.5">
                 <LookFrame view={view} sample={sample} origin={origin} className="h-28 sm:h-44" />
                 <Link to={`/themes/${view.slug}`} className="stretched-link grid gap-0.5 px-0.5">
                   <span className="look-name">{view.name.split(" · ").pop()}</span>
-                  <span className="look-note">on {on}</span>
                 </Link>
               </div>
             </li>
