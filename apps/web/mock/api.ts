@@ -283,6 +283,9 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
   // SPEC 28.2: the labels are part of how the list looks: for everyone who can read it.
   out.reactions = l.reactions ?? null;
   out.reactions_by = l.reactions ? "person" : null;
+  // SPEC 30.9 phase 3: the choice field the Board follows, by its current name (absent while fields are off).
+  const groupField = l.group_by ? liveFields(l).find((f) => f.id === l.group_by && f.type === "choice") : undefined;
+  if (fieldsVisible(c) && groupField) out.group_by = groupField.key;
   if (c) out.my_role = roleOf(c, l.id);
   // SPEC 12.2: the note is for writers only.
   if (canWrite(c, l.id)) out.note = l.note ?? "";
@@ -2113,7 +2116,8 @@ function setFields(c: NonNullable<Caller>, i: ItemRow, input: unknown) {
   for (const [raw, v] of Object.entries(input as Record<string, unknown>)) {
     const key = tidyKey(raw);
     if (!/^[a-z][a-z0-9_]{0,23}$/.test(key) || RESERVED_FIELD_NAMES.has(key)) throw invalid(`${raw} can't be a field's name`);
-    let f = defs.find((d) => d.key === key && !d.removed_at);
+    // SPEC 30.3: a renamed field still answers to its former names.
+    let f = defs.find((d) => !d.removed_at && (d.key === key || d.former_keys?.includes(key)));
     if (!f && defs.some((d) => d.key === key && d.removed_at)) throw conflict(`"${key}" was removed from this list by its person. Ask them before using it again.`);
     if (v === null) {
       if (f) delete values[f.id];
@@ -2131,6 +2135,8 @@ function setFields(c: NonNullable<Caller>, i: ItemRow, input: unknown) {
     if (f.type === "choice") {
       const label = String(v).trim();
       const known = f.options.find((o) => o.toLowerCase() === label.toLowerCase());
+      const retired = !known && f.retired?.find((r) => r.label.toLowerCase() === label.toLowerCase());
+      if (retired) throw invalid(`${f.key} has no label "${retired.label}" any more (${retired.now ? `now "${retired.now}"` : "removed"}). Labels: ${f.options.map((o) => `"${o}"`).join(", ")}`);
       if (!known && f.options.length >= 12) throw conflict(`${key} has its 12 labels: ${f.options.join(", ")}`);
       if (!known) f.options.push(label);
       stored = known ?? label;
@@ -2182,7 +2188,14 @@ route("GET", "/lists/{id}/fields", ({ caller, params }) => {
   const withValue = (f: FieldDefRow) => store.items.filter((i) => i.list_id === l.id && i.fieldValues?.[f.id] !== undefined).length;
   const removed = (l.fieldDefs ?? []).filter((f) => f.removed_at && Date.parse(f.removed_at) + 30 * 86_400_000 > Date.now());
   return {
-    fields: liveFields(l).map((f) => ({ ...fieldOut(f), created_by: f.created_by, created_at: f.created_at, items_with_value: withValue(f) })),
+    fields: liveFields(l).map((f) => ({
+      ...fieldOut(f),
+      created_by: f.created_by,
+      created_at: f.created_at,
+      items_with_value: withValue(f),
+      former_keys: f.former_keys ?? [],
+      ...(f.type === "choice" ? { label_counts: Object.fromEntries(f.options.map((o) => [o, store.items.filter((i) => i.list_id === l.id && i.fieldValues?.[f.id]?.v === o).length])) } : {}),
+    })),
     ...(writer ? { removed: removed.map((f) => ({ key: f.key, type: f.type, removed_at: f.removed_at!, restore_until: new Date(Date.parse(f.removed_at!) + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z"), items_with_value: withValue(f) })) } : {}),
   };
 });
@@ -2190,9 +2203,11 @@ route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
   requireFieldsVisible(caller);
   const c = requireWriter(caller, getList(params[0]).id);
   if (c.kind !== "user") throw forbidden("Only a person removes a field, on the website.");
-  const f = liveFields(getList(params[0])).find((d) => d.key === tidyKey(params[1]));
+  const f = liveFields(getList(params[0])).find((d) => d.key === tidyKey(params[1]) || d.former_keys?.includes(tidyKey(params[1])));
   if (!f) throw notFound("No such field on this list");
   f.removed_at = nowIso();
+  const owning = getList(params[0]);
+  if (owning.group_by === f.id) owning.group_by = null;
   const items_with_value = store.items.filter((i) => i.list_id === params[0] && i.fieldValues?.[f.id] !== undefined).length;
   return { removed: true, items_with_value, restore_until: new Date(Date.now() + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z") };
 });
@@ -2227,4 +2242,89 @@ route("PUT", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
   const made: FieldDefRow = { id: newId("fld"), key, type, options: type === "choice" ? options : [], key_by: c.kind === "agent" ? "agent" : "person", created_by: actorRef(c), created_at: nowIso() };
   defs.push(made);
   return created(fieldOut(made));
+});
+
+// SPEC 30.16: a person changes a field: rename_to, rename_labels, options, position, groups; in that order, all or nothing.
+route("PATCH", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
+  requireFieldsVisible(caller);
+  const c = requireWriter(caller, getList(params[0]).id);
+  if (c.kind !== "user") throw forbidden("Only a person, on the website, can rename, reorder or change a field's labels.");
+  const l = getList(params[0]);
+  const want = tidyKey(params[1]);
+  const live = liveFields(l);
+  const f = live.find((d) => d.key === want || d.former_keys?.includes(want));
+  if (!f) throw notFound("No such field on this list");
+  // Work on copies; keep them only if every part is good.
+  let key = f.key;
+  let former = [...(f.former_keys ?? [])];
+  let options = [...f.options];
+  const retired = [...(f.retired ?? [])];
+  const relabel: Record<string, string> = {};
+  if (body.rename_to !== undefined) {
+    const to = tidyKey(String(body.rename_to));
+    if (!/^[a-z][a-z0-9_]{0,23}$/.test(to) || RESERVED_FIELD_NAMES.has(to)) throw invalid(`${String(body.rename_to).slice(0, 40)} can't be a field's name`);
+    const other = (l.fieldDefs ?? []).filter((d) => d !== f && !d.removed_at);
+    if (other.some((d) => d.key === to)) throw conflict(`${to} is already a field on this list`);
+    const owner = other.find((d) => d.former_keys?.includes(to));
+    if (owner) throw conflict(`${to} is already a former name of ${owner.key}`);
+    if (to !== key) {
+      former = former.filter((k) => k !== to);
+      if (!former.includes(key)) former.push(key);
+      key = to;
+    }
+  }
+  if (body.rename_labels !== undefined) {
+    if (f.type !== "choice") throw invalid(`rename_labels is only for a choice; ${key} is a ${f.type}`);
+    for (const [oldRaw, newRaw] of Object.entries(body.rename_labels as Record<string, unknown>)) {
+      const from = options.find((o) => o.toLowerCase() === oldRaw.trim().toLowerCase());
+      const to = String(newRaw).trim();
+      if (!from) throw invalid(`${key} has no label "${oldRaw}". Labels: ${options.map((o) => `"${o}"`).join(", ")}`);
+      if (!to || to.length > 24 || /[\r\n]/.test(to)) throw invalid("A label is 1 to 24 characters, on one line");
+      if (options.some((o) => o !== from && o.toLowerCase() === to.toLowerCase())) throw conflict(`"${to}" is already a label of ${key}`);
+      options = options.map((o) => (o === from ? to : o));
+      relabel[from] = to;
+      retired.push({ label: from, now: to });
+    }
+  }
+  let removedLabels: string[] = [];
+  if (body.options !== undefined) {
+    if (f.type !== "choice") throw invalid(`options is only for a choice; ${key} is a ${f.type}`);
+    const next = (body.options as unknown[]).map((o) => String(o).trim()).filter(Boolean);
+    if (next.length > 12) throw conflict(`${key} can have 12 labels`);
+    removedLabels = options.filter((o) => !next.some((n) => n.toLowerCase() === o.toLowerCase()));
+    for (const r of removedLabels) retired.push({ label: r, now: null });
+    options = next;
+  }
+  let order: FieldDefRow[] | null = null;
+  if (body.position !== undefined) {
+    const p = Number(body.position);
+    if (!Number.isInteger(p) || p < 1 || p > live.length) throw invalid(`position is a whole number from 1 to ${live.length}`);
+    order = live.filter((d) => d !== f);
+    order.splice(p - 1, 0, f);
+  }
+  if (body.groups !== undefined && f.type !== "choice") throw invalid(`groups is only for a choice; ${key} is a ${f.type}`);
+  // All good: keep it.
+  f.key = key;
+  f.former_keys = former;
+  f.options = options;
+  f.retired = retired.filter((r) => !options.some((o) => o.toLowerCase() === r.label.toLowerCase()));
+  let relabeled = 0;
+  let cleared = 0;
+  for (const i of store.items.filter((x) => x.list_id === l.id && x.fieldValues?.[f.id])) {
+    const v = String(i.fieldValues![f.id].v);
+    if (relabel[v]) {
+      i.fieldValues![f.id] = { v: relabel[v], b: "p" };
+      relabeled++;
+    }
+    if (removedLabels.includes(String(i.fieldValues![f.id].v))) {
+      delete i.fieldValues![f.id];
+      cleared++;
+    }
+  }
+  if (order) l.fieldDefs = [...order, ...(l.fieldDefs ?? []).filter((d) => d.removed_at)];
+  if (body.groups === true) l.group_by = f.id;
+  if (body.groups === false && l.group_by === f.id) l.group_by = null;
+  touch(l.id);
+  const g = l.group_by ? liveFields(l).find((d) => d.id === l.group_by) : undefined;
+  return { field: fieldOut(f), former_keys: f.former_keys, relabeled, cleared, group_by: g?.key ?? null };
 });

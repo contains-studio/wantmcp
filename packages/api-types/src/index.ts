@@ -102,6 +102,11 @@ export interface ListSummary {
    */
   reactions?: string[] | null;
   reactions_by?: "person" | "agent" | null;
+  /**
+   * SPEC 30.16 phase 3: the grouping field's name (the Board look's columns, the Sections look's sections), when the
+   * list has one; absent otherwise. Set with PATCH /v1/lists/{id}/fields/{key} { groups }.
+   */
+  group_by?: string | null;
   /** Present only for the signed-in caller. */
   my_role?: "owner" | "member" | null;
   /** SPEC 20.10: the list's routines, for writers only; null for everyone else. Absent from older API builds. */
@@ -1479,6 +1484,34 @@ export interface FieldDetail extends Field {
   created_by: ActorRef;
   created_at: Timestamp;
   items_with_value: number;
+  /** SPEC 30.16: names it had before a person renamed it (they keep working for agents). */
+  former_keys?: string[];
+  /** SPEC 30.16: a choice field's items per label over the list's live items (every label, 0 included). */
+  label_counts?: Record<string, number>;
+}
+
+/**
+ * SPEC 30.16: PATCH /v1/lists/{id}/fields/{key} by a signed-in person who writes the list. Every part optional,
+ * applied in this order, all or nothing.
+ */
+export interface FieldEditInput {
+  rename_to?: string;
+  /** A choice only: { old: new }; items with the old label get the new one; the old one is retired. */
+  rename_labels?: Record<string, string>;
+  /** A choice only: its labels after the renames, in order; one left out is removed (cleared and retired). */
+  options?: string[];
+  /** Among the live fields, 1 first. */
+  position?: number;
+  /** A choice only: true makes it the list's grouping field; false stops that. */
+  groups?: boolean;
+}
+
+export interface FieldEdit {
+  field: Field;
+  former_keys: string[];
+  relabeled: number;
+  cleared: number;
+  group_by: string | null;
 }
 
 /** A field a person removed, for writers, while it can still be brought back (30 days). */

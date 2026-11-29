@@ -556,7 +556,8 @@ export function seedStore(now = Date.now()): Store {
   const fdef = (id: string, key: string, type: "number" | "date" | "choice" | "link", options: string[], ago: number) => ({ id, key, type, options, key_by: "agent" as const, created_by: claude, created_at: at(ago) });
   remodel.fieldDefs = [
     fdef("fld_rm_quote", "quote", "number", [], 8 * DAY),
-    fdef("fld_rm_stage", "stage", "choice", ["Reached out", "Quote requested", "Quote in", "Visit booked", "Hired", "Passed"], 8 * DAY),
+    // The owner's live labels (29 Nov 2026), in the order an agent first used them.
+    fdef("fld_rm_stage", "stage", "choice", ["Reached out", "Visit requested", "Call booked", "Sent plans", "Passed"], 8 * DAY),
     fdef("fld_rm_trade", "trade", "choice", ["General contractor", "Electrician", "Plumber"], 8 * DAY),
     fdef("fld_rm_visit", "visit", "date", [], 6 * DAY),
     fdef("fld_rm_site", "website", "link", [], 6 * DAY),
@@ -564,15 +565,24 @@ export function seedStore(now = Date.now()): Store {
   const vals = (o: Record<string, number | string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`fld_rm_${k === "website" ? "site" : k}`, { v, b: "a" as const }]));
   s.items.push(
     { id: "itm_rm_ridgeline", list_id: "lst_remodel", text: "Ridgeline Builders", details: "Dana Ortiz, 555-0142. Did the Hendersons' kitchen. Prefers texts.", created_by: user("quiet-otter-4821"), text_by: "person", created_at: at(8 * DAY), purchase: null, status: "in_progress",
-      fieldValues: vals({ quote: 48500, stage: "Quote in", trade: "General contractor", visit: "2026-12-12", website: "https://ridgelinebuilders.com" }) },
+      fieldValues: vals({ quote: 48500, stage: "Sent plans", trade: "General contractor", visit: "2026-12-12", website: "https://ridgelinebuilders.com" }) },
     { id: "itm_rm_brightwire", list_id: "lst_remodel", text: "Brightwire Electric", details: "Ridgeline's usual electrician. Needs to see the panel before quoting.", created_by: claude, text_by: "agent", created_at: at(7 * DAY), purchase: null, status: "in_progress",
-      fieldValues: vals({ stage: "Visit booked", trade: "Electrician", visit: "2026-12-03" }) },
+      fieldValues: vals({ stage: "Call booked", trade: "Electrician", visit: "2026-12-03" }) },
     { id: "itm_rm_oakline", list_id: "lst_remodel", text: "Oakline Kitchens", created_by: claude, text_by: "agent", created_at: at(7 * DAY), purchase: null, status: "open",
-      fieldValues: vals({ stage: "Quote requested", trade: "General contractor", website: "https://www.oaklinekitchens.example" }) },
+      fieldValues: vals({ stage: "Visit requested", trade: "General contractor", website: "https://www.oaklinekitchens.example" }) },
     { id: "itm_rm_clearflow", list_id: "lst_remodel", text: "Clearflow Plumbing", created_by: claude, text_by: "agent", created_at: at(5 * DAY), purchase: null, status: "open",
       fieldValues: vals({ stage: "Reached out", trade: "Plumber" }) },
     { id: "itm_rm_summit", list_id: "lst_remodel", text: "Summit Renovation", created_by: claude, text_by: "agent", created_at: at(8 * DAY), purchase: null, status: "done",
       completion: null, fieldValues: vals({ quote: 61200, stage: "Passed", trade: "General contractor" }) },
+  );
+  // As the owner's live board (29 Nov 2026): 21 contractors, 16 of them reached out to with no update yet.
+  const quiet = ["Harbor Tile & Stone", "Northgate Carpentry", "Pine Street Plumbing", "Keystone Cabinets", "Lumen Lighting Co.", "Bluebird Painting", "Copperline Electric", "Stonebridge Builders", "Cedar & Oak Floors", "Atlas Drywall", "Maple Leaf Remodeling", "Granite Works", "Summit Glass", "Riverbend Electric", "Fairway Plumbing", "True North Cabinets"];
+  const trades = ["General contractor", "Electrician", "Plumber"];
+  quiet.forEach((text, n) =>
+    s.items.push({
+      id: `itm_rm_q${n + 1}`, list_id: "lst_remodel", text, created_by: claude, text_by: "agent", created_at: at(9 * DAY - n * HOUR), purchase: null, status: "open",
+      fieldValues: vals({ stage: n === 0 ? "Visit requested" : "Reached out", trade: trades[n % 3] }),
+    }),
   );
   s.relations.push({ list_id: "lst_remodel", a: "itm_rm_brightwire", b: "itm_rm_ridgeline" });
   const rmUpdate = (id: string, item: string, title: string, body: string, ago: number) =>

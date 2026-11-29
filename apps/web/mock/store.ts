@@ -38,6 +38,8 @@ export interface ListRow {
   note?: string;
   /** SPEC 28.2: the list's reaction labels (2 to 5), or null when off. */
   reactions?: string[] | null;
+  /** SPEC 30.9 phase 3: the choice field's id the Board groups by; absent: by status. */
+  group_by?: string | null;
   /** SPEC 30.4: the list's fields, in order; a removed one keeps its row (it stops the name being made again). */
   fieldDefs?: FieldDefRow[];
   created_at: Timestamp;
@@ -54,6 +56,10 @@ export interface FieldDefRow {
   created_by: ActorRef;
   created_at: Timestamp;
   removed_at?: Timestamp | null;
+  /** SPEC 30.3: names it had before a person renamed it; they keep working for agents. */
+  former_keys?: string[];
+  /** SPEC 30.16: labels renamed (to what) or removed (null): refused as values. */
+  retired?: Array<{ label: string; now: string | null }>;
 }
 
 /** SPEC 28: one person's reaction on an item or an entry (one per person per target). */
