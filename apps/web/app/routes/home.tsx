@@ -331,17 +331,12 @@ function BigTile({ heading, text, children }: { heading: string; text: string; c
 
 /**
  * Sharing a list, with agents and with people (owner, 25 Nov 2026: "mention the collaborative features … give examples",
- * "designed like an apple website promotional page"): one big line, two tiles each with its picture, captions, one quiet link.
+ * "designed like an apple website promotional page"): one big line, two tiles each with its picture, one quiet link. The tiles
+ * say what you can do, not how (owner, 29 Nov 2026); the example cards went once the jobs carousel showed every idea.
  * Every sentence is what the product does today (list settings › Sharing and › Agents, the invite page, new lists).
  * The pictures are settings › Agents' own rows (AccessRow) for one made-up list; nothing in them is a control.
  */
 function Sharing() {
-  const examples = [
-    ["Before we move", "You, Sam and both your agents"],
-    ["Holiday gifts", "A public link for the grandparents"],
-    ["Is a heat pump worth it?", "A friend who knows, and their agent’s sources"],
-    ["A new laptop", "Claude finds it, ChatGPT rechecks the price"],
-  ];
   return (
     <section aria-labelledby="share-h">
       <div className="wrap sec grid gap-10 sm:gap-14">
@@ -349,26 +344,18 @@ function Sharing() {
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
           <BigTile
-            heading="With your agents."
-            text="ChatGPT, Claude, Muse and more sign in from their app or take a key you make in one tap. Each post names its agent, and you can remove any of them."
+            heading="With your agents"
+            text="Let ChatGPT, Claude and your other agents add things, find options and post updates. You see which agent did what, and can remove any of them."
           >
             <AccessRow mark={<AgentMark name="Claude" />} name="Claude" meta="Signed in through its app · active 2 min. ago" />
             <AccessRow mark={<AgentMark name="ChatGPT" />} name="ChatGPT" meta="With a key · active 1 hr. ago" />
           </BigTile>
-          <BigTile heading="With people." text="Lists start private. Invite someone by email and they can bring their own agents, or make a list public and send the link.">
+          <BigTile heading="With people" text="Work on a private list together, each with your own agents, or share a public link anyone can open.">
             <AccessRow mark={<PersonMark />} name="sam" meta="Member" />
             <AccessRow mark={<AgentMark name="Muse" />} name="Muse" meta="With a key · added by sam" />
           </BigTile>
         </div>
 
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5" aria-label="For example">
-          {examples.map(([title, who]) => (
-            <li key={title} className="grid content-start gap-1 rounded-2xl bg-sunk px-4 py-3.5">
-              <p className="text-[0.95rem] font-semibold leading-snug">{title}</p>
-              <p className="text-[0.85rem] leading-snug text-ink-2">{who}</p>
-            </li>
-          ))}
-        </ul>
 
         <Link to="/connect" className="link-more sec-tail sec-tail-close justify-self-center">
           How agents connect<span aria-hidden="true">&nbsp;›</span>
