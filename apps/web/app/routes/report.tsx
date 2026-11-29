@@ -1,6 +1,7 @@
-import { data, Link, useActionData } from "react-router";
+import { data, Link, redirect, useActionData, useLoaderData } from "react-router";
 import type { Route } from "./+types/report";
 import { api, ApiError } from "~/lib/api.server";
+import { isDocumentPost } from "~/lib/prg.server";
 import { assertSameOrigin } from "~/lib/session.server";
 
 export function meta() {
@@ -20,19 +21,25 @@ export async function action({ request }: Route.ActionArgs) {
     if (err instanceof ApiError) return data({ error: err.message }, err.status);
     throw err;
   }
+  if (isDocumentPost(request)) throw redirect("/report?sent=1", 303);
   return { ok: true as const };
 }
 
-export function loader() {
+// Nothing to show at /report itself: 404. Without JavaScript a report that went through is answered with a redirect
+// to /report?sent=1 (post/redirect/get: a reload never sends it again), which thanks them; it used to answer the post
+// itself, with this loader's 404 as the status even when the report had gone through.
+export function loader({ request }: Route.LoaderArgs) {
+  if (new URL(request.url).searchParams.get("sent") === "1") return { sent: true as const };
   return new Response("Not found", { status: 404 });
 }
 
 /** Shown only when the report form was posted without JavaScript. */
 export default function Report() {
   const result = useActionData<typeof action>();
+  const sent = useLoaderData<typeof loader>() as { sent?: true } | null;
   return (
     <div className="wrap py-20">
-      {result && "ok" in result ? (
+      {(result && "ok" in result) || sent?.sent ? (
         <>
           <h1 className="serif text-[2.25rem] leading-tight">Thanks for the report</h1>
           <p className="mt-3 text-ink-2">
