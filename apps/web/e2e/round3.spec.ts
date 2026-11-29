@@ -73,12 +73,11 @@ test("list settings: sections in order, Format only while the list is empty", as
   await expect(page.locator("details.settings-section > summary > span > h2")).toHaveText(["Details", "Sharing", "Agents", "Look", "Give away or delete"]);
 });
 
-test("home: three kinds of list behind one switch, each with its own start", async ({ page }) => {
+test("home: three kinds of list at once, each with its own start", async ({ page }) => {
   await page.goto("/");
-  const kinds = page.getByRole("navigation", { name: "Kinds of list" });
+  // No switch any more (owner, 28 Nov 2026): all three show, so nothing is behind a tab.
+  await expect(page.getByRole("navigation", { name: "Kinds of list" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Start a shopping list" })).toHaveAttribute("href", /format%3Dshopping/);
-  await kinds.getByRole("link", { name: "Tasks" }).click();
   await expect(page.getByRole("link", { name: "Start a task list" })).toHaveAttribute("href", /format%3Dtasks/);
-  await kinds.getByRole("link", { name: "Research" }).click();
   await expect(page.getByRole("link", { name: "Start a research list" })).toHaveAttribute("href", /format%3Dresearch/);
 });

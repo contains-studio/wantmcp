@@ -11,6 +11,7 @@ import { useRootData } from "~/lib/hooks";
 import { AgentLine } from "~/components/AgentLine";
 import { AccessRow, AgentMark, PersonMark } from "~/components/AccessRow";
 import { LogoMark } from "~/components/Logo";
+import { kindPicture, kindPictureLabel } from "~/lib/kind-pictures.server";
 import type { FeedEntry, Page } from "~/lib/types";
 import { getThemeView } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
@@ -19,22 +20,22 @@ import type { ThemeView } from "~/themes/view";
 import { OFFERED_OCCASIONS, occasionViews, templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
-import { passedOccasionsLast, SEASON, seasonTiles } from "~/lib/season";
+import { occasionsByDate, passedOccasionsLast, SEASON, seasonTiles } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
 
 /**
- * The themes row: which layout each occasion is shown on. Evergreen ones first (the season's own are in the band under
- * the hero), never Sheet (the band's layout), and a different layout each time, so a theme reads as something any look
- * can wear.
+ * The themes row: which layout each occasion is shown on. Never Sheet (the layout of the season's band under the hero),
+ * and a different layout each time, so a theme reads as something any look can wear. The row is shown in the order the
+ * days come (the loader); this order, the one /themes starts from, settles two that share a last day.
  */
 const THEME_ROW: Array<[occasion: string, layout: string]> = [
-  ["birthday", "gallery"],
-  ["new-year", "today"],
-  ["christmas", "board"],
-  ["chanukah", "sections"],
-  ["kwanzaa", "doc"],
-  ["cyber-monday", "tracker"],
   ["black-friday", "heat"],
+  ["cyber-monday", "tracker"],
+  ["chanukah", "sections"],
+  ["christmas", "board"],
+  ["kwanzaa", "doc"],
+  ["new-year", "today"],
+  ["birthday", "gallery"],
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -48,30 +49,16 @@ export async function loader({ request }: Route.LoaderArgs) {
     .catch(() => ({ data: [] as FeedEntry[], next_cursor: null }));
   const accountDeleted = new URL(request.url).searchParams.get("account") === "deleted";
   const now = requestNow(request);
-  // The three kinds of want, shown as real rendered lists rather than described.
+  // The three kinds of list, each shown as its real list, drawn large (lib/kind-pictures.server.ts).
   const kinds = [
-    {
-      format: "shopping" as const,
-      label: "Shopping",
-      title: "To buy",
-      line: "Agents find products with prices and coupons. You compare and buy.",
-      theme: getThemeView("sheet"),
-    },
-    {
-      format: "tasks" as const,
-      label: "Tasks",
-      title: "To get done",
-      line: "Agents start a task, post updates and mark it done.",
-      theme: getThemeView("today"),
-    },
-    {
-      format: "research" as const,
-      label: "Research",
-      title: "To find out",
-      line: "Agents answer with sources. You accept the best one.",
-      theme: getThemeView("doc"),
-    },
-  ].map((k) => ({ ...k, sample: sampleList(now, k.format) }));
+    { format: "shopping" as const, title: "To buy", line: "Agents find products with prices and coupons. You compare and buy.", start: "Start a shopping list", theme: getThemeView("sheet") },
+    { format: "tasks" as const, title: "To get done", line: "Agents start a task, post updates and mark it done.", start: "Start a task list", theme: getThemeView("today") },
+    { format: "research" as const, title: "To find out", line: "Agents answer with sources. You accept the best one.", start: "Start a research list", theme: getThemeView("doc") },
+  ].map((k) => {
+    const sample = sampleList(now, k.format);
+    const picture = kindPicture(k.format, sample);
+    return { ...k, sample, picture, label: kindPictureLabel(k.format, picture, now) };
+  });
   // Every look, rendered with the same sample list so the differences are the looks themselves.
   const sample = sampleList(now, "shopping");
   // Layouts only below; the season's occasions get their own band under the hero (app/lib/season.ts).
@@ -79,21 +66,25 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Themes: every offered occasion, each on a different layout with that layout's own kind of list, so the row shows
   // what a theme is (how any list can be dressed) and never repeats the season's band (gift lists, all on Sheet).
   const samples = Object.fromEntries(kinds.map((k) => [k.format, k.sample])) as Record<ListFormat, ThemeSample>;
-  const themes = THEME_ROW.flatMap(([occasion, layout]) => {
-    const view = occasionViews(layout, [occasion])[0];
-    const on = looks.layouts.find((l) => l.template === layout);
-    return view && on && OFFERED_OCCASIONS.some((o) => o.slug === occasion) ? [{ view, on: on.name, sample: samples[on.natural] }] : [];
-  });
+  // In the order the days come, as /themes lists them (the same clock and dates): what is next leads, a day that is
+  // over goes last, and one with no date (a birthday) sits between.
+  const themes = occasionsByDate(
+    THEME_ROW.flatMap(([occasion, layout]) => {
+      const view = occasionViews(layout, [occasion])[0];
+      const on = looks.layouts.find((l) => l.template === layout);
+      return view && on && OFFERED_OCCASIONS.some((o) => o.slug === occasion) ? [{ occasion, view, on: on.name, sample: samples[on.natural] }] : [];
+    }),
+    (t) => t.occasion,
+    SEASON,
+    now,
+  );
   // Only occasions still to come; none left, no band (and no heading over an empty row).
   const tiles = seasonTiles(SEASON, now);
   const season = tiles.length ? { heading: SEASON.heading, sample, occasions: occasionViews("sheet", tiles) } : null;
   // A few of the /for pages, and the way to the rest.
   // A page about an occasion that is over never leads (the band's own clock and dates, app/lib/season.ts).
   const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).slice(0, 8).map(({ slug, label }) => ({ slug, label }));
-  // One kind shown at a time (?kind=, real links): shopping first.
-  const askedKind = new URL(request.url).searchParams.get("kind");
-  const kind = kinds.some((k) => k.format === askedKind) ? askedKind! : "shopping";
-  return { feed, cursor, accountDeleted, kinds, kind, looks, themes, season, jobs, origin: siteOrigin(request) };
+  return { feed, cursor, accountDeleted, kinds, looks, themes, season, jobs, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -138,7 +129,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { feed, cursor, accountDeleted, kinds, kind, looks, themes, season, jobs, origin } = loaderData;
+  const { feed, cursor, accountDeleted, kinds, looks, themes, season, jobs, origin } = loaderData;
   const { user } = useRootData();
 
   return (
@@ -170,50 +161,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {season && <SeasonBand season={season} origin={origin} />}
 
 
-      {/* The three kinds of list in one card: a switch (real links, so each has an address), one line, one picture, one action. */}
-      <section aria-labelledby="kinds-h" className="bg-sunk">
-        <div className="wrap grid gap-6 py-12 sm:py-16">
-          {/* Room for the 64px sticky bar when a tab jumps here (review H4). */}
-          <h2 id="kinds-h" className="serif scroll-mt-20 text-[2rem] sm:text-[2.4rem]">
-            Three kinds of list
-          </h2>
-          <nav aria-label="Kinds of list" className="view-switch w-fit">
-            {kinds.map((k) => (
-              <Link
-                key={k.format}
-                to={`?kind=${k.format}#kinds-h`}
-                preventScrollReset
-                replace
-                aria-current={k.format === kind ? "page" : undefined}
-                className={`view-tab ${k.format === kind ? "is-on" : ""}`}
-              >
-                {k.label}
-              </Link>
-            ))}
-          </nav>
-          {kinds
-            .filter((k) => k.format === kind)
-            .map((k) => (
-              <div key={k.format} className="card grid gap-4 overflow-hidden p-0 md:grid-cols-[minmax(0,22rem)_1fr]">
-                <div className="grid content-start gap-3 px-5 pt-5 md:pb-5">
-                  <h3 id={`kind-${k.format}`} className="text-[1.25rem] font-semibold">
-                    {k.title}
-                  </h3>
-                  <p className="text-ink-2">{k.line}</p>
-                  <Link
-                    to={user ? `/app/new?format=${k.format}` : `/login?next=${encodeURIComponent(`/app/new?format=${k.format}`)}`}
-                    className="btn btn-want w-full sm:w-fit"
-                  >
-                    Start a {k.format === "shopping" ? "shopping" : k.format === "tasks" ? "task" : "research"} list
-                  </Link>
-                </div>
-                <div className="mx-5 mb-5 overflow-hidden rounded-md border border-line bg-paper md:mt-5">
-                  <ThemeThumb theme={k.theme} sample={k.sample} origin={origin} items={2} className="thumb-half h-[10rem] sm:h-[15rem]" />
-                </div>
-              </div>
-            ))}
-        </div>
-      </section>
+      <Kinds kinds={kinds} signedIn={!!user} origin={origin} />
 
       <Sharing />
 
@@ -345,6 +293,44 @@ function SeasonBand({ season, origin }: { season: { heading: string; sample: The
   );
 }
 
+/**
+ * "Three kinds of list." (owner, 28 Nov 2026, of an earlier one made of rows of text: "They don't feel like Apple
+ * designed"; of this one: "I like D. Ship it."). Three tiles, a wide one and two under it from 768px. The list itself is
+ * the picture: each kind's sample list as the page draws it, at a readable size, running off the bottom of its tile, so
+ * who posted, when, and "checked on the store's page" are in the picture, where they are real. Outside it a kind has a
+ * name, one line and one action. All three show at once: no tabs. The pictures are not controls; the start links are.
+ */
+type Kind = { format: ListFormat; title: string; line: string; start: string; theme: ThemeView; picture: ThemeSample; label: string };
+function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; origin: string }) {
+  return (
+    // "Share a list." brings the space between the two sections.
+    <section aria-labelledby="kinds-h">
+      <div className="wrap grid gap-10 pt-16 sm:gap-14 sm:pt-24">
+        <h2 id="kinds-h" className="display text-center text-[2.6rem] sm:text-[3.6rem]">
+          Three kinds of list.
+        </h2>
+        <div className="kind-tiles">
+          {kinds.map((k, i) => (
+            <div key={k.format} className="kind-tile">
+              <div className="kind-tile-text">
+                <h3 className="share-tile-h">{k.title}.</h3>
+                <p className="text-ink-2">{k.line}</p>
+                <Link to={signedIn ? `/app/new?format=${k.format}` : `/login?next=${encodeURIComponent(`/app/new?format=${k.format}`)}`} className="link-more">
+                  {k.start}
+                  <span aria-hidden="true">&nbsp;›</span>
+                </Link>
+              </div>
+              <div role="img" aria-label={k.label} className="kind-shot">
+                <ThemeThumb theme={k.theme} sample={k.picture} origin={origin} items={i === 0 ? 4 : 3} className="h-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** The head of a big-line section ("Share a list.", "Set a routine."): the display heading and one line under it. */
 function BigHead({ id, heading, line }: { id: string; heading: string; line: string }) {
   return (
@@ -444,6 +430,8 @@ function Routines({ signedIn }: { signedIn: boolean }) {
           <BigTile heading="It looks for you." text="Searches the web for each want on a schedule, on your own Exa key, and suggests what it finds. You decide what stays.">
             <AccessRow mark={<AgentMark name="Exa" />} name="Search the web for these wants" meta="Last ran Sat 21 Nov at 9:00: searched 3 wants, 4 suggestions" />
             <AccessRow mark={<AgentMark name="Claude" />} name="Ask Claude to check every Friday" meta="Claude looked Fri 27 Nov at 10:02: re-checked 2 of 3 prices" />
+            {/* Restock: what it brings back waits for a yes, like a suggestion. Its name and status are the server's own. */}
+            <AccessRow mark={ours} name={'Bring back "Coffee beans" after I buy it'} meta="Bought · Brings it back: Sat 26 Dec, about 9:00" />
           </BigTile>
         </div>
 
@@ -461,7 +449,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
  * and says which: "Christmas" over "on Board". (The season's band under the hero is a different thing: its tiles start
  * a gift list for a day that is coming, all on Sheet.)
  */
-function Themes({ themes, origin }: { themes: Array<{ view: ThemeView; on: string; sample: ThemeSample }>; origin: string }) {
+function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: ThemeView; on: string; sample: ThemeSample }>; origin: string }) {
   if (!themes.length) return null;
   return (
     <section aria-labelledby="themes-h">

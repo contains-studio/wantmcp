@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { resetMock } from "./helpers";
+import { atTime, resetMock } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
@@ -27,7 +27,7 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
   }
   await expect(section.locator(".share-tile-h")).toHaveText(["It tells you.", "It looks for you."]);
   // Each row is a routine as the server names it, with one sentence the server writes about it.
-  await expect(section.locator(".access-name")).toHaveText(['Tell me when "A stand mixer that can handle…" is at my price', "Remind me before things are due", "Countdown to Christmas", "Search the web for these wants", "Ask Claude to check every Friday"]);
+  await expect(section.locator(".access-name")).toHaveText(['Tell me when "A stand mixer that can handle…" is at my price', "Remind me before things are due", "Countdown to Christmas", "Search the web for these wants", "Ask Claude to check every Friday", 'Bring back "Coffee beans" after I buy it']);
   const lines = await section.locator(".access-row p:not(.access-name)").allInnerTexts();
   expect(lines).toEqual([
     // Trust stays in the sample: who saw the price, when, and that it was checked on the store's page.
@@ -36,7 +36,10 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
     'Order by Fri 18 Dec so it arrives in time: "A 65-inch TV for the living room, under $900"',
     "Last ran Sat 21 Nov at 9:00: searched 3 wants, 4 suggestions",
     "Claude looked Fri 27 Nov at 10:02: re-checked 2 of 3 prices",
+    "Bought · Brings it back: Sat 26 Dec, about 9:00",
   ]);
+  // Three rows in each tile, so on a desktop neither ends in empty space.
+  expect(await section.locator(".share-tile").evaluateAll((ts) => ts.map((t) => t.querySelectorAll(".access-row").length))).toEqual([3, 3]);
   // The wants named are the ones this page's samples show.
   const page_ = (await page.locator("main").innerText()).replace(/\s+/g, " ");
   for (const want of ["A stand mixer that can handle bread dough", "A 65-inch TV for the living room, under $900"]) expect(page_.split(want).length).toBeGreaterThan(2);
@@ -53,16 +56,28 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
-test("Themes: directly after the looks, each occasion on a different layout, never the season band twice @phone", async ({ page }) => {
+test("Themes: directly after the looks, in the order the days come, each on a different layout, never the season band twice @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // The day after Cyber Monday: what is next leads, a birthday (no date) follows the dated ones, and the days that are
+  // over go last. The order /themes uses, on the same clock.
+  await atTime(page, "2026-12-01T09:00:00-08:00");
+  await page.goto("/");
+  const order = () => page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link").evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("--")[1]));
+  expect(await order()).toEqual(["chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday"]);
+  await page.goto("/themes");
+  const all = await page.locator("#occ-h").locator("xpath=ancestor::section[1]").locator("a[href*='occasion=']").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("occasion")));
+  const shown = await (async () => { await page.goto("/"); return order(); })();
+  expect(all.filter((o) => shown.includes(o!))).toEqual(shown);
+  // On Black Friday itself it leads.
+  await atTime(page, "2026-11-27T09:00:00-08:00");
   await page.goto("/");
   const row = page.locator("section[aria-labelledby=themes-h]");
   await expect(row.getByRole("heading", { level: 2 })).toHaveText("Add a theme");
   await expect(row.getByRole("link", { name: "All themes" })).toHaveAttribute("href", "/themes#occ-h");
   const tiles = row.locator(".look-tile a.stretched-link");
   const hrefs = await tiles.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual(["/themes/gallery--birthday", "/themes/today--new-year", "/themes/board--christmas", "/themes/sections--chanukah", "/themes/doc--kwanzaa", "/themes/tracker--cyber-monday", "/themes/heat--black-friday"]);
-  await expect(tiles.first()).toHaveText("Birthdayon Gallery");
+  expect(hrefs).toEqual(["/themes/heat--black-friday", "/themes/tracker--cyber-monday", "/themes/sections--chanukah", "/themes/board--christmas", "/themes/doc--kwanzaa", "/themes/today--new-year", "/themes/gallery--birthday"]);
+  await expect(tiles.first()).toHaveText("Black Fridayon Heat");
   // A theme is shown on some look, never on Sheet: the season's band under the hero is the Sheet gift lists.
   const band = await page.locator("section[aria-labelledby=season-h] .look-tile a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   for (const h of band) expect(hrefs).not.toContain(h);

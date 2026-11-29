@@ -1287,3 +1287,49 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* A notice's ✕ (SPEC 26.3): 44px to tap, quiet until hovered. */
 .notice-x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -0.6rem -0.75rem -0.6rem 0; border-radius: 999px; color: var(--ink-3); }
 .notice-x:hover { color: var(--ink); background: var(--sunk); }
+
+/* The home page's "Three kinds of list.": the list itself, drawn at a readable size and cropped by its tile, is the
+   picture. Tiles as "Share a list." draws them: 28px corners on the sunk ground, no rules. A phone stacks three; from
+   768px one is wide with two under it, all three with their words above the picture. */
+.kind-tiles { display: grid; gap: 1rem; }
+.kind-tile { position: relative; display: grid; grid-template-rows: auto 1fr; overflow: hidden; border-radius: 28px; background: var(--sunk); }
+.kind-tile-text { display: grid; justify-items: center; gap: 0.5rem; padding: 2rem 1.25rem 1rem; text-align: center; }
+.kind-tile-text > p { max-width: 22rem; }
+/* The action sits on the tile's gray, where the accent alone is 4.4:1: a tenth darker, it is 5:1. */
+.kind-tile .link-more { color: color-mix(in srgb, var(--want) 90%, #000); }
+:root[data-theme="dark"] .kind-tile .link-more { color: var(--want); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kind-tile .link-more { color: var(--want); } }
+/* A sheet: the list on its own surface, its top corners round, running off the bottom of its tile. */
+.kind-shot { height: 21rem; margin-inline: 1.25rem; overflow: hidden; border-radius: 18px 18px 0 0; background: var(--paper); box-shadow: 0 12px 40px rgb(0 0 0 / 0.1); }
+:root[data-theme="dark"] .kind-shot { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kind-shot { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07); } }
+.kind-shot .theme-thumb-inner { --z: 0.8; }
+/* A picture never ends through a line of text: it fades into the tile. */
+.kind-shot .theme-thumb-fade { display: none; }
+.kind-tile::after { content: ""; position: absolute; inset: auto 0 0; z-index: 2; height: 3rem; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--sunk) 92%); }
+/* Doc draws its paper on a desk; here the sheet is the paper, so the desk above and beside it goes. */
+.kind-shot .themed.tpl-doc { --desk: var(--card); }
+.kind-shot .themed.tpl-doc .list-hero { padding-top: 0; }
+.kind-shot .themed.tpl-doc .list-hero > .wrap, .kind-shot .themed.tpl-doc > .wrap { box-shadow: none; }
+/* Sheet's name sits on its rule when the line under it is left out, as it is in a picture: a little room. */
+.kind-shot .themed.tpl-sheet .list-hero > .wrap { padding-bottom: 0.625rem; }
+/* In the picture no line of "who, when, where" starts or ends with a dot: each piece carries its dot before it, in the
+   gap, and the line's own edge hides the one that would lead a row. (On a list page the dot ends the row above.) */
+.kind-shot .sheet-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.9rem; overflow: hidden; }
+.kind-shot .sheet-meta-dot { display: none; }
+.kind-shot .sheet-meta-piece { position: relative; }
+.kind-shot .sheet-meta-piece::before { content: "·"; position: absolute; left: -0.6rem; }
+@media (min-width: 768px) {
+  .kind-tiles { grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  .kind-tile { height: 36rem; }
+  .kind-tile:first-child { grid-column: 1 / -1; }
+  .kind-tile-text { padding: 2.75rem 2rem 1.5rem; }
+  .kind-shot { height: auto; margin-inline: 2rem; }
+  .kind-tile::after { height: 4.5rem; }
+  .kind-shot .theme-thumb-inner { --z: 0.9; }
+}
+@media (min-width: 1024px) {
+  .kind-tile:first-child { height: 34.5rem; }
+  .kind-tile:first-child .kind-shot { margin-inline: 5rem; }
+  .kind-tile:first-child .kind-shot .theme-thumb-inner { --z: 1; }
+}
