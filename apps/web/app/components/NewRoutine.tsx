@@ -21,8 +21,8 @@ type Want = { id: string; text: string };
 const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: ListFormat[] }> = [
   { kind: "exa_search", name: "Search the web for these wants", line: "Looks for each open want on its schedule and suggests what it finds. You decide what stays." },
   { kind: "target_price", name: "Tell me when it's at my price", line: "Tells you when a price posted on a want is at or under your number.", lists: ["shopping"] },
-  { kind: "countdown", name: "Countdown and order-by dates", line: "Counts down to a date, and tells you the last day to order each thing so it arrives." },
-  { kind: "due_reminders", name: "Remind me before things are due", line: "Tells you a few days before a want's due date, and when it's overdue." },
+  { kind: "countdown", name: "Countdown and order-by dates", line: "Counts down to a date, and reminds you of the last day to order each thing so it arrives." },
+  { kind: "due_reminders", name: "Remind me before things are due", line: "Reminds you a few days before a want's due date, and when it's overdue." },
   { kind: "restock", name: "Bring it back after I buy it", line: "When a want is bought, puts it back on the list after a while, for you to confirm.", lists: ["shopping", "tasks"] },
   { kind: "agent_check", name: "Ask my agent to check", line: "On a schedule, leaves one of your agents a note to re-check old prices and wants that are stuck." },
   { kind: "list_changes", name: "Send this list's changes to a URL", line: "As things change, tells a URL of yours which things changed. Only which, not their text." },
