@@ -1,3 +1,4 @@
+import { ownersText } from "~/lib/owners";
 import { afterChange } from "~/lib/prg.server";
 import { data, redirect } from "react-router";
 import { orFallback } from "~/lib/degrade.server";
@@ -246,7 +247,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
         .map((i) => i.text)
         .join("; ")}`,
   );
-  const title = `${list.title} · a want list by ${list.owner_handle}`;
+  const title = `${list.title} · a want list by ${ownersText(list)}`;
   // Designed share card; ?v changes whenever the list does, so caches never serve a stale card.
   const ogImage = `${origin}/og/l/${encodeURIComponent(list.id)}.png?v=${Date.parse(list.updated_at) || 0}`;
 
@@ -309,7 +310,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:image", content: ogImage },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
-    { property: "og:image:alt", content: `${list.title}, a want list by ${list.owner_handle}` },
+    { property: "og:image:alt", content: `${list.title}, a want list by ${ownersText(list)}` },
     { name: "twitter:card", content: "summary_large_image" },
     ...(items.length === 0 ? [{ name: "robots", content: "noindex" }] : []),
     { "script:ld+json": ld },

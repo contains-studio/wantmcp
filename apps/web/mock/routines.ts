@@ -1225,8 +1225,10 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   // ---- each person's email choices (20.8, 26.4), web only
   const prefs = (id: string) => ({ routine_key: false, routine_unattended: true, routine_digest: true, routine_at_once: true, email_hour: 8, ...(rs().emailPrefs.get(id) ?? {}) });
   /** SPEC 26.4: everything the person gets, and every routine they follow. */
-  const prefsOut = (id: string): EmailPrefs => {
-    const { email_hour, ...kinds } = prefs(id);
+  const prefsOut = (id: string, email = ""): EmailPrefs => {
+    const { email_hour, owner_changes, ...rest } = prefs(id) as ReturnType<typeof prefs> & { owner_changes?: boolean };
+    // SPEC 31: present only where owners are visible (not for an email with "noowners").
+    const kinds = email.includes("noowners") ? rest : { ...rest, owner_changes: owner_changes ?? true };
     const follows: EmailPrefs["follows"] = [];
     for (const [routineId, m] of rs().follows) {
       const f = m.get(id);
@@ -1240,12 +1242,13 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   };
   route("GET", "/me/email-prefs", ({ caller }) => {
     const c = keysCaller(caller);
-    return prefsOut(c.user.id);
+    return prefsOut(c.user.id, c.user.email);
   });
   route("PATCH", "/me/email-prefs", ({ caller, body }) => {
     const c = keysCaller(caller);
     const next = { ...prefs(c.user.id) };
     for (const k of ["routine_key", "routine_unattended", "routine_digest", "routine_at_once"] as const) if (typeof body.kinds?.[k] === "boolean") next[k] = body.kinds[k];
+    if (typeof body.kinds?.owner_changes === "boolean") (next as Record<string, unknown>).owner_changes = body.kinds.owner_changes;
     if (body.email_hour !== undefined) {
       const hr = Number(body.email_hour);
       if (!Number.isInteger(hr) || hr < 0 || hr > 23) throw h.invalid("email_hour: 0 to 23");
@@ -1260,7 +1263,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       }
     }
     rs().emailPrefs.set(c.user.id, next);
-    return prefsOut(c.user.id);
+    return prefsOut(c.user.id, c.user.email);
   });
 
   // ---- list views (20.7): people only, at most one an hour on the server

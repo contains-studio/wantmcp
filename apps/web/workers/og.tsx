@@ -8,6 +8,7 @@
  * Responses are cached in the Workers Cache API. Any error falls back to the static
  * /og.png (a saved render of the home card).
  */
+import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
 import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?inline";
@@ -213,7 +214,7 @@ function ListCard({ list }: { list: ListDetail }) {
   return (
     <Frame colors={C} motif={motif}>
       <div style={{ display: "flex", marginTop: 56, fontSize: 22, color: C.ink3, fontWeight: 500, letterSpacing: 2 }}>
-        A WANT LIST BY {list.owner_handle.toUpperCase()}
+        A WANT LIST BY {ownersText(list).toUpperCase()}
       </div>
       <div style={{ display: "flex", marginTop: 16, fontSize: titleSize, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, maxWidth: 1000 }}>
         {title}

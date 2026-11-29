@@ -39,6 +39,8 @@ export default function Unsubscribe({ loaderData, actionData }: Route.ComponentP
   const { state } = loaderData;
   const nav = useNavigation();
   const done = (actionData && "done" in actionData) || state.unsubscribed;
+  // SPEC 31: a link from an email about the owners of a list.
+  const owners = state.kind === "owner_changes";
   return (
     <div className="wrap grid place-items-center py-12">
       <div className="card grid w-full max-w-md justify-items-center gap-3 p-6 text-center sm:p-8">
@@ -57,16 +59,20 @@ export default function Unsubscribe({ loaderData, actionData }: Route.ComponentP
           <>
             <h1 className="text-[1.6rem] leading-tight font-semibold">Done</h1>
             <p role="status" className="text-ink-2">
-              You won't get feature emails. You can still sign in as usual.
+              {owners ? "You won't get emails about owners of your lists." : "You won't get feature emails."} You can still sign in as usual.
             </p>
           </>
         ) : (
           <>
-            <h1 className="text-[1.6rem] leading-tight font-semibold">Feature emails</h1>
-            <p className="text-ink-2">Sign-in codes still come by email; this only stops news about new features.</p>
+            <h1 className="text-[1.6rem] leading-tight font-semibold">{owners ? "Emails about owners" : "Feature emails"}</h1>
+            <p className="text-ink-2">
+              {owners
+                ? "Sign-in codes still come by email; this only stops emails when someone becomes an owner of one of your lists or steps down."
+                : "Sign-in codes still come by email; this only stops news about new features."}
+            </p>
             <Form method="post">
               <button className="btn btn-want" disabled={nav.state !== "idle"}>
-                {nav.state !== "idle" ? "Stopping…" : "Stop feature emails"}
+                {nav.state !== "idle" ? "Stopping…" : owners ? "Stop these emails" : "Stop feature emails"}
               </button>
             </Form>
             {actionData && "error" in actionData && (

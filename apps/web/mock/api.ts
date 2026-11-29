@@ -283,6 +283,11 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
   // SPEC 28.2: the labels are part of how the list looks: for everyone who can read it.
   out.reactions = l.reactions ?? null;
   out.reactions_by = l.reactions ? "person" : null;
+  // SPEC 31: every owner's handle, the first owner first, for everyone (absent while owners are dark).
+  if (ownersVisible(c)) {
+    const others = store.members.filter((m) => m.list_id === l.id && m.role === "owner" && m.status === "active" && m.user_id && m.user_id !== l.owner_id).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    out.owner_handles = [owner.handle, ...others.map((m) => userById(m.user_id!).handle)];
+  }
   // SPEC 30.9 phase 3: the choice field the Board follows, by its current name (absent while fields are off).
   const groupField = l.group_by ? liveFields(l).find((f) => f.id === l.group_by && f.type === "choice") : undefined;
   if (fieldsVisible(c) && groupField) out.group_by = groupField.key;
@@ -491,6 +496,23 @@ function feedRow(e: EntryRow): FeedEntry {
     list: { id: l.id, url: `${WEB}/l/${l.id}`, title: l.title, owner_handle: userById(l.owner_id).handle, theme: l.theme ?? null },
   };
 }
+
+/** SPEC 31.9: more than one owner, visible to everyone in the mock except an email with "noowners" in it (as while the
+ * server's owners.visible is off): no role route, no first_owner, no inviting as owner. */
+function ownersVisible(c: Caller): boolean {
+  return !(c && c.user.email.includes("noowners"));
+}
+/** The list's members as `c` sees them: the first owner marked while owners are visible. */
+function membersOut(listId: string, c: Caller): Member[] {
+  const l = getList(listId);
+  const asOwner = roleOf(c, listId) === "owner";
+  return store.members
+    .filter((m) => m.list_id === listId)
+    .map((m) => ({ ...memberOut(m, asOwner), ...(ownersVisible(c) && m.status === "active" && m.user_id === l.owner_id && m.role === "owner" ? { first_owner: true as const } : {}) }));
+}
+const firstOwnerOnly = (c: { user: UserRow }, listId: string, what: string) => {
+  if (getList(listId).owner_id !== c.user.id) throw forbidden(`Only the list's first owner can ${what}`);
+};
 
 function memberOut(m: (typeof store.members)[number], asOwner: boolean): Member {
   const out: Member = {
@@ -823,7 +845,8 @@ route("DELETE", "/me/agent-keys/{id}", ({ caller, params }) => {
 
 // Feature-email unsubscribe links. Mock: unsub_<anything> is a valid token, once.
 const unsubscribed = new Set<string>();
-route("GET", "/unsubscribe/{token}", ({ params }) => ({ valid: /^unsub_[a-z0-9_-]{4,60}$/i.test(params[0]), unsubscribed: unsubscribed.has(params[0]) }));
+// Mock: an unsub_owners_ token is from an email about owners (SPEC 31).
+route("GET", "/unsubscribe/{token}", ({ params }) => ({ valid: /^unsub_[a-z0-9_-]{4,60}$/i.test(params[0]), unsubscribed: unsubscribed.has(params[0]), ...(params[0].startsWith("unsub_owners_") ? { kind: "owner_changes" as const } : {}) }));
 route("POST", "/unsubscribe", ({ body }) => {
   const token = text("token", body.token, 200, true);
   if (!/^unsub_[a-z0-9_-]{4,60}$/i.test(token)) throw notFound("This link doesn't work");
@@ -1033,6 +1056,7 @@ route("PATCH", "/lists/{id}", ({ caller, params, body }) => {
 
 route("DELETE", "/lists/{id}", ({ caller, params }) => {
   const c = requireOwner(caller, params[0]);
+  firstOwnerOnly(c, params[0], "delete it. You can step down instead.");
   const l = getList(params[0]);
   const out = listSummary(l, c);
   const itemIds = new Set(store.items.filter((i) => i.list_id === l.id).map((i) => i.id));
@@ -1051,8 +1075,35 @@ route("DELETE", "/lists/{id}", ({ caller, params }) => {
 route("GET", "/lists/{id}/members", ({ caller, params }) => {
   const l = getList(params[0]);
   if (!caller || !canWrite(caller, l.id)) throw forbidden();
-  const asOwner = roleOf(caller, l.id) === "owner";
-  return store.members.filter((m) => m.list_id === l.id).map((m) => memberOut(m, asOwner));
+  return membersOut(l.id, caller);
+});
+
+// SPEC 31.3, 31.4: make an owner, step down, or (the first owner) make another owner a member.
+route("PATCH", "/lists/{id}/members/{member_id}", ({ caller, params, body }) => {
+  const c = requireSession(caller);
+  if (!ownersVisible(c)) throw notFound("No route for PATCH /v1/lists/{id}/members/{member_id}");
+  requireOwner(c, params[0]);
+  const l = getList(params[0]);
+  const m = store.members.find((x) => x.id === params[1] && x.list_id === l.id);
+  if (!m) throw notFound("Member not found");
+  const role = body.role;
+  if (role !== "owner" && role !== "member") throw invalid('role must be "owner" or "member"');
+  if (role === "owner") {
+    if (m.status !== "active" || !m.user_id) throw invalid("Only a person on the list can be made an owner. Invite them first, or wait until they accept.");
+    m.role = "owner";
+    return membersOut(l.id, c);
+  }
+  if (m.role !== "owner") return membersOut(l.id, c);
+  const owners = store.members.filter((x) => x.list_id === l.id && x.role === "owner" && x.status === "active");
+  if (m.user_id !== c.user.id && l.owner_id !== c.user.id) throw forbidden("Only the list's first owner can make another owner a member. Ask them.");
+  if (owners.length <= 1) throw conflict("A list needs an owner: make someone else an owner first, or delete the list");
+  m.role = "member";
+  // The first owner stepping down: the other owner who has been one longest becomes the first owner.
+  if (m.user_id === l.owner_id) {
+    const next = owners.filter((x) => x !== m).sort((a, b) => a.created_at.localeCompare(b.created_at))[0]!;
+    l.owner_id = next.user_id!;
+  }
+  return membersOut(l.id, c);
 });
 
 route("POST", "/lists/{id}/members", ({ caller, params, body }) => {
@@ -1071,6 +1122,11 @@ route("POST", "/lists/{id}/members", ({ caller, params, body }) => {
 route("POST", "/lists/{id}/invites", ({ caller, params, body }) => {
   // SPEC 21.5: the owner, or one of the owner's own agents (its invitation goes out at once, as the owner's would).
   const c = caller?.kind === "agent" && roleOf({ kind: "user", user: caller.user }, params[0]) === "owner" ? caller : requireOwner(caller, params[0]);
+  // SPEC 31.3: invite someone to own the list (a person on the web only).
+  const asOwner = body.role === "owner";
+  if (body.role !== undefined && body.role !== "owner" && body.role !== "member") throw invalid('role must be "owner" or "member"');
+  if (asOwner && !ownersVisible(c)) throw invalid('role must be "member"');
+  if (asOwner && c.kind !== "user") throw forbidden("Only a person signed in on the web can invite someone as an owner");
   const email = text("email", body.email, 254, true).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw invalid("email is not valid"); // the server's own words; the web says them plainly
   if (email === "limit@example.com") throw new HttpError(429, "rate_limited", "Too many invitations from this list today", { limit: "invites.per_list_per_day" });
@@ -1078,9 +1134,11 @@ route("POST", "/lists/{id}/invites", ({ caller, params, body }) => {
   if (existing?.status === "active") throw new HttpError(409, "conflict", "That person can already write this list");
   if (existing) {
     const recent = Date.now() - Date.parse(existing.created_at) < 86_400_000;
+    // A pending invitation takes the new role.
+    if (body.role !== undefined) existing.role = asOwner ? "owner" : "member";
     return { member: memberOut(existing, true), sent: !recent };
   }
-  const m = { id: newId("mem"), list_id: params[0], user_id: null, invited_email: email, role: "member" as const, status: "invited" as const, token: "inv_" + randomToken(24), created_at: nowIso(), invited_by: actorRef(c) };
+  const m = { id: newId("mem"), list_id: params[0], user_id: null, invited_email: email, role: (asOwner ? "owner" : "member") as "owner" | "member", status: "invited" as const, token: "inv_" + randomToken(24), created_at: nowIso(), invited_by: actorRef(c) };
   store.members.push(m);
   console.log(`[mock api] invite link for ${email}: /invite/${m.token}`);
   return new Response(JSON.stringify({ member: memberOut(m, true), sent: true }), { status: 201, headers: { "content-type": "application/json", "x-dev-invite-token": m.token } });
@@ -1106,15 +1164,19 @@ route("GET", "/lists/{id}/access", ({ caller, params }) => {
 });
 
 route("DELETE", "/lists/{id}/members/{member_id}", ({ caller, params }) => {
-  requireOwner(caller, params[0]);
+  const c = requireOwner(caller, params[0]);
   const m = store.members.find((x) => x.id === params[1] && x.list_id === params[0]);
   if (!m) throw notFound("Member not found");
-  if (m.role === "owner") throw invalid("The owner can't be removed");
+  if (m.role === "owner" && m.status === "active") {
+    // SPEC 31.4: only the first owner removes another owner; their own row can't be removed (step down, or delete the list).
+    if (m.user_id === getList(params[0]).owner_id) throw invalid("The first owner can't be removed: step down, or delete the list");
+    if (getList(params[0]).owner_id !== c.user.id) throw forbidden("Only the list's first owner can remove another owner. Ask them.");
+  }
   store.members = store.members.filter((x) => x !== m);
   if (m.user_id) {
     for (const a of store.agents) if (a.owner_id === m.user_id) a.list_ids = a.list_ids.filter((id) => id !== params[0]);
   }
-  return store.members.filter((x) => x.list_id === params[0]).map((x) => memberOut(x, true));
+  return membersOut(params[0], c);
 });
 
 route("POST", "/invites/lookup", ({ body }) => invitePreview(text("token", body.token, 200, true)));
@@ -1127,7 +1189,7 @@ function invitePreview(token: string) {
   const m = store.members.find((x) => x.token === token);
   if (!m) throw notFound("This invite has expired or was revoked");
   const l = getList(m.list_id);
-  return { list: { id: l.id, title: l.title, owner_handle: userById(l.owner_id).handle }, status: m.status, invited_by: m.invited_by ?? null };
+  return { list: { id: l.id, title: l.title, owner_handle: userById(l.owner_id).handle }, status: m.status, invited_by: m.invited_by ?? null, ...(m.role === "owner" ? { role: "owner" as const } : {}) };
 }
 
 function acceptInvite(caller: Caller, token: string) {
@@ -1137,6 +1199,9 @@ function acceptInvite(caller: Caller, token: string) {
   if (m.status === "active") {
     if (m.user_id !== c.user.id) throw new HttpError(409, "conflict", "This invite has already been used");
   } else if (store.members.some((x) => x.list_id === m.list_id && x.user_id === c.user.id && x.status === "active")) {
+    // A member who accepts an invitation to own the list becomes an owner.
+    const mine = store.members.find((x) => x.list_id === m.list_id && x.user_id === c.user.id && x.status === "active")!;
+    if (m.role === "owner") mine.role = "owner";
     store.members = store.members.filter((x) => x !== m);
   } else {
     // The token stays on the row so GET /invites/{token} can report "active".
@@ -1286,6 +1351,7 @@ route("POST", "/lists/unclaimed", ({ body }) => {
 
 route("POST", "/lists/{id}/handover", ({ caller, params }) => {
   const c = requireOwner(caller, params[0]);
+  firstOwnerOnly(c, params[0], "hand it over");
   getList(params[0]);
   // One live link per list: asking again replaces it.
   store.claims = store.claims.filter((x) => !(x.list_id === params[0] && x.kind === "handover" && !x.used_by));

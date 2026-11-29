@@ -102,6 +102,8 @@ export interface ListSummary {
    */
   reactions?: string[] | null;
   reactions_by?: "person" | "agent" | null;
+  /** SPEC 31: every owner's handle, the first owner first (owner_handles[0] === owner_handle); absent while owners are dark. */
+  owner_handles?: string[];
   /**
    * SPEC 30.16 phase 3: the grouping field's name (the Board look's columns, the Sections look's sections), when the
    * list has one; absent otherwise. Set with PATCH /v1/lists/{id}/fields/{key} { groups }.
@@ -302,6 +304,8 @@ export interface Member {
   /** Only returned to the list owner. */
   invited_email?: string | null;
   created_at: Timestamp;
+  /** SPEC 31: on the first owner's row only (the person who made, claimed or was handed the list), while owners are visible. */
+  first_owner?: true;
 }
 
 export interface AgentInfo {
@@ -373,6 +377,8 @@ export interface InvitePreview {
   status: "invited" | "active" | "revoked";
   /** Who sent the invitation: the person, or their agent (SPEC 13.7 share_list). Requested; absent from older API builds. */
   invited_by?: ActorRef | null;
+  /** SPEC 31.3: an invitation to own the list; absent on every other. */
+  role?: "owner";
 }
 
 /** GET /me/lists?include=summary: one list as /app shows it. */
@@ -439,6 +445,8 @@ export interface SkillList {
 export interface UnsubscribeState {
   valid: boolean;
   unsubscribed: boolean;
+  /** What the link stops: feature emails (absent, as before), or emails about the owners of the person's lists (SPEC 31). */
+  kind?: "features" | "owner_changes";
 }
 
 /** SPEC 13.1: POST /lists/unclaimed (no credential). */
@@ -1437,7 +1445,8 @@ export interface ServiceKeyInput {
  * who ticked it (default on).
  */
 export interface EmailPrefs {
-  kinds: { routine_key: boolean; routine_unattended: boolean; routine_digest: boolean; routine_at_once: boolean };
+  /** owner_changes (SPEC 31): emails about other owners of the person's lists; present only where owners are visible. */
+  kinds: { routine_key: boolean; routine_unattended: boolean; routine_digest: boolean; routine_at_once: boolean; owner_changes?: boolean };
   /** 0-23, the person's own time zone; default 8 ("Your daily routine email comes at about 8:00"). */
   email_hour: number;
   /** `endpoint` (SPEC 26.21.3): the person's own URL a follow also calls, or null. */

@@ -54,7 +54,10 @@ export function RemoveInTwoSteps({
   fields,
   who,
   also,
+  quiet = false,
 }: {
+  /** Not a removal (SPEC 31: Make owner, Step down): the same two steps, without the danger colour. */
+  quiet?: boolean;
   question: string;
   label?: string;
   confirm?: string;
@@ -68,7 +71,7 @@ export function RemoveInTwoSteps({
   return (
     <details className="row-remove">
       <summary className="hit textlink-btn text-[0.85rem]">
-        <span className="rr-closed text-danger">
+        <span className={`rr-closed ${quiet ? "text-ink-2" : "text-danger"}`}>
           {label}
           <span className="sr-only"> {who}</span>
         </span>
@@ -79,8 +82,8 @@ export function RemoveInTwoSteps({
           <input key={k} type="hidden" name={k} value={v} />
         ))}
         <span className="text-[0.85rem] text-ink-2">{question}</span>
-        <button className="btn btn-danger btn-sm" disabled={busy}>
-          {busy ? "Removing…" : confirm}
+        <button className={`btn btn-sm ${quiet ? "" : "btn-danger"}`} disabled={busy}>
+          {busy ? (quiet ? "Saving…" : "Removing…") : confirm}
         </button>
         {fetcher.data?.error && (
           <span className="form-error w-full" role="alert">

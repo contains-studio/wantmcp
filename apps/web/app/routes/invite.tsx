@@ -60,9 +60,11 @@ export async function action({ request, params }: Route.ActionArgs) {
 /** Who sent it, truthfully: an agent is named as one (SPEC 13.7). Older API builds don't say, so name the list's owner. */
 function sentBy(invite: InvitePreview): string {
   const by = invite.invited_by;
-  if (by?.kind === "agent") return `${by.name}, an AI agent, invited you`;
-  if (by?.kind === "user") return `${by.handle} invited you`;
-  return `A want list by ${invite.list.owner_handle}`;
+  // SPEC 31.3: an invitation to own the list says so.
+  const own = invite.role === "owner" ? " to own this list" : "";
+  if (by?.kind === "agent") return `${by.name}, an AI agent, invited you${own}`;
+  if (by?.kind === "user") return `${by.handle} invited you${own}`;
+  return own ? `${invite.list.owner_handle} invited you${own}` : `A want list by ${invite.list.owner_handle}`;
 }
 
 export default function Invite({ loaderData, params }: Route.ComponentProps) {

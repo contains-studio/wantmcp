@@ -189,7 +189,9 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
   const byEmail = prefs.follows.filter((x) => x.email);
   // The URLs a follow can call: the person's own, answered the handshake.
   const working = urls.filter((u) => u.state === "ok");
-  const anyEmail = byEmail.length > 0 || Object.values(prefs.kinds).some(Boolean);
+  // Routine emails only: emails about owners (SPEC 31) aren't stopped by "Stop all routine emails".
+  const { owner_changes: _owners, ...routineKinds } = prefs.kinds;
+  const anyEmail = byEmail.length > 0 || Object.values(routineKinds).some(Boolean);
   return (
     <section aria-labelledby="notifications-h" id="notifications" className="card grid scroll-mt-24 gap-4 p-5 sm:p-6">
       {/* id="email": the section's first name, so anything that linked to #email still lands here. */}
@@ -293,6 +295,17 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
             <span className="hint">Without this, it pauses without asking.</span>
           </span>
         </label>
+        {/* SPEC 31: when someone is made an owner of one of your lists, or steps down (only where owners are visible). */}
+        {prefs.kinds.owner_changes !== undefined && (
+          <label className="check rt-check">
+            <input type="hidden" name="owner_changes_shown" value="1" />
+            <input type="checkbox" name="owner_changes" defaultChecked={prefs.kinds.owner_changes} />
+            <span>
+              <span className="block">Emails about other owners of your lists</span>
+              <span className="hint">When someone becomes an owner or steps down.</span>
+            </span>
+          </label>
+        )}
         <button className="btn btn-sm w-fit" disabled={f.state !== "idle"}>
           Save
         </button>

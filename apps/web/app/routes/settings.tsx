@@ -255,13 +255,20 @@ async function act({ request, params }: Route.ActionArgs) {
         await api(request, `/lists/${id}`, { method: "PATCH", body: { reactions: labels } });
         return { ok: true, intent } satisfies ActionData;
       }
+      case "member-role": {
+        // SPEC 31.3, 31.4: make an owner, step down, or (the first owner) make another owner a member.
+        const role = s("role") === "owner" ? "owner" : "member";
+        await api(request, `/lists/${id}/members/${encodeURIComponent(s("member_id"))}`, { method: "PATCH", body: { role } });
+        return { ok: true, intent } satisfies ActionData;
+      }
       case "invite": {
         let devInvite: string | undefined;
         // A local API server echoes the invite token. Only surfaced in development builds.
         const onHeaders = (h: Headers) => {
           if (import.meta.env.DEV) devInvite = h.get("x-dev-invite-token") ?? undefined;
         };
-        const body = { email: s("email"), ...(s("note") ? { note: s("note") } : {}) };
+        // SPEC 31.3: "as an owner" (only offered while owners are visible to this person).
+        const body = { email: s("email"), ...(s("note") ? { note: s("note") } : {}), ...(s("as_owner") ? { role: "owner" } : {}) };
         const res = await apiOptional<ShareListResult>(request, `/lists/${id}/invites`, { method: "POST", body, onHeaders });
         // Older API builds only have POST /members (always sends).
         if (!res) await api(request, `/lists/${id}/members`, { method: "POST", body: { email: s("email") }, onHeaders });
@@ -357,7 +364,12 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
   const currency = useCurrency();
   const { list, role, members, agents, invitedBy } = loaderData;
   const isOwner = role === "owner";
+  // SPEC 31: more than one owner, while the API marks the first owner (owners.visible).
+  const ownersOn = members.some((m) => m.first_owner);
+  const owners = members.filter((m) => m.role === "owner" && m.status === "active");
   const { user, origin: rootOrigin, mcpUrl: mcpUrlRoot } = useRootData();
+  const me = members.find((m) => m.status === "active" && !!m.handle && m.handle === user?.handle);
+  const iAmFirst = !!me?.first_owner;
   // What each may see (the loader asks the API: the owner gets every agent on the list, a member their own): theirs first.
   const listAgents = [...agents.filter((a) => a.owner_handle === user?.handle), ...agents.filter((a) => a.owner_handle !== user?.handle)];
   const keyNames = agents.filter((a) => a.kind === "key").map((a) => a.name);
@@ -498,9 +510,13 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
               meta={
                 <>
                   {/* SPEC 21.5: an agent's invitation goes out at once; the owner sees which agent sent it, and can cancel it. */}
-                  {m.role === "owner"
-                    ? "Owner"
-                    : m.status === "invited"
+                  {m.role === "owner" && m.status === "active"
+                    ? m.first_owner && owners.length > 1
+                      ? "First owner"
+                      : "Owner"
+                    : m.status === "invited" && m.role === "owner"
+                      ? "Invited to own it · pending"
+                      : m.status === "invited"
                       ? invitedBy[m.id]?.kind === "agent"
                         ? `${(invitedBy[m.id] as Extract<ActorRef, { kind: "agent" }>).name} invited them · pending`
                         : "Invite sent"
@@ -508,21 +524,12 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
                   {m.invited_email && m.handle && m.handle !== user?.handle ? ` · ${m.handle}` : ""} · <Time ts={m.created_at} />
                 </>
               }
-              action={
-                isOwner && m.role !== "owner" ? (
-                  <RemoveInTwoSteps
-                    who={m.handle ?? m.invited_email ?? "this person"}
-                    label={m.status === "invited" ? "Cancel invite" : "Remove"}
-                    confirm={m.status === "invited" ? "Yes, cancel it" : "Yes, remove"}
-                    question={m.status === "invited" ? "Cancel this invite?" : `Remove ${m.handle ?? "this person"}? Their agents lose access too.`}
-                    fields={{ intent: "revoke-member", member_id: m.id }}
-                  />
-                ) : undefined
-              }
+              action={<MemberActions m={m} me={me} isOwner={isOwner} ownersOn={ownersOn} iAmFirst={iAmFirst} owners={owners.length} />}
             />
           ))}
         </ul>
         {err("revoke-member")}
+        {err("member-role")}
         {isOwner && (
           <Form method="post" className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end" key={result?.intent === "invite" && result.ok ? "sent" : "form"}>
             <input type="hidden" name="intent" value="invite" />
@@ -533,6 +540,15 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
             <button className="btn" disabled={busy("invite")}>
               {busy("invite") ? "Sending…" : "Send invite"}
             </button>
+            {/* SPEC 31.3: an owner can invite someone to own the list with them. */}
+            {ownersOn && (
+              <label className="flex min-h-11 items-start gap-3 py-2 text-[0.9rem] sm:col-span-2">
+                <input type="checkbox" name="as_owner" value="1" className="mt-0.5 size-5 shrink-0 accent-[var(--want)]" />
+                <span>
+                  Invite as an owner <span className="text-ink-3">(they can change settings and invite people too)</span>
+                </span>
+              </label>
+            )}
             <div className="sm:col-span-2" aria-live="polite">
               {err("invite")}
               {result?.intent === "invite" && result.ok && (
@@ -636,6 +652,17 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
 
           {/* The rare, final things together: giving the list away, and deleting it (review I2: hand-over sat with everyday sharing). */}
           <Section id="danger-h" title="Give away or delete" desc="Hand this list to someone, or delete it" open={openFor(["delete-list", "handover"])}>
+            {ownersOn && !iAmFirst ? (
+              // SPEC 31.2: deleting and handing over are the first owner's; the others step down instead.
+              <p className="text-[0.95rem] text-ink-2">
+                Only the list's first owner can hand it over or delete it. You can step down instead, under{" "}
+                <a href="#sharing-h" className="link">
+                  Sharing
+                </a>
+                .
+              </p>
+            ) : (
+            <>
             <Handover result={result} busy={busy("handover")} />
             <div className="grid gap-2 border-t border-line pt-4">
             <p className="label">Delete this list</p>
@@ -656,6 +683,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
               </Form>
             </details>
             </div>
+                      </>
+            )}
           </Section>
         </>
       )}
@@ -1364,5 +1393,48 @@ function LeaveSection({ title, preview }: { title: string; preview: LeavePreview
         </Form>
       </details>
     </section>
+  );
+}
+
+/**
+ * SPEC 31.2: what an owner can do on a person's row. Any owner: remove a member or cancel an invitation, make an active
+ * member an owner, step down themselves (while another owner is left). The first owner also: make another owner a
+ * member, or remove them. Only while owners are visible to this person; otherwise today's Remove.
+ */
+function MemberActions({ m, me, isOwner, ownersOn, iAmFirst, owners }: { m: Member; me: Member | undefined; isOwner: boolean; ownersOn: boolean; iAmFirst: boolean; owners: number }) {
+  if (!isOwner) return null;
+  const who = m.handle ?? m.invited_email ?? "this person";
+  const remove =
+    m.role !== "owner" || m.status === "invited" || (ownersOn && iAmFirst && !m.first_owner) ? (
+      <RemoveInTwoSteps
+        who={who}
+        label={m.status === "invited" ? "Cancel invite" : "Remove"}
+        confirm={m.status === "invited" ? "Yes, cancel it" : "Yes, remove"}
+        question={m.status === "invited" ? "Cancel this invite?" : `Remove ${m.handle ?? "this person"}? Their agents lose access too.`}
+        fields={{ intent: "revoke-member", member_id: m.id }}
+      />
+    ) : null;
+  if (!ownersOn) return remove;
+  const mine = me?.id === m.id;
+  const role = (r: "owner" | "member", label: string, question: string) => (
+    <RemoveInTwoSteps who={who} label={label} confirm={`Yes, ${label.toLowerCase()}`} question={question} fields={{ intent: "member-role", member_id: m.id, role: r }} quiet />
+  );
+  // Keyed by what each does: a fold left open must not reappear as another action's after the row changes.
+  const actions = (
+    [
+      ["make-owner", m.role === "member" && m.status === "active" && role("owner", "Make owner", `Make ${who} an owner? They can change settings and invite people.`)],
+      ["step-down", mine && m.role === "owner" && owners > 1 && role("member", "Step down", "Step down to member? You keep writing the list.")],
+      ["make-member", !mine && m.role === "owner" && m.status === "active" && iAmFirst && role("member", "Make member", `Make ${who} a member? They keep writing the list.`)],
+      ["remove", remove],
+    ] as const
+  ).filter(([, a]) => a);
+  if (actions.length <= 1) return <>{actions.map(([k, a]) => <span key={k}>{a}</span>)}</>;
+  return (
+    // Two actions take their own line on a phone, so the name keeps its width.
+    <span className="flex basis-full flex-wrap items-center justify-end gap-x-4 sm:basis-auto">
+      {actions.map(([k, a]) => (
+        <span key={k}>{a}</span>
+      ))}
+    </span>
   );
 }

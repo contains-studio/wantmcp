@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { ReactionRow, ReactionsContext } from "./Reactions";
 import { FieldLine, FieldSheet, FieldsContext, RelatedItems, sheetHref } from "./Fields";
 import { columnOf, moveColumns, moveForm, type Column } from "~/lib/board";
+import { ownersText } from "~/lib/owners";
 import { SEASON, seasonActive } from "~/lib/season";
 import { MetaLine, type MetaItem } from "~/components/MetaLine";
 import { GiveToAgent } from "~/components/GiveToAgent";
@@ -151,7 +152,8 @@ export function ListView(props: ListViewProps) {
     // On a phone the products count is the one that goes, rather than wrap alone onto a second line.
     ...(productCount ? [{ node: <>{productCount} {productCount === 1 ? fi.entry : fi.entries}</>, className: "max-sm:hidden" }] : []),
   ];
-  if (role !== "owner" && !props.sample) meta.push(<>by {list.owner_handle}</>);
+  // SPEC 31: every owner's name (owner, 29 Nov 2026); one owner as today.
+  if (role !== "owner" && !props.sample) meta.push(<>by {ownersText(list)}</>);
   if (!isWriter && !props.sample && now - Date.parse(list.updated_at) > 24 * 3600_000) meta.push(<>updated <Time ts={list.updated_at} /></>);
 
   // The title bar's actions, as this viewer has them: in the list's header, and again in the compact bar that takes the

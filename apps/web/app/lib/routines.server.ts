@@ -212,7 +212,14 @@ export async function accountRoutineAction(request: Request, form: FormData) {
         return done("Removed. The routines that used it are stopped until someone resumes them with their own key.");
       case "email-prefs": {
         const on = (k: string) => form.get(k) === "on";
-        const kinds = { routine_key: on("routine_key"), routine_unattended: on("routine_unattended"), routine_digest: on("routine_digest"), routine_at_once: on("routine_at_once") };
+        const kinds = {
+          routine_key: on("routine_key"),
+          routine_unattended: on("routine_unattended"),
+          routine_digest: on("routine_digest"),
+          routine_at_once: on("routine_at_once"),
+          // SPEC 31: only when the form offered it (owners visible to this person).
+          ...(form.has("owner_changes_shown") ? { owner_changes: on("owner_changes") } : {}),
+        };
         const hour = Number(form.get("email_hour"));
         await api<EmailPrefs>(request, "/me/email-prefs", { method: "PATCH", body: { kinds, ...(form.has("email_hour") && Number.isInteger(hour) ? { email_hour: hour } : {}) } });
         // Each followed routine's own email choice: only the ones that changed are sent.
