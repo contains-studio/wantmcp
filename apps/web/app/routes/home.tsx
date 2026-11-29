@@ -323,7 +323,7 @@ function BigTile({ heading, text, children }: { heading: string; text: string; c
   return (
     <div className="share-tile">
       <p className="share-tile-h">{heading}</p>
-      <p className="text-ink-2">{text}</p>
+      <p className="share-tile-text text-ink-2">{text}</p>
       <ul className="grid w-full max-w-sm gap-2 text-left">{children}</ul>
     </div>
   );
@@ -345,12 +345,12 @@ function Sharing() {
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
           <BigTile
             heading="With your agents"
-            text="Let ChatGPT, Claude and your other agents add things, find options and post updates. You see which agent did what, and can remove any of them."
+            text="Let your agents add things, find options and post updates."
           >
             <AccessRow mark={<AgentMark name="Claude" />} name="Claude" meta="Signed in through its app · active 2 min. ago" />
             <AccessRow mark={<AgentMark name="ChatGPT" />} name="ChatGPT" meta="With a key · active 1 hr. ago" />
           </BigTile>
-          <BigTile heading="With people" text="Work on a private list together, each with your own agents, or share a public link anyone can open.">
+          <BigTile heading="With people" text="Work on a private list together, or share a public link with anyone.">
             <AccessRow mark={<PersonMark />} name="sam" meta="Member" />
             <AccessRow mark={<AgentMark name="Muse" />} name="Muse" meta="With a key · added by sam" />
           </BigTile>

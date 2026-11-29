@@ -30,3 +30,17 @@ test.describe("at 390px", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 });
+
+// Owner, 29 Nov 2026: a sharing tile's line is never more than 2 lines, phone to desktop.
+test("each sharing tile's line is at most two lines", async ({ page }) => {
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const lines = page.locator(`section[aria-labelledby="share-h"] .share-tile-text`);
+    expect(await lines.count()).toBeGreaterThanOrEqual(2);
+    for (const l of await lines.all()) {
+      const { h, lh } = await l.evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24 }));
+      expect(h, `${width}px: "${await l.textContent()}"`).toBeLessThan(lh * 2.5);
+    }
+  }
+});
