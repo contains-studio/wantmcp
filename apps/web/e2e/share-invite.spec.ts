@@ -6,7 +6,7 @@ test.beforeAll(resetMock);
 
 /** Owner, 26 Nov 2026: a list shared with nobody says "Share list" (icon and words) with a soft, slow ring. */
 
-const bar = (page: import("@playwright/test").Page) => page.getByRole("toolbar", { name: "List" });
+const bar = (page: import("@playwright/test").Page) => page.locator(".list-titlebar").getByRole("toolbar", { name: "List" });
 
 test("a private list with nobody else on it: the share icon with \"Share list\", ringed; opening it stops the pulse for good", async ({ page }) => {
   await signIn(page, freshEmail("share-alone"));

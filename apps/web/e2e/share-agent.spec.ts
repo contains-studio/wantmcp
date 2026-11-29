@@ -10,7 +10,7 @@ test.beforeAll(resetMock);
  */
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-const shareMenu = (page: Page) => page.getByRole("toolbar", { name: "List" }).getByRole("button", { name: "Share" });
+const shareMenu = (page: Page) => page.locator(".list-titlebar").getByRole("toolbar", { name: "List" }).getByRole("button", { name: "Share" });
 const openStep = async (page: Page) => {
   await shareMenu(page).click();
   await page.getByText("Share with an agent").click();

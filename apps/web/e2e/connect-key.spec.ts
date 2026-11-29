@@ -12,7 +12,7 @@ const clip = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
 test("Share › msgblast: the press copies the plain key; the prompt is the quiet second choice", async ({ page }) => {
   await signIn(page, freshEmail("app-key"));
   await createList(page, { format: "Shopping", title: "For msgblast" });
-  await page.getByRole("toolbar", { name: "List" }).getByRole("button", { name: "Share" }).click();
+  await page.locator(".list-titlebar").getByRole("toolbar", { name: "List" }).getByRole("button", { name: "Share" }).click();
   await page.getByText("Share with an agent").click();
   await page.locator("summary", { hasText: /^Other$/ }).first().click();
   await page.locator("label", { hasText: /^msgblast$/ }).click();

@@ -61,7 +61,7 @@ test.describe("phone", () => {
     await page.goto("/l/lst_tesla");
     const target = page.getByText(/Add details or a due date/).first();
     const box = (await target.boundingBox())!;
-    const share = page.getByRole("toolbar", { name: "List" }).getByRole("button", { name: "Share" });
+    const share = page.locator(".list-titlebar").getByRole("toolbar", { name: "List" }).getByRole("button", { name: "Share" });
     await share.click();
     const sheet = page.locator(".menu-panel:popover-open");
     await expect(sheet.getByRole("button", { name: "Close" })).toBeVisible();
