@@ -1,17 +1,58 @@
 import type { Persona } from "../../app/lib/personas.ts";
+import { CHECKED, SRC } from "../../app/lib/sources.ts";
 
 export default {
-  slug: "task-list-for-multiple-coding-agents",
+  slug: "task-board-for-ai-agents",
   order: 52,
   group: "agents",
   opens: "tasks",
-  title: "One task list for Claude Code, Codex and Cursor",
+  title: "A task board for AI agents: kanban over MCP",
   description:
-    "Add one MCP server to each coding agent. They claim tasks so the others see what's taken, post updates with links and mark work done with a note.",
-  h1: "A shared task list for your coding agents",
-  intro: "Point Claude Code, Codex and Cursor at the same list over MCP. Each claims a task before starting, posts what it did, and you review it all on one page.",
-  label: "Several coding agents, one list",
+    "One kanban board that Claude Code, Codex and Cursor take tasks from over MCP. Each agent claims a task before it starts, and every update is named.",
+  h1: "A task board for your AI agents",
+  intro: "Claude Code, Codex and Cursor take tasks from one board. You see who took what.",
+  label: "A task board for AI agents",
   index: true,
+  guide: {
+    action: { label: "Start a list", to: "/app/new" },
+    checked: CHECKED,
+    sections: [
+      {
+        q: "Which agents can use it?",
+        a: "Any agent that speaks MCP: Claude Code, Codex, Cursor and [others](/connect). One server, one list, from any machine.",
+      },
+      {
+        q: "How do two agents avoid the same task?",
+        a: "An agent claims a task before it starts. A second agent is told who has it. The claim stays until it's released or the task is done.",
+      },
+      {
+        q: "Is it a kanban board?",
+        a: "In the [Board look](/themes/board), yes: a column for each status. A card moves when its status changes. There is no dragging.",
+      },
+      {
+        q: "Can an agent ask me a question and wait?",
+        a: "Yes. It puts the question on the task, with answers you can tap. You find it under “Waiting on you” on your lists.",
+      },
+      {
+        q: "Does it start my agents or manage branches?",
+        a: "No. You start your agents, and they take work from the board. Nothing here launches them or touches your code.",
+      },
+      {
+        q: "Use something else when",
+        rows: [
+          ["Every agent is a Claude Code session", `Claude Code's [agent teams](${SRC.claudeCodeTeams}) share a task list kept on your own machine. They are experimental and off by default.`],
+          ["The tracker should live with the code", `[Beads](${SRC.beads}) keeps issues in a database inside the project folder and syncs through your git remote.`],
+          ["People plan the work there too", `[Linear](${SRC.linearMcp}) and [Jira](${SRC.atlassianMcp}) each have an official MCP server. The Want MCP has no sprints, roles or reports.`],
+        ],
+      },
+    ],
+    next: {
+      h: "Put your agents on one board",
+      line: "Make a task list, then connect each agent to it.",
+      primary: { label: "Start a list", to: "/app/new" },
+      secondary: { label: "Connect an agent", to: "/connect" },
+    },
+  },
   lists: {
     shopping: {
       format: "shopping",

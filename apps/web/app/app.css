@@ -989,6 +989,10 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 /* A sample list in a rounded frame (/for pages): the Doc paper's bottom margin would collapse out of the look and
    leave a strip of the frame's own background, so the bottom corners looked cut off. In the frame it reaches the edge. */
 .sample-frame .themed.tpl-doc > .wrap { margin-bottom: 0; }
+/* On the dark page a look whose surface is the page's own black (Checklist) had no edge, so the sample ran into the
+   page around it: a hairline, as the home page's pictures have. */
+:root[data-theme="dark"] .sample-frame { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sample-frame { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07); } }
 
 /* Small text links on touch screens (the /for pages' own links): an invisible tap box at least 44px tall, centred on
    the link however many lines it takes; the text and the layout stay where they were. Boxes must not overlap: a list of

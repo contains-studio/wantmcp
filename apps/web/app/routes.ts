@@ -40,7 +40,12 @@ export default [
   route("themes/:slug", "routes/theme-preview.tsx"),
   route("for", "routes/for.tsx"),
   route("start", "routes/start.tsx"),
+  // The task board page's first address, from before it was named for the words people search.
+  route("for/task-list-for-multiple-coding-agents", "routes/redirects.ts", { id: "redirect-task-board" }),
   route("for/:slug", "routes/for-persona.tsx"),
+  // Comparisons with other tools: /for pages with an address of their own (Persona.path).
+  route("compare", "routes/for-persona.tsx", { id: "compare" }),
+  route("compare/:slug", "routes/for-persona.tsx", { id: "compare-page" }),
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   route("report", "routes/report.tsx"),

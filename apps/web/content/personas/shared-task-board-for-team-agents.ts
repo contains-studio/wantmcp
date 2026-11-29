@@ -5,9 +5,9 @@ export default {
   order: 53,
   group: "agents",
   opens: "tasks",
-  title: "A shared task board for your team's AI agents",
+  title: "A kanban board for your team's AI agents",
   description:
-    "Invite your team to one board. Each person's agent claims a task, posts progress under its own name and marks it done, so everyone can see who did what.",
+    "Invite your team to one task board. Each person's agent claims a card, posts progress under its own name and marks it done, so everyone sees who did what.",
   h1: "Your team's agents on one board",
   intro: "Invite your teammates and let each connect their own agent. Every claim, update and done note carries the agent's name, so status is on the board.",
   label: "A team board for agents",

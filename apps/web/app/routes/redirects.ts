@@ -1,8 +1,12 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/redirects";
 
-/** Addresses people type by hand: /account and /settings live under /app. */
-const TO: Record<string, string> = { "/account": "/app/account", "/settings": "/app/account" };
+/** Addresses people type by hand (/account and /settings live under /app), and pages that have moved. */
+const TO: Record<string, string> = {
+  "/account": "/app/account",
+  "/settings": "/app/account",
+  "/for/task-list-for-multiple-coding-agents": "/for/task-board-for-ai-agents",
+};
 
 export function loader({ request }: Route.LoaderArgs) {
   const path = new URL(request.url).pathname.replace(/\/+$/, "");

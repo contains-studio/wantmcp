@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { Route } from "./+types/for";
 import { siteOrigin } from "~/lib/config.server";
-import { PERSONA_GROUPS, type PersonaGroup } from "~/lib/personas";
+import { PERSONA_GROUPS, personaPath, type PersonaGroup } from "~/lib/personas";
 import { PERSONAS } from "~/lib/personas.server";
 import { useRootData } from "~/lib/hooks";
 import { DEFAULT_LOOK } from "~/lib/samples";
@@ -9,10 +9,10 @@ import { getThemeView } from "~/themes/catalogue.server";
 
 export function loader({ request }: Route.LoaderArgs) {
   // Only pages cleared for search are listed; the rest stay unlinked until confirmed.
-  const pages = PERSONAS.filter((p) => p.index).map(({ slug, group, label, h1, lists }) => {
+  const pages = PERSONAS.filter((p) => p.index).map(({ slug, path, group, label, h1, lists }) => {
     // A small swatch of the page's first list's look: its paper and its accent.
     const s = getThemeView(lists.shopping.look ?? DEFAULT_LOOK.shopping, "shopping").swatch;
-    return { slug, group, label, h1, swatch: { paper: s.paper, want: s.want, ink: s.ink } };
+    return { slug, to: personaPath({ slug, path }), group, label, h1, swatch: { paper: s.paper, want: s.want, ink: s.ink } };
   });
   const groups = (Object.keys(PERSONA_GROUPS) as PersonaGroup[])
     .map((g) => ({ id: g, name: PERSONA_GROUPS[g], pages: pages.filter((p) => p.group === g) }))
@@ -62,7 +62,7 @@ export default function ForIndex({ loaderData }: Route.ComponentProps) {
             <ul className="grid border-t border-line">
               {g.pages.map((p) => (
                 <li key={p.slug} className="border-b border-line">
-                  <Link to={`/for/${p.slug}`} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-0.5 py-3 hover:text-ink">
+                  <Link to={p.to} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-0.5 py-3 hover:text-ink">
                     <span
                       aria-hidden="true"
                       className="row-span-2 mt-0.5 grid h-9 w-9 place-items-center rounded-[10px] border border-line"

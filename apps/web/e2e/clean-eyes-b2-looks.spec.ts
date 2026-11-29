@@ -28,7 +28,7 @@ test("sign-in names the occasion being started; anything else keeps the generic 
 });
 
 test("a /for task page opens on its task list", async ({ page }) => {
-  await page.goto("/for/task-list-for-multiple-coding-agents");
+  await page.goto("/for/shared-task-board-for-team-agents");
   await expect(page.getByRole("navigation", { name: "Sample lists" }).getByRole("link", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 2, name: "Task list", exact: true })).toBeVisible();
 });

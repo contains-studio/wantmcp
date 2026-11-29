@@ -27,7 +27,8 @@ export type PersonaGroup =
   | "research"
   | "agents"
   | "publishing"
-  | "anywhere";
+  | "anywhere"
+  | "compare";
 
 export const PERSONA_GROUPS: Record<PersonaGroup, string> = {
   deals: "Deals and big purchases",
@@ -43,6 +44,7 @@ export const PERSONA_GROUPS: Record<PersonaGroup, string> = {
   agents: "For people who build with agents",
   publishing: "Publishing and communities",
   anywhere: "Shopping from wherever you are",
+  compare: "Compared with other tools",
 };
 
 export interface Persona {
@@ -67,4 +69,78 @@ export interface Persona {
   index: boolean;
   /** One sample list per format, each with at least three wants. */
   lists: { shopping: SampleListSpec; tasks: SampleListSpec; research: SampleListSpec };
+  /** The page's address when it is not /for/<slug> (the comparison pages live under /compare). */
+  path?: string;
+  /** A page written for a question people type into a search box: see Guide. */
+  guide?: Guide;
+}
+
+/**
+ * A guide: a /for page that also answers the questions people type, names other products and says when each is the
+ * better choice. Rules (the persona test checks what it can):
+ * - Every fact about another product is a link to that product's own page saying so, opened and read on `checked`.
+ *   What could not be read there is left out.
+ * - Every fact about us is something the product does today.
+ * - One part says when the other tool is the better choice ("Use Todoist when"). With to-do apps and project tools we
+ *   are the other choice and say so plainly; with AI apps (Claude, ChatGPT) we are something used with them.
+ * - Short: an answer is two or three lines on a phone, a row is a few words and one line.
+ */
+export interface Guide {
+  /** The first screen's one action. */
+  action: GuideAction;
+  /** The day every fact about another product was checked against the page it links to: "28 Nov 2026". */
+  checked: string;
+  sections: GuideSection[];
+  /** The page's last step, as an instruction. */
+  next: { h: string; line: string; primary: GuideAction; secondary?: GuideAction };
+}
+
+/** A button. `to` is a path on this site; "/app/new" goes through sign-in for someone signed out. */
+export interface GuideAction {
+  label: string;
+  to: string;
+}
+
+/**
+ * One question and its answer. `a` and each row's line may hold links as `[words](address)`: an address on this site
+ * starts with "/", anything else is a source on another product's own site.
+ */
+export interface GuideSection {
+  /** The heading: a question as people type it, or "Use <the other tool> when". */
+  q: string;
+  /** Two or three short lines. */
+  a?: string;
+  /** Short paired rows: a few words in bold, then one line. */
+  rows?: Array<[lead: string, line: string]>;
+}
+
+/** Where a page lives: /for/<slug> unless it has an address of its own. */
+export function personaPath(p: Pick<Persona, "slug" | "path">): string {
+  return p.path ?? `/for/${p.slug}`;
+}
+
+const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+
+/** A guide text cut into plain runs and links, in order. */
+export function guideParts(text: string): Array<{ text: string; href?: string }> {
+  const parts: Array<{ text: string; href?: string }> = [];
+  let at = 0;
+  for (const m of text.matchAll(LINK)) {
+    if (m.index > at) parts.push({ text: text.slice(at, m.index) });
+    parts.push({ text: m[1], href: m[2] });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+}
+
+/** A guide text without its links' addresses (for structured data and lengths). */
+export function guidePlain(text: string): string {
+  return guideParts(text).map((p) => p.text).join("");
+}
+
+/** Every source a guide links to on another site, once each, in the order the page shows them. */
+export function guideSources(g: Guide): string[] {
+  const texts = g.sections.flatMap((s) => [s.a ?? "", ...(s.rows ?? []).map(([, line]) => line)]);
+  return [...new Set(texts.flatMap((t) => guideParts(t).flatMap((p) => (p.href && !p.href.startsWith("/") ? [p.href] : []))))];
 }
