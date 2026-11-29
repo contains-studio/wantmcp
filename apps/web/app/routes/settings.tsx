@@ -26,7 +26,7 @@ import { AGENT_PROMPT_WITH_KEY, fillPrompt } from "~/lib/agent-prompt";
 import { occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { PrivateBadge } from "~/components/ListView";
 import { FORMATS, formatInfo, formatOf, visibilityOf, type FormatInfo } from "~/lib/formats";
 
@@ -1313,23 +1313,27 @@ function joinNames(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** SPEC 33: leave the list. What goes is said before the second tap: access, this person's agents on it, their routines. */
+/**
+ * SPEC 33: leave the list. Closed: one line and "Leave this list…". Confirming: only the question that names what goes,
+ * then "Leave the list" and Cancel side by side. A fold and a form, so it works without JavaScript (there Cancel reloads
+ * the page with the fold closed).
+ */
 function LeaveSection({ title, preview }: { title: string; preview: LeavePreview }) {
   const nav = useNavigation();
   const busy = nav.state !== "idle" && nav.formData?.get("intent") === "leave";
   const names = preview.agents.map((a) => a.name);
+  const fold = useRef<HTMLDetailsElement>(null);
   return (
     <section aria-labelledby="leave-h" className="leave-section card grid gap-3 p-5 sm:p-6">
       <h2 id="leave-h" className="text-xl font-semibold text-danger">
         Leave this list
       </h2>
-      <p className="text-[0.9rem] text-ink-2">You'll lose access to it. What you've added stays.</p>
-      <details className="leave-confirm">
-        <summary className="textlink-btn inline-flex min-h-11 w-fit items-center text-[0.95rem]">
-          <span className="leave-closed text-danger">Leave this list…</span>
-          <span className="leave-open text-ink-2">Cancel</span>
+      <details className="leave-confirm" ref={fold}>
+        <summary className="leave-ask">
+          <span className="block text-[0.9rem] text-ink-2">You'll lose access to it. What you've added stays.</span>
+          <span className="textlink-btn mt-2 inline-flex min-h-11 items-center text-[0.95rem] text-danger">Leave this list…</span>
         </summary>
-        <Form method="post" className="mt-2 grid gap-3">
+        <Form method="post" className="grid gap-3">
           <input type="hidden" name="intent" value="leave" />
           <p className="text-[0.95rem]">
             Leave “{title}”? You'll lose access
@@ -1342,9 +1346,21 @@ function LeaveSection({ title, preview }: { title: string; preview: LeavePreview
             )}
             {preview.routines > 0 && <> {preview.routines === 1 ? "Your routine on it stops." : `Your ${preview.routines} routines on it stop.`}</>} What you've added stays.
           </p>
-          <button className="btn btn-danger w-fit" disabled={busy}>
-            {busy ? "Leaving…" : "Leave the list"}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn btn-danger min-h-11" disabled={busy}>
+              {busy ? "Leaving…" : "Leave the list"}
+            </button>
+            <a
+              href="?#leave-h"
+              className="btn btn-quiet min-h-11"
+              onClick={(e) => {
+                e.preventDefault();
+                if (fold.current) fold.current.open = false;
+              }}
+            >
+              Cancel
+            </a>
+          </div>
         </Form>
       </details>
     </section>

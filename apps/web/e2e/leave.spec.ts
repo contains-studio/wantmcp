@@ -30,8 +30,15 @@ test("Cancel takes the confirmation away; the list's only owner has no Leave, on
   await page.goto(DESK);
   await leave(page).getByText("Leave this list…").click();
   await expect(leave(page).getByRole("button", { name: "Leave the list" })).toBeVisible();
-  await leave(page).getByText("Cancel").click();
+  // Confirming: only the question, then the two buttons side by side; nothing said twice.
+  await expect(leave(page).getByText("You'll lose access to it. What you've added stays.")).toBeHidden();
+  const [go, cancel] = [leave(page).getByRole("button", { name: "Leave the list" }), leave(page).getByRole("link", { name: "Cancel" })];
+  const [g, c] = [(await go.boundingBox())!, (await cancel.boundingBox())!];
+  expect(Math.abs(g.y - c.y)).toBeLessThan(4);
+  expect(Math.min(g.height, c.height)).toBeGreaterThanOrEqual(44);
+  await cancel.click();
   await expect(leave(page).getByRole("button", { name: "Leave the list" })).toBeHidden();
+  await expect(leave(page).getByText("Leave this list…")).toBeVisible();
   const owner = await (await browser.newContext()).newPage();
   await signIn(owner, DEMO);
   await owner.goto(DESK);

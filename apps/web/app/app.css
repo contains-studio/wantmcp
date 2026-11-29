@@ -1660,5 +1660,6 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .leave-section { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
 .leave-confirm > summary { list-style: none; }
 .leave-confirm > summary::-webkit-details-marker { display: none; }
-.leave-confirm .leave-open, .leave-confirm[open] .leave-closed { display: none; }
-.leave-confirm[open] .leave-open { display: inline; }
+/* Confirming: the question and its two buttons take the closed line's place (no sentence said twice). */
+.leave-confirm[open] > .leave-ask { display: none; }
+.leave-ask { cursor: pointer; }
