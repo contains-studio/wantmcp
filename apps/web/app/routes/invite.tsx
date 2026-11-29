@@ -8,9 +8,15 @@ import { assertSameOrigin } from "~/lib/session.server";
 import { acceptInvite, lookupInvite } from "~/lib/tokens.server";
 import type { InvitePreview, ListSummary } from "~/lib/types";
 
+// The token is in the address: same-origin keeps it from other sites, as a header and not only the meta tag below.
+// Not no-referrer: that makes a post sent before the page is live carry `Origin: null`, which React Router refuses.
+export function headers() {
+  return { "Cache-Control": "private, no-store", "Referrer-Policy": "same-origin" };
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   const title = loaderData?.invite ? `Join “${loaderData.invite.list.title}”` : "Accept invite";
-  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }];
+  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {

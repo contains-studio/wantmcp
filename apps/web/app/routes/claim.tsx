@@ -18,15 +18,17 @@ import { assertSameOrigin, claimCookie, getSessionToken } from "~/lib/session.se
 
 /**
  * A claim link (SPEC 13.4): a list an agent started for its person, or a list handed over to them.
- * The token is a secret: the page is never indexed, cached, counted by analytics or sent as a referrer,
+ * The token is a secret: the page is never indexed, cached, counted by analytics or sent as a referrer to another site,
  * and the token never goes into another URL (sign-in carries it in a short-lived cookie instead).
  */
 export function meta({ loaderData }: Route.MetaArgs) {
   const title = loaderData?.claim ? `Keep “${loaderData.claim.list.title}”` : "Link expired";
-  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }];
+  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
-const PRIVATE_HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
+// same-origin, not no-referrer: no-referrer makes a form post sent before the page is live (a tap before JavaScript
+// has loaded, or none) carry `Origin: null`, which React Router refuses. The token never leaves for another site either way.
+const PRIVATE_HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex" };
 
 export function headers() {
   return PRIVATE_HEADERS;

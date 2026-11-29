@@ -12,7 +12,9 @@ const token = (state: "unclaimed" | "soon" | "expired" | "handover") => `clm_e2e
 test("a list an agent started: keep it by signing up, then land on it as its owner", async ({ page }) => {
   const t = token("unclaimed");
   const res = await page.goto(`/claim/${t}`);
-  expect(res?.headers()["referrer-policy"]).toBe("no-referrer");
+  // The token never goes to another site; same-origin, not no-referrer, so Keep works before the page is live
+  // (no-js-token-posts.spec.ts).
+  expect(res?.headers()["referrer-policy"]).toBe("same-origin");
   expect(res?.headers()["x-robots-tag"]).toBe("noindex");
   expect(res?.headers()["cache-control"]).toBe("private, no-store");
   await expect(page.getByRole("heading", { level: 1, name: "Winter boots for Sam" })).toBeVisible();

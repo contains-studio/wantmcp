@@ -12,9 +12,10 @@ import { FEEDBACK_ID, FEEDBACK_KINDS, FEEDBACK_LIMITS, feedbackAbout } from "~/l
 import { assertSameOrigin, feedbackSentCookie, readFeedbackSent } from "~/lib/session.server";
 import type { FeedbackInput, FeedbackKind, FeedbackResult } from "~/lib/types";
 
-// After sending, the URL carries the report's id: keep it out of caches and out of referrers.
+// After sending, the URL carries the report's id: keep it out of caches and out of other sites' referrers. same-origin,
+// not no-referrer: no-referrer makes a post sent before the page is live carry `Origin: null`, which is refused.
 export function headers() {
-  return { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
+  return { "Cache-Control": "private, no-store", "Referrer-Policy": "same-origin" };
 }
 
 export function meta() {

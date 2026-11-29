@@ -42,7 +42,8 @@ test("a new person who pressed Start a list lands on a new list form, ready to t
 
 test("unsubscribe: one button, then done; a bad link says where to write", async ({ page }) => {
   const res = await page.goto("/unsubscribe/unsub_e2e_token_1");
-  expect(res?.headers()["referrer-policy"]).toBe("no-referrer");
+  // The token never goes to another site; same-origin, not no-referrer (no-js-token-posts.spec.ts).
+  expect(res?.headers()["referrer-policy"]).toBe("same-origin");
   expect(res?.headers()["x-robots-tag"]).toBe("noindex");
   await page.getByRole("button", { name: "Stop feature emails" }).click();
   await expect(page.getByText("Done. You won't get feature emails.", { exact: false }).or(page.getByText("You won't get feature emails. You can still sign in as usual."))).toBeVisible();

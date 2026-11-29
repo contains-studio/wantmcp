@@ -8,14 +8,16 @@ import type { UnsubscribeState } from "~/lib/types";
  * The link at the bottom of a feature email. No sign-in. Like a claim link, the token is a secret: never indexed,
  * cached, counted or sent as a referrer, and logged only as /unsubscribe/:token.
  */
-const PRIVATE_HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
+// same-origin, not no-referrer: no-referrer makes a form post sent before the page is live (a tap before JavaScript
+// has loaded, or none) carry `Origin: null`, which React Router refuses. The token never leaves for another site either way.
+const PRIVATE_HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex" };
 
 export function headers() {
   return PRIVATE_HEADERS;
 }
 
 export function meta() {
-  return [{ title: "Feature emails · The Want MCP" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }];
+  return [{ title: "Feature emails · The Want MCP" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
