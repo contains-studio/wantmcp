@@ -141,7 +141,10 @@ ok(waitingAnon.count === 0, "signed out: no waiting count");
 const waitingOther = await get("/waiting", other);
 ok(/no-store/.test(waitingOther.headers.get("cache-control") ?? ""), "waiting count is private, no-store");
 const appOwner = await (await get("/app", owner)).text();
-ok(appOwner.includes(QUESTION_SNIPPET) && appOwner.includes("Waiting on you"), "owner: /app gathers the open questions");
+// What waits on the person lives in Needs you (owner, 29 Nov 2026): /app has one line pointing there, with the question.
+ok(appOwner.includes(QUESTION_SNIPPET) && /needs? you/.test(appOwner), "owner: /app gathers the open questions");
+const needsOwner = await (await get("/app/needs-you", owner)).text();
+ok(needsOwner.includes(QUESTION_SNIPPET), "owner: Needs you shows the question");
 
 const pub = await get(`/l/${PUBLIC}`, anon);
 ok(pub.status === 200 && noSharedCache(pub), `public list: shared caches must revalidate (${pub.headers.get("cache-control")})`);

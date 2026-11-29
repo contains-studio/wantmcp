@@ -582,7 +582,8 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   }
   const plans = new Map<string, { wants: Array<{ item_id: string; text: string }>; t0: number }>();
   const QUEUED_MS = 800;
-  const WANT_MS = 900;
+  // Longer than the card's 1.5 s poll, so a short run (two wants) is still seen searching, however busy the page is.
+  const WANT_MS = 1600;
 
   /** Check now (SPEC 26.2 item 7): works out what the routine would say now; the mock has nothing to tell. */
   function checkOnce(r: RoutineRow, c: any): RunRow {
