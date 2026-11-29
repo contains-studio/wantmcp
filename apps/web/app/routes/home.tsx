@@ -20,22 +20,22 @@ import type { ThemeView } from "~/themes/view";
 import { OFFERED_OCCASIONS, occasionViews, templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
-import { occasionsByDate, passedOccasionsLast, SEASON, seasonTiles } from "~/lib/season";
+import { outsideBandFirst, passedOccasionsLast, SEASON, seasonTiles } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
 
 /**
  * The themes row: which layout each occasion is shown on. Never Sheet (the layout of the season's band under the hero),
- * and a different layout each time, so a theme reads as something any look can wear. The row is shown in the order the
- * days come (the loader); this order, the one /themes starts from, settles two that share a last day.
+ * and a different layout each time, so a theme reads as something any look can wear. The two the band never shows come
+ * first here; the loader orders the rest (outsideBandFirst in lib/season.ts).
  */
 const THEME_ROW: Array<[occasion: string, layout: string]> = [
+  ["birthday", "gallery"],
+  ["new-year", "today"],
   ["black-friday", "heat"],
   ["cyber-monday", "tracker"],
   ["chanukah", "sections"],
   ["christmas", "board"],
   ["kwanzaa", "doc"],
-  ["new-year", "today"],
-  ["birthday", "gallery"],
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -66,9 +66,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Themes: every offered occasion, each on a different layout with that layout's own kind of list, so the row shows
   // what a theme is (how any list can be dressed) and never repeats the season's band (gift lists, all on Sheet).
   const samples = Object.fromEntries(kinds.map((k) => [k.format, k.sample])) as Record<ListFormat, ThemeSample>;
-  // In the order the days come, as /themes lists them (the same clock and dates): what is next leads, a day that is
-  // over goes last, and one with no date (a birthday) sits between.
-  const themes = occasionsByDate(
+  // The ones the season's band does not show lead (it shows its own a few screens above); then the band's own in the
+  // order the days come; a day that is over goes last. /themes itself is in plain date order.
+  const themes = outsideBandFirst(
     THEME_ROW.flatMap(([occasion, layout]) => {
       const view = occasionViews(layout, [occasion])[0];
       const on = looks.layouts.find((l) => l.template === layout);
@@ -427,7 +427,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
             <AccessRow mark={ours} name="Remind me before things are due" meta={'Due tomorrow: "Reserve a parking spot for the moving truck"'} />
             <AccessRow mark={ours} name="Countdown to Christmas" meta={'Order by Fri 18 Dec so it arrives in time: "A 65-inch TV for the living room, under $900"'} />
           </BigTile>
-          <BigTile heading="It looks for you." text="Searches the web for each want on a schedule, on your own Exa key, and suggests what it finds. You decide what stays.">
+          <BigTile heading="It keeps things moving." text="Searches the web on your own Exa key, asks an agent to check again, and brings a want back after you buy it. You decide what stays.">
             <AccessRow mark={<AgentMark name="Exa" />} name="Search the web for these wants" meta="Last ran Sat 21 Nov at 9:00: searched 3 wants, 4 suggestions" />
             <AccessRow mark={<AgentMark name="Claude" />} name="Ask Claude to check every Friday" meta="Claude looked Fri 27 Nov at 10:02: re-checked 2 of 3 prices" />
             {/* Restock: what it brings back waits for a yes, like a suggestion. Its name and status are the server's own. */}

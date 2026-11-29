@@ -69,6 +69,18 @@ export function occasionsByDate<T>(items: readonly T[], slugOf: (item: T) => str
   return [...coming, ...undated, ...passed];
 }
 
+/**
+ * The home page's "Add a theme" row. The band under the hero already shows the season's own occasions, a few screens
+ * above, so the row leads with the ones the band does not have (a birthday, New Year), in the order given; then the
+ * band's own that are still to come, soonest first; then those whose last day is over. /themes keeps plain date order.
+ */
+export function outsideBandFirst<T>(items: readonly T[], slugOf: (item: T) => string, season: Season, now: number): T[] {
+  const passed = (item: T) => !!season.over[slugOf(item)] && now >= Date.parse(season.over[slugOf(item)]);
+  const inBand = (item: T) => season.occasions.includes(slugOf(item));
+  const coming = items.filter((i) => !passed(i));
+  return [...coming.filter((i) => !inBand(i)), ...occasionsByDate(coming.filter(inBand), slugOf, season, now), ...items.filter(passed)];
+}
+
 /** The /for pages written for one of the season's occasions: page slug to occasion slug. */
 export const SEASON_PAGES: Record<string, string> = {
   "black-friday-shopping-list": "black-friday",

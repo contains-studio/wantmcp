@@ -25,7 +25,9 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
     const [a, b] = await Promise.all([share.locator(sel).first().evaluate((el) => getComputedStyle(el).font + getComputedStyle(el).borderRadius), section.locator(sel).first().evaluate((el) => getComputedStyle(el).font + getComputedStyle(el).borderRadius)]);
     expect(b, sel).toBe(a);
   }
-  await expect(section.locator(".share-tile-h")).toHaveText(["It tells you.", "It looks for you."]);
+  await expect(section.locator(".share-tile-h")).toHaveText(["It tells you.", "It keeps things moving."]);
+  // The second tile's line covers its three rows: a search, an agent's check and a want brought back.
+  await expect(section.locator(".share-tile").nth(1).locator("> p").nth(1)).toHaveText("Searches the web on your own Exa key, asks an agent to check again, and brings a want back after you buy it. You decide what stays.");
   // Each row is a routine as the server names it, with one sentence the server writes about it.
   await expect(section.locator(".access-name")).toHaveText(['Tell me when "A stand mixer that can handle…" is at my price', "Remind me before things are due", "Countdown to Christmas", "Search the web for these wants", "Ask Claude to check every Friday", 'Bring back "Coffee beans" after I buy it']);
   const lines = await section.locator(".access-row p:not(.access-name)").allInnerTexts();
@@ -56,31 +58,33 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
-test("Themes: directly after the looks, in the order the days come, each on a different layout, never the season band twice @phone", async ({ page }) => {
+test("Themes: directly after the looks, leading with what the season band does not show, each on a different layout @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  // The day after Cyber Monday: what is next leads, a birthday (no date) follows the dated ones, and the days that are
-  // over go last. The order /themes uses, on the same clock.
+  const order = () => page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link").evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("--")[1]));
+  const band = () => page.locator("section[aria-labelledby=season-h] .look-tile a.stretched-link").evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("--")[1]));
+  // The day after Cyber Monday. The band, a few screens above, shows Chanukah, Christmas and Kwanzaa: the row leads
+  // with the two it never shows, then those three in the order the days come, then the days that are over.
   await atTime(page, "2026-12-01T09:00:00-08:00");
   await page.goto("/");
-  const order = () => page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link").evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("--")[1]));
-  expect(await order()).toEqual(["chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday"]);
+  expect(await band()).toEqual(["chanukah", "christmas", "kwanzaa"]);
+  expect(await order()).toEqual(["birthday", "new-year", "chanukah", "christmas", "kwanzaa", "black-friday", "cyber-monday"]);
+  // /themes keeps plain date order: what comes next leads there.
   await page.goto("/themes");
-  const all = await page.locator("#occ-h").locator("xpath=ancestor::section[1]").locator("a[href*='occasion=']").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("occasion")));
-  const shown = await (async () => { await page.goto("/"); return order(); })();
-  expect(all.filter((o) => shown.includes(o!))).toEqual(shown);
-  // On Black Friday itself it leads.
+  expect(await page.locator("#occ-h").locator("xpath=ancestor::section[1]").locator("a[href*='occasion=']").first().getAttribute("href")).toContain("occasion=chanukah");
+  // On Black Friday itself the band has all five, and the row still opens with the other two.
   await atTime(page, "2026-11-27T09:00:00-08:00");
   await page.goto("/");
   const row = page.locator("section[aria-labelledby=themes-h]");
   await expect(row.getByRole("heading", { level: 2 })).toHaveText("Add a theme");
   await expect(row.getByRole("link", { name: "All themes" })).toHaveAttribute("href", "/themes#occ-h");
+  for (const o of (await order()).slice(0, 2)) expect(await band()).not.toContain(o);
   const tiles = row.locator(".look-tile a.stretched-link");
   const hrefs = await tiles.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual(["/themes/heat--black-friday", "/themes/tracker--cyber-monday", "/themes/sections--chanukah", "/themes/board--christmas", "/themes/doc--kwanzaa", "/themes/today--new-year", "/themes/gallery--birthday"]);
-  await expect(tiles.first()).toHaveText("Black Fridayon Heat");
+  expect(hrefs).toEqual(["/themes/gallery--birthday", "/themes/today--new-year", "/themes/heat--black-friday", "/themes/tracker--cyber-monday", "/themes/sections--chanukah", "/themes/board--christmas", "/themes/doc--kwanzaa"]);
+  await expect(tiles.first()).toHaveText("Birthdayon Gallery");
   // A theme is shown on some look, never on Sheet: the season's band under the hero is the Sheet gift lists.
-  const band = await page.locator("section[aria-labelledby=season-h] .look-tile a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  for (const h of band) expect(hrefs).not.toContain(h);
+  const bandHrefs = await page.locator("section[aria-labelledby=season-h] .look-tile a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+  for (const h of bandHrefs) expect(hrefs).not.toContain(h);
   expect(hrefs.some((h) => h!.includes("/sheet--"))).toBe(false);
   // The looks row's own pattern: one row that moves sideways inside itself on a phone; the page does not.
   const list = row.locator("ul.looks-row");

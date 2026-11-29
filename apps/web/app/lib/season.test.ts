@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEASON, seasonActive, seasonTiles, occasionPassed, occasionsByDate, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
+import { SEASON, seasonActive, seasonTiles, occasionPassed, occasionsByDate, outsideBandFirst, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -66,6 +66,21 @@ test("the occasions in the order they come: still to come by date, then undated,
   assert.deepEqual(order("2027-01-02T00:00:00-08:00"), ["birthday", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa", "new-year"]);
   // By date, not by the order given.
   assert.deepEqual(occasionsByDate(["kwanzaa", "birthday", "christmas"], (s) => s, SEASON, at("2026-12-01T00:00:00-08:00")), ["christmas", "kwanzaa", "birthday"]);
+});
+
+test("the home page's themes row leads with what the band does not show, then the band's own by date, then what is over", () => {
+  // The row's own order: the two the band never shows first.
+  const row = ["birthday", "new-year", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"];
+  const order = (iso: string) => outsideBandFirst(row, (s) => s, SEASON, at(iso));
+  assert.deepEqual(order("2026-11-27T12:00:00-08:00"), row);
+  assert.deepEqual(order("2026-11-28T00:00:00-08:00"), ["birthday", "new-year", "cyber-monday", "chanukah", "christmas", "kwanzaa", "black-friday"]);
+  assert.deepEqual(order("2026-12-13T00:00:00-08:00"), ["birthday", "new-year", "christmas", "kwanzaa", "black-friday", "cyber-monday", "chanukah"]);
+  // Once New Year's own day is over it goes last too; a birthday has no day, so it always leads.
+  assert.deepEqual(order("2027-01-02T00:00:00-08:00"), ["birthday", "new-year", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"]);
+  // The band's own come by date, whatever order they are given in; the others keep theirs.
+  assert.deepEqual(outsideBandFirst(["kwanzaa", "new-year", "christmas", "birthday"], (s) => s, SEASON, at("2026-12-01T00:00:00-08:00")), ["new-year", "birthday", "christmas", "kwanzaa"]);
+  // While the band shows an occasion, the row never leads with it.
+  for (const iso of ["2026-11-27T12:00:00-08:00", "2026-12-05T12:00:00-08:00", "2026-12-30T12:00:00-08:00"]) assert.ok(!seasonTiles(SEASON, at(iso)).includes(order(iso)[0]!), iso);
 });
 
 test("New Year has a date but is not in the band: the band is the gift-season row", () => {

@@ -62,12 +62,12 @@ test("look tiles stay whole links in the server HTML", async ({ browser }) => {
   const occasions = page.locator("section[aria-labelledby=season-h] .look-tile a.stretched-link");
   await expect(occasions).toHaveCount(5);
   await expect(occasions.first()).toHaveAttribute("href", /^\/themes\/sheet--/);
-  // And the seven themes after the looks, each on a layout of its own, in the order the days come: on Black Friday
-  // it leads, and the one with no date is last.
+  // And the seven themes after the looks, each on a layout of its own: the two the band does not show lead, then the
+  // band's own in the order the days come.
   const themes = page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link");
   await expect(themes).toHaveCount(7);
-  await expect(themes.first()).toHaveAttribute("href", "/themes/heat--black-friday");
-  await expect(themes.last()).toHaveAttribute("href", "/themes/gallery--birthday");
+  await expect(themes.first()).toHaveAttribute("href", "/themes/gallery--birthday");
+  await expect(themes.last()).toHaveAttribute("href", "/themes/doc--kwanzaa");
   await expect(page.locator(".look-tile .stretched-link")).toHaveCount(20);
   await ctx.close();
 });
