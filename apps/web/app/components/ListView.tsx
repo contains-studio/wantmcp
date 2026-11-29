@@ -670,8 +670,8 @@ function ItemSection({
                   <StatusOptions itemId={item.id} status="open" doneWord={fi.format === "research" ? "Answered" : "Done"} claimed={false} canTakeOver={false} outsider={outsider} />
                 </MenuSub>
               )}
-              {canEditItem && !live && (
-                // Without JavaScript: the one small form. Live, the text itself is the field.
+              {canEditItem && (!live || outsider) && (
+                // Without JavaScript: the one small form. Live, the text itself is the field (an outsider's details aren't).
                 <MenuSub label={`Edit ${fi.item}`}>
                   <EditItem item={item} onDone={() => closeMenuOf(document.getElementById(headingId)?.closest("section")?.querySelector(":popover-open"))} label={`Edit ${fi.item}`} />
                 </MenuSub>
@@ -731,7 +731,7 @@ function ItemSection({
           )}
           {inline ? (
             <InlineDate id={`${item.id}-due-ie`} fields={itemFields} value={item.due_at ?? null} label={`Due date for “${item.text.slice(0, 60)}”`}>
-              <DueChip due={item.due_at} done={done} />
+              {(due) => <DueChip due={due} done={done} />}
             </InlineDate>
           ) : (
             <DueChip due={item.due_at} done={done} />

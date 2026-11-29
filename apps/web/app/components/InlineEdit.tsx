@@ -311,35 +311,44 @@ export function InlineEdit({ id, fields, name, value, label, multiline = false, 
  * choice saves at once. Clearing the date in the picker removes it. With no date yet, "Add a due date" in the ⋯ menu
  * opens it (`startInline(id)`).
  */
-export function InlineDate({ id, fields, value, label, children }: { id: string; fields: Record<string, string>; value: string | null; label: string; children: ReactNode }) {
+export function InlineDate({ id, fields, value, label, children }: { id: string; fields: Record<string, string>; value: string | null; label: string; children: (value: string | null) => ReactNode }) {
   const live = useHydrated();
   const fetcher = useFetcher<IntentResult>();
   const day = value ? value.slice(0, 10) : "";
   const [draft, setDraft] = useState(day);
   const [adding, setAdding] = useState(false);
+  // What was sent, shown in place of the old date until the page has the new one.
+  const [sent, setSent] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const busy = fetcher.state !== "idle";
   const errId = useId();
   useEffect(() => setDraft(day), [day]);
+  useEffect(() => {
+    if (sent !== null && day === sent) setSent(null);
+  }, [day, sent]);
 
   const save = useCallback(
     (next: string) => {
       window.clearTimeout(timer.current);
       timer.current = undefined;
-      if (next === day) return;
+      if (next === (sent ?? day)) return;
+      setSent(next);
       announce("Saving…");
       fetcher.submit({ ...fields, due_at: next }, { method: "post" });
     },
-    [day, fetcher, fields],
+    [day, sent, fetcher, fields],
   );
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) {
       announce("Saved");
       setAdding(false);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) announce(fetcher.data.error);
+    } else if (fetcher.state === "idle" && fetcher.data?.error) {
+      setSent(null);
+      announce(fetcher.data.error);
+    }
   }, [fetcher.state, fetcher.data]);
 
   const open = useCallback(() => {
@@ -364,11 +373,11 @@ export function InlineDate({ id, fields, value, label, children }: { id: string;
     return () => el.removeEventListener("ie-start", on);
   }, [live, open]);
 
-  const has = !!(busy ? draft : day);
-  if (!live) return <>{children}</>;
+  const shown = sent ?? day;
+  if (!live) return <>{children(value)}</>;
   return (
-    <span ref={wrap} id={id} className={`ie-date${busy ? " is-saving" : ""}`} hidden={!has && !adding ? true : undefined}>
-      {day ? children : <span className="chip">Due date</span>}
+    <span ref={wrap} id={id} className={`ie-date${busy ? " is-saving" : ""}`} hidden={!shown && !adding ? true : undefined}>
+      {shown ? children(shown === day ? value : shown) : <span className="chip">Due date</span>}
       <input
         ref={input}
         type="date"
