@@ -986,6 +986,20 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .btn.choice { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; justify-content: flex-start; padding-block: 0.5rem; border-radius: 1.375rem; }
 .btn-sm.choice { border-radius: 1.125rem; }
 
+/* A sample list in a rounded frame (/for pages): the Doc paper's bottom margin would collapse out of the look and
+   leave a strip of the frame's own background, so the bottom corners looked cut off. In the frame it reaches the edge. */
+.sample-frame .themed.tpl-doc > .wrap { margin-bottom: 0; }
+
+/* Small text links on touch screens (the /for pages' own links): an invisible tap box at least 44px tall, centred on
+   the link however many lines it takes; the text and the layout stay where they were. Boxes must not overlap: a list of
+   them gets rows 44px apart (its gap grows by what a box adds to a line), and a row after such a list a little room. */
+@media (pointer: coarse) {
+  .tap-44 { position: relative; }
+  .tap-44::after { content: ""; position: absolute; inset-inline: 0; top: 50%; height: max(100%, var(--ctl)); transform: translateY(-50%); }
+  .tap-44-list { row-gap: max(0.5rem, calc(var(--ctl) - 1lh)); }
+  .tap-44-list + .tap-44-row { margin-top: calc(var(--ctl) - 1lh - 0.75rem); }
+}
+
 /* "Something else…" sits with the options; open, its answer box takes the whole row. */
 .choice-other[open] { flex-basis: 100%; }
 .choice-other > summary { list-style: none; }

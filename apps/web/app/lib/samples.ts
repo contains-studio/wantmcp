@@ -72,7 +72,12 @@ export interface SampleListSpec {
 
 export type BuiltSample = { list: ListSummary; items: ItemWithEntries[]; prices: Record<string, PriceObservation[]>; comments: Comment[] };
 
-export const SAMPLE_NOTE = "Sample list: stores, prices and agents are illustrative.";
+/** What a sample list says it is, in its own kind's words (a tasks list has no stores or prices). */
+export const SAMPLE_NOTE: Record<ListFormat, string> = {
+  shopping: "Sample list: stores, prices and agents are illustrative.",
+  tasks: "Sample list: tasks, updates and agents are illustrative.",
+  research: "Sample list: questions, sources and agents are illustrative.",
+};
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -222,7 +227,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
     id: lid,
     url: pageUrl,
     title: spec.title,
-    description: spec.description ? `${spec.description} ${SAMPLE_NOTE}` : SAMPLE_NOTE,
+    description: spec.description ? `${spec.description} ${SAMPLE_NOTE[spec.format]}` : SAMPLE_NOTE[spec.format],
     owner_handle: "sample-owner",
     item_count: items.length,
     allow_outside_suggestions: false,

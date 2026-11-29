@@ -92,7 +92,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
   return (
     <div>
       <header className="wrap grid max-w-4xl gap-3 pt-12 pb-10 sm:pt-16">
-        <Link to={`/for#${p.group}`} className="eyebrow w-fit hover:text-ink">
+        <Link to={`/for#${p.group}`} className="eyebrow tap-44 w-fit hover:text-ink">
           {PERSONA_GROUPS[p.group]}
         </Link>
         <h1 className="display text-[2.25rem] sm:text-[3rem]">{p.h1}</h1>
@@ -126,7 +126,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
               </Form>
             </div>
             {actionData && "error" in actionData && starting === null && <p className="form-error">{actionData.error}</p>}
-            <div className="overflow-hidden rounded-[18px] bg-paper shadow-[var(--shadow)]">
+            <div className="sample-frame overflow-hidden rounded-[18px] bg-paper shadow-[var(--shadow)]">
               <HeadingBase.Provider value={3}>
                 <ListView
                   list={sample.list}
@@ -167,20 +167,20 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
         <h2 id="related-h" className="text-[1rem] font-semibold">
           Related
         </h2>
-        <ul className="grid gap-2 sm:grid-cols-3 sm:gap-6">
+        <ul className="tap-44-list grid gap-2 sm:grid-cols-3 sm:gap-6">
           {related.map((r) => (
             <li key={r.slug}>
-              <Link to={`/for/${r.slug}`} className="link">
+              <Link to={`/for/${r.slug}`} className="link tap-44">
                 {r.title}
               </Link>
             </li>
           ))}
         </ul>
-        <p className="flex flex-wrap gap-x-6 gap-y-2 text-[0.9rem]">
-          <Link to="/connect" className="link">
+        <p className="tap-44-row flex flex-wrap gap-x-6 gap-y-2 text-[0.9rem]">
+          <Link to="/connect" className="link tap-44">
             Connect your AI app
           </Link>
-          <Link to="/for" className="link text-ink-3">
+          <Link to="/for" className="link tap-44 text-ink-3">
             Lists for other jobs
           </Link>
         </p>

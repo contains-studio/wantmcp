@@ -12,6 +12,11 @@ const PAGES = [
   { slug: "task-list-for-multiple-coding-agents", h1: "A shared task list for your coding agents", opens: "Tasks" },
 ] as const;
 const LIST_NAME = { Shopping: "Shopping list", Tasks: "Task list", Research: "Research list" } as const;
+const NOTE = {
+  Shopping: "Sample list: stores, prices and agents are illustrative.",
+  Tasks: "Sample list: tasks, updates and agents are illustrative.",
+  Research: "Sample list: questions, sources and agents are illustrative.",
+} as const;
 
 test("the /for index links to persona pages @phone", async ({ page }) => {
   await page.goto("/for");
@@ -37,12 +42,15 @@ for (const p of PAGES) {
     // The one thing to do here: start with this list. No counts or owner inside the sample, just its tag.
     await expect(page.getByRole("button", { name: "Start with this list" })).toHaveClass(/btn-want/);
     await expect(page.locator(".themed .list-meta")).toHaveText("Sample");
-    for (const [tab, name] of (["Shopping", "Tasks", "Research"] as const).filter((t) => t !== p.opens).map((t) => [t, LIST_NAME[t]])) {
+    // Each sample says it is one, in its own kind's words.
+    await expect(page.locator(".themed").getByText(NOTE[p.opens]).first()).toBeVisible();
+    for (const [tab, name] of (["Shopping", "Tasks", "Research"] as const).filter((t) => t !== p.opens).map((t) => [t, LIST_NAME[t]] as const)) {
       await page.getByRole("navigation", { name: "Sample lists" }).getByRole("link", { name: tab }).click();
       await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+      await expect(page.locator(".themed").getByText(NOTE[tab]).first()).toBeVisible();
+      for (const other of (["Shopping", "Tasks", "Research"] as const).filter((t) => t !== tab)) await expect(page.locator(".themed").getByText(NOTE[other])).toHaveCount(0);
     }
     await expect(page.locator(".themed")).toHaveCount(1);
-    await expect(page.getByText("Sample list: stores, prices and agents are illustrative.").first()).toBeVisible();
     // Read-only: no menus or forms from the list itself.
     await expect(page.locator(".themed .menu-trigger")).toHaveCount(0);
   });
