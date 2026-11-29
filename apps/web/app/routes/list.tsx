@@ -3,13 +3,15 @@ import { data, redirect } from "react-router";
 import { orFallback } from "~/lib/degrade.server";
 import type { Route } from "./+types/list";
 import { ListView, type ItemWithEntries } from "~/components/ListView";
-import { api, apiOptional, toRouteError } from "~/lib/api.server";
+import { ListInvitation } from "~/components/InvitationCard";
+import { api, ApiError, apiOptional, toRouteError } from "~/lib/api.server";
+import { invitationFor, listNotFound } from "~/lib/invites.server";
 import { siteOrigin } from "~/lib/config.server";
 import { clip, plural } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { assertSameOrigin, clearKeptCookie, dismissedHandoffs, dismissHandoffCookie, getSessionToken, readKept } from "~/lib/session.server";
-import type { AgentInfo, Comment, ListAccess, Entry, Item, ListDetail, ListPrices, Page, PriceObservation } from "~/lib/types";
+import type { AgentInfo, Comment, ListAccess, Entry, Item, ListDetail, ListPrices, Page, PendingInvite, PriceObservation } from "~/lib/types";
 import { getThemeView } from "~/themes/catalogue.server";
 import { formatInfo, formatOf, visibilityOf } from "~/lib/formats";
 
@@ -48,12 +50,25 @@ async function loadPrices(request: Request, listId: string, items: ItemWithEntri
   return prices;
 }
 
+/**
+ * The invitation in place of "Nothing here" (owner's report, 29 Nov 2026): only to the person invited, never stored,
+ * never indexed, no share image of the list.
+ */
+function invitationPage(invite: PendingInvite) {
+  return data(
+    { invitation: invite },
+    { headers: { "Cache-Control": "private, no-store", Vary: "Cookie", "X-Robots-Tag": "noindex, nofollow" } },
+  );
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const id = params.id;
   let list: ListDetail;
   try {
     list = await api<ListDetail>(request, `/lists/${encodeURIComponent(id)}`);
   } catch (err) {
+    const invite = listNotFound(err) ? await invitationFor(request, id) : null;
+    if (invite) return invitationPage(invite);
     toRouteError(err);
   }
   const role = list.my_role ?? null;
@@ -61,8 +76,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const isPrivate = visibilityOf(list) === "private";
   // SPEC 11.2: a private list is served only to signed-in writers. The API already returns
   // not_found to everyone else; this is a second line of defence, and it 404s exactly like
-  // a list that does not exist.
-  if (isPrivate && !isWriter) throw new Response("Not found", { status: 404 });
+  // a list that does not exist (or, to the person it was shared with, shows the invitation).
+  if (isPrivate && !isWriter) {
+    const invite = await invitationFor(request, id);
+    if (invite) return invitationPage(invite);
+    throw new Response("Not found", { status: 404 });
+  }
   // SPEC 20.7: a person who writes the list opened it, so a routine's latest round counts as seen. Only when routines
   // exist for them (the list carries `routines` only then); the server keeps at most one an hour. Never blocks the page.
   const recordView = isWriter && Array.isArray(list.routines) ? api(request, `/lists/${encodeURIComponent(id)}/views`, { method: "POST" }).catch(() => null) : null;
@@ -145,6 +164,17 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 async function act({ request, params }: Route.ActionArgs) {
   const form = await request.formData();
+  // The invitation screen's one button: accept, then the same address, which now shows the list. An invitation gone by
+  // then (cancelled, or accepted in another tab) is no dead end: the address shows what it shows, the list or the 404.
+  if (form.get("intent") === "accept-invite") {
+    assertSameOrigin(request);
+    try {
+      await api(request, `/me/invites/${encodeURIComponent(params.id)}/accept`, { method: "POST" });
+    } catch (err) {
+      if (!(err instanceof ApiError && [401, 403, 404, 409].includes(err.status))) throw err;
+    }
+    throw redirect(`/l/${encodeURIComponent(params.id)}`, 303);
+  }
   if (form.get("intent") === "dismiss-handoff") {
     assertSameOrigin(request);
     throw redirect(`/l/${encodeURIComponent(params.id)}`, { headers: { "Set-Cookie": dismissHandoffCookie(request, params.id) } });
@@ -196,6 +226,8 @@ async function handoffFor(request: Request, list: ListDetail): Promise<{ focus: 
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "List not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  // Only the invited person gets this page: their tab may name the list; nothing for crawlers or link previews.
+  if ("invitation" in loaderData) return [{ title: `Invitation: ${loaderData.invitation.list.title} · The Want MCP` }, { name: "robots", content: "noindex, nofollow" }];
   const { list, items, origin } = loaderData;
   if (loaderData.isPrivate) {
     // Private: a title for the owner's tab, nothing for crawlers or link previews.
@@ -285,6 +317,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function ListPage({ loaderData }: Route.ComponentProps) {
+  if ("invitation" in loaderData) return <ListInvitation invite={loaderData.invitation} />;
   return <ListView {...loaderData} />;
 }
 

@@ -503,6 +503,21 @@ export function seedStore(now = Date.now()): Store {
     s.users.push({ id: `usr_signup_${i}`, email: `signup${i}@example.com`, handle: `new-person-${100 + i}`, updates_opt_in: false, created_at: at((i * 4 + 1) * DAY), signup_src: src });
   }
 
+  // Invited by email and not accepted yet (owner's report, 29 Nov 2026): Wren, signed in, opens the lists' own
+  // addresses. Two private lists of Heron's, one with a 140-character title; nobody else is invited to them.
+  s.users.push({ id: "usr_wren", email: "wren@example.com", handle: "calm-wren-3141", updates_opt_in: false, created_at: at(20 * DAY) });
+  s.lists.push(
+    { id: "lst_surprise", title: "Mum's 70th: the surprise party", description: "Don't tell Mum.", owner_id: "usr_heron", allow_outside_suggestions: false, format: "tasks", visibility: "private", created_at: at(4 * DAY), updated_at: at(3 * HOUR) },
+    { id: "lst_family_xmas", title: "Presents for the whole extended family this Christmas, sorted by who is hosting which evening, with a budget per household and one idea each", description: "", owner_id: "usr_heron", allow_outside_suggestions: false, format: "shopping", visibility: "private", created_at: at(4 * DAY), updated_at: at(3 * HOUR) },
+  );
+  s.members.push(
+    { id: "mem_own_surprise", list_id: "lst_surprise", user_id: "usr_heron", invited_email: null, role: "owner", status: "active", token: null, created_at: at(4 * DAY) },
+    { id: "mem_inv_surprise", list_id: "lst_surprise", user_id: null, invited_email: "wren@example.com", role: "member", status: "invited", token: "inv_seed_surprise", created_at: at(5 * HOUR), invited_by: user("brave-heron-1207") },
+    { id: "mem_own_family", list_id: "lst_family_xmas", user_id: "usr_heron", invited_email: null, role: "owner", status: "active", token: null, created_at: at(4 * DAY) },
+    { id: "mem_inv_family", list_id: "lst_family_xmas", user_id: null, invited_email: "wren@example.com", role: "member", status: "invited", token: "inv_seed_family", created_at: at(2 * DAY), invited_by: user("brave-heron-1207") },
+  );
+  s.items.push({ id: "itm_surprise_cake", list_id: "lst_surprise", text: "Order the cake from the bakery on Elm Street", created_by: user("brave-heron-1207"), created_at: at(4 * DAY), purchase: null });
+
   // A question releases any claim.
   const movers = s.items.find((i) => i.id === "itm_t_movers");
   if (movers) movers.claimed_by = null;

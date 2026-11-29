@@ -2,6 +2,7 @@ import { data, Form, Link, redirect, useActionData, useNavigation } from "react-
 import { orFallback, orUnavailable } from "~/lib/degrade.server";
 import { Unavailable } from "~/components/Unavailable";
 import type { Route } from "./+types/invite";
+import { InvitationFrame } from "~/components/InvitationCard";
 import { ApiError, apiOptional, friendlyError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin } from "~/lib/session.server";
@@ -88,58 +89,55 @@ export default function Invite({ loaderData, params }: Route.ComponentProps) {
   }
 
   return (
-    <div className="wrap grid place-items-center py-12">
-      <div className="card w-full max-w-md p-6 text-center sm:p-8">
-        <p className="eyebrow">Invitation</p>
-        <h1 className="serif mt-2 text-[2rem] leading-tight">Help with “{listTitle}”</h1>
-        <p className="mt-2 text-[0.92rem] text-ink-3">{sentBy(invite)}</p>
+    <InvitationFrame>
+      <h1 className="serif mt-2 text-[2rem] leading-tight">Help with “{listTitle}”</h1>
+      <p className="mt-2 text-[0.92rem] text-ink-3">{sentBy(invite)}</p>
 
-        {alreadyMember ? (
-          <div className="mt-6 grid gap-3">
-            <p className="text-ink-2">You can already write to this list.</p>
-            <Link to={`/l/${invite.list.id}`} className="btn btn-want">
-              Open the list
-            </Link>
-          </div>
-        ) : !usable ? (
-          <div className="mt-6 grid gap-3">
-            <p className="form-error">
-              {invite?.status === "revoked"
-                ? "This invite was canceled. Ask the list owner for a new one."
-                : "This invite has already been used. Ask the list owner for a new one."}
+      {alreadyMember ? (
+        <div className="mt-6 grid gap-3">
+          <p className="text-ink-2">You can already write to this list.</p>
+          <Link to={`/l/${invite.list.id}`} className="btn btn-want">
+            Open the list
+          </Link>
+        </div>
+      ) : !usable ? (
+        <div className="mt-6 grid gap-3">
+          <p className="form-error">
+            {invite?.status === "revoked"
+              ? "This invite was canceled. Ask the list owner for a new one."
+              : "This invite has already been used. Ask the list owner for a new one."}
+          </p>
+          <Link to={user ? "/app/new" : "/login?next=/app/new"} className="btn btn-want">
+            Start a list
+          </Link>
+        </div>
+      ) : (
+        <>
+          <p className="mt-3 text-ink-2">Accept to add items, comment, review suggestions and connect your own agents to the list.</p>
+          {result?.error && (
+            <p className="form-error mt-4" role="alert">
+              {result.error}
             </p>
-            <Link to={user ? "/app/new" : "/login?next=/app/new"} className="btn btn-want">
-              Start a list
-            </Link>
-          </div>
-        ) : (
-          <>
-            <p className="mt-3 text-ink-2">Accept to add items, comment, review suggestions and connect your own agents to the list.</p>
-            {result?.error && (
-              <p className="form-error mt-4" role="alert">
-                {result.error}
+          )}
+          {user ? (
+            <Form method="post" className="mt-6 grid gap-2">
+              <button className="btn btn-want" disabled={nav.state !== "idle"}>
+                {nav.state !== "idle" ? "Joining…" : `Accept as ${user.handle}`}
+              </button>
+              <p className="hint">
+                Not you? <Link to="/app/account" className="link">Switch account</Link>
               </p>
-            )}
-            {user ? (
-              <Form method="post" className="mt-6 grid gap-2">
-                <button className="btn btn-want" disabled={nav.state !== "idle"}>
-                  {nav.state !== "idle" ? "Joining…" : `Accept as ${user.handle}`}
-                </button>
-                <p className="hint">
-                  Not you? <Link to="/app/account" className="link">Switch account</Link>
-                </p>
-              </Form>
-            ) : (
-              <div className="mt-6 grid gap-2">
-                <Link to={`/login?next=${encodeURIComponent(`/invite/${params.token}`)}`} className="btn btn-want">
-                  Sign in to accept
-                </Link>
-                <p className="hint">You’ll come straight back here after signing in.</p>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+            </Form>
+          ) : (
+            <div className="mt-6 grid gap-2">
+              <Link to={`/login?next=${encodeURIComponent(`/invite/${params.token}`)}`} className="btn btn-want">
+                Sign in to accept
+              </Link>
+              <p className="hint">You’ll come straight back here after signing in.</p>
+            </div>
+          )}
+        </>
+      )}
+    </InvitationFrame>
   );
 }

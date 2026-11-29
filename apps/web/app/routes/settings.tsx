@@ -2,6 +2,7 @@ import { afterChange } from "~/lib/prg.server";
 import { data, Form, Link, redirect, useActionData, useFetcher, useNavigation, useSearchParams } from "react-router";
 import { orFallback } from "~/lib/degrade.server";
 import type { Route } from "./+types/settings";
+import { invitationFor, listNotFound } from "~/lib/invites.server";
 import { AgentPrompt } from "~/components/AgentPrompt";
 import { CopyButton } from "~/components/CopyButton";
 import { Time } from "~/components/Time";
@@ -38,9 +39,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   try {
     list = await api<ListDetail>(request, `/lists/${id}`);
   } catch (err) {
+    // Shared with this person and not accepted yet: the list's own address shows the invitation (owner's report, 29 Nov).
+    if (listNotFound(err) && (await invitationFor(request, params.id))) throw redirect(`/l/${id}`);
     toRouteError(err);
   }
-  if (!list.my_role) throw new Response("Not found", { status: 404 });
+  if (!list.my_role) {
+    if (await invitationFor(request, params.id)) throw redirect(`/l/${id}`);
+    throw new Response("Not found", { status: 404 });
+  }
   const [members, agents, access] = await Promise.all([
     api<Member[]>(request, `/lists/${id}/members`).catch(() => [] as Member[]),
     // The owner sees every agent on the list, a member only their own. Older API servers

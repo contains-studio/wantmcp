@@ -252,8 +252,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     details = error.message;
   }
   const ref = useErrorRef(status, error);
-  const signedIn = !!useRouteLoaderData<typeof loader>("root")?.user;
+  const me = useRouteLoaderData<typeof loader>("root")?.user ?? null;
+  const signedIn = !!me;
   const here = useLocation().pathname;
+  // A list's address (the list, or its settings) for someone signed in: it isn't shared with this account. Someone
+  // invited at another address opens it from that email (owner's report, 29 Nov 2026). Their own address, to them only.
+  const listAddress = /^\/(l\/[^/]+|app\/lists\/[^/]+\/settings)\/?$/.test(here);
+  const otherAccount = status === 404 && signedIn && listAddress;
   return (
     <>
       <title>{`${title} · The Want MCP`}</title>
@@ -263,6 +268,12 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         <p className="eyebrow">Error {status}</p>
         <h1 className="serif mt-2 text-[2.5rem] leading-tight sm:text-[3rem]">{title}</h1>
         <p className="mt-4 max-w-prose text-ink-2">{details}</p>
+        {otherAccount && me?.email && (
+          <p className="mt-2 max-w-prose break-words text-ink-2">
+            It isn't shared with <strong className="font-semibold text-ink">{me.email}</strong>, the account you're signed in to. If you were invited at
+            another address, open the invitation from the link in that email.
+          </p>
+        )}
         {status >= 500 && ref && (
           <p className="mt-3 text-[0.9rem] text-ink-3">
             Reference: <code className="font-semibold text-ink">{ref}</code>
@@ -278,6 +289,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             </a>
             <a href="/login?next=/app/new" className="btn">
               Start a list
+            </a>
+          </div>
+        ) : otherAccount ? (
+          // Signed in already: no "Sign in", and starting a new list isn't what they came for. Back to their own lists.
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="/app" className="btn btn-want">
+              Your lists
             </a>
           </div>
         ) : status === 404 ? (
