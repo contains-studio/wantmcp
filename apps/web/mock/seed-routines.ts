@@ -6,7 +6,7 @@
  * - "Ana's birthday" (shopping): @sam's routine, on @sam's key, stopped because @sam's Exa account is out of credit;
  * - one want on Kitchen the routine stopped looking for.
  */
-import type { ActorRef, RoutineKind } from "../app/lib/types.ts";
+import type { ActorRef, RoutineChangeKind, RoutineKind } from "../app/lib/types.ts";
 import type { RoutineRow, RoutineStore } from "./routines.ts";
 import { nextRun } from "./routines.ts";
 import type { Store } from "./store.ts";
@@ -351,6 +351,26 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
     { id: "rch_ana_made", routine_id: "rtn_ana", at: at(3 * DAY), by: sam, by_user_id: "usr_rt_sam", change: "created", before: null, person_asked: null },
     { id: "rch_garden_made", routine_id: "rtn_garden", at: at(DAY), by: claude, by_user_id: "usr_rt", change: "created", before: null, person_asked: "look for someone to trim the hedge every other Monday" },
   );
+  // Setting routines up on Kitchen one evening (hourly review, 28 Nov 2026): nine changes by the person within a few
+  // minutes, nine hours ago, as /app/activity's routine fold is tested against. All by the person: For you shows only
+  // agents' changes, so it is unaffected.
+  const evening = 9 * HOUR;
+  const kitchenEvening: Array<[string, RoutineChangeKind, string]> = [
+    ["rtn_kitchen", "paused", "Search the web for these wants"],
+    ["rtn_kitchen", "resumed", "Search the web for these wants"],
+    ["rtn_kitchen", "run_now", "Search the web for these wants"],
+    ["rtn_kitchen", "rescheduled", "Search the web for these wants"],
+    ["rtn_seed_check", "settings", "Ask Claude to check every Friday"],
+    ["rtn_seed_check", "run_now", "Ask Claude to check every Friday"],
+    ["rtn_seed_price", "run_now", "Tell me when “Noise-cancelling headphones for the train” is at my price"],
+    ["rtn_kitchen", "run_now", "Search the web for these wants"],
+    ["rtn_kitchen", "run_now", "Search the web for these wants"],
+  ];
+  kitchenEvening.forEach(([routine_id, change, name], n) =>
+    rs.changes.push({ id: `rch_evening_${n}`, routine_id, at: at(evening + (kitchenEvening.length - n) * 40_000), by: me, by_user_id: "usr_rt", change, before: null, person_asked: null, name, name_by: "server" }),
+  );
+  // A type the web doesn't know (as a newer server might send): /app/activity shows no row for it.
+  s.unknownEvents.push({ type: "list.renamed", list_id: "lst_rt_kitchen", at: at(30 * 60_000), by: me });
   rs.keys.push(
     { user_id: "usr_rt", last4: "7f3a", status: "ok", status_at: at(14 * DAY), monthly_cap: 100, used: 12 },
     { user_id: "usr_rt_sam", last4: "k29q", status: "out_of_credit", status_at: at(5 * HOUR), monthly_cap: 100, used: 40 },

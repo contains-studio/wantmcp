@@ -2,7 +2,8 @@
  * /app/activity: everything that happened on the person's lists, newest first (GET /me/activity): finds, prices,
  * questions and answers, comments, what was added, bought or done, their own actions included. One plain sentence a
  * row; a burst of the same thing from one actor on one list folds into one row, so twenty finds never bury a question.
- * Filter by list with one row of chips.
+ * Routine changes fold the same way, and read quieter than what agents found (hourly review, 28 Nov 2026). A type the
+ * page doesn't know shows no row (app/lib/activity.ts). Filter by list with one row of chips.
  */
 import { afterChange } from "~/lib/prg.server";
 import { orFallback, orUnavailable } from "~/lib/degrade.server";
@@ -17,7 +18,8 @@ import { requireUser } from "~/lib/auth.server";
 import { formatMoney } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { FORMATS } from "~/lib/formats";
-import type { ActivityEvent, ListFormat, ListSummary, Page } from "~/lib/types";
+import { type Activity, groupEvents, routineBurst, routineChange } from "~/lib/activity";
+import type { ListFormat, ListSummary, Page } from "~/lib/types";
 import { ViewSwitch } from "./app";
 
 export function meta() {
@@ -31,9 +33,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const cursor = url.searchParams.get("cursor");
   const [lists, feedResult] = await Promise.all([
     api<ListSummary[]>(request, "/me/lists"),
-    orUnavailable(api<Page<ActivityEvent>>(request, "/me/activity", { query: { list_id: listId, cursor, limit: 60 } }), "/app/activity"),
+    orUnavailable(api<Page<Activity>>(request, "/me/activity", { query: { list_id: listId, cursor, limit: 60 } }), "/app/activity"),
   ]);
-  const feed: Page<ActivityEvent> = feedResult.value ?? { data: [], next_cursor: null };
+  const feed: Page<Activity> = feedResult.value ?? { data: [], next_cursor: null };
   const feedUnavailable = feedResult.unavailable;
   const chips = [...lists].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((l) => ({ id: l.id, title: l.title }));
   // Each list's own words for a burst ("12 products", "3 questions").
@@ -153,39 +155,17 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Kinds that come in bursts from one agent run: a run of them by one actor on one list is one row. */
-const BURSTY = new Set<ActivityEvent["type"]>(["entry.listed", "entry.suggested", "price.posted", "item.created"]);
-const BURST_WINDOW = 3 * 3600_000;
-
-/** Newest first, consecutive same-kind events by one actor on one list within a few hours fold together. */
-export function groupEvents(events: ActivityEvent[]): ActivityEvent[][] {
-  const out: ActivityEvent[][] = [];
-  for (const e of events) {
-    const g = out.at(-1);
-    const head = g?.[0];
-    if (
-      g &&
-      head &&
-      BURSTY.has(e.type) &&
-      e.type === head.type &&
-      e.list.id === head.list.id &&
-      e.actor.kind === head.actor.kind &&
-      e.actor.name === head.actor.name &&
-      Date.parse(head.at) - Date.parse(e.at) < BURST_WINDOW
-    )
-      g.push(e);
-    else out.push([e]);
-  }
-  return out;
-}
+type ActivityEvent = Activity;
+const routinesOf = (listId: string) => `/app/lists/${listId}/settings#routines`;
 
 const money = (p: ActivityEvent["text"]["price"]) => (p ? formatMoney(p.amount, p.currency) : null);
 
 /** Who, in the sentence: "You", or the agent's or person's name. */
-function Who({ e }: { e: ActivityEvent }) {
-  if (e.by === "you") return <span className="font-semibold">You</span>;
+function Who({ e, quiet = false }: { e: ActivityEvent; quiet?: boolean }) {
+  const weight = quiet ? "font-medium" : "font-semibold";
+  if (e.by === "you") return <span className={weight}>You</span>;
   return (
-    <span className="font-semibold">
+    <span className={weight}>
       {e.actor.name}
       {e.by === "your_agent" && <span className="sr-only">, your agent</span>}
     </span>
@@ -262,8 +242,21 @@ function sentence(e: ActivityEvent): React.ReactNode {
         </>
       );
     }
+    case "list.claimed":
+      return <>kept this list</>;
+    case "routine.changed": {
+      const { did, name } = routineChange(t);
+      return name ? (
+        <>
+          {did}: {name}
+        </>
+      ) : (
+        <>{did}</>
+      );
+    }
+    // groupEvents leaves out every other type: nothing here would be true and say something.
     default:
-      return <>changed {quote(item)}</>;
+      return null;
   }
 }
 
@@ -278,6 +271,8 @@ function burst(g: ActivityEvent[], format: ListFormat): React.ReactNode {
       return <>suggested {n} {fi.entries}</>;
     case "price.posted":
       return <>checked {n} prices</>;
+    case "routine.changed":
+      return <>{routineBurst(g)}</>;
     default:
       return <>added {n} {fi.items}</>;
   }
@@ -287,12 +282,13 @@ function burst(g: ActivityEvent[], format: ListFormat): React.ReactNode {
 function ActivityRow({ group, format }: { group: ActivityEvent[]; format: ListFormat }) {
   const e = group[0];
   const href = (x: ActivityEvent) => `/l/${x.list.id}${x.item ? `#${x.item.id}` : ""}`;
+  const routine = e.type === "routine.changed";
   if (group.length > 1) {
     return (
-      <li className="px-5 py-4" data-type={e.type}>
+      <li className={`px-5 py-4 ${routine ? "is-quiet text-[0.92rem] text-ink-2" : ""}`} data-type={e.type}>
         <p className="leading-snug">
-          <Who e={e} /> {burst(group, format)} on{" "}
-          <Link to={`/l/${e.list.id}`} className="link font-medium">
+          <Who e={e} quiet={routine} /> {burst(group, format)} on{" "}
+          <Link to={routine ? routinesOf(e.list.id) : `/l/${e.list.id}`} className="link font-medium">
             {e.list.title}
           </Link>
         </p>
@@ -330,9 +326,9 @@ function ActivityRow({ group, format }: { group: ActivityEvent[]; format: ListFo
     );
   }
   return (
-    <li className="px-5 py-4" data-type={e.type}>
+    <li className={`px-5 py-4 ${routine ? "is-quiet text-[0.92rem] text-ink-2" : ""}`} data-type={e.type}>
       <p className="leading-snug break-words">
-        <Who e={e} /> {sentence(e)}
+        <Who e={e} quiet={routine} /> {sentence(e)}
       </p>
       <p className="mt-0.5 text-[0.85rem] text-ink-3">
         {e.item && (
@@ -343,7 +339,14 @@ function ActivityRow({ group, format }: { group: ActivityEvent[]; format: ListFo
             ·{" "}
           </>
         )}
-        {e.list.title} · <Time ts={e.at} />
+        {routine ? (
+          <Link to={routinesOf(e.list.id)} className="link text-ink-2">
+            {e.list.title}
+          </Link>
+        ) : (
+          e.list.title
+        )}{" "}
+        · <Time ts={e.at} />
       </p>
     </li>
   );

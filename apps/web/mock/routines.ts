@@ -71,6 +71,9 @@ export interface ChangeRow {
   change: RoutineChangeKind;
   before: RoutineRow | null;
   person_asked: string | null;
+  /** The routine's name then, and who wrote it, as the routine.changed event carries them (for /me/activity). */
+  name?: string;
+  name_by?: RoutineNameBy;
 }
 
 export interface KeyRow {
@@ -493,7 +496,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const at = h.nowIso();
     const by = h.actorRef(c);
     r.changed = { by, at };
-    rs().changes.push({ id: h.newId("rch"), routine_id: r.id, at, by, by_user_id: c.user.id, change, before, person_asked: personAsked });
+    rs().changes.push({ id: h.newId("rch"), routine_id: r.id, at, by, by_user_id: c.user.id, change, before, person_asked: personAsked, name: r.name, name_by: r.name_by });
     const holder = r.key_user_id ? h.userById(r.key_user_id) : null;
     // A routine on no list has no list to tell.
     if (r.list_id) h.emit("routine.changed", r.list_id, by, `${h.webUrl}/app/lists/${r.list_id}/settings#routines`, {

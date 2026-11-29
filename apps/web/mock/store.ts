@@ -159,6 +159,8 @@ export interface Store {
   skills: SkillRow[];
   /** SPEC 23: page views (route pattern, referring host, tag, signed in). */
   visits: Array<{ at: Timestamp; path: string; ref_host: string; tag: string | null; signed_in: boolean }>;
+  /** Events of a type the web doesn't know, for GET /me/activity (a newer server can add types): seeded to test against. */
+  unknownEvents: Array<{ type: string; list_id: string; at: Timestamp; by: ActorRef }>;
 }
 
 let counter = 0;
@@ -198,6 +200,7 @@ export function emptyStore(): Store {
     claims: [],
     skills: [],
     visits: [],
+    unknownEvents: [],
   };
 }
 
