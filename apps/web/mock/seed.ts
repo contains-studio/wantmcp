@@ -597,6 +597,41 @@ export function seedStore(now = Date.now()): Store {
   rmUpdate("ent_rm_b1", "itm_rm_brightwire", "Visit booked for 3 Dec", "They'll look at the panel and quote the island lighting and the under-cabinet strips.", DAY);
   rmUpdate("ent_rm_s1", "itm_rm_summit", "Passed: 61,200 and no start before March", "", 4 * DAY);
 
+  // ---- SPEC 32.4 (Needs you): what the asker attached to help decide. The monitor: its screenshots; the movers: a
+  // walkthrough video and a clip of the stairs.
+  const monitorQ = s.questions.find((q) => q.id === "qst_monitor");
+  if (monitorQ)
+    monitorQ.media = [
+      { url: "/shots/msgblast-wants-mac.webp", kind: "image", alt: "The two monitors side by side on the store's page" },
+      { url: "/mock-images/monitor.svg", kind: "image", alt: "The 4K monitor, 65W charging" },
+      { url: "/mock-images/monitor-b.svg", kind: "image", alt: "The 1440p monitor, 90W charging" },
+    ];
+  const moversQ = s.questions.find((q) => q.id === "qst_movers");
+  if (moversQ)
+    moversQ.media = [
+      { url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", kind: "video", alt: "The movers' walkthrough of a similar move" },
+      { url: "https://example.com/videos/stairs.mp4", kind: "video", alt: "The stairs at the new building" },
+    ];
+
+  // ---- SPEC 32.5: a card with 20 pictures and videos (needs-media@example.com), to keep the page light however much is
+  // attached: the first two pictures load, the rest as the strip scrolls; no video loads until tapped.
+  s.users.push({ id: "usr_media", email: "needs-media@example.com", handle: "calm-heron-2468", updates_opt_in: false, created_at: at(5 * DAY) });
+  s.lists.push({ id: "lst_sofa", title: "A sofa for the living room", description: "", owner_id: "usr_media", allow_outside_suggestions: false, format: "shopping", visibility: "private", created_at: at(5 * DAY), updated_at: at(HOUR) });
+  s.members.push({ id: "mem_sofa_own", list_id: "lst_sofa", user_id: "usr_media", invited_email: null, role: "owner", status: "active", token: null, created_at: at(5 * DAY) });
+  s.items.push({ id: "itm_sofa", list_id: "lst_sofa", text: "A three-seat sofa that fits the 84-inch wall", details: "Fabric, not leather. Under $1,400 delivered.", created_by: user("calm-heron-2468"), created_at: at(5 * DAY), purchase: null });
+  const pics = ["chair-a", "chair-b", "espresso", "grinder", "keyboard", "monitor", "monitor-b", "shoe", "vest"];
+  s.questions.push({
+    id: "qst_sofa", item_id: "itm_sofa", text: "These are the 20 photos and videos I found. Which fabric do you prefer?", options: ["Boucle", "Linen", "Velvet"],
+    asked_by: claude, asked_at: at(HOUR), answer: null,
+    media: [
+      ...Array.from({ length: 16 }, (_, n) => ({ url: `/mock-images/${pics[n % pics.length]}.svg?n=${n}`, kind: "image" as const, alt: `Photo ${n + 1}` })),
+      { url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", kind: "video" as const, alt: "The showroom tour" },
+      { url: "https://vimeo.com/76979871", kind: "video" as const, alt: "Fabric close-ups" },
+      { url: "https://example.com/videos/sofa-sit-test.mp4", kind: "video" as const, alt: "Sitting on each one" },
+      { url: "https://www.loom.com/share/0123456789abcdef", kind: "video" as const, alt: "Measuring the wall" },
+    ],
+  });
+
   // A question releases any claim.
   const movers = s.items.find((i) => i.id === "itm_t_movers");
   if (movers) movers.claimed_by = null;

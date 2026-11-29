@@ -74,12 +74,11 @@ test.describe.serial("long answers to a question, at 390", () => {
     });
   }
 
-  test("Waiting on you on /app: the same", async ({ page }) => {
+  test("Needs you: the same", async ({ page }) => {
     await signIn(page, DEMO);
     await page.setViewportSize(PHONE);
-    await page.goto("/app");
-    const card = page.locator("li", { hasText: "4K panel or 90W charging" }).first();
-    await expectFits(page, card, "/app");
+    await page.goto("/app/needs-you");
+    await expectFits(page, page.locator(".ny-card"), "/app/needs-you");
   });
 
   test("the claim page lists long choices without widening the page", async ({ page }) => {

@@ -11,10 +11,10 @@ test.beforeEach(resetMock);
  */
 const FY = "routines-foryou@example.com";
 
-test("Waiting on you comes first; For you folds one kind on one list into one row and says it once", async ({ page }) => {
+test("Needs you comes first; For you folds one kind on one list into one row and says it once", async ({ page }) => {
   await signIn(page, FY);
   await page.goto("/app");
-  const waiting = page.getByRole("heading", { name: /^Waiting on you/ });
+  const waiting = page.getByRole("link", { name: /needs? you/ });
   const forYou = page.getByRole("heading", { name: "For you" });
   expect((await waiting.boundingBox())!.y).toBeLessThan((await forYou.boundingBox())!.y);
   const section = page.locator("section[aria-labelledby=for-you-h]");
@@ -58,10 +58,11 @@ test("the whole notice is its tap target; the ✕ is its own and dismisses the f
 
 test("a list card says which question was answered", async ({ page }) => {
   await signIn(page, FY);
+  // Answered in Needs you (sent after its 5 seconds of Undo).
+  await page.goto("/app/needs-you");
+  await page.locator(".ny-card").filter({ hasText: "Gooseneck or a regular spout?" }).getByRole("button", { name: "Gooseneck", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 8000 });
   await page.goto("/app");
-  await page.getByRole("button", { name: "Gooseneck" }).click();
-  await expect(page.getByRole("heading", { name: /^Waiting on you/ })).toHaveCount(0);
-  await page.reload();
   const card = page.locator("li, article").filter({ has: page.getByRole("heading", { name: "Christmas presents" }) }).first();
   await expect(card).toContainText("You answered");
   await expect(card).toContainText("“Gooseneck or a regular spout?”");

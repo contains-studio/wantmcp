@@ -9,7 +9,7 @@
  *
  * Sign-in: any email, code 123456.
  */
-import type {
+import type { NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage,
   ActivityEvent, ActorRef, AgentInfo, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent,
 } from "../app/lib/types.ts";
@@ -2332,4 +2332,105 @@ route("PATCH", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
   touch(l.id);
   const g = l.group_by ? liveFields(l).find((d) => d.id === l.group_by) : undefined;
   return { field: fieldOut(f), former_keys: f.former_keys, relabeled, cleared, group_by: g?.key ?? null };
+});
+
+// ---- SPEC 32: Needs you. Questions, then suggestions, then held items, then notices; oldest first inside each.
+const IMAGE_RE = /\.(png|jpe?g|gif|webp|avif|heic|svg)(\?|$)/i;
+const VIDEO_RE = /\.(mp4|webm|mov|m4v)(\?|$)|youtube\.com|youtu\.be|vimeo\.com|loom\.com/i;
+const mediaKind = (u: string): "image" | "video" | null => (VIDEO_RE.test(u) ? "video" : IMAGE_RE.test(u) ? "image" : null);
+const ytPoster = (u: string) => {
+  const m = /(?:v=|youtu\.be\/)([\w-]{6,})/.exec(u);
+  return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : undefined;
+};
+const NOTICE_ASKS = new Set(["at_price", "order_by", "due_soon", "overdue"]);
+
+function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
+  const listBits = (l: ListRow) => ({ id: l.id, title: l.title, format: fmt(l), url: `${WEB}/l/${l.id}` });
+  const itemBits = (i: ItemRow) => ({ id: i.id, text: i.text.slice(0, 140), url: `${WEB}/l/${i.list_id}#${i.id}`, details_preview: (i.details ?? "").slice(0, 300) });
+  const latest = (itemId: string) => {
+    const e = store.entries.filter((x) => x.item_id === itemId && x.status === "listed" && x.kind !== "guide").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    return e ? { id: e.id, title: e.title, text: e.description.slice(0, 300), author: e.author, created_at: e.created_at } : null;
+  };
+  // 32.4: the question's own, a suggestion's, links in the item's details, then the item's newest entries'. No repeats.
+  const mediaFor = (i: ItemRow, first: NeedsYouMedia[]): NeedsYouMedia[] => {
+    const out: NeedsYouMedia[] = [...first];
+    const add = (url: string, from: NeedsYouMedia["from"], alt?: string) => {
+      const kind = mediaKind(url);
+      if (!kind || out.some((m) => m.url === url)) return;
+      out.push({ url, kind, from, ...(alt ? { alt } : {}), ...(kind === "image" ? { src: url } : ytPoster(url) ? { poster: ytPoster(url) } : {}) });
+    };
+    for (const u of (i.details ?? "").match(/https:\/\/[^\s<>"]+/g) ?? []) add(u, "item");
+    for (const e of store.entries.filter((x) => x.item_id === i.id && x.status === "listed").sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+      if (e.image_url) add(e.image_url, "entry", e.title);
+      for (const u of e.links ?? []) add(u, "entry");
+    }
+    return out;
+  };
+  const asMedia = (m: { url: string; kind: "image" | "video"; alt?: string }, from: NeedsYouMedia["from"]): NeedsYouMedia => ({
+    ...m, from, ...(m.kind === "image" ? { src: m.url } : ytPoster(m.url) ? { poster: ytPoster(m.url) } : {}),
+  });
+  const who = (a: ActorRef) => (a.kind === "agent" ? a.name : a.kind === "user" ? a.handle : (a.name ?? "Someone outside"));
+  const cards: NeedsYouCard[] = [];
+  const oldest = <T extends { created_at: string }>(xs: T[]) => xs.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const q: NeedsYouCard[] = [];
+  for (const x of store.questions.filter((x) => !x.answer)) {
+    const i = store.items.find((y) => y.id === x.item_id);
+    if (!i || !canWrite(c, i.list_id)) continue;
+    const l = getList(i.list_id);
+    const media = mediaFor(i, (x.media ?? []).map((m) => asMedia(m, "question")));
+    q.push({ id: `question:${x.id}`, kind: "question", list: listBits(l), item: itemBits(i), context: `${who(x.asked_by)} asked about "${i.text.slice(0, 80)}"`, created_at: x.asked_at, media, media_count: media.length, latest_entry: latest(i.id), question: { id: x.id, text: x.text, options: x.options, asked_by: x.asked_by } });
+  }
+  const sg: NeedsYouCard[] = [];
+  for (const e of store.entries.filter((x) => x.status === "suggested" && x.kind !== "guide")) {
+    const i = store.items.find((y) => y.id === e.item_id);
+    if (!i || i.pending_review || !canWrite(c, i.list_id)) continue;
+    const l = getList(i.list_id);
+    const own: NeedsYouMedia[] = [];
+    if (e.image_url) own.push({ url: e.image_url, kind: "image", from: "entry", src: e.image_url, alt: e.title });
+    const media = mediaFor(i, own);
+    sg.push({ id: `suggestion:${e.id}`, kind: "suggestion", list: listBits(l), item: itemBits(i), context: `${who(e.author)} suggested something for "${i.text.slice(0, 80)}"`, created_at: e.created_at, media, media_count: media.length, latest_entry: latest(i.id), suggestion: { entry: entryOut(e, c) } });
+  }
+  const held: NeedsYouCard[] = [];
+  for (const i of store.items.filter((x) => (x.pending_review || x.proposed_by) && canWrite(c, x.list_id))) {
+    const l = getList(i.list_id);
+    const media = mediaFor(i, []);
+    held.push({
+      id: `held_item:${i.id}`, kind: "held_item", list: listBits(l), item: itemBits(i),
+      context: i.proposed_by ? `${i.proposed_by.routine_name} brought it back` : `${who(i.created_by)} sent this from outside`,
+      created_at: i.created_at, media, media_count: media.length, latest_entry: latest(i.id),
+      held_item: { text: i.text, details_preview: (i.details ?? "").slice(0, 300), created_by: i.created_by, ...(i.proposed_by ? { proposed_by: { routine_id: i.proposed_by.routine_id, routine_name: i.proposed_by.routine_name, note: i.proposed_by.note } } : {}) },
+    });
+  }
+  const nt: NeedsYouCard[] = [];
+  if (routinesFor(c.user.email)?.visible)
+    for (const n of routineStore.notices.filter((x) => x.user_id === c.user.id && !x.seen && NOTICE_ASKS.has(x.what))) {
+      const l = n.list ? store.lists.find((x) => x.id === n.list!.id) : undefined;
+      if (!l || !canWrite(c, l.id)) continue;
+      const i = n.item ? store.items.find((x) => x.id === n.item!.id) : undefined;
+      const { user_id: _u, ...notice } = n;
+      const media = i ? mediaFor(i, []) : [];
+      nt.push({ id: `notice:${n.id}`, kind: "notice", list: listBits(l), item: i ? itemBits(i) : null, context: n.routine.name, created_at: n.created_at, media, media_count: media.length, latest_entry: i ? latest(i.id) : null, notice });
+    }
+  for (const group of [q, sg, held, nt]) cards.push(...oldest(group));
+  return cards;
+}
+const countsOf = (cards: NeedsYouCard[]): NeedsYouCounts => {
+  const n: NeedsYouCounts = { total: cards.length, question: 0, suggestion: 0, held_item: 0, notice: 0 };
+  for (const x of cards) n[x.kind]++;
+  return n;
+};
+route("GET", "/me/needs-you", ({ caller, url }) => {
+  const c = requireSession(caller);
+  const all = needsYouCards(c);
+  const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") ?? "50", 10) || 50));
+  const start = Math.max(0, parseInt(url.searchParams.get("cursor") ?? "0", 10) || 0);
+  // 32.5: the first 3 cards of a page carry all their media, later ones their first.
+  const cards = all.slice(start, start + limit).map((x, n) => (n < 3 ? x : { ...x, media: x.media.slice(0, 1) }));
+  return { cards, counts: countsOf(all), next_cursor: start + limit < all.length ? String(start + limit) : null } satisfies NeedsYouPage;
+});
+route("GET", "/me/needs-you/count", ({ caller }) => countsOf(needsYouCards(requireSession(caller))));
+route("GET", "/me/needs-you/{card}", ({ caller, params }) => {
+  const card = needsYouCards(requireSession(caller)).find((x) => x.id === decodeURIComponent(params[0]));
+  if (!card) throw notFound("Nothing here needs you any more");
+  return card;
 });

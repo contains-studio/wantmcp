@@ -10,16 +10,11 @@ test("/app: questions first, then list cards with their counts and latest note",
   await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "page");
-  const waiting = page.getByRole("heading", { level: 2, name: /Waiting on you/ });
-  await expect(waiting).toBeVisible();
-  // Options answer in one tap; answering is covered in work.spec, which owns the seeded questions.
-  const card = page.locator("li", { hasText: "4K panel or 90W charging" });
-  await expect(card.getByRole("button", { name: "90W charging" })).toBeVisible();
-  await expect(card.getByText("Something else…")).toBeVisible();
-  // One more pill among the options, not a link under them.
-  await expect(card.getByRole("group").locator("summary", { hasText: "Something else…" })).toHaveClass(/\bbtn\b/);
-  // Answers are announced in a live region that stays when the answered card goes.
-  await expect(page.locator("main").getByRole("status").first()).toBeAttached();
+  // What waits on the person lives in Needs you (owner, 29 Nov 2026): one line here, with the first question.
+  const needs = page.getByRole("link", { name: /4 things need you/ });
+  await expect(needs).toBeVisible();
+  await expect(needs).toContainText("4K panel or 90W charging");
+  await expect(page.getByRole("heading", { level: 2, name: /Waiting on you/ })).toHaveCount(0);
   // The task list's card shows what Claude is doing now (status_note).
   const tasks = page.locator("li.card", { has: page.getByRole("link", { name: "Moving day: things to sort" }) });
   await expect(tasks).toContainText("waiting to hear back about the install date");

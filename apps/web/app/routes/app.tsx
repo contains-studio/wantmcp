@@ -29,6 +29,7 @@ import { handleWriterIntent } from "~/lib/intents.server";
 import { assertSameOrigin, clearFlashCookie, readFlash } from "~/lib/session.server";
 import type { AgentInfo, ListSummary, Page, PendingInvite, RoutineChangeRecord, RoutineNotice } from "~/lib/types";
 import { waitingQuestions, type WaitingQuestion } from "~/lib/waiting.server";
+import type { NeedsYouCounts } from "~/lib/types";
 
 export function meta() {
   return [{ title: "Your lists · The Want MCP" }, { name: "robots", content: "noindex" }];
@@ -42,12 +43,14 @@ const FILTER_FROM = 9;
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
   const url = new URL(request.url);
-  const [invites, waiting, agents] = await Promise.all([
+  const [invites, waiting, agents, needs] = await Promise.all([
     // Older API servers don't have pending invites yet: show none.
     apiOptional<PendingInvite[]>(request, "/me/invites").then((r) => r ?? []),
     // SPEC 12.1: every open question across the person's lists comes first on this page.
     waitingQuestions(request).catch(() => ({ questions: [] as WaitingQuestion[], count: 0 })),
     api<AgentInfo[]>(request, "/me/agents").catch(() => [] as AgentInfo[]),
+    // SPEC 32: how much is waiting in Needs you (the tab's count, and the line that points there).
+    apiOptional<NeedsYouCounts>(request, "/me/needs-you/count").catch(() => null),
   ]);
   // Never a 500 for the whole home page: if the lists can't be read, say so with the reference and keep the rest.
   let listsError: string | null = null;
@@ -84,6 +87,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       invites,
       waiting: waiting.questions,
       waitingTotal: waiting.count,
+      needsTotal: needs?.total ?? null,
       showAllQuestions: url.searchParams.get("questions") === "all",
       hasAgent: agents.length > 0,
       // Per list: whether one of the person's own agents on it has ever connected (review A3).
@@ -129,7 +133,7 @@ async function act({ request }: Route.ActionArgs) {
 }
 
 export default function AppHome({ loaderData }: Route.ComponentProps) {
-  const { cards, listCount, q, invites, waiting, waitingTotal, showAllQuestions, hasAgent, bio } = loaderData;
+  const { cards, listCount, q, invites, waiting, waitingTotal, showAllQuestions, hasAgent, bio, needsTotal } = loaderData;
   const firstRun = listCount === 0 || !hasAgent;
   // Answers are confirmed here: the answered card itself leaves the page once the question is gone.
   const [announce, setAnnounce] = useState(loaderData.flash ?? "");
@@ -155,7 +159,7 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
               New list
             </Link>
           </div>
-          <ViewSwitch current="lists" />
+          <ViewSwitch current="lists" needsCount={needsTotal ?? undefined} />
         </header>
 
         <LiveUpdates query="scope=me" />
@@ -164,9 +168,25 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         </p>
         {invites.length > 0 && <PendingInvites invites={invites} />}
         {/* The person's open questions first: For you (routines' notices) came above and pushed them two screens down. */}
-        {waiting.length > 0 && (
-          <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} onSending={onSending} />
-        )}
+        {/* Waiting on you lives in Needs you now (owner, 29 Nov 2026): one line here points there. An API without
+            Needs you yet keeps the old section. */}
+        {needsTotal === null
+          ? waiting.length > 0 && (
+              <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} onSending={onSending} />
+            )
+          : needsTotal > 0 && (
+              <Link to="/app/needs-you" className="needs-link card">
+                <span className="needs-link-count">{needsTotal}</span>
+                <span className="min-w-0">
+                  <span className="block font-semibold text-ink">{needsTotal === 1 ? "1 thing needs you" : `${needsTotal} things need you`}</span>
+                  {/* The card Needs you opens on: its oldest question (questions come first, oldest first). */}
+                  {waiting.length > 0 && <span className="block truncate text-[0.875rem] text-ink-2">{waiting[waiting.length - 1]!.text}</span>}
+                </span>
+                <span aria-hidden="true" className="ml-auto text-ink-3">
+                  ›
+                </span>
+              </Link>
+            )}
         {hasForYou(loaderData.forYou) && <ForYou data={loaderData.forYou} waitingItems={waiting.map((q) => q.item.id)} />}
         {loaderData.listsError && (
           <p role="alert" className="card px-5 py-4 text-[0.95rem]">
@@ -214,9 +234,15 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
 }
 
 /** Lists | Activity: two real links, the current one marked. */
-export function ViewSwitch({ current }: { current: "lists" | "activity" | "skills" | "routines" }) {
+export function ViewSwitch({ current, needsCount }: { current: "needs" | "lists" | "activity" | "skills" | "routines"; needsCount?: number }) {
   // SPEC 20.3: Routines joins the row once routines are launched for this person (20.14); until then, today's row.
   const routines = !!routinesOn(useRootData().user);
+  // The count, read here on pages whose loader doesn't have it (Activity, Skills, Routines).
+  const count = useFetcher<{ total: number }>();
+  useEffect(() => {
+    if (needsCount === undefined && count.state === "idle" && !count.data) count.load("/app/needs-you/count");
+  }, [needsCount]);
+  needsCount ??= count.data?.total;
   const tab = (to: string, label: string, on: boolean) => (
     <Link to={to} aria-current={on ? "page" : undefined} className={`view-tab ${on ? "is-on" : ""}`}>
       {label}
@@ -224,6 +250,16 @@ export function ViewSwitch({ current }: { current: "lists" | "activity" | "skill
   );
   return (
     <nav aria-label="View" className="view-switch">
+      {/* Needs you first (owner, 29 Nov 2026), with how many when known. */}
+      <Link to="/app/needs-you" aria-current={current === "needs" ? "page" : undefined} className={`view-tab ${current === "needs" ? "is-on" : ""}`}>
+        Needs you
+        {!!needsCount && (
+          <span className="view-tab-count">
+            {needsCount}
+            <span className="sr-only"> waiting</span>
+          </span>
+        )}
+      </Link>
       {tab("/app", "Lists", current === "lists")}
       {tab("/app/activity", "Activity", current === "activity")}
       {tab("/app/skills", "Skills", current === "skills")}

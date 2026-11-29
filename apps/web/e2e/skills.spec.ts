@@ -77,15 +77,16 @@ test("the cap: 20 skills, then a plain sentence and no New skill", async ({ page
   expect(res.status()).toBe(429);
 });
 
-test("an existing person's skills: on, off, and the tab row fits a phone with three tabs", async ({ page }) => {
+test("an existing person's skills: on, off, and the tab row stays one row on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, DEMO);
   await page.goto("/app/skills");
   await expect(page.getByRole("switch", { name: "How I shop: on" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Gifts for my family: off" })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "View" }).getByRole("link");
-  await expect(tabs).toHaveText(["Lists", "Activity", "Skills"]);
-  await expect(tabs.nth(2)).toHaveAttribute("aria-current", "page");
+  // Needs you leads (owner, 29 Nov 2026); the row scrolls rather than wrap on a narrow phone.
+  await expect(tabs).toHaveText([/^Needs you/, "Lists", "Activity", "Skills"]);
+  await expect(tabs.nth(3)).toHaveAttribute("aria-current", "page");
   // The header marks the section ("Lists", review C2); the tab marks the page.
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "true");
   const tops = await tabs.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);

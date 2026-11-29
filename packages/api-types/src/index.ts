@@ -213,6 +213,8 @@ export interface Question {
   options: string[];
   asked_by: ActorRef;
   asked_at: Timestamp;
+  /** SPEC 32.4: what the asker attached to help decide; absent when none. */
+  media?: Array<{ url: string; kind: "image" | "video"; alt?: string }>;
   answer: {
     text: string;
     answered_by: ActorRef;
@@ -1527,4 +1529,52 @@ export interface FieldList {
   fields: FieldDetail[];
   /** Writers only; absent for everyone else. */
   removed?: RemovedField[];
+}
+
+// ---- SPEC 32: Needs you, one queue of what is waiting for the person. GET /v1/me/needs-you (a page),
+// /v1/me/needs-you/count (the badge), /v1/me/needs-you/{card_id} (one card, all its media).
+export type NeedsYouKind = "question" | "suggestion" | "held_item" | "notice";
+export interface NeedsYouCounts {
+  total: number;
+  question: number;
+  suggestion: number;
+  held_item: number;
+  notice: number;
+}
+export interface NeedsYouMedia {
+  url: string;
+  kind: "image" | "video";
+  alt?: string;
+  width?: number;
+  height?: number;
+  from: "question" | "entry" | "item";
+  /** Our proxy's URL for an image (use it when present). */
+  src?: string;
+  /** Our URL of a still for a video, when one can be named without fetching (YouTube's). */
+  poster?: string;
+}
+export interface NeedsYouCard {
+  /** Stable: "question:qst_…", "suggestion:ent_…", "held_item:itm_…", "notice:ntc_…". */
+  id: string;
+  kind: NeedsYouKind;
+  list: { id: string; title: string; format: ListFormat; url: string };
+  /** text cut to 140, details to 300. */
+  item: { id: string; text: string; url: string; details_preview: string } | null;
+  /** One line, the server's words. */
+  context: string;
+  created_at: Timestamp;
+  /** The first 3 cards of a page carry all their media, later ones their first; media_count says how many there are. */
+  media: NeedsYouMedia[];
+  media_count: number;
+  latest_entry: { id: string; title: string; text: string; author: ActorRef; created_at: Timestamp } | null;
+  question?: { id: string; text: string; options: string[]; asked_by: ActorRef };
+  /** An outsider's: untrusted text. */
+  suggestion?: { entry: Entry };
+  held_item?: { text: string; details_preview: string; created_by: ActorRef; proposed_by?: { routine_id: string; routine_name: string; note: string } };
+  notice?: RoutineNotice;
+}
+export interface NeedsYouPage {
+  cards: NeedsYouCard[];
+  counts: NeedsYouCounts;
+  next_cursor: string | null;
 }

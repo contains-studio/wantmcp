@@ -15,7 +15,7 @@ const RT = "routines@example.com";
 test.describe("dark: routines not launched", () => {
   test("no Routines tab, page, section or line anywhere; the site is today's", async ({ page }) => {
     await signIn(page, DEMO);
-    await expect(page.getByRole("navigation", { name: "View" }).getByRole("link")).toHaveText(["Lists", "Activity", "Skills"]);
+    await expect(page.getByRole("navigation", { name: "View" }).getByRole("link")).toHaveText([/^Needs you/, "Lists", "Activity", "Skills"]);
     const res = await page.goto("/app/routines");
     expect(res?.status()).toBe(404);
     await page.goto("/app/lists/lst_desk2026/settings");

@@ -42,14 +42,11 @@ test("ticking an item that waits on you explains why, and doesn't tick it", asyn
 
 test("answer the questions waiting on you", async ({ page }) => {
   await signIn(page, DEMO);
-  await page.goto("/app");
-  const waiting = page.locator("section[aria-labelledby='waiting-h']");
-  await expect(waiting).toBeVisible();
-  const before = await waiting.locator("li").count();
-  // One tap on an option.
-  await waiting.getByRole("button", { name: "4K panel" }).click();
-  await expect(waiting.locator("li")).toHaveCount(before - 1);
-  await expect(page.locator("main").getByRole("status").filter({ hasText: /^Answered/ })).toBeVisible();
+  // One tap on an option, in Needs you (it takes the card away at once and sends after 5 seconds of Undo).
+  await page.goto("/app/needs-you");
+  await page.locator(".ny-card").getByRole("button", { name: "4K panel", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Answered “4K panel”/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 8000 });
   // A written answer, on the list page.
   await page.goto("/l/lst_tasks");
   const q = page.getByRole("group", { name: "Question for you" });
