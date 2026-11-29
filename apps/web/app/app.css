@@ -381,6 +381,18 @@
 .ix-column { scroll-snap-align: start; display: grid; gap: 0.5rem; padding: 0.6rem; border-radius: var(--r-card, 0.75rem); }
 .ix-column-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.4rem; font-weight: 700; font-size: 0.95rem; }
 .ix-cards { display: grid; gap: 0.5rem; }
+/* Dragging a card to another column (owner, 29 Nov 2026). A long press picks a card up, so it mustn't select text or
+   open the link's own menu; the card held stays in its place, dimmed (nothing moves), a copy follows the finger; the
+   column under it is outlined. No transitions: nothing flies, with or without Reduce Motion. */
+.can-move [data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.can-move [data-drag] .ix-link { -webkit-user-drag: none; }
+.can-move.is-dragging, .can-move.is-dragging * { cursor: grabbing; }
+.ix-card.is-lifted, .ix-row.is-lifted { opacity: 0.35; }
+.ix-ghost { position: fixed; z-index: 80; top: 0; left: 0; margin: 0; list-style: none; pointer-events: none; opacity: 0.95; box-shadow: 0 12px 32px rgb(0 0 0 / 0.28); border-radius: 12px; }
+.ix-ghost .ix-link { background: var(--card); }
+[data-drop].is-drop-over { outline: 2px solid var(--want); outline-offset: 2px; }
+.ix-jumps li.is-drop-over { outline-offset: 0; border-radius: 6px; }
+
 /* SPEC 30.9: on a phone, every column one tap away, in the board's order; from 640px the columns sit side by side. */
 .ix-jumps { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 0; list-style: none; }
 .ix-jump { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; font-size: 0.875rem; font-weight: 550; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }

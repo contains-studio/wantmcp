@@ -1,5 +1,8 @@
 import { productsOf } from "~/lib/routines";
 import { useContext, useEffect, useRef, useState } from "react";
+import { useFetcher } from "react-router";
+import { useBoardDrag } from "~/components/BoardDrag";
+import { applyMove, columnMove, columnOf, moveForm, type ColumnMove } from "~/lib/board";
 import { PreviewContext } from "~/components/preview";
 import { DueChip } from "~/components/ItemWork";
 import { ReactionMark } from "~/components/Reactions";
@@ -41,6 +44,39 @@ export function ItemIndex({
   useEscapeCloses();
   const preview = useContext(PreviewContext);
   const { groupBy } = useContext(FieldsContext);
+  // Dragging a card to another column (lib/board.ts, components/BoardDrag.ts): writers, tasks and research, on the
+  // Board and Sections looks. The move shows at once; if the server refuses, the card goes back with its words.
+  const canMove = isWriter && !preview && fi.format !== "shopping" && (kind === "board" || kind === "sections");
+  const mover = useFetcher<{ ok?: boolean; error?: string }>();
+  const [moves, setMoves] = useState<Record<string, ColumnMove>>({});
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const moving = useRef<string | null>(null);
+  useEffect(() => {
+    if (mover.state !== "idle" || !moving.current || !mover.data) return;
+    const id = moving.current;
+    moving.current = null;
+    if (mover.data.error) setMoveError(mover.data.error);
+    // Refused: back where it was. Done: the page's own data has it now.
+    setMoves((m) => {
+      const { [id]: _gone, ...rest } = m;
+      return rest;
+    });
+  }, [mover.state, mover.data]);
+  items = items.map((i) => (moves[i.id] ? applyMove(i, moves[i.id]!) : i));
+  const boardRef = useRef<HTMLElement>(null);
+  const dragging = useBoardDrag(boardRef, {
+    enabled: canMove,
+    onDrop: (itemId, key) => {
+      const item = items.find((i) => i.id === itemId);
+      const move = columnMove(key, groupBy);
+      if (!item || !move || columnOf(item, groupBy) === key) return;
+      setMoveError(null);
+      moving.current = itemId;
+      setMoves((m) => ({ ...m, [itemId]: move }));
+      mover.submit(moveForm(itemId, move), { method: "post" });
+    },
+  });
+  const dropKey = (key: string) => (canMove && columnMove(key, groupBy) ? key : undefined);
   // Who added a card, only when it tells the reader something (lib/cards.ts).
   const sameAdder = oneAdder(items.map((i) => i.created_by));
   const markOf = (a: ActorRef) => adderMark(a, { ownerHandle, onList, oneAdder: sameAdder });
@@ -136,19 +172,25 @@ export function ItemIndex({
 
   if (kind === "board") {
     return (
-      <nav id={preview ? undefined : "list-index"} aria-label="Board" className={`ix ix-board scroll-mt-24 ${fieldGroups ? "is-by-field" : ""}`}>
-        {/* On a phone the columns scroll sideways: each one is a tap away, with its count, in the board's own order. */}
-        {!preview && shown.filter((g) => g.items.length > 0).length > 1 && <ColumnJumps groups={shown} />}
+      <nav ref={boardRef} id={preview ? undefined : "list-index"} aria-label="Board" className={`ix ix-board scroll-mt-24 ${fieldGroups ? "is-by-field" : ""} ${canMove ? "can-move" : ""}`}>
+        {moveError && (
+          <p className="form-error" role="alert">
+            {moveError}
+          </p>
+        )}
+        {/* On a phone the columns scroll sideways: each one is a tap away, with its count, in the board's own order;
+            while a card is held, they are where it can be dropped. */}
+        {!preview && (shown.filter((g) => g.items.length > 0).length > 1 || dragging) && <ColumnJumps groups={shown} dropKey={dropKey} all={!!dragging} />}
         <div className="ix-columns">
           {shown.map((g) => (
-            <section key={g.key} id={preview ? undefined : `col-${g.key}`} className={`ix-column is-${g.key} ${fieldGroups ? "is-field" : ""}`} aria-label={`${g.name}, ${g.items.length}`}>
+            <section key={g.key} id={preview ? undefined : `col-${g.key}`} data-drop={dropKey(g.key)} className={`ix-column is-${g.key} ${fieldGroups ? "is-field" : ""}`} aria-label={`${g.name}, ${g.items.length}`}>
               <p className="ix-column-head">
                 <span>{g.name}</span> <span className="ix-count">{g.items.length}</span>
               </p>
               <ul className="ix-cards">
                 {g.items.map((item) => (
-                  <li key={item.id} className={`ix-card ${g.key === "done" || (fieldGroups && statusOf(item) === "done") ? "is-done" : ""}`}>
-                    <a href={`#${item.id}`} className="ix-link">
+                  <li key={item.id} data-drag={canMove ? item.id : undefined} className={`ix-card ${g.key === "done" || (fieldGroups && statusOf(item) === "done") ? "is-done" : ""}`}>
+                    <a href={`#${item.id}`} className="ix-link" draggable={canMove ? false : undefined}>
                       <span className="ix-title">
                         {fieldGroups && statusOf(item) === "done" && <span className="sr-only">{names.done}: </span>}
                         {item.text}
@@ -188,7 +230,12 @@ export function ItemIndex({
 
   // Sections
   return (
-    <nav id={preview ? undefined : "list-index"} aria-label={`${fi.items[0].toUpperCase()}${fi.items.slice(1)}`} className={`ix ix-sections scroll-mt-24 ${isWriter ? "" : "is-readonly"}`}>
+    <nav ref={boardRef} id={preview ? undefined : "list-index"} aria-label={`${fi.items[0].toUpperCase()}${fi.items.slice(1)}`} className={`ix ix-sections scroll-mt-24 ${isWriter ? "" : "is-readonly"} ${canMove ? "can-move" : ""}`}>
+      {moveError && (
+        <p className="form-error" role="alert">
+          {moveError}
+        </p>
+      )}
       <div className="ix-table-head" aria-hidden="true">
         <span>Name</span>
         <span>{shopping ? "Found" : "Agent"}</span>
@@ -196,7 +243,7 @@ export function ItemIndex({
         <span>Status</span>
       </div>
       {shown.map((g) => (
-        <details key={g.key} open={g.key !== "done" || shown.length === 1} className={`ix-group is-${g.key} ${fieldGroups ? "is-field" : ""}`}>
+        <details key={g.key} data-drop={dropKey(g.key)} open={g.key !== "done" || shown.length === 1} className={`ix-group is-${g.key} ${fieldGroups ? "is-field" : ""}`}>
           <summary className="ix-group-head">
             <span className="ix-chevron" aria-hidden="true" />
             <span>{g.name}</span> <span className="ix-count">{g.items.length}</span>
@@ -206,7 +253,7 @@ export function ItemIndex({
               const st = statusOf(item);
               const who = item.claimed_by ?? item.completion?.completed_by ?? null;
               return (
-                <li key={item.id} className={`ix-row ${st === "done" ? "is-done" : ""}`}>
+                <li key={item.id} data-drag={canMove ? item.id : undefined} className={`ix-row ${st === "done" ? "is-done" : ""}`}>
                   {/* The one-tap tick is the writer's (named "Mark “…” done" by ChecklistBox); visitors read the Status column. */}
                   {isWriter && (
                     <span className="ix-tick">
@@ -221,7 +268,7 @@ export function ItemIndex({
                       />
                     </span>
                   )}
-                  <a href={`#${item.id}`} className="ix-link">
+                  <a href={`#${item.id}`} className="ix-link" draggable={canMove ? false : undefined}>
                     <span className="ix-title">{item.text}</span>
                     <span className="ix-meta">{countLabel(item, fi)}</span>
                     <ReactionMark reactions={item.reactions} />
@@ -260,7 +307,7 @@ export function ItemIndex({
  * meaning, and columns that moved whenever an agent posted would lose the eye's place), and every column is one tap
  * away. Links to each column's id, so it works without JavaScript; with it, only the board scrolls, not the page.
  */
-function ColumnJumps({ groups }: { groups: Array<{ key: string; name: string; items: unknown[] }> }) {
+function ColumnJumps({ groups, dropKey, all }: { groups: Array<{ key: string; name: string; items: unknown[] }>; dropKey: (key: string) => string | undefined; all: boolean }) {
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, key: string) => {
     const col = document.getElementById(`col-${key}`);
     const strip = col?.parentElement;
@@ -272,10 +319,11 @@ function ColumnJumps({ groups }: { groups: Array<{ key: string; name: string; it
   };
   return (
     <ul className="ix-jumps" aria-label="Columns">
+      {/* While a card is held, every column it can go to is listed, empty ones too. */}
       {groups
-        .filter((g) => g.items.length > 0)
+        .filter((g) => g.items.length > 0 || (all && dropKey(g.key)))
         .map((g) => (
-          <li key={g.key}>
+          <li key={g.key} data-drop={dropKey(g.key)}>
             <a href={`#col-${g.key}`} className="ix-jump" onClick={(e) => jump(e, g.key)}>
               {g.name} <span className="ix-jump-count">{g.items.length}</span>
             </a>

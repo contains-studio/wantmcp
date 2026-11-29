@@ -119,6 +119,12 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body });
         return { ok: true, intent };
       }
+      case "set-field": {
+        // A card moved to a label field's column (lib/board.ts): that label, or "" for "No <field>" (cleared).
+        const value = str(form, "value");
+        await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body: { fields: { [str(form, "key")]: value || null } } });
+        return { ok: true, intent };
+      }
       case "set-fields": {
         // SPEC 30.2 phase 2: the sheet's rows, one per field ("f:<key>"), with its kind ("t:<key>"). An emptied value
         // is cleared only if the item had one ("had:<key>"); a new label typed in wins over the chips.

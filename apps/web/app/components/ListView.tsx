@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReactionRow, ReactionsContext } from "./Reactions";
 import { FieldLine, FieldSheet, FieldsContext, RelatedItems, sheetHref } from "./Fields";
+import { columnOf, moveColumns, moveForm, type Column } from "~/lib/board";
 import { SEASON, seasonActive } from "~/lib/season";
 import { MetaLine, type MetaItem } from "~/components/MetaLine";
 import { GiveToAgent } from "~/components/GiveToAgent";
@@ -517,6 +518,8 @@ function ItemSection({
   // A task opened in its panel: the update field is open (looks without a panel keep "Post an update", or a page of
   // tasks would be a page of text boxes).
   const composerOpen = isWriter && inPanel && fi.format === "tasks" && !item.pending_review;
+  // Moving between the Board's columns (and the Sections look's groups): tasks and research, for writers.
+  const canMoveHere = isWriter && inPanel && (layout === "board" || layout === "sections") && fi.format !== "shopping" && !item.pending_review;
   const who = useActorLabel();
   const base = useContext(HeadingBase);
   const H2 = headingTag(base, 1);
@@ -628,6 +631,8 @@ function ItemSection({
                   <EditItem item={item} onDone={() => closeMenuOf(document.getElementById(headingId)?.closest("section")?.querySelector(":popover-open"))} label={`Edit ${fi.item}`} />
                 </MenuSub>
               )}
+              {/* The keyboard's and screen reader's way to drag a card (owner, 29 Nov 2026): the columns it can go to. */}
+              {canMoveHere && <MoveTo item={item} groupBy={fieldsCtx.groupBy} doneName={fi.format === "research" ? "Answered" : "Done"} />}
               {/* SPEC 30.2 phase 2: the same rows as the value line's sheet; an item with no values yet has no line to tap. */}
               {fieldsCtx.editable && fieldsCtx.fields.length > 0 && (
                 <a
@@ -1019,6 +1024,40 @@ function AddItem({
       </fetcher.Form>
       {fetcher.data?.error && <p className="form-error mt-2" role="alert">{fetcher.data.error}</p>}
     </section>
+  );
+}
+
+/** "Move to…": every other column, each a plain form post (the same a drag makes; works without JavaScript). */
+function MoveTo({ item, groupBy, doneName }: { item: ItemWithEntries; groupBy: Field | null; doneName: string }) {
+  const here = columnOf(item, groupBy);
+  const columns = moveColumns(groupBy, { open: "Open", working: "In progress", done: doneName }).filter((c) => c.key !== here);
+  return (
+    <MenuSub label="Move to…">
+      <div className="grid">
+        {columns.map((c) => (
+          <MoveButton key={c.key} itemId={item.id} column={c} />
+        ))}
+      </div>
+    </MenuSub>
+  );
+}
+
+function MoveButton({ itemId, column }: { itemId: string; column: Column }) {
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  return (
+    <fetcher.Form method="post">
+      {Object.entries(moveForm(itemId, column.move)).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <button className="menu-item w-full" disabled={fetcher.state !== "idle"}>
+        {column.name}
+      </button>
+      {fetcher.data?.error && (
+        <p className="form-error px-3" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+    </fetcher.Form>
   );
 }
 
