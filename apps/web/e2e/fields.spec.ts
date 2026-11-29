@@ -74,8 +74,10 @@ test("settings › Fields: who added each, how many have a value before Remove, 
   await page.goto("/app/lists/lst_remodel/settings#fields-h");
   const section = page.locator('[data-section="fields-h"]');
   await expect(section.locator("summary").first()).toContainText("Quote, Stage, Trade, Visit, Website");
-  if (!(await section.evaluate((d) => (d as HTMLDetailsElement).open))) await section.locator("summary").first().click();
   const quote = section.locator(".access-row").filter({ hasText: "Quote" }).first();
+  // On a wide screen the section opens once the page is live; on a narrow one, the fold is tapped (as reactions.spec).
+  await quote.waitFor({ state: "visible", timeout: 3000 }).catch(() => section.locator("summary").first().click());
+  await expect(quote).toBeVisible();
   await expect(quote).toContainText("Added by Claude · Number");
   await expect(section.locator(".access-row").filter({ hasText: "Stage" })).toContainText("Added by Claude · Labels: Reached out, Quote requested, Quote in, Visit booked, Hired, Passed");
   await quote.locator("summary").click();
