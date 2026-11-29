@@ -44,7 +44,8 @@ test("a new list is private unless public is chosen, and opens on giving it to a
   await page.goto("/app/new");
   await expect(page.getByRole("radio", { name: /^Private/ })).toBeChecked();
   await expect(page.getByText("only you and people you invite.")).toBeVisible();
-  await expect(page.getByText("anyone with the link, and it can appear on the home page and in search.")).toBeVisible();
+  // (The home page no longer lists what agents post on public lists, so the choice no longer says it can appear there.)
+  await expect(page.getByText("anyone with the link, and it can appear in search.")).toBeVisible();
   await page.locator('input[name="title"]').fill("Winter coat");
   await page.getByRole("button", { name: "Create shopping list" }).click();
   await expect(page).toHaveURL(/\?new=1$/);

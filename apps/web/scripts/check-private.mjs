@@ -99,7 +99,7 @@ ok(og.status === 302 && (og.headers.get("location") ?? "").endsWith("/og.png"), 
 ok(/no-store/.test(og.headers.get("cache-control") ?? ""), "that fallback is not cached");
 
 const home = await (await get("/", anon)).text();
-ok(!home.includes(PRIVATE_SNIPPET) && !home.includes(PRIVATE_TITLE), "home feed has nothing from private lists");
+ok(!home.includes(PRIVATE_SNIPPET) && !home.includes(PRIVATE_TITLE), "the home page has nothing from private lists");
 const sitemap = await (await get("/sitemap.xml", anon)).text();
 ok(!sitemap.includes(PRIVATE) && sitemap.includes(PUBLIC), "sitemap lists public lists only");
 

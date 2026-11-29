@@ -1059,10 +1059,6 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .row-toggle-chev { display: inline-block; transition: transform 120ms; font-size: 1.1rem; line-height: 1; }
 .row-toggle[open] .row-toggle-chev { color: var(--ink); transform: rotate(90deg); }
 
-/* The home feed as plain rows separated by hairlines. Phones show the six newest. */
-@media (max-width: 639px) { .feed-rows-short > :nth-child(n + 7) { display: none; } }
-.feed-rows > article, .feed-rows > li > article { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding-inline: 0; }
-.feed-rows > li > article.untrusted { border: 1px dashed var(--warn); border-radius: 6px; padding-inline: 1rem; margin-block: 0.75rem; }
 .brand-logo { height: 1.6rem; width: auto; max-width: 7.5rem; object-fit: contain; }
 /* An app icon on its own square: its corners and a hairline, so a white icon shows on a light page. */
 .brand-logo-tile { border-radius: 27.5%; box-shadow: 0 0 0 1px var(--line-strong); }

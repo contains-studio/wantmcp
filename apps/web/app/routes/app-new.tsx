@@ -118,7 +118,7 @@ function CreateList({ first }: { first: boolean }) {
               <span>
                 <span className="font-semibold">{v === "public" ? "Public" : "Private"}</span>
                 <span className="text-ink-3">
-                  {v === "public" ? ": anyone with the link, and it can appear on the home page and in search." : ": only you and people you invite."}
+                  {v === "public" ? ": anyone with the link, and it can appear in search." : ": only you and people you invite."}
                 </span>
               </span>
             </label>

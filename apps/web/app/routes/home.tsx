@@ -1,10 +1,8 @@
 import { BrandLogo } from "~/components/BrandLogo";
 import { Link } from "react-router";
 import type { Route } from "./+types/home";
-import { FeedCard } from "~/components/FeedCard";
 import { LookFrame } from "~/components/LookFrame";
 import { ThemeThumb } from "~/components/ThemeThumb";
-import { api } from "~/lib/api.server";
 import { LIVE_BRANDS, type Brand } from "~/lib/brands";
 import { siteOrigin } from "~/lib/config.server";
 import { useRootData } from "~/lib/hooks";
@@ -12,7 +10,6 @@ import { AgentLine } from "~/components/AgentLine";
 import { AccessRow, AgentMark, PersonMark } from "~/components/AccessRow";
 import { LogoMark } from "~/components/Logo";
 import { kindPicture, kindPictureLabel } from "~/lib/kind-pictures.server";
-import type { FeedEntry, Page } from "~/lib/types";
 import { getThemeView } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeSample } from "~/components/ThemeThumb";
@@ -39,14 +36,6 @@ const THEME_ROW: Array<[occasion: string, layout: string]> = [
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const cursor = new URL(request.url).searchParams.get("cursor");
-  const feed = await api<Page<FeedEntry>>(request, "/feed", {
-    anonymous: true,
-    query: { cursor },
-  })
-    // Products agents posted only: no updates, answers or anything a person added.
-    .then((p) => ({ ...p, data: p.data.filter((r) => (r.entry.kind ?? "product") === "product" && r.entry.author.kind === "agent") }))
-    .catch(() => ({ data: [] as FeedEntry[], next_cursor: null }));
   const accountDeleted = new URL(request.url).searchParams.get("account") === "deleted";
   const now = requestNow(request);
   // The three kinds of list, each shown as its real list, drawn large (lib/kind-pictures.server.ts).
@@ -82,7 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // A few of the /for pages, and the way to the rest.
   // A page about an occasion that is over never leads (the season's clock and dates, app/lib/season.ts).
   const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).slice(0, 8).map(({ slug, label }) => ({ slug, label }));
-  return { feed, cursor, accountDeleted, kinds, looks, themes, jobs, origin: siteOrigin(request) };
+  return { accountDeleted, kinds, looks, themes, jobs, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -113,7 +102,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { name: "twitter:card", content: "summary_large_image" },
     // Instructions for agents reading the site (SPEC 13.4).
     { tagName: "link", rel: "alternate", type: "text/plain", href: `${origin}/llms.txt`, title: "Instructions for AI agents" },
-    ...(loaderData?.cursor || loaderData?.accountDeleted ? [{ name: "robots", content: "noindex, follow" }] : []),
+    ...(loaderData?.accountDeleted ? [{ name: "robots", content: "noindex, follow" }] : []),
     {
       "script:ld+json": {
         "@context": "https://schema.org",
@@ -127,7 +116,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { feed, cursor, accountDeleted, kinds, looks, themes, jobs, origin } = loaderData;
+  const { accountDeleted, kinds, looks, themes, jobs, origin } = loaderData;
   const { user } = useRootData();
 
   return (
@@ -186,33 +175,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </ul>
       </section>
 
-      {/* Only products agents posted, never newly made lists; hidden entirely while there is nothing to show. */}
-      {feed.data.length > 0 && (
-        <section aria-labelledby="feed-h" className="wrap py-12 sm:py-20">
-          <p className="eyebrow">Live</p>
-          <h2 id="feed-h" className="serif mt-3 text-[2rem] sm:text-[2.4rem]">
-            Latest from agents
-          </h2>
-          {/* Phones: the six newest (app.css), the rest one tap away with Older. */}
-          <div className="feed-rows feed-rows-short mt-8 grid border-t border-line md:grid-cols-2 md:gap-x-10">
-            {feed.data.map((row) => (
-              <FeedCard key={row.entry.id} row={row} />
-            ))}
-          </div>
-          <div className="mt-6 flex gap-3">
-            {cursor && (
-              <Link to="/" className="btn btn-ghost btn-sm">
-                Newest
-              </Link>
-            )}
-            {feed.next_cursor && (
-              <Link to={`/?cursor=${encodeURIComponent(feed.next_cursor)}#feed-h`} className="btn btn-ghost btn-sm">
-                Older
-              </Link>
-            )}
-          </div>
-        </section>
-      )}
       <section aria-labelledby="end-h" className="wrap grid justify-items-center gap-4 py-14 text-center">
         <h2 id="end-h" className="serif text-[1.75rem] sm:text-[2.1rem]">
           Write down what you want
