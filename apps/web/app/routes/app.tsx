@@ -7,7 +7,7 @@ import { afterChange } from "~/lib/prg.server";
 import { errorLine } from "~/lib/telemetry";
 import { currentTrace } from "~/lib/trace.server";
 import { MetaLine } from "~/components/MetaLine";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useActionData, useFetcher, useNavigation } from "react-router";
 import type { Route } from "./+types/app";
 import { Icon, Menu, MenuRemove } from "~/components/Actions";
@@ -133,6 +133,17 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
   const firstRun = listCount === 0 || !hasAgent;
   // Answers are confirmed here: the answered card itself leaves the page once the question is gone.
   const [announce, setAnnounce] = useState(loaderData.flash ?? "");
+  // The page can revalidate in the same render that brings an answer's result, taking its card away before the card
+  // could say so: a question sent and then gone from the list is announced here instead.
+  const sent = useRef(new Map<string, string>());
+  const onSending = useCallback((id: string, message: string) => void sent.current.set(id, message), []);
+  useEffect(() => {
+    for (const [id, message] of sent.current)
+      if (!waiting.some((w) => w.id === id)) {
+        setAnnounce(message);
+        sent.current.delete(id);
+      }
+  }, [waiting]);
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-8 px-4 pt-8 pb-16 sm:pt-10">
@@ -154,7 +165,7 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         {invites.length > 0 && <PendingInvites invites={invites} />}
         {/* The person's open questions first: For you (routines' notices) came above and pushed them two screens down. */}
         {waiting.length > 0 && (
-          <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} />
+          <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} onSending={onSending} />
         )}
         {hasForYou(loaderData.forYou) && <ForYou data={loaderData.forYou} waitingItems={waiting.map((q) => q.item.id)} />}
         {loaderData.listsError && (
@@ -223,7 +234,7 @@ export function ViewSwitch({ current }: { current: "lists" | "activity" | "skill
 
 /* ---------------------------------------------------------------- Waiting on you */
 
-function WaitingOnYou({ waiting, total, onAnswered }: { waiting: WaitingQuestion[]; total: number; onAnswered: (message: string) => void }) {
+function WaitingOnYou({ waiting, total, onAnswered, onSending }: { waiting: WaitingQuestion[]; total: number; onAnswered: (message: string) => void; onSending: (id: string, message: string) => void }) {
   return (
     <section aria-labelledby="waiting-h" className="grid gap-3">
       <h2 id="waiting-h" className="flex items-center gap-2 text-[0.95rem] font-semibold text-ink-2">
@@ -235,7 +246,7 @@ function WaitingOnYou({ waiting, total, onAnswered }: { waiting: WaitingQuestion
       </h2>
       <ul className="grid gap-3">
         {waiting.map((q) => (
-          <QuestionCard key={q.id} q={q} onAnswered={onAnswered} />
+          <QuestionCard key={q.id} q={q} onAnswered={onAnswered} onSending={onSending} />
         ))}
       </ul>
       {total > waiting.length && (
@@ -248,9 +259,12 @@ function WaitingOnYou({ waiting, total, onAnswered }: { waiting: WaitingQuestion
 }
 
 /** One question: who asked about which want; the options answer in one tap. */
-function QuestionCard({ q, onAnswered }: { q: WaitingQuestion; onAnswered: (message: string) => void }) {
+function QuestionCard({ q, onAnswered, onSending }: { q: WaitingQuestion; onAnswered: (message: string) => void; onSending: (id: string, message: string) => void }) {
   const fetcher = useFetcher<IntentResult>();
   const busy = fetcher.state !== "idle";
+  useEffect(() => {
+    if (busy) onSending(q.id, `Answered “${q.item.text}”.`);
+  }, [busy]);
   const answered = fetcher.state === "idle" && fetcher.data?.ok;
   // The action's result arrives while the page revalidates, before this card leaves it.
   const ok = !!fetcher.data?.ok;
