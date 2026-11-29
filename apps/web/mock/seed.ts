@@ -360,7 +360,16 @@ export function seedStore(now = Date.now()): Store {
   s.questions.push(
     {
       id: "qst_monitor", item_id: "itm_monitor", text: "Which matters more to you: the 4K panel or 90W charging? The cheapest one only has 65W.",
-      options: ["4K panel", "90W charging", "Both, I'll pay more"], asked_by: claude, asked_at: at(2 * HOUR), answer: null,
+      // Six options, two at ask_owner's 80-character limit: they must wrap inside the question card on a phone.
+      options: [
+        "4K panel",
+        "90W charging",
+        "Both, I'll pay more",
+        "Keep the cheaper one and I will buy a separate charger for the desk, if it works",
+        "Wait for the Cyber Monday price on the model with both, and tell me if it drops.",
+        "Neither",
+      ],
+      asked_by: claude, asked_at: at(2 * HOUR), answer: null,
     },
     {
       id: "qst_movers", item_id: "itm_t_movers", text: "Two movers can do the 12th, the others only the 13th. Shall I book the cheaper of the two ($1,180)?",

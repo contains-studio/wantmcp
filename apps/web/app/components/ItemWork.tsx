@@ -549,13 +549,13 @@ function QuestionForm({ question, compact = false }: { question: Question; compa
       </div>
       <p className="whitespace-pre-line break-words text-[1.02rem]">{question.text}</p>
       {question.options.length > 0 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Answers">
+        <div className="choices flex flex-wrap gap-2" role="group" aria-label="Answers">
           {question.options.map((o) => (
             <fetcher.Form method="post" key={o}>
               <input type="hidden" name="intent" value="answer-question" />
               <input type="hidden" name="question_id" value={question.id} />
               <input type="hidden" name="text" value={o} />
-              <button className="btn btn-ghost btn-sm" disabled={busy} aria-pressed={pending === o ? true : undefined}>
+              <button className="btn btn-ghost btn-sm choice" disabled={busy} aria-pressed={pending === o ? true : undefined}>
                 {o}
               </button>
             </fetcher.Form>

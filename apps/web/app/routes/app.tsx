@@ -291,12 +291,12 @@ function QuestionCard({ q, onAnswered }: { q: WaitingQuestion; onAnswered: (mess
       </p>
       {q.options.length > 0 ? (
         <>
-          <div role="group" aria-labelledby={qid} className="flex flex-wrap gap-2">
+          <div role="group" aria-labelledby={qid} className="choices flex flex-wrap gap-2">
             {q.options.map((o) => (
               <fetcher.Form method="post" key={o}>
                 {hidden}
                 <input type="hidden" name="text" value={o} />
-                <button className="btn" disabled={busy}>
+                <button className="btn choice" disabled={busy}>
                   {o}
                 </button>
               </fetcher.Form>
