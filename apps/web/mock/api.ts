@@ -17,7 +17,7 @@ import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { seedStore } from "./seed.ts";
 import { emptyRoutineStore, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
-import { newId, randomToken, type AgentRow, type ClaimRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
+import { newId, randomToken, type AgentRow, type ClaimRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
 export const MOCK_LOGIN_CODE = "123456";
 const WEB = "https://wantmcp.com";
@@ -59,6 +59,7 @@ const notFound = (what = "Not found") => new HttpError(404, "not_found", what);
 const forbidden = (what = "You can't do that on this list") => new HttpError(403, "forbidden", what);
 const unauthorized = () => new HttpError(401, "unauthorized", "Sign in first");
 const invalid = (what: string) => new HttpError(400, "invalid", what);
+const conflict = (what: string) => new HttpError(409, "conflict", what);
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -461,6 +462,7 @@ function itemOut(i: ItemRow, c: Caller): Item {
     // SPEC 26.10: a held want a restock routine brought back, for writers.
     ...(writer && i.proposed_by ? { proposed_by: i.proposed_by } : {}),
     ...reactionsOn("item", i.id, i.list_id, c),
+    ...fieldsOn(i, c),
     // SPEC 20.14: routines that stopped looking for this want, for writers who can see routines.
     ...(writer && c && routinesFor(c.user.email)?.visible
       ? { routine_stops: routineStore.routines.filter((r) => !r.deleted_at && r.stopped_items.includes(i.id)).map((r) => ({ routine_id: r.id, routine_name: r.name, name_by: r.name_by })) }
@@ -985,6 +987,9 @@ route("GET", "/lists/{id}", ({ caller, params }) => {
     ...listSummary(l, caller),
     items: items.map((i) => ({ ...itemOut(i, caller), entries: visibleEntries(i.id, caller, true).map((e) => entryOut(e, caller)) })),
   };
+  // SPEC 30.4: the list's live fields, in order; absent when none, and while fields aren't visible to the reader.
+  const live = liveFields(l);
+  if (fieldsVisible(caller) && live.length) detail.fields = live.map(fieldOut);
   return detail;
 });
 
@@ -1428,6 +1433,8 @@ route("POST", "/lists/{id}/items", ({ caller, params, body }) => {
     id: newId("itm"), list_id: params[0], text: text("text", body.text, 500, true), created_by: actorRef(c), created_at: nowIso(), purchase: null,
     details: text("details", body.details, 2000), due_at: timestampOrNull("due_at", body.due_at), status: "open", claimed_by: null, completion: null,
   };
+  // SPEC 30: values with the item, all or nothing (checked before the item is kept).
+  if (body.fields !== undefined) setFields(c, i, body.fields);
   store.items.push(i);
   touch(i.list_id);
   emit("item.created", i.list_id, actorRef(c), `${WEB}/l/${i.list_id}#${i.id}`, { item: { id: i.id, url: `${WEB}/l/${i.list_id}#${i.id}`, text: i.text } });
@@ -1451,7 +1458,10 @@ route("POST", "/items/{id}/accept", ({ caller, params }) => {
 route("PATCH", "/items/{id}", ({ caller, params, body }) => {
   const i = getItem(params[0]);
   const c = requireWriter(caller, i.list_id);
-  requireAuthorOrOwner(i.created_by, c, i.list_id, "item");
+  // SPEC 30: any writer sets values and links; the text, details and due date stay the author's or the owner's.
+  if (body.text !== undefined || body.details !== undefined || body.due_at !== undefined) requireAuthorOrOwner(i.created_by, c, i.list_id, "item");
+  if (body.fields !== undefined) setFields(c, i, body.fields);
+  if (body.related !== undefined) setRelated(i, body.related);
   if (body.text !== undefined) {
     i.text = text("text", body.text, 500, true);
     i.text_by = c.kind === "agent" ? "agent" : "person";
@@ -2067,3 +2077,154 @@ function react(caller: Caller, kind: "item" | "entry", id: string, body: any) {
 }
 route("PUT", "/items/{id}/reaction", ({ caller, params, body }) => react(caller, "item", params[0], body));
 route("PUT", "/entries/{id}/reaction", ({ caller, params, body }) => react(caller, "entry", params[0], body));
+
+// ---- SPEC 30: custom fields and relations (phase 1). Visible to everyone in the mock, except an account whose email
+// has "nofields" in it, which gets what the server gives while fields.visible is off: no fields, and every fields
+// route "not found" ("No route for", as the server's router answers).
+function fieldsVisible(c: Caller): boolean {
+  return !(c && c.user.email.includes("nofields"));
+}
+function requireFieldsVisible(c: Caller) {
+  if (!fieldsVisible(c)) throw notFound("No route for this path");
+}
+const liveFields = (l: ListRow): FieldDefRow[] => (l.fieldDefs ?? []).filter((f) => !f.removed_at);
+const fieldOut = (f: FieldDefRow) => ({ key: f.key, type: f.type, options: [...f.options], key_by: f.key_by });
+const RESERVED_FIELD_NAMES = new Set(["status", "due", "due_at", "added", "changed", "text", "details", "id", "related"]);
+const tidyKey = (k: string) => k.trim().toLowerCase().replace(/[\s-]+/g, "_");
+const FIELD_HELP = "A field holds a number, a date (YYYY-MM-DD), an https link or a label of up to 24 characters. Put text in details.";
+
+function kindOf(v: unknown): FieldDefRow["type"] {
+  if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e12) return "number";
+  if (typeof v === "string") {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))) return "date";
+    if (v.startsWith("https://")) return "link";
+    if (!/[\r\n]/.test(v) && v.trim().length >= 1 && v.trim().length <= 24) return "choice";
+  }
+  throw invalid(FIELD_HELP);
+}
+
+/** SPEC 30.1: values by name, merged; a new name makes a field (its kind read from the value); null clears. */
+function setFields(c: NonNullable<Caller>, i: ItemRow, input: unknown) {
+  if (!fieldsVisible(c)) throw invalid("fields is not a known parameter");
+  if (typeof input !== "object" || input === null || Array.isArray(input)) throw invalid("fields must be an object of names and values");
+  const l = getList(i.list_id);
+  const defs = (l.fieldDefs ??= []);
+  const values = { ...(i.fieldValues ?? {}) };
+  for (const [raw, v] of Object.entries(input as Record<string, unknown>)) {
+    const key = tidyKey(raw);
+    if (!/^[a-z][a-z0-9_]{0,23}$/.test(key) || RESERVED_FIELD_NAMES.has(key)) throw invalid(`${raw} can't be a field's name`);
+    let f = defs.find((d) => d.key === key && !d.removed_at);
+    if (!f && defs.some((d) => d.key === key && d.removed_at)) throw conflict(`"${key}" was removed from this list by its person. Ask them before using it again.`);
+    if (v === null) {
+      if (f) delete values[f.id];
+      continue;
+    }
+    const kind = kindOf(v);
+    if (!f) {
+      const live = defs.filter((d) => !d.removed_at);
+      if (live.length >= 6) throw conflict(`This list has its 6 fields: ${live.map((d) => d.key).join(", ")}. Use one of them, or ask your person to remove one.`);
+      f = { id: newId("fld"), key, type: kind, options: [], key_by: c.kind === "agent" ? "agent" : "person", created_by: actorRef(c), created_at: nowIso() };
+      defs.push(f);
+    }
+    if (f.type !== kind) throw invalid(`${key} is a ${f.type}`);
+    let stored: number | string = v as number | string;
+    if (f.type === "choice") {
+      const label = String(v).trim();
+      const known = f.options.find((o) => o.toLowerCase() === label.toLowerCase());
+      if (!known && f.options.length >= 12) throw conflict(`${key} has its 12 labels: ${f.options.join(", ")}`);
+      if (!known) f.options.push(label);
+      stored = known ?? label;
+    }
+    values[f.id] = { v: stored, b: c.kind === "agent" ? "a" : "p" };
+  }
+  i.fieldValues = values;
+  touch(i.list_id);
+}
+
+/** SPEC 30.11: the item's whole set of links (same list, not itself, up to 10 on each side). */
+function setRelated(i: ItemRow, ids: unknown) {
+  if (!Array.isArray(ids)) throw invalid("related must be a list of item ids");
+  const want = [...new Set(ids.map(String))];
+  for (const id of want) {
+    const o = store.items.find((x) => x.id === id);
+    if (!o || o.list_id !== i.list_id || o.id === i.id) throw invalid(`${id} is not another item on this list`);
+  }
+  const pair = (a: string, b: string) => (a < b ? { a, b } : { a: b, b: a });
+  store.relations = store.relations.filter((r) => r.a !== i.id && r.b !== i.id);
+  for (const id of want) {
+    const count = store.relations.filter((r) => r.a === id || r.b === id).length;
+    if (count >= 10) throw conflict(`${id} already has 10 related items.`);
+    store.relations.push({ list_id: i.list_id, ...pair(i.id, id) });
+  }
+  if (want.length > 10) throw conflict(`${i.id} already has 10 related items.`);
+}
+
+/** An item's values by name (in the list's order), who set each, and its links; nothing while fields aren't visible. */
+function fieldsOn(i: ItemRow, c: Caller): { fields?: Record<string, number | string>; fields_by?: Record<string, "person" | "agent">; related?: string[] } {
+  if (!fieldsVisible(c)) return {};
+  const l = store.lists.find((x) => x.id === i.list_id);
+  const out: { fields?: Record<string, number | string>; fields_by?: Record<string, "person" | "agent">; related?: string[] } = {};
+  for (const f of l ? liveFields(l) : []) {
+    const val = i.fieldValues?.[f.id];
+    if (!val) continue;
+    (out.fields ??= {})[f.key] = val.v;
+    (out.fields_by ??= {})[f.key] = val.b === "a" ? "agent" : "person";
+  }
+  const rel = store.relations.filter((r) => r.a === i.id || r.b === i.id).map((r) => (r.a === i.id ? r.b : r.a));
+  if (rel.length) out.related = rel;
+  return out;
+}
+
+route("GET", "/lists/{id}/fields", ({ caller, params }) => {
+  requireFieldsVisible(caller);
+  const l = readableList(params[0], caller);
+  const writer = canWrite(caller, l.id);
+  const withValue = (f: FieldDefRow) => store.items.filter((i) => i.list_id === l.id && i.fieldValues?.[f.id] !== undefined).length;
+  const removed = (l.fieldDefs ?? []).filter((f) => f.removed_at && Date.parse(f.removed_at) + 30 * 86_400_000 > Date.now());
+  return {
+    fields: liveFields(l).map((f) => ({ ...fieldOut(f), created_by: f.created_by, created_at: f.created_at, items_with_value: withValue(f) })),
+    ...(writer ? { removed: removed.map((f) => ({ key: f.key, type: f.type, removed_at: f.removed_at!, restore_until: new Date(Date.parse(f.removed_at!) + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z"), items_with_value: withValue(f) })) } : {}),
+  };
+});
+route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
+  requireFieldsVisible(caller);
+  const c = requireWriter(caller, getList(params[0]).id);
+  if (c.kind !== "user") throw forbidden("Only a person removes a field, on the website.");
+  const f = liveFields(getList(params[0])).find((d) => d.key === tidyKey(params[1]));
+  if (!f) throw notFound("No such field on this list");
+  f.removed_at = nowIso();
+  const items_with_value = store.items.filter((i) => i.list_id === params[0] && i.fieldValues?.[f.id] !== undefined).length;
+  return { removed: true, items_with_value, restore_until: new Date(Date.now() + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z") };
+});
+route("POST", "/lists/{id}/fields/{key}/restore", ({ caller, params }) => {
+  requireFieldsVisible(caller);
+  const c = requireWriter(caller, getList(params[0]).id);
+  if (c.kind !== "user") throw forbidden("Only a person brings a field back, on the website.");
+  const l = getList(params[0]);
+  const f = (l.fieldDefs ?? []).find((d) => d.key === tidyKey(params[1]) && d.removed_at);
+  if (!f) throw notFound("No removed field of that name");
+  if (liveFields(l).some((d) => d.key === f.key)) throw conflict(`This list has a field called ${f.key} again.`);
+  f.removed_at = null;
+  return fieldOut(f);
+});
+route("PUT", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
+  requireFieldsVisible(caller);
+  const c = requireWriter(caller, getList(params[0]).id);
+  const l = getList(params[0]);
+  const key = tidyKey(params[1]);
+  const defs = (l.fieldDefs ??= []);
+  const type = body.type as FieldDefRow["type"];
+  if (!["number", "date", "choice", "link"].includes(type)) throw invalid("type must be number, date, choice or link");
+  if (defs.some((d) => d.key === key && d.removed_at) && !liveFields(l).some((d) => d.key === key)) throw conflict(`"${key}" was removed from this list by its person. Ask them before using it again.`);
+  const options = Array.isArray(body.options) ? body.options.map((o: unknown) => String(o).trim()).filter(Boolean) : [];
+  const f = liveFields(l).find((d) => d.key === key);
+  if (f) {
+    if (f.type !== type) throw conflict(`${key} is a ${f.type}`);
+    for (const o of options) if (!f.options.some((x) => x.toLowerCase() === o.toLowerCase())) f.options.push(o);
+    return fieldOut(f);
+  }
+  if (liveFields(l).length >= 6) throw conflict("This list has its 6 fields.");
+  const made: FieldDefRow = { id: newId("fld"), key, type, options: type === "choice" ? options : [], key_by: c.kind === "agent" ? "agent" : "person", created_by: actorRef(c), created_at: nowIso() };
+  defs.push(made);
+  return created(fieldOut(made));
+});

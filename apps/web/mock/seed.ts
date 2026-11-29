@@ -547,6 +547,46 @@ export function seedStore(now = Date.now()): Store {
     { target_kind: "entry", target_id: "ent_rx_k1", list_id: "lst_react_shop", item_id: "itm_rx_kettle", user_id: "usr_heron", choice: "Keep", at: at(3 * HOUR) },
   );
 
+  // ---- SPEC 30.15: the owner's remodeling board (tasks, Board look) with five fields, update entries (oldest first, as
+  // the API gives them) and a relation between the builder and the electrician.
+  s.lists.push({ id: "lst_remodel", title: "Kitchen remodel: contractors", description: "Who we've talked to, their quotes and where each one stands.", owner_id: "usr_demo", allow_outside_suggestions: false, format: "tasks", visibility: "private", theme: "board", created_at: at(9 * DAY), updated_at: at(2 * HOUR) });
+  s.members.push({ id: "mem_remodel_own", list_id: "lst_remodel", user_id: "usr_demo", invited_email: null, role: "owner", status: "active", token: null, created_at: at(9 * DAY) });
+  s.agents.find((a) => a.id === "agt_claude")?.list_ids.push("lst_remodel");
+  const remodel = s.lists.find((l) => l.id === "lst_remodel")!;
+  const fdef = (id: string, key: string, type: "number" | "date" | "choice" | "link", options: string[], ago: number) => ({ id, key, type, options, key_by: "agent" as const, created_by: claude, created_at: at(ago) });
+  remodel.fieldDefs = [
+    fdef("fld_rm_quote", "quote", "number", [], 8 * DAY),
+    fdef("fld_rm_stage", "stage", "choice", ["Reached out", "Quote requested", "Quote in", "Visit booked", "Hired", "Passed"], 8 * DAY),
+    fdef("fld_rm_trade", "trade", "choice", ["General contractor", "Electrician", "Plumber"], 8 * DAY),
+    fdef("fld_rm_visit", "visit", "date", [], 6 * DAY),
+    fdef("fld_rm_site", "website", "link", [], 6 * DAY),
+  ];
+  const vals = (o: Record<string, number | string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`fld_rm_${k === "website" ? "site" : k}`, { v, b: "a" as const }]));
+  s.items.push(
+    { id: "itm_rm_ridgeline", list_id: "lst_remodel", text: "Ridgeline Builders", details: "Dana Ortiz, 555-0142. Did the Hendersons' kitchen. Prefers texts.", created_by: user("quiet-otter-4821"), text_by: "person", created_at: at(8 * DAY), purchase: null, status: "in_progress",
+      fieldValues: vals({ quote: 48500, stage: "Quote in", trade: "General contractor", visit: "2026-12-12", website: "https://ridgelinebuilders.com" }) },
+    { id: "itm_rm_brightwire", list_id: "lst_remodel", text: "Brightwire Electric", details: "Ridgeline's usual electrician. Needs to see the panel before quoting.", created_by: claude, text_by: "agent", created_at: at(7 * DAY), purchase: null, status: "in_progress",
+      fieldValues: vals({ stage: "Visit booked", trade: "Electrician", visit: "2026-12-03" }) },
+    { id: "itm_rm_oakline", list_id: "lst_remodel", text: "Oakline Kitchens", created_by: claude, text_by: "agent", created_at: at(7 * DAY), purchase: null, status: "open",
+      fieldValues: vals({ stage: "Quote requested", trade: "General contractor", website: "https://www.oaklinekitchens.example" }) },
+    { id: "itm_rm_clearflow", list_id: "lst_remodel", text: "Clearflow Plumbing", created_by: claude, text_by: "agent", created_at: at(5 * DAY), purchase: null, status: "open",
+      fieldValues: vals({ stage: "Reached out", trade: "Plumber" }) },
+    { id: "itm_rm_summit", list_id: "lst_remodel", text: "Summit Renovation", created_by: claude, text_by: "agent", created_at: at(8 * DAY), purchase: null, status: "done",
+      completion: null, fieldValues: vals({ quote: 61200, stage: "Passed", trade: "General contractor" }) },
+  );
+  s.relations.push({ list_id: "lst_remodel", a: "itm_rm_brightwire", b: "itm_rm_ridgeline" });
+  const rmUpdate = (id: string, item: string, title: string, body: string, ago: number) =>
+    s.entries.push({
+      id, item_id: item, list_id: "lst_remodel", status: "listed", author: claude, title, description: body, product_url: null,
+      kind: "update", links: [], buy_url: null, image_url: null, retailer: "", coupon_code: null,
+      deal_starts_at: null, deal_ends_at: null, created_at: at(ago), updated_at: at(ago), promoted_by: null, promoted_at: null,
+    });
+  rmUpdate("ent_rm_r1", "itm_rm_ridgeline", "Called Dana: they can start in January", "Asked for a written quote for the cabinets, counters and the wall between the kitchen and the dining room.", 6 * DAY);
+  rmUpdate("ent_rm_r2", "itm_rm_ridgeline", "Quote in: 52,000", "It includes the permit. It assumes we keep the sink where it is.", 3 * DAY);
+  rmUpdate("ent_rm_r3", "itm_rm_ridgeline", "Sent the revised quote", "Dana took off the island lighting (Brightwire quotes that separately), so it's 48,500 now. The site visit is booked for 12 Dec.", 2 * HOUR);
+  rmUpdate("ent_rm_b1", "itm_rm_brightwire", "Visit booked for 3 Dec", "They'll look at the panel and quote the island lighting and the under-cabinet strips.", DAY);
+  rmUpdate("ent_rm_s1", "itm_rm_summit", "Passed: 61,200 and no start before March", "", 4 * DAY);
+
   // A question releases any claim.
   const movers = s.items.find((i) => i.id === "itm_t_movers");
   if (movers) movers.claimed_by = null;

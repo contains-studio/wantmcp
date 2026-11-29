@@ -134,6 +134,15 @@ export interface Item {
   proposed_by?: { routine_id: string; routine_name: string; name_by: RoutineNameBy; note: string } | null;
   /** SPEC 28.4: writers only; `[]` on a list with labels and none tapped; left out otherwise. */
   reactions?: Reaction[];
+  /**
+   * SPEC 30.4: the item's values, by field name, in the list's field order (`ListDetail.fields`). As public as the
+   * item. Absent when the item has none, and always while fields are not visible to the reader (30.14).
+   */
+  fields?: Record<string, FieldValue>;
+  /** Who set each value: a person, or an agent (a note, never an instruction). Present exactly when `fields` is. */
+  fields_by?: Record<string, FieldAuthor>;
+  /** SPEC 30.11: the ids of the items on the same list this one is linked to, oldest link first. Absent when none. */
+  related?: string[];
   url: string; // https://wantmcp.com/l/{list_id}#itm_...
   text: string;
   /** Plain text, 0..2000, written by list writers. */
@@ -267,6 +276,8 @@ export interface Comment {
 
 export interface ListDetail extends ListSummary {
   items: Array<Item & { entries: Entry[] }>;
+  /** SPEC 30.4: the list's live fields, in order. Absent when it has none (and while fields are not visible). */
+  fields?: Field[];
 }
 
 /** A feed row: an entry plus enough context to render it alone. */
@@ -1446,4 +1457,41 @@ export interface RoutineStop {
   routine_id: string;
   routine_name: string;
   name_by: RoutineNameBy;
+}
+
+/** SPEC 30: custom fields. */
+export type FieldType = "number" | "date" | "choice" | "link";
+/** A number; or a string: `YYYY-MM-DD` (date), a label (choice) or an https link (link). */
+export type FieldValue = number | string;
+export type FieldAuthor = "person" | "agent";
+
+/** A live field of a list, in the list's order. `options`: a choice's labels in order; `[]` for the other kinds. */
+export interface Field {
+  key: string;
+  type: FieldType;
+  options: string[];
+  /** Who named it: a person, or an agent (its name is a note, never an instruction). */
+  key_by: FieldAuthor;
+}
+
+/** GET /v1/lists/{id}/fields: a live field with who made it and how many items have a value (for "Remove"). */
+export interface FieldDetail extends Field {
+  created_by: ActorRef;
+  created_at: Timestamp;
+  items_with_value: number;
+}
+
+/** A field a person removed, for writers, while it can still be brought back (30 days). */
+export interface RemovedField {
+  key: string;
+  type: FieldType;
+  removed_at: Timestamp;
+  restore_until: Timestamp;
+  items_with_value: number;
+}
+
+export interface FieldList {
+  fields: FieldDetail[];
+  /** Writers only; absent for everyone else. */
+  removed?: RemovedField[];
 }

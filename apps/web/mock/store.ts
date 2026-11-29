@@ -38,8 +38,22 @@ export interface ListRow {
   note?: string;
   /** SPEC 28.2: the list's reaction labels (2 to 5), or null when off. */
   reactions?: string[] | null;
+  /** SPEC 30.4: the list's fields, in order; a removed one keeps its row (it stops the name being made again). */
+  fieldDefs?: FieldDefRow[];
   created_at: Timestamp;
   updated_at: Timestamp;
+}
+
+/** SPEC 30.4: one field of a list. */
+export interface FieldDefRow {
+  id: string;
+  key: string;
+  type: "number" | "date" | "choice" | "link";
+  options: string[];
+  key_by: "person" | "agent";
+  created_by: ActorRef;
+  created_at: Timestamp;
+  removed_at?: Timestamp | null;
 }
 
 /** SPEC 28: one person's reaction on an item or an entry (one per person per target). */
@@ -99,6 +113,8 @@ export interface ItemRow {
   pending_review?: boolean;
   /** SPEC 26.10: brought back by a restock routine, held until a writer adds it back. */
   proposed_by?: { routine_id: string; routine_name: string; name_by: "person" | "agent" | "server"; note: string } | null;
+  /** SPEC 30.4: values by field id, and who set each ("p" a person, "a" an agent). */
+  fieldValues?: Record<string, { v: number | string; b: "p" | "a" }>;
 }
 
 export interface EntryRow {
@@ -176,6 +192,8 @@ export interface Store {
   unknownEvents: Array<{ type: string; list_id: string; at: Timestamp; by: ActorRef }>;
   /** SPEC 28. */
   reactions: ReactionRow[];
+  /** SPEC 30.11: links between items on one list, one pair each (a < b). */
+  relations: Array<{ list_id: string; a: string; b: string }>;
   /** SPEC 28.4: item.reacted and entry.reacted, as /me/activity reads them. */
   reactionLog: Array<{ type: "item.reacted" | "entry.reacted"; list_id: string; item_id: string; entry_title?: string; by: ActorRef; at: Timestamp; choice: string | null; previous: string | null }>;
 }
@@ -219,6 +237,7 @@ export function emptyStore(): Store {
     visits: [],
     unknownEvents: [],
     reactions: [],
+    relations: [],
     reactionLog: [],
   };
 }
