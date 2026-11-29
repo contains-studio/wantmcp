@@ -2,26 +2,19 @@
  * The Activity page's rules that are not markup: which events it shows, how bursts fold, and what a routine change
  * says. Kept apart from the route so they can be tested on their own.
  */
-import type { ActivityEvent, RoutineChangeKind, RoutineNameBy } from "./types";
+import type { ActivityEvent, RoutineChangeKind } from "./types";
+
+export type ActivityText = ActivityEvent["text"];
+/**
+ * An event as it arrives: ActivityType lists every type the feed returns today (server 20fc40b), but a later server
+ * can add one before this build knows it, so any string can arrive.
+ */
+export type Activity = Omit<ActivityEvent, "type"> & { type: ActivityEvent["type"] | (string & {}) };
 
 /**
- * What GET /me/activity sends for a `routine.changed` event, beyond the contract's ActivityEvent today: the routine's
- * name as it was then, who wrote the name, and the change. Proposed to the server (28 Nov 2026); until it sends them,
- * the row says only "changed a routine", which is true.
- */
-export type ActivityText = ActivityEvent["text"] & {
-  routine?: { id: string; name: string; name_by: RoutineNameBy };
-  change?: RoutineChangeKind;
-};
-/**
- * The web's copy of the types lists fewer activity types than the server's EventType, which /me/activity sends (it
- * leaves out only access.removed and routine.check_requested): any string can arrive.
- */
-export type Activity = Omit<ActivityEvent, "text" | "type"> & { type: ActivityEvent["type"] | "list.claimed" | "routine.changed" | (string & {}); text: ActivityText };
-
-/**
- * The types the page knows how to say. Anything else (a type added on the server later, or one meant for an agent,
- * like routine.check_requested) shows no row rather than a sentence that says nothing.
+ * The types the page knows how to say: exactly the ones the feed returns (server 20fc40b). Anything else (a type added
+ * on the server later, or one meant for an agent, like routine.check_requested) shows no row rather than a sentence
+ * that says nothing.
  */
 export const SHOWN = new Set<string>([
   "entry.listed",
@@ -87,13 +80,18 @@ const DID: Record<RoutineChangeKind, string> = {
 /**
  * One routine change, as the words after the actor: "paused a routine" and the routine's name. The name comes after
  * a colon and is never part of the sentence; a name a person or an agent wrote is quoted, ours (name_by server) is
- * not. Without the server's fields: "changed a routine", and no name.
+ * not. Without the server's fields (an API before 20fc40b): "changed a routine", and no name.
  */
 export function routineChange(t: ActivityText): { did: string; name: string | null } {
   const did = (t.change && DID[t.change]) || "changed a routine";
   const r = t.routine;
   if (!r?.name) return { did, name: null };
   return { did, name: r.name_by === "server" ? r.name : `“${r.name}”` };
+}
+
+/** list.claimed: how the person kept the list. Without the server's `claim`, "kept this list" is true of both. */
+export function claimWords(t: ActivityText): string {
+  return t.claim === "handover" ? "took over this list" : "kept this list";
 }
 
 /** A folded run of routine changes: "made 9 changes to routines", or "made 2 changes to “Garden hedge”" when one. */

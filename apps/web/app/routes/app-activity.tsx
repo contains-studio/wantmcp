@@ -18,7 +18,7 @@ import { requireUser } from "~/lib/auth.server";
 import { formatMoney } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { FORMATS } from "~/lib/formats";
-import { type Activity, groupEvents, routineBurst, routineChange } from "~/lib/activity";
+import { type Activity, claimWords, groupEvents, routineBurst, routineChange } from "~/lib/activity";
 import type { ListFormat, ListSummary, Page } from "~/lib/types";
 import { ViewSwitch } from "./app";
 
@@ -243,7 +243,7 @@ function sentence(e: ActivityEvent): React.ReactNode {
       );
     }
     case "list.claimed":
-      return <>kept this list</>;
+      return <>{claimWords(t)}</>;
     case "routine.changed": {
       const { did, name } = routineChange(t);
       return name ? (

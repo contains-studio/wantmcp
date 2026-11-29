@@ -685,13 +685,13 @@ route("GET", "/me/activity", ({ caller, url }) => {
     ev("question.asked", q.asked_at, i.list_id, i.id, q.asked_by, { question: q.text, options: q.options });
     if (q.answer) ev("question.answered", q.answer.answered_at, i.list_id, i.id, q.answer.answered_by, { question: q.text, answer: q.answer.text });
   }
-  // routine.changed (SPEC 20.10), to writers once routines are visible to them, as the server sends it. text.routine and
-  // text.change are what the web asks the server to add (28 Nov 2026); until then the server's text is {}.
+  // routine.changed (SPEC 20.10), to writers once routines are visible to them, with the routine as it was then and the
+  // change (server 20fc40b).
   if (routinesFor(c.user.email)?.visible) {
     for (const x of routineStore.changes) {
       const r = routineStore.routines.find((y) => y.id === x.routine_id);
       if (!r?.list_id || !ids.has(r.list_id)) continue;
-      ev("routine.changed" as ActivityEvent["type"], x.at, r.list_id, null, x.by, { routine: { id: r.id, name: x.name ?? r.name, name_by: x.name_by ?? r.name_by }, change: x.change } as ActivityEvent["text"]);
+      ev("routine.changed", x.at, r.list_id, null, x.by, { routine: { id: r.id, name: x.name ?? r.name, name_by: x.name_by ?? r.name_by }, change: x.change });
     }
   }
   // A type this page doesn't know yet, as a newer server might send (seeded for routines@example.com's Kitchen only):

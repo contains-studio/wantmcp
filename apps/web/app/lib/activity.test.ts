@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupEvents, routineBurst, routineChange, SHOWN, type Activity } from "./activity.ts";
+import { claimWords, groupEvents, routineBurst, routineChange, SHOWN, type Activity } from "./activity.ts";
 
 const me: Activity["actor"] = { kind: "person", name: "bright-wren-2207", handle: "bright-wren-2207" };
 const claude: Activity["actor"] = { kind: "agent", name: "Claude", handle: "bright-wren-2207" };
@@ -53,4 +53,14 @@ test("a folded run says how many changes, and the routine's name when they were 
   assert.equal(routineBurst([change(0, "paused"), change(1, "run_now", "Ask Claude to check every Friday", "rtn_c")]), "made 2 changes to routines");
   assert.equal(routineBurst([change(0, "paused"), change(1, "resumed")]), "made 2 changes to Search the web for these wants");
   assert.equal(routineBurst([ev("routine.changed", 0), ev("routine.changed", 1)]), "made 2 changes to routines");
+});
+
+test("the known types are exactly the ones the feed returns (server 20fc40b)", () => {
+  assert.deepEqual([...SHOWN].sort(), ["comment.created", "entry.listed", "entry.suggested", "item.created", "item.purchased", "item.status_changed", "list.claimed", "price.posted", "question.answered", "question.asked", "routine.changed"]);
+});
+
+test("a kept list says how it was kept", () => {
+  assert.equal(claimWords({ claim: "unclaimed" }), "kept this list");
+  assert.equal(claimWords({ claim: "handover" }), "took over this list");
+  assert.equal(claimWords({}), "kept this list");
 });

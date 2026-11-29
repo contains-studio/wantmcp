@@ -716,7 +716,11 @@ export interface FeedbackStatus {
   updated_at: Timestamp;
 }
 
-/** GET /me/activity (server 4e7db49): what happened on the lists the person writes, newest first, their own actions included. */
+/**
+ * GET /me/activity (server 4e7db49): what happened on the lists the person writes, newest first, their own actions
+ * included. Every type the feed returns (server 20fc40b): routine.changed only where routines are visible to the
+ * reader; never access.removed or routine.check_requested.
+ */
 export type ActivityType =
   | "entry.suggested"
   | "entry.listed"
@@ -726,7 +730,9 @@ export type ActivityType =
   | "item.purchased"
   | "item.status_changed"
   | "question.asked"
-  | "question.answered";
+  | "question.answered"
+  | "list.claimed"
+  | "routine.changed";
 export interface ActivityEvent {
   /** The event's seq; the last one on a page is the next page's cursor. */
   id: string;
@@ -746,6 +752,14 @@ export interface ActivityEvent {
     answer?: string;
     status?: ItemStatus;
     status_note?: string;
+    /**
+     * routine.changed (server 20fc40b): the routine as it was at that change (its name then, and who wrote that name,
+     * so a person's or an agent's words can be quoted), and what changed. Absent from older API builds.
+     */
+    routine?: { id: string; name: string; name_by: RoutineNameBy };
+    change?: RoutineChangeKind;
+    /** list.claimed (server 20fc40b): how the person kept the list. Absent from older API builds. */
+    claim?: "unclaimed" | "handover";
   };
 }
 
