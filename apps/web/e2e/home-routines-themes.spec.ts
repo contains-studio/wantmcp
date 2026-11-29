@@ -17,7 +17,7 @@ const TILES = [
   ["Count down", "Shows the last day to order each thing."],
   ["Get reminders", "A few days before something is due."],
   ["Restock essentials", "Puts things back after you buy them."],
-  ["Ask your agent", "Your agent rechecks old prices and stuck wants."],
+  ["Agent checks", "Rechecks old prices and stuck wants."],
   ["Get notifications", "When someone adds to the list."],
   ["Send changes", "To your own tools and automations."],
 ];
@@ -33,8 +33,8 @@ test("Routines: after Share a list, a tile per kind: its icon, two words and one
   // Approach A (owner, 29 Nov 2026: "Keep the headlines to 2 words. i dont like the language of having me").
   await expect(section.getByRole("heading", { level: 3 })).toHaveText(TILES.map((t) => t[0]));
   await expect(section.locator(".routine-tile-line")).toHaveText(TILES.map((t) => t[1]));
-  // Short headlines, the owner's own words (two words, "Ask your agent" three).
-  for (const [title] of TILES) expect(title.split(" ").length, title).toBeLessThanOrEqual(3);
+  // Two words each (owner, 29 Nov 2026).
+  for (const [title] of TILES) expect(title.split(" ").length, title).toBe(2);
   expect((await section.innerText()).toLowerCase()).not.toMatch(/\bme\b/);
   // Each with its kind's icon, decoration only.
   await expect(section.locator(".routine-tile .routine-icon[aria-hidden=true]")).toHaveCount(8);

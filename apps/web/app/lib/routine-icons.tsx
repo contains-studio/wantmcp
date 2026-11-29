@@ -118,7 +118,7 @@ export const ROUTINE_TILES: Array<{ kind: RoutineKind; title: string; line: stri
   { kind: "countdown", title: "Count down", line: "Shows the last day to order each thing." },
   { kind: "due_reminders", title: "Get reminders", line: "A few days before something is due." },
   { kind: "restock", title: "Restock essentials", line: "Puts things back after you buy them." },
-  { kind: "agent_check", title: "Ask your agent", line: "Your agent rechecks old prices and stuck wants." },
+  { kind: "agent_check", title: "Agent checks", line: "Rechecks old prices and stuck wants." },
   { kind: "new_items", title: "Get notifications", line: "When someone adds to the list." },
   { kind: "list_changes", title: "Send changes", line: "To your own tools and automations." },
 ];
