@@ -9,3 +9,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const counts = await apiOptional<NeedsYouCounts>(request, "/me/needs-you/count").catch(() => null);
   return Response.json({ total: counts?.total ?? 0 }, { headers: { "cache-control": "private, no-store" } });
 }
+
+/** The badge is read once per page: not again after every action on it (a routine's Run now, a tick, a comment). */
+export function shouldRevalidate() {
+  return false;
+}

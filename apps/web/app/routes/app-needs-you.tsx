@@ -130,6 +130,8 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="needs-page mx-auto grid w-full max-w-[47.5rem] gap-4 px-4 pt-4 pb-6 sm:pt-8">
+        {/* The page's one level-one heading; the tab says it on screen. */}
+        <h1 className="sr-only">Needs you</h1>
         <ViewSwitch current="needs" needsCount={left.length} />
         {error && (
           <p className="form-error" role="alert">

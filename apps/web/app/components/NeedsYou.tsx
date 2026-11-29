@@ -80,12 +80,23 @@ function Video({ m }: { m: NeedsYouMedia }) {
 /** A picture that can't be shown (our proxy refused it, or the host failed) links out instead of leaving a hole. */
 function Picture({ m, eager, onOpen }: { m: NeedsYouMedia; eager: boolean; onOpen: () => void }) {
   const [failed, setFailed] = useState(false);
+  // Beyond the first two, a picture loads only as the strip comes near it (the browser's own lazy loading reaches far
+  // ahead in a sideways strip). Without JavaScript the <noscript> copy loads it.
+  const [near, setNear] = useState(eager);
   const img = useRef<HTMLImageElement>(null);
+  const box = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     // Failed before hydration attached onError.
     const el = img.current;
     if (el && el.complete && el.currentSrc && el.naturalWidth === 0) setFailed(true);
   }, []);
+  useEffect(() => {
+    if (near || !box.current) return;
+    const strip = box.current.closest(".ny-strip");
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setNear(true), { root: strip, rootMargin: "0px 40% 0px 0px" });
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [near]);
   if (failed)
     return (
       <a href={m.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="ny-video ny-nopic">
@@ -99,12 +110,19 @@ function Picture({ m, eager, onOpen }: { m: NeedsYouMedia; eager: boolean; onOpe
       target="_blank"
       rel="noopener noreferrer nofollow ugc"
       className="ny-image"
+      ref={box}
       onClick={(e) => {
         e.preventDefault();
         onOpen();
       }}
     >
-      <img ref={img} src={imageSrc(m)} alt={m.alt ?? ""} width={m.width} height={m.height} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      {near ? (
+        <img ref={img} src={imageSrc(m)} alt={m.alt ?? ""} width={m.width} height={m.height} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        <noscript>
+          <img src={imageSrc(m)} alt={m.alt ?? ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        </noscript>
+      )}
       <span className="sr-only"> (full size)</span>
     </a>
   );

@@ -100,8 +100,8 @@ test("20 pictures and videos stay light: two pictures load, the rest wait, no vi
   await page.waitForLoadState("networkidle");
   await expect(card(page).locator(".ny-slide")).toHaveCount(20);
   await expect(card(page).locator(".ny-more-count")).toHaveText("+19");
-  // The first two pictures (a browser also starts the lazy ones just past the strip's edge), never all sixteen, no video.
-  expect(loaded.filter((u) => u.includes("mock-images")).length).toBeLessThanOrEqual(4);
+  // The first two pictures, and at most the one coming into the strip; never all sixteen, no video.
+  expect(loaded.filter((u) => u.includes("mock-images")).length).toBeLessThanOrEqual(3);
   expect(loaded.filter((u) => /youtube|vimeo|loom|\.mp4/.test(u))).toEqual([]);
   test.info().annotations.push({ type: "bytes before any tap", description: String(bytes) });
   console.log(`needs-you 20-media bytes before any tap: ${bytes}; pictures loaded: ${loaded.length}`);
