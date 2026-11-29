@@ -297,7 +297,7 @@ function Sharing() {
   return (
     <section aria-labelledby="share-h">
       <div className="wrap sec grid gap-10 sm:gap-14">
-        <BigHead id="share-h" heading="Share a list." line="The people you invite and every agent you use, on one list." />
+        <BigHead id="share-h" heading="Share a list." line="Anyone with access to a list can invite their agents." />
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
           <BigTile

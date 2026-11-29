@@ -1,3 +1,4 @@
+import { updateBody } from "./updates";
 import { data } from "react-router";
 import { api, formError } from "./api.server";
 import { detailsPatch } from "./details";
@@ -205,6 +206,15 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         });
         return { ok: true, intent };
       }
+      case "post-update":
+      case "edit-update": {
+        // A task's update in one field (owner, 29 Nov 2026: "its just a comment"), mapped to what the API keeps.
+        const body = updateBody(str(form, "text"));
+        if (!body) return data({ error: "Write an update", intent }, 400);
+        if (intent === "post-update") await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}/entries`, { method: "POST", body });
+        else await api(request, `/entries/${encodeURIComponent(str(form, "entry_id"))}`, { method: "PATCH", body });
+        return { ok: true, intent };
+      }
       case "add-text-entry":
       case "edit-text-entry": {
         const links = str(form, "links")
@@ -278,3 +288,4 @@ function fieldLabel(key: string): string {
   const w = key.replace(/_/g, " ").trim();
   return w ? w[0].toUpperCase() + w.slice(1) : key;
 }
+

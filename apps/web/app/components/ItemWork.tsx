@@ -328,36 +328,56 @@ export function TextEntryCard({
   const H3 = headingTag(useContext(HeadingBase), 2);
   const research = fi.format === "research";
   const links = entry.links?.length ? entry.links : entry.product_url ? [entry.product_url] : [];
-  // Owner, 29 Nov 2026: the title and the text change in place (the author's or the owner's, as the API allows); the
-  // links keep a small form. Without JavaScript, and until the page is live, the whole form is in the ⋯ menu.
+  // Owner, 29 Nov 2026: what was written changes in place (the author's or the owner's, as the API allows). A person's
+  // update on a task is one text, as it is written; an agent's update or an answer keeps its title and text, and its
+  // links a small form. Without JavaScript, and until the page is live, the whole form is in the ⋯ menu.
   const live = useHydrated();
   const inPreview = useContext(PreviewContext);
   const inline = canEdit && !inPreview;
   const entryFields = { intent: "edit-entry-field", entry_id: entry.id };
+  // A person's update on a task reads as a comment: one plain paragraph, its addresses linked where they stand. An
+  // agent's keeps its headline and body.
+  const asComment = fi.format === "tasks" && entry.author.kind === "user";
+  const text = asComment ? updateText(entry) : "";
+  const extraLinks = asComment ? links.filter((u) => !text.includes(u)) : links;
   return (
-    <article id={entry.id} aria-labelledby={titleId} className={`text-entry card grid scroll-mt-24 gap-3 p-4 sm:p-5 ${accepted ? "ring-2 ring-deal" : ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <H3 id={titleId} className="min-w-0 flex-1 font-sans text-[1.02rem] font-semibold leading-snug tracking-normal">
+    <article id={entry.id} aria-labelledby={titleId} className={`text-entry card grid scroll-mt-24 gap-3 p-4 sm:p-5 ${accepted ? "ring-2 ring-deal" : ""} ${asComment ? "is-comment" : ""}`}>
+      {asComment ? (
+        <p id={titleId} className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink">
           {inline ? (
-            <InlineEdit fields={entryFields} name="title" value={entry.title} label={research ? "Answer in a sentence" : "Title"} required maxLength={140}>
-              {(v) => v}
+            <InlineEdit fields={{ intent: "edit-update", item_id: entry.item_id, entry_id: entry.id }} name="text" value={text} label="Your update" multiline required maxLength={4000} keyboard="button">
+              {(v) => <Linkified text={v} />}
             </InlineEdit>
           ) : (
-            entry.title
+            <Linkified text={text} />
           )}
-        </H3>
-        {accepted && <span className="stamp shrink-0">Accepted</span>}
-      </div>
-      {inline ? (
-        <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">
-          <InlineEdit id={`${entry.id}-body-ie`} fields={entryFields} name="description" value={entry.description ?? ""} label={research ? "The answer in full" : "Details"} multiline maxLength={4000}>
-            {(v) => v}
-          </InlineEdit>
-        </div>
+        </p>
       ) : (
-        entry.description && <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">{entry.description}</div>
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <H3 id={titleId} className="min-w-0 flex-1 font-sans text-[1.02rem] font-semibold leading-snug tracking-normal">
+              {inline ? (
+                <InlineEdit fields={entryFields} name="title" value={entry.title} label={research ? "Answer in a sentence" : "Title"} required maxLength={140}>
+                  {(v) => v}
+                </InlineEdit>
+              ) : (
+                entry.title
+              )}
+            </H3>
+            {accepted && <span className="stamp shrink-0">Accepted</span>}
+          </div>
+          {inline ? (
+            <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">
+              <InlineEdit id={`${entry.id}-body-ie`} fields={entryFields} name="description" value={entry.description ?? ""} label={research ? "The answer in full" : "Details"} multiline maxLength={4000}>
+                {(v) => v}
+              </InlineEdit>
+            </div>
+          ) : (
+            entry.description && <div className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink-2">{entry.description}</div>
+          )}
+        </>
       )}
-      <Links links={links} />
+      <Links links={extraLinks} />
       <div className="entry-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78rem] text-ink-3">
         <ActorTag actor={entry.author} />
         <Time ts={entry.created_at} />
@@ -372,15 +392,15 @@ export function TextEntryCard({
             )}
             {canEdit && !live && (
               <MenuSub label={`Edit ${fi.entry}`}>
-                <TextEntryForm itemId={entry.item_id} fi={fi} entry={entry} />
+                {asComment ? <UpdateComposer itemId={entry.item_id} entry={entry} /> : <TextEntryForm itemId={entry.item_id} fi={fi} entry={entry} />}
               </MenuSub>
             )}
-            {inline && live && !entry.description && (
+            {inline && live && !asComment && !entry.description && (
               <button type="button" className="menu-item w-full" onClick={(e) => { closeMenuOf(e.currentTarget); startInline(`${entry.id}-body-ie`); }}>
                 {research ? "Add the answer in full" : "Add details"}
               </button>
             )}
-            {inline && live && (
+            {inline && live && !asComment && (
               <MenuSub label={links.length ? "Change links" : "Add links"}>
                 <LinksForm entryId={entry.id} links={links} />
               </MenuSub>
@@ -670,6 +690,87 @@ function AnswerBox({
       <button className="btn btn-ghost" disabled={busy}>
         {busy ? "Sending…" : "Answer"}
       </button>
+    </fetcher.Form>
+  );
+}
+
+/** A web address in a person's words, without the full stop or bracket that ends the sentence around it. */
+const URL_RE = /https:\/\/[^\s<>"]+/g;
+const trimUrl = (u: string) => u.replace(/[.,;:!?)\]'’”]+$/, "");
+
+/** A person's update as they wrote it: the title and the rest are one text again (the title was its first line). */
+export function updateText(entry: Pick<Entry, "title" | "description">): string {
+  const t = entry.title ?? "";
+  const d = entry.description ?? "";
+  // A first line too long for a title was cut with "…" and the whole text kept in the description.
+  if (t.endsWith("…") && d.startsWith(t.slice(0, -1).trimEnd())) return d;
+  return d ? `${t}\n${d}` : t;
+}
+
+/** Plain text with its https addresses as links (outside text stays text; only the addresses are made links). */
+function Linkified({ text }: { text: string }) {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const url = trimUrl(m[0]);
+    out.push(text.slice(last, m.index));
+    out.push(
+      <ExtLink key={m.index} href={url} className="link break-all">
+        {url.replace(/^https:\/\/(www\.)?/, "")}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </ExtLink>,
+    );
+    last = m.index! + url.length;
+  }
+  out.push(text.slice(last));
+  return <>{out}</>;
+}
+
+/**
+ * A task's update from a person: one field, as a comment is (owner, 29 Nov 2026: "should just be one field not 3. its
+ * just a comment"). Enter makes a new line; the button posts. Never focused on its own (no keyboard popping up).
+ */
+export function UpdateComposer({ itemId, entry, onDone }: { itemId: string; entry?: Entry; onDone?: () => void }) {
+  const fetcher = useFetcher<IntentResult>();
+  const ref = useRef<HTMLFormElement>(null);
+  const uid = useId();
+  const editing = Boolean(entry);
+  const done = fetcher.state === "idle" && fetcher.data?.ok;
+  useEffect(() => {
+    if (!done) return;
+    if (!editing) ref.current?.reset();
+    onDone?.();
+  }, [done, editing]);
+  return (
+    <fetcher.Form method="post" ref={ref} className="update-composer grid gap-2">
+      <input type="hidden" name="intent" value={editing ? "edit-update" : "post-update"} />
+      <input type="hidden" name="item_id" value={itemId} />
+      {entry && <input type="hidden" name="entry_id" value={entry.id} />}
+      <label htmlFor={`${uid}-u`} className="sr-only">
+        {editing ? "Your update" : "Write an update"}
+      </label>
+      <textarea
+        id={`${uid}-u`}
+        name="text"
+        required
+        rows={3}
+        maxLength={4000}
+        defaultValue={entry ? updateText(entry) : undefined}
+        placeholder="Write an update…"
+        className="textarea update-text"
+      />
+      {fetcher.data?.error && (
+        <p className="form-error" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+      <div className="flex items-center gap-3" aria-live="polite">
+        <button className="btn btn-want update-post" disabled={fetcher.state !== "idle"}>
+          {fetcher.state !== "idle" ? (editing ? "Saving…" : "Posting…") : editing ? "Save" : "Post"}
+        </button>
+        {/* The update appears right under the field: "Posted." is for screen readers. */}
+        {done && !editing && <span className="sr-only">Posted.</span>}
+      </div>
     </fetcher.Form>
   );
 }
