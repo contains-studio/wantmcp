@@ -77,8 +77,8 @@ export default function Terms() {
           yes; they can stop at any time.
         </li>
         <li>
-          A URL you save must be yours, or one you're allowed to send to. We send it only which things changed on your list, never their text, and
-          stop when it stops answering.
+          A URL you save must be yours, or one you're allowed to send to. We send it only which things changed on your list, not their text,
+          unless you set a routine to send what changed in full: then the text goes to your URL. We stop when it stops answering.
         </li>
         <li>We may pause or limit routines to keep the service working.</li>
       </ul>

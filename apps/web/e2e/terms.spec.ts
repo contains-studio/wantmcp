@@ -23,7 +23,7 @@ test("Routines in the terms: six points, a Be decent line, the date and a notice
     "Routines remind and suggest. A reminder, a price alert or a search can be late, wrong or missed, so don't rely on one for anything that matters, and check the price on the retailer's site before you buy.",
     "A routine that searches the web runs on your own Exa key and Exa account. Exa's terms apply to those searches, and what Exa charges is between you and Exa; we never pay for them.",
     "Add another person's address to a routine only if they'd expect to hear from you. We ask them once and send nothing more without their yes; they can stop at any time.",
-    "A URL you save must be yours, or one you're allowed to send to. We send it only which things changed on your list, never their text, and stop when it stops answering.",
+    "A URL you save must be yours, or one you're allowed to send to. We send it only which things changed on your list, not their text, unless you set a routine to send what changed in full: then the text goes to your URL. We stop when it stops answering.",
     "We may pause or limit routines to keep the service working.",
   ]);
   await expect(main).toContainText("No using routines or other people's email addresses to send anyone messages they haven't agreed to.");
