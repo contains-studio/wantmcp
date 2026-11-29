@@ -351,6 +351,8 @@ export function ListView(props: ListViewProps) {
             fi={fi}
             isWriter={isWriter}
             isDone={isDone}
+            ownerHandle={list.owner_handle}
+            onList={!!role}
           />
         )}
         <div className={`items-region grid grid-cols-1 gap-8 ${indexKind ? "ix-panel" : ""}`}>

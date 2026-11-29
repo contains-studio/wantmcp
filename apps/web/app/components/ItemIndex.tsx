@@ -5,6 +5,7 @@ import { DueChip } from "~/components/ItemWork";
 import { ReactionMark } from "~/components/Reactions";
 import { CardFields, FieldsContext } from "~/components/Fields";
 import { fieldName } from "~/lib/fields";
+import { adderMark, oneAdder } from "~/lib/cards";
 import { Time } from "~/components/Time";
 import { ChecklistBox, type ItemWithEntries } from "~/components/ListView";
 import { agentHue, formatMoney, plural } from "~/lib/format";
@@ -25,16 +26,24 @@ export function ItemIndex({
   fi,
   isWriter,
   isDone,
+  ownerHandle,
+  onList = false,
 }: {
   kind: Kind;
   items: ItemWithEntries[];
   fi: FormatInfo;
   isWriter: boolean;
   isDone: (i: ItemWithEntries) => boolean;
+  ownerHandle?: string;
+  /** The viewer is the list's owner or a member. */
+  onList?: boolean;
 }) {
   useEscapeCloses();
   const preview = useContext(PreviewContext);
   const { groupBy } = useContext(FieldsContext);
+  // Who added a card, only when it tells the reader something (lib/cards.ts).
+  const sameAdder = oneAdder(items.map((i) => i.created_by));
+  const markOf = (a: ActorRef) => adderMark(a, { ownerHandle, onList, oneAdder: sameAdder });
   const shopping = fi.format === "shopping";
   const statusOf = (i: ItemWithEntries) =>
     isDone(i) ? "done" : i.status === "waiting_on_owner" ? "waiting_on_owner" : shopping ? "open" : (i.status ?? "open");
@@ -158,7 +167,7 @@ export function ItemIndex({
                           <span className="ix-meta">{countLabel(item, fi)}</span>
                           <ReactionMark reactions={item.reactions} />
                         </span>
-                        <Avatars actors={[item.claimed_by ?? null, item.created_by]} />
+                        <Avatars actors={[item.claimed_by ?? null, markOf(item.created_by)]} />
                       </span>
                     </a>
                   </li>
