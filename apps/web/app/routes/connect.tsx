@@ -335,8 +335,9 @@ const CLIENT_LIST: Client[] = [
               which leaves out the warning, Request headers and the recording's pointer. Shown at 96% width with a 2% white margin
               so the ring drawn over "Sign in now" (y 268–382) clears the radio buttons. Percentages of the fixed 820:400 frame,
               so the ring stays put at any width. */}
+          {/* No caption: step 3's own words say it (hourly review, 29 Nov 2026). */}
           <figure className="mt-2 grid max-w-[26rem] gap-1.5">
-            <div className="relative aspect-[820/400] overflow-hidden rounded-xl border border-line bg-white">
+            <div className="shot-frame relative aspect-[820/400] overflow-hidden rounded-xl border border-line bg-white">
               <img
                 src="/shots/claude-add-custom-connector.webp"
                 alt="Claude's Authentication choices: Sign in now, Sign in when needed, and No sign-in, which Claude has selected and marked Detected. Sign in now is circled."
@@ -344,14 +345,11 @@ const CLIENT_LIST: Client[] = [
                 height={1061}
                 loading="lazy"
                 decoding="async"
-                className="block h-auto w-[96%] max-w-none"
+                className="shot-light block h-auto w-[96%] max-w-none"
                 style={{ margin: "calc(-232 / 820 * 96%) 0 0 2%" }}
               />
               <span aria-hidden="true" className="pointer-events-none absolute top-[8.4%] left-[0.6%] h-[27.6%] w-[96.8%] rounded-lg border-[3px] border-[#0a6fe0]" />
             </div>
-            <figcaption className="text-[0.85rem] text-ink-2">
-              Claude selects No sign-in at first. <strong className="text-ink">Choose Sign in now.</strong>
-            </figcaption>
           </figure>
         </li>
         <li>
@@ -783,7 +781,7 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
   const { mcpUrl } = useRootData();
   const app = useChosenApp(loaderData.app);
   return (
-    <div className="wrap grid gap-12 py-10 sm:py-14">
+    <div className="wrap grid gap-12 pt-10 sm:pt-14">
       <header className="grid max-w-3xl gap-5">
         <h1 className="display text-[2.25rem] sm:text-[2.75rem]">Connect an agent</h1>
         <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add The Want MCP to your AI app, sign in, and pick the lists it can work on.</p>
@@ -848,11 +846,11 @@ function AwaySection() {
         <p className="text-ink-2">Schedule a run in your agent with this instruction.</p>
       </div>
       <div className="grid min-w-0 max-w-3xl gap-4">
-        <div className="grid gap-2">
-          <pre className="codeblock" tabIndex={0} role="region" aria-label="Instruction for a scheduled run">
+        <div className="copy-row">
+          <pre className="codeblock min-w-0" tabIndex={0} role="region" aria-label="Instruction for a scheduled run">
             {AWAY_PROMPT}
           </pre>
-          <CopyButton text={AWAY_PROMPT} label="Copy" className="btn btn-sm w-fit" />
+          <CopyButton text={AWAY_PROMPT} label="Copy" ariaLabel="Copy the instruction for a scheduled run" className="btn btn-sm" />
         </div>
         <ul className="grid border-t border-line">
           {SCHEDULERS.map(([name, feature, href]) => (
@@ -950,10 +948,13 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
         <div className="grid min-w-0 max-w-3xl gap-4 text-[0.97rem] [&_code]:rounded-[3px] [&_code]:bg-sunk [&_code]:px-1 [&_code]:text-[0.85em]">
           {c.steps(ctx)}
           {c.status !== "soon" && !c.ownThen && (
-            <p className="rounded-md bg-sunk px-4 py-3">
-              <span className="font-semibold">Then say:</span> “{thenSay}”{" "}
-              <CopyButton text={thenSay} label="Copy" ariaLabel="Copy what to say" className="btn btn-ghost btn-xs" />
-            </p>
+            // The text, and its Copy to the right of it as the server URL's (under it only on the narrowest screens).
+            <div className="copy-row rounded-md bg-sunk px-4 py-3">
+              <p className="min-w-0">
+                <span className="font-semibold">Then say:</span> “{thenSay}”
+              </p>
+              <CopyButton text={thenSay} label="Copy" ariaLabel="Copy what to say" className="btn btn-ghost btn-sm" />
+            </div>
           )}
           {c.remember && <RemembersNextTime kind={c.remember} app={c.id === "other" ? "your agent" : c.name} />}
           <AppLinks id={c.id} />

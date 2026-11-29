@@ -1036,6 +1036,21 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .sheet-react:empty { display: none; }
 .sheet-react { padding: 0 0 0.75rem; }
 
+/* /connect: a text and its Copy side by side, Copy to the right as the server URL's; under it only below 340px. */
+.copy-row { display: flex; align-items: flex-start; gap: 0.5rem 0.75rem; }
+.copy-row > :first-child { flex: 1; min-width: 0; }
+.copy-row > :last-child { flex: none; }
+@media (max-width: 339px) { .copy-row { flex-direction: column; } }
+
+/* /connect step 3: Claude's (light) screen, darkened in dark mode so it isn't a white block on a dark page. The blue
+   ring drawn over it is its own element and keeps its colour. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shot-frame { background: #1c1c1e; }
+  :root:not([data-theme="light"]) .shot-light { filter: invert(0.92) hue-rotate(180deg); }
+}
+:root[data-theme="dark"] .shot-frame { background: #1c1c1e; }
+:root[data-theme="dark"] .shot-light { filter: invert(0.92) hue-rotate(180deg); }
+
 /* "Something else…" sits with the options; open, its answer box takes the whole row. */
 .choice-other[open] { flex-basis: 100%; }
 .choice-other > summary { list-style: none; }
