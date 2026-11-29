@@ -7,6 +7,7 @@
  * A change that makes it run, or run more, moves it onto the viewer's key: the card says so before confirming, and
  * when the viewer has no working key it says that instead, with the way to add one.
  */
+import { RoutineIcon } from "~/lib/routine-icons";
 import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
@@ -84,7 +85,9 @@ export function RoutineCard({
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
     <article aria-labelledby={titleId} className={inSettings ? "grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" : "card grid gap-3 p-4 sm:p-5"} id={`routine-${r.id}`}>
       <div className="grid gap-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {/* The kind's icon, as on the home page and in the chooser. */}
+          <RoutineIcon kind={r.kind} size={28} />
           {/* An agent's name is shown as a name (in quotes), never as the site's own words. */}
           <h3 id={titleId} className="min-w-0 break-words text-[1.05rem] font-semibold">
             {known ? (

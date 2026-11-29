@@ -9,6 +9,7 @@
  *
  * One form: without JavaScript every kind's settings show, each under its name, and the server uses the chosen kind's.
  */
+import { RoutineIcon } from "~/lib/routine-icons";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ScheduleFields } from "./RoutineCard";
@@ -383,6 +384,8 @@ export function NewRoutine({
                       required
                       className="rt-kind-radio"
                     />
+                    {/* The kind's icon, as on the home page and on its card. */}
+                    <RoutineIcon kind={k.kind} size={32} className="mt-0.5" />
                     <span className="grid gap-0.5">
                       <span className="font-semibold">{k.name}</span>
                       <span className="text-[0.88rem] text-ink-2">{k.line}</span>

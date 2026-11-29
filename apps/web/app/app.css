@@ -1663,3 +1663,18 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* Confirming: the question and its two buttons take the closed line's place (no sentence said twice). */
 .leave-confirm[open] > .leave-ask { display: none; }
 .leave-ask { cursor: pointer; }
+
+/* A routine's icon (lib/routine-icons): a white drawing on its kind's colour, the same everywhere. */
+.routine-icon { display: inline-grid; place-items: center; flex: none; }
+/* "Set a routine." (owner, 29 Nov 2026, approach A): soft tiles, 2 across on a phone, 4 from 1024px; a title of two
+   words and one short line (two at most). */
+.routine-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+/* Under 390px (iPhone mini and SE) two tiles side by side would wrap a line three times: one column there. */
+@media (max-width: 389.98px) { .routine-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1024px) { .routine-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.875rem; } }
+.routine-tile { display: grid; align-content: start; gap: 0.5rem; padding: 0.875rem; border-radius: 18px; background: var(--sunk); }
+.routine-tile-title { font-size: 0.9375rem; font-weight: 650; line-height: 1.25; }
+.routine-tile-line { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
+@media (min-width: 640px) { .routine-tile { padding: 1.25rem; } .routine-tile-title { font-size: 1.0625rem; } .routine-tile-line { font-size: 0.875rem; } }
+/* A phone: a little less padding and 12.5px lines, so two tiles side by side keep each line to two. */
+@media (max-width: 639.98px) { .routine-tile { padding: 0.75rem 0.7rem; } .routine-tile-line { font-size: 0.78rem; } }

@@ -11,7 +11,18 @@ test.beforeAll(resetMock);
  */
 const sideways = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("Routines: after Share a list, in its pattern, with the product's own sentences @phone", async ({ page }) => {
+const TILES = [
+  ["Find options", "Searches the web for your wants overnight."],
+  ["Watch prices", "Alerts you when a price hits your number."],
+  ["Count down", "Shows the last day to order each thing."],
+  ["Get reminders", "A few days before something is due."],
+  ["Restock essentials", "Puts things back after you buy them."],
+  ["Ask your agent", "Your agent rechecks old prices and stuck wants."],
+  ["Get notifications", "When someone adds to the list."],
+  ["Send changes", "To your own tools and automations."],
+];
+
+test("Routines: after Share a list, a tile per kind: its icon, two words and one short line @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const order = await page.locator("main section[aria-labelledby]").evaluateAll((ss) => ss.map((el) => el.getAttribute("aria-labelledby")).filter((id) => /^[a-z]+-h$/.test(id ?? "")));
@@ -19,43 +30,33 @@ test("Routines: after Share a list, in its pattern, with the product's own sente
   expect(order.slice(order.indexOf("share-h"), order.indexOf("share-h") + 4)).toEqual(["share-h", "routines-h", "looks-h", "themes-h"]);
   const section = page.locator("section[aria-labelledby=routines-h]");
   await expect(section.getByRole("heading", { level: 2 })).toHaveText("Set a routine.");
-  // The same parts as "Share a list.": the display heading, two tiles with a heading each, rows of mark, name and one line.
-  const share = page.locator("section[aria-labelledby=share-h]");
-  for (const sel of ["h2", ".share-tile", ".share-tile-h", ".access-row", ".link-more"]) {
-    const [a, b] = await Promise.all([share.locator(sel).first().evaluate((el) => getComputedStyle(el).font + getComputedStyle(el).borderRadius), section.locator(sel).first().evaluate((el) => getComputedStyle(el).font + getComputedStyle(el).borderRadius)]);
-    expect(b, sel).toBe(a);
-  }
-  await expect(section.locator(".share-tile-h")).toHaveText(["It reminds you.", "It keeps things moving."]);
-  // The second tile's line covers its three rows: a search, an agent's check and a want brought back.
-  await expect(section.locator(".share-tile").nth(1).locator("> p").nth(1)).toHaveText("Searches the web on your own Exa key, asks an agent to check again, and brings a want back after you buy it. You decide what stays.");
-  // Each row is a routine as the server names it, with one sentence the server writes about it.
-  await expect(section.locator(".access-name")).toHaveText(['Tell me when "A stand mixer that can handle…" is at my price', "Remind me before things are due", "Countdown to Christmas", "Search the web for these wants", "Ask Claude to check every Friday", 'Bring back "Coffee beans" after I buy it']);
-  const lines = await section.locator(".access-row p:not(.access-name)").allInnerTexts();
-  expect(lines).toEqual([
-    // Trust stays in the sample: who saw the price, when, and that it was checked on the store's page.
-    'At your price: $279 at Copperline Kitchen for "A stand mixer that can handle bread dough", seen 3 hr. ago by Claude, checked on the store\'s page',
-    'Due tomorrow: "Reserve a parking spot for the moving truck"',
-    'Order by Fri 18 Dec so it arrives in time: "A 65-inch TV for the living room, under $900"',
-    "Last ran Sat 21 Nov at 9:00: searched 3 wants, 4 suggestions",
-    "Claude looked Fri 27 Nov at 10:02: re-checked 2 of 3 prices",
-    "Bought · Brings it back: Sat 26 Dec, about 9:00",
-  ]);
-  // Three rows in each tile, so on a desktop neither ends in empty space.
-  expect(await section.locator(".share-tile").evaluateAll((ts) => ts.map((t) => t.querySelectorAll(".access-row").length))).toEqual([3, 3]);
-  // The wants named are the ones this page's samples show.
-  const page_ = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-  for (const want of ["A stand mixer that can handle bread dough", "A 65-inch TV for the living room, under $900"]) expect(page_.split(want).length).toBeGreaterThan(2);
+  // Approach A (owner, 29 Nov 2026: "Keep the headlines to 2 words. i dont like the language of having me").
+  await expect(section.getByRole("heading", { level: 3 })).toHaveText(TILES.map((t) => t[0]));
+  await expect(section.locator(".routine-tile-line")).toHaveText(TILES.map((t) => t[1]));
+  // Short headlines, the owner's own words (two words, "Ask your agent" three).
+  for (const [title] of TILES) expect(title.split(" ").length, title).toBeLessThanOrEqual(3);
+  expect((await section.innerText()).toLowerCase()).not.toMatch(/\bme\b/);
+  // Each with its kind's icon, decoration only.
+  await expect(section.locator(".routine-tile .routine-icon[aria-hidden=true]")).toHaveCount(8);
   // One link, the way the page's other calls go for someone signed out; nothing else to press.
   await expect(section.locator("a, button")).toHaveCount(1);
   await expect(section.getByRole("link", { name: /^Routines are in each list's settings/ })).toHaveAttribute("href", "/login?next=/app/new");
-  // At most 90 words of prose (the sample rows aside).
-  const prose = await section.evaluate((el) => {
-    const copy = el.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll(".access-row").forEach((r) => r.remove());
-    return (copy.textContent ?? "").replace(/›/g, " ").trim().split(/\s+/).length;
-  });
-  expect(prose).toBeLessThanOrEqual(90);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+test("Routines: 2 across on a phone, 4 on a desktop; a line is one line where the tile allows, never more than two", async ({ page }) => {
+  for (const width of [320, 360, 375, 390, 430, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const section = page.locator("section[aria-labelledby=routines-h]");
+    const tiles = await section.locator(".routine-tile").evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().top)));
+    expect(new Set(tiles).size, `${width}: rows`).toBe(width >= 1024 ? 2 : width >= 390 ? 4 : 8);
+    const lines = await section.locator(".routine-tile-line").evaluateAll((ps) => ps.map((p) => Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight))));
+    expect(Math.max(...lines), `${width}: lines ${lines.join(",")}`).toBeLessThanOrEqual(2);
+    // Where a tile is wide enough (four across from 1280), the shorter lines are one line.
+    if (width >= 1280) expect(lines.filter((n) => n === 1).length, `${width}: lines ${lines.join(",")}`).toBeGreaterThanOrEqual(4);
+    expect(await sideways(page), `${width}`).toBeLessThanOrEqual(0);
+  }
 });
 
 test("Themes: directly after the looks, in the order the days come, each occasion on a different layout @phone", async ({ page }) => {

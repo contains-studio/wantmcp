@@ -9,7 +9,7 @@ import { siteOrigin } from "~/lib/config.server";
 import { useRootData } from "~/lib/hooks";
 import { AgentLine } from "~/components/AgentLine";
 import { AccessRow, AgentMark, PersonMark } from "~/components/AccessRow";
-import { LogoMark } from "~/components/Logo";
+import { ROUTINE_TILES, RoutineIcon } from "~/lib/routine-icons";
 import { kindPicture, kindPictureLabel } from "~/lib/kind-pictures.server";
 import { getThemeView } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
@@ -373,29 +373,22 @@ function Sharing() {
  * letter the product sets for Exa, and the agent check the agent's mark.
  */
 function Routines({ signedIn }: { signedIn: boolean }) {
-  const ours = <LogoMark size={20} />;
   return (
     <section aria-labelledby="routines-h">
       <div className="wrap sec grid gap-10 sm:gap-14">
         <BigHead id="routines-h" heading="Set a routine." line="Your list keeps working while you're away. A routine never changes a list without asking." />
 
-        <div className="grid gap-4 md:grid-cols-2 md:gap-5">
-          <BigTile heading="It reminds you." text="When a price reaches your number, something is due or a day is coming. In the app, or by email if you choose.">
-            <AccessRow
-              mark={ours}
-              name={'Tell me when "A stand mixer that can handle…" is at my price'}
-              meta={'At your price: $279 at Copperline Kitchen for "A stand mixer that can handle bread dough", seen 3 hr. ago by Claude, checked on the store\'s page'}
-            />
-            <AccessRow mark={ours} name="Remind me before things are due" meta={'Due tomorrow: "Reserve a parking spot for the moving truck"'} />
-            <AccessRow mark={ours} name="Countdown to Christmas" meta={'Order by Fri 18 Dec so it arrives in time: "A 65-inch TV for the living room, under $900"'} />
-          </BigTile>
-          <BigTile heading="It keeps things moving." text="Searches the web on your own Exa key, asks an agent to check again, and brings a want back after you buy it. You decide what stays.">
-            <AccessRow mark={<AgentMark name="Exa" />} name="Search the web for these wants" meta="Last ran Sat 21 Nov at 9:00: searched 3 wants, 4 suggestions" />
-            <AccessRow mark={<AgentMark name="Claude" />} name="Ask Claude to check every Friday" meta="Claude looked Fri 27 Nov at 10:02: re-checked 2 of 3 prices" />
-            {/* Restock: what it brings back waits for a yes, like a suggestion. Its name and status are the server's own. */}
-            <AccessRow mark={ours} name={'Bring back "Coffee beans" after I buy it'} meta="Bought · Brings it back: Sat 26 Dec, about 9:00" />
-          </BigTile>
-        </div>
+        {/* Approach A (owner, 29 Nov 2026: "I like A. Keep the headlines to 2 words"): a tile per kind, its icon, two words
+            and one short line. The icons are the ones the chooser and the cards use (lib/routine-icons). */}
+        <ul className="routine-tiles">
+          {ROUTINE_TILES.map((t) => (
+            <li key={t.kind} className="routine-tile">
+              <RoutineIcon kind={t.kind} />
+              <h3 className="routine-tile-title">{t.title}</h3>
+              <p className="routine-tile-line">{t.line}</p>
+            </li>
+          ))}
+        </ul>
 
         <Link to={signedIn ? "/app" : "/login?next=/app/new"} className="link-more sec-tail sec-tail-close justify-self-center">
           Routines are in each list's settings<span aria-hidden="true">&nbsp;›</span>
