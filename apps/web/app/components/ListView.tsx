@@ -312,7 +312,7 @@ export function ListView(props: ListViewProps) {
                 </Link>
               </>
             ) : (
-              <>Nothing found yet.</>
+              <>{fi.waiting}</>
             )}
           </p>
         )}
@@ -432,7 +432,7 @@ export function ListView(props: ListViewProps) {
               <h2 id="own-h" className="text-[1.05rem] font-semibold">
                 Make your own list. Your AI agents work on it.
               </h2>
-              {seasonActive(SEASON, now) && <p className="mt-1 text-[0.92rem] text-ink-2">{SEASON.heading}</p>}
+              {seasonActive(SEASON, now) && shopping && <p className="mt-1 text-[0.92rem] text-ink-2">{SEASON.heading}</p>}
             </div>
             <Link to="/?ref=share" className="btn btn-want">
               Start a list
