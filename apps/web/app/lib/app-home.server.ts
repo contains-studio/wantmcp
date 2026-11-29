@@ -82,7 +82,8 @@ export async function listCards(request: Request, lists: ListSummary[], waiting:
       latest: last
         ? {
             actor: last.author,
-            verb: (last.kind ?? "product") === "product" ? "found" : last.kind === "answer" ? "answered" : "posted",
+            // By the list's format, as the summary path says it: a research or task list's routine answered or posted.
+            verb: VERB.entry(format),
             title: last.title,
             price: last.current_price ? { price: last.current_price.price, currency: last.current_price.currency } : null,
             at: last.current_price?.posted_at ?? last.created_at,

@@ -325,8 +325,24 @@ function listsWithSummary(c: NonNullable<Caller>): ListWithSummary[] {
           waiting,
           // SPEC 16.2: the caller writes these lists, so the real number.
           awaiting_review: store.items.filter((i) => i.list_id === l.id && i.pending_review).length,
+          // A routine's find is summed up by its run, as the server does (lists.ts foundLine): never the page's own title.
           latest: e
-            ? { actor: e.author, kind: "entry" as const, title: e.title, ...(price ? { price: { amount: price.price, currency: price.currency } } : {}), at: e.created_at, anchor: e.item_id }
+            ? {
+                actor: e.author,
+                kind: "entry" as const,
+                title:
+                  e.author.kind === "outside" && e.author.routine
+                    ? (() => {
+                        const want = store.items.find((i) => i.id === e.item_id)?.text ?? "";
+                        const rid = (a: ActorRef) => (a.kind === "outside" ? a.routine?.id : undefined);
+                        const n = entries.filter((x) => x.item_id === e.item_id && rid(x.author) === rid(e.author)).length;
+                        return `${n} option${n === 1 ? "" : "s"} for ${want}`.slice(0, 140);
+                      })()
+                    : e.title,
+                ...(price ? { price: { amount: price.price, currency: price.currency } } : {}),
+                at: e.created_at,
+                anchor: e.item_id,
+              }
             : null,
           note: noted
             ? { actor: noted.claimed_by!, text: noted.status_note!, item: { id: noted.id, text: noted.text }, at: noted.status_note_at ?? noted.claimed_at ?? l.updated_at, anchor: noted.id }
