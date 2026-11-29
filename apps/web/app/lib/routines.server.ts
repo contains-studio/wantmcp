@@ -90,7 +90,14 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           if (tells && follow !== "app" && follow !== "email") return data<RoutineResult>({ intent, error: "Choose where you'll see it." }, 400);
           // "Email me at once" is for a price reached and for something added (SPEC 29), and only with email.
           const atOnce = AT_ONCE_KINDS.has(kind) && follow === "email" && form.get("at_once") === "on";
-          const body: Record<string, unknown> = { kind, settings: kindSettings(kind, form), ...(tells ? { follow: { email: follow === "email", ...(AT_ONCE_KINDS.has(kind) ? { at_once: atOnce } : {}) } } : {}) };
+          const endpoint = String(form.get("follow_endpoint") ?? "");
+          const body: Record<string, unknown> = {
+            kind,
+            settings: kindSettings(kind, form),
+            ...(tells ? { follow: { email: follow === "email", ...(AT_ONCE_KINDS.has(kind) ? { at_once: atOnce } : {}), ...(endpoint ? { endpoint_id: endpoint } : {}) } } : {}),
+          };
+          // SPEC 26.21.7: in full only with the person's explicit yes; the server refuses it without.
+          if (kind === "list_changes" && form.get("content") === "full") body.content_ack = form.get("content_ack") === "on";
           if (kind === "target_price" || kind === "restock") body.item_id = String(form.get(kind === "restock" ? "restock_item_id" : "item_id") ?? "");
           // agent_check runs on a schedule: the one the form shows (with JavaScript), else the server's default.
           if (kind === "agent_check" && form.get("ac_schedule")) body.schedule = { ...scheduleFromForm(form), ...(tz ? { time_zone: tz } : {}) };
@@ -209,8 +216,14 @@ export async function accountRoutineAction(request: Request, form: FormData) {
           const email = on(`follow_email:${id}`);
           const atOnce = email && on(`follow_at_once:${id}`);
           const was = String(form.get(`follow_was:${id}`) ?? "");
-          if (was === `${email ? 1 : 0}${atOnce ? 1 : 0}`) continue;
-          await api(request, `/routines/${encodeURIComponent(id)}/follow`, { method: "PUT", body: { email, ...(AT_ONCE_KINDS.has(String(form.get(`follow_kind:${id}`))) ? { at_once: atOnce } : {}) } });
+          // SPEC 26.21.3: the URL it also calls, sent only when it changed (left out keeps what it was; null stops).
+          const url = form.has(`follow_url:${id}`) ? String(form.get(`follow_url:${id}`) ?? "") : null;
+          const urlChanged = url !== null && url !== String(form.get(`follow_url_was:${id}`) ?? "");
+          if (was === `${email ? 1 : 0}${atOnce ? 1 : 0}` && !urlChanged) continue;
+          await api(request, `/routines/${encodeURIComponent(id)}/follow`, {
+            method: "PUT",
+            body: { email, ...(AT_ONCE_KINDS.has(String(form.get(`follow_kind:${id}`))) ? { at_once: atOnce } : {}), ...(urlChanged ? { endpoint_id: url || null } : {}) },
+          });
         }
         return done("Saved.");
       }
@@ -293,8 +306,8 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
     return { after: { unit, count: Number(form.get("after_count") ?? 4) || 4 } };
   }
   if (kind === "list_changes") {
-    // Ids only for now ("in full" isn't offered yet, 26.21.7).
-    return { endpoint_id: String(form.get("endpoint_id") ?? ""), types: form.getAll("change_types").map(String), content: "ids" };
+    // "in full" only when chosen (offered while routine.url.full is on, 26.21.7); ids otherwise.
+    return { endpoint_id: String(form.get("endpoint_id") ?? ""), types: form.getAll("change_types").map(String), content: form.get("content") === "full" ? "full" : "ids" };
   }
   if (kind === "agent_check") {
     // Each check is on only with its tick; its days otherwise null (SPEC 26.9).

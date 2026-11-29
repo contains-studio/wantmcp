@@ -110,12 +110,14 @@ export function NewRoutine({
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
   const [byEmail, setByEmail] = useState(false);
+  const [content, setContent] = useState<"ids" | "full">("ids");
   const form = useRef<HTMLFormElement>(null);
   // After a routine is made, nothing of it stays chosen: the next one starts from the choice of kinds.
   useEffect(() => {
     if (f.state !== "idle" || f.data?.intent !== "routine-create" || f.data.error) return;
     setKind(offered.length === 1 ? offered[0].kind : null);
     setByEmail(false);
+    setContent("ids");
     form.current?.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f.state, f.data]);
@@ -275,8 +277,35 @@ export function NewRoutine({
                 </label>
               ))}
             </fieldset>
+            {/* SPEC 26.21.7: "in full", only while the server offers it, and only with the person's explicit yes. */}
+            {sw.url?.full && (
+              <fieldset className="grid gap-1.5">
+                <legend className="label mb-1">What it sends</legend>
+                <label className="check">
+                  <input type="radio" name="content" value="ids" checked={content === "ids"} onChange={() => setContent("ids")} />
+                  <span>Only which things changed</span>
+                </label>
+                <label className="check">
+                  <input type="radio" name="content" value="full" checked={content === "full"} onChange={() => setContent("full")} />
+                  <span>What changed, in full</span>
+                </label>
+                {(!live || content === "full") && (
+                  <label className="check rt-check pl-7">
+                    <input type="checkbox" name="content_ack" required={live && content === "full" && kind === "list_changes"} />
+                    <span>
+                      <span className="block">Send the text to my URL</span>
+                      <span className="hint">The text of everything you tick, other people's wants, comments and questions included, goes to your URL as it happens.</span>
+                    </span>
+                  </label>
+                )}
+              </fieldset>
+            )}
             <div className="grid gap-1 rounded-[10px] bg-sunk p-3 text-[0.88rem] text-ink-2">
-              <p>Only which things changed is sent: ids and times, not their text. Whoever gets it reads the list with its own key{listPrivate ? ", so this private list stays private" : ""}.</p>
+              {content === "full" ? (
+                <p>What changed is sent in full, text and all, to your URL only.</p>
+              ) : (
+                <p>Only which things changed is sent: ids and times, not their text. Whoever gets it reads the list with its own key{listPrivate ? ", so this private list stays private" : ""}.</p>
+              )}
               <p>Everyone on the list sees that its changes go to your URL, but never the URL.</p>
             </div>
           </>
@@ -397,6 +426,20 @@ export function NewRoutine({
                 <span className="hint">One email a day with all your routines. You can change it in Notifications.</span>
               </span>
             </label>
+            {/* SPEC 26.21.3: also post its notices to one of the person's own URLs, while the server offers it. */}
+            {sw.url?.follow_calls && urls.length > 0 && (
+              <label className="field mt-1">
+                <span className="label">And call one of my URLs</span>
+                <select name="follow_endpoint" className="input" defaultValue="">
+                  <option value="">No</option>
+                  {urls.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.host})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {(!live || (!!kind && AT_ONCE_KINDS.has(kind) && byEmail)) && (
               <label className={`check rt-check ${live ? "pl-7" : "mt-1"}`}>
                 <input type="checkbox" name="at_once" />

@@ -175,7 +175,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       {routines && (
         <>
           <ExaKeySection exaKey={routines.exaKey} />
-          <Notifications prefs={routines.prefs} />
+          <Notifications prefs={routines.prefs} urls={routines.urls ?? []} />
           {routines.urls && <UrlsSection urls={routines.urls} />}
           <TimeZoneSection saved={user.time_zone ?? null} />
         </>

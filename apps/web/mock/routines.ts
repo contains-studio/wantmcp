@@ -94,7 +94,8 @@ export interface RoutineStore {
   views: Map<string, Timestamp>;
   asks: Map<string, { routine_id: string; used: "keep" | "pause" | null }>;
   /** SPEC 26.4: routine id -> user id -> that person's follow. */
-  follows: Map<string, Map<string, RoutineFollow>>;
+  /** endpoint_id (SPEC 26.21.3): the follower's own URL its notices also go to; the mock's, never sent out. */
+  follows: Map<string, Map<string, RoutineFollow & { endpoint_id?: string | null }>>;
   /** SPEC 26.3: what routines tell each person (user_id on each). */
   notices: Array<RoutineNotice & { user_id: string }>;
   /** SPEC 26.20 item 4: other addresses a follower asked to get a routine's email. */
@@ -175,7 +176,9 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
   const kinds_visible = Object.fromEntries(all.map((k) => [k, built.has(k)])) as Record<(typeof all)[number], boolean>;
   // A kind a later server launches before this web build knows it: the chooser must not offer it.
   Object.assign(kinds_visible, { future_kind: true });
-  return { visible: true, running, kinds, kinds_visible, about: { exa_search: { cost_per_search_usd: { shopping: 0.017, tasks: 0.012, research: 0.012 }, key_check_usd: 0.007 }, target_price: { at_once_per_week: 5 } } };
+  // SPEC 26.21.3 and 26.21.7: both URL switches, on for preview accounts here (off on the server until switched on);
+  // left out, as an API that doesn't send them, for an email with "nourl" in it.
+  return { visible: true, running, kinds, kinds_visible, ...(email.includes("nourl") ? {} : { url: { follow_calls: true, full: true } }), about: { exa_search: { cost_per_search_usd: { shopping: 0.017, tasks: 0.012, research: 0.012 }, key_check_usd: 0.007 }, target_price: { at_once_per_week: 5 } } };
 }
 
 // ---------- stand-in wording (the server's in real life)
@@ -672,6 +675,15 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     return rs().runs.find((x) => x.routine_id === id && !x.finished_at) ?? null;
   };
 
+  /** SPEC 26.21.3: a follow's URL: the caller's own, answered the handshake, while the switch is on (the server's words). */
+  const endpointFor = (c: any, id: unknown): string | null => {
+    if (id === null || id === "") return null;
+    if (!routinesFor(userOf(c).email)?.url?.follow_calls) throw h.invalid("Calling one of your URLs with a routine's notices isn't available yet; follow in the app or by email.");
+    const ep = rs().endpoints.find((e) => e.id === id && e.user_id === c.user.id && !e.deleted_at && e.state === "ok");
+    if (!ep) throw h.invalid("follow.endpoint_id must be one of your saved URLs");
+    return ep.id;
+  };
+
   /** SPEC 26.6-26.8: target_price, countdown, due_reminders. No key; one per want or per list. */
   const NAMES: Partial<Record<RoutineKind, string>> = { due_reminders: "Remind me before things are due" };
   // restock is launched too (server 365c811).
@@ -770,7 +782,8 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       stopped_items: [],
     };
     rs().routines.push(r);
-    if (c.kind === "user" && kind !== "restock") rs().follows.set(r.id, new Map([[c.user.id, { routine_id: r.id, email: !!body.follow?.email, at_once: !!body.follow?.at_once }]]));
+    if (c.kind === "user" && kind !== "restock")
+      rs().follows.set(r.id, new Map([[c.user.id, { routine_id: r.id, email: !!body.follow?.email, at_once: !!body.follow?.at_once, endpoint_id: body.follow?.endpoint_id ? endpointFor(c, body.follow.endpoint_id) : null }]]));
     record(c, r, "created", null, askedBy(c, body), false);
     return r;
   }
@@ -784,14 +797,18 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (ep.state !== "ok") throw h.conflict("This URL hasn't answered the handshake yet: verify it first.");
     const types = st.types === undefined ? DEFAULT_CHANGE_TYPES : st.types;
     if (!Array.isArray(types) || types.length === 0 || types.some((t) => !LIST_CHANGE_TYPES.includes(String(t)))) throw h.invalid(`settings.types must be one or more of ${LIST_CHANGE_TYPES.join(", ")}`);
-    if ((st.content ?? "ids") !== "ids") throw h.invalid('settings.content "full" is not offered yet: only which things changed ("ids")');
+    // SPEC 26.21.7, as the server words it: in full needs the switch (on for preview accounts here) and content_ack.
+    const content = st.content ?? "ids";
+    if (content !== "ids" && content !== "full") throw h.invalid('settings.content must be "ids" or "full"');
+    if (content === "full" && !routinesFor(userOf(c).email)?.url?.full) throw h.invalid('Sending a list\'s changes in full isn\'t available yet; send only which things changed (settings.content "ids").');
+    if (content === "full" && body.content_ack !== true) throw h.invalid('settings.content "full" sends the text of everything you tick, other people\'s wants, comments and questions included, to your URL as it happens: confirm with content_ack: true.');
     const onList = rs().routines.filter((r) => r.list_id === listId && r.kind === "list_changes" && !r.deleted_at).length;
     if (onList >= 3) throw h.invalid(`This list already sends its changes to ${onList} URLs, the most it may (routine.url.list_changes_per_list)`);
     const at = h.nowIso();
     const by = h.actorRef(c);
     const r: RoutineRow = {
       id: h.newId("rtn"), list_id: listId, kind: "list_changes", item_id: null,
-      settings: { endpoint_id: ep.id, types: LIST_CHANGE_TYPES.filter((t) => (types as string[]).includes(t)), content: "ids" }, start: "event",
+      settings: { endpoint_id: ep.id, types: LIST_CHANGE_TYPES.filter((t) => (types as string[]).includes(t)), content }, start: "event",
       name: typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : "Send this list's changes to a URL", name_by: typeof body.name === "string" && body.name.trim() ? "person" : "server",
       schedule: null, paused: null, blocked: null, key_user_id: c.user.id, next_run_at: null, created: { by, at }, changed: { by, at },
       run_now_day: "", run_now_count: 0, deleted_at: null, stopped_items: [],
@@ -837,11 +854,15 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const r = live(params[0]);
     const c = writerOf(caller, r);
     if (c.kind !== "user") throw h.forbidden("Only a person, on the web, chooses where they see it");
-    const f: RoutineFollow = { routine_id: r.id, email: !!body.email, at_once: !!body.at_once };
     const m = rs().follows.get(r.id) ?? new Map();
+    // SPEC 26.21.3: endpoint_id, one of the follower's own working URLs, or null to stop; left out keeps it.
+    const before = m.get(c.user.id)?.endpoint_id ?? null;
+    const endpoint_id = body.endpoint_id === undefined ? before : endpointFor(c, body.endpoint_id);
+    const f = { routine_id: r.id, email: !!body.email, at_once: !!body.at_once, endpoint_id };
     m.set(c.user.id, f);
     rs().follows.set(r.id, m);
-    return f;
+    const { endpoint_id: _e, ...out } = f;
+    return { ...out, url: !!endpoint_id };
   });
   route("DELETE", "/routines/{id}/follow", ({ caller, params }) => {
     const r = live(params[0]);
@@ -1210,7 +1231,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       const f = m.get(id);
       const r = rs().routines.find((x) => x.id === routineId && !x.deleted_at);
       if (!f || !r) continue;
-      follows.push({ ...f, routine: { id: r.id, name: r.name, name_by: r.name_by, kind: r.kind }, list: r.list_id ? { id: r.list_id, title: h.getList(r.list_id).title } : null });
+      const { endpoint_id, ...rest } = f;
+      const ep = endpoint_id ? rs().endpoints.find((e) => e.id === endpoint_id && !e.deleted_at) : null;
+      follows.push({ ...rest, url: !!ep, endpoint: ep ? { id: ep.id, name: ep.name } : null, routine: { id: r.id, name: r.name, name_by: r.name_by, kind: r.kind }, list: r.list_id ? { id: r.list_id, title: h.getList(r.list_id).title } : null });
     }
     return { kinds, email_hour, follows };
   };

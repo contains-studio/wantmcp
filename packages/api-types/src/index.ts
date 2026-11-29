@@ -1192,6 +1192,8 @@ export interface RoutineFollow {
   routine_id: string;
   email: boolean;
   at_once: boolean;
+  /** SPEC 26.21.3: its notices are also posted to one of the follower's own URLs (never the URL here). */
+  url?: boolean;
 }
 
 /** `url_failing` (SPEC 26.21.6): the person's own URL stopped answering; in the app only, to its owner. */
@@ -1270,6 +1272,11 @@ export interface RoutineSwitches {
      */
     target_price: { at_once_per_week: number };
   };
+  /**
+   * SPEC 26.21.3 and 26.21.7, as the web needs them (proposed to the server, 29 Nov 2026; the name is a guess):
+   * `routine.url.follow_calls.enabled` and `routine.url.full.enabled`. Absent: both off, and the web offers neither.
+   */
+  url?: { follow_calls: boolean; full: boolean };
 }
 
 /** SPEC 20.14 item 12: roughly what a routine kind costs on the person's own key, in US dollars. */
@@ -1413,7 +1420,8 @@ export interface EmailPrefs {
   kinds: { routine_key: boolean; routine_unattended: boolean; routine_digest: boolean; routine_at_once: boolean };
   /** 0-23, the person's own time zone; default 8 ("Your daily routine email comes at about 8:00"). */
   email_hour: number;
-  follows: Array<RoutineFollow & { routine: { id: string; name: string; name_by: RoutineNameBy; kind: RoutineKind }; list: { id: string; title: string } | null }>;
+  /** `endpoint` (SPEC 26.21.3): the person's own URL a follow also calls, or null. */
+  follows: Array<RoutineFollow & { routine: { id: string; name: string; name_by: RoutineNameBy; kind: RoutineKind }; list: { id: string; title: string } | null; endpoint?: { id: string; name: string } | null }>;
 }
 
 /** PATCH /me/email-prefs: any of the kinds, the email hour, or `stop_all` (every routine email off at once). */

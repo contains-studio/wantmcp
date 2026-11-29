@@ -180,13 +180,15 @@ function KeyForm({ f, busy, replacing = false }: { f: ReturnType<typeof useFetch
   );
 }
 
-export function Notifications({ prefs }: { prefs: EmailPrefs }) {
+export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: RoutineEndpoint[] }) {
   const f = useFetcher<AccountRoutineResult>({ key: "email-prefs" });
   const sw = routinesOn(useRootData().user);
   // One fetcher for Save and "Stop all", so only the latest answer shows; a fresh form after each, so the switches
   // show what the server now has.
   const round = `${f.data?.intent ?? ""}${f.data?.message ?? ""}`;
   const byEmail = prefs.follows.filter((x) => x.email);
+  // The URLs a follow can call: the person's own, answered the handshake.
+  const working = urls.filter((u) => u.state === "ok");
   const anyEmail = byEmail.length > 0 || Object.values(prefs.kinds).some(Boolean);
   return (
     <section aria-labelledby="notifications-h" id="notifications" className="card grid scroll-mt-24 gap-4 p-5 sm:p-6">
@@ -229,6 +231,22 @@ export function Notifications({ prefs }: { prefs: EmailPrefs }) {
                       <span>
                         <span className="block">{x.routine.kind === "new_items" ? "At once when something is added" : "At once when it reaches the price"}</span>
                       </span>
+                    </label>
+                  )}
+                  {/* SPEC 26.21.3: its notices also posted to one of your URLs, while the server offers it. */}
+                  {sw?.url?.follow_calls && (working.length > 0 || x.endpoint) && (
+                    <label className="grid gap-1 pl-7">
+                      <span className="text-[0.92rem]">Also call</span>
+                      <input type="hidden" name={`follow_url_was:${x.routine_id}`} value={x.endpoint?.id ?? ""} />
+                      <select name={`follow_url:${x.routine_id}`} className="input w-fit" defaultValue={x.endpoint?.id ?? ""} aria-label={`Also call one of your URLs for ${x.routine.name}`}>
+                        <option value="">No URL</option>
+                        {x.endpoint && !working.some((u) => u.id === x.endpoint!.id) && <option value={x.endpoint.id}>{x.endpoint.name}</option>}
+                        {working.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.name}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                   )}
                 </li>
