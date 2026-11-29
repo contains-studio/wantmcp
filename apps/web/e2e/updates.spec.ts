@@ -62,12 +62,12 @@ test("a person edits their update in the same one field", async ({ page }) => {
   await item(page).getByRole("button", { name: "Post", exact: true }).click();
   const mine = item(page).locator(".text-entry").first();
   await expect(mine).toContainText("Asked about the permit");
-  await mine.getByRole("button", { name: /^More actions for/ }).click();
-  await page.locator(":popover-open").getByText("Edit update").click();
-  const edit = page.locator(":popover-open").getByRole("textbox", { name: "Your update" });
+  // In place (owner, 29 Nov 2026: edits inline): tap the update, and it is the field.
+  await mine.locator("p.entry-body .ie-view").click();
+  const edit = mine.getByRole("textbox", { name: "Your update" });
   await expect(edit).toHaveValue("Asked about the permit");
   await edit.fill("Asked about the permit\nIt's included in the quote.");
-  await page.locator(":popover-open").getByRole("button", { name: "Save" }).click();
+  await edit.press("ControlOrMeta+Enter");
   await expect(item(page).locator(".text-entry").first().locator("p.entry-body")).toHaveText("Asked about the permit\nIt's included in the quote.");
 });
 

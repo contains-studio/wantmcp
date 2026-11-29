@@ -1519,3 +1519,55 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 @media (pointer: coarse) and (max-width: 639px) { .sec-head-row { --sec-lead: 0.85rem; } }
 /* The logo row: the space under its logos inside the row. */
 .sec-tail-row { margin-bottom: -1rem; }
+
+/* Inline editing (owner, 29 Nov 2026: "all edits happen inline for owners of any list"; components/InlineEdit.tsx).
+   The text stays exactly as it was; once the page is live, a tap on it turns it into a field in the same place and
+   the same type. Readers never get any of this: their text has no wrapper. */
+.ie { position: relative; }
+.ie.is-live > .ie-view { cursor: text; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  /* A taller place to tap than the line (vertical padding on inline text moves nothing). */
+  padding-block: 0.3em; }
+@media (hover: hover) and (pointer: fine) {
+  .ie.is-live:not(.is-editing) > .ie-view:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+}
+.ie.is-live > .ie-view[role="button"]:focus-visible { outline-offset: 3px; }
+.ie.is-saving > .ie-view { opacity: 0.6; }
+/* Editing: the text gives its place to a field of the same size, type and colour. */
+.ie.is-editing { display: inline-block; width: 100%; vertical-align: top; }
+.ie.is-editing > .ie-view { display: none; }
+.ie-field {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; field-sizing: content;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; line-height: inherit; text-wrap: inherit; text-decoration: inherit;
+  background: var(--card); border-radius: 4px; box-shadow: 0 0 0 0.15em var(--card), 0 0 0 calc(0.15em + 1px) var(--line-strong);
+}
+.ie-field:focus, .ie-field:focus-visible { outline: 3px solid var(--focus); outline-offset: calc(0.15em + 2px); }
+.ie-field[aria-invalid="true"] { box-shadow: 0 0 0 0.15em var(--card), 0 0 0 calc(0.15em + 1px) var(--danger); }
+.ie-field::placeholder { color: var(--ink-3); opacity: 1; }
+/* On a phone a field under 16px zooms the page in. */
+@media (pointer: coarse) { .ie-field { font-size: max(16px, 1em); } }
+.ie-error { display: block; margin-top: 0.6em; font-size: 0.85rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
+/* "Saved": a tick right after the last word, taking no room. */
+.ie-saved { display: inline-block; width: 0; height: 1em; position: relative; vertical-align: baseline; }
+.ie-saved::after { content: "✓"; position: absolute; left: 0.3em; bottom: -0.1em; font-size: 0.8em; font-weight: 600; color: var(--deal); pointer-events: none; }
+/* The keyboard's way into text with links in it: in sight only while it has focus. */
+.ie-key::after { content: attr(data-label); }
+.ie-key:focus { position: absolute; left: 0; top: 100%; z-index: 3; margin-top: 0.25rem; font-size: 0.85rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--card); color: var(--ink); }
+/* A heading with a counter or a mark before its text (Doc, the Today title) keeps them on the field's first line. */
+.item-title:has(> .ie.is-editing), .list-title:has(.ie.is-editing) { display: flex; align-items: baseline; }
+.list-title-text:has(> .ie.is-editing) { flex: 1 1 auto; min-width: 0; }
+/* A clamped description (the Sheet's details) opens in full to be edited. */
+.item-details:has(.ie.is-editing) { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+/* Nothing written yet: no empty row, until "Add details" opens it. */
+.item-details-wrap:has(> .item-details > .ie[hidden]), .entry-body:has(> .ie[hidden]) { display: none; }
+/* A due date: the chip itself opens the date picker (a clear date field over it). */
+.ie-date { position: relative; display: inline-flex; }
+.ie-date-input { position: absolute; left: 0; right: 0; top: 50%; width: 100%; height: max(100%, 44px); transform: translateY(-50%); margin: 0; opacity: 0; cursor: pointer; font-size: 16px; border: 0; padding: 0; }
+.ie-date-input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.ie-date:has(.ie-date-input:focus-visible) > .chip { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ie-date.is-saving > .chip { opacity: 0.6; }
+.ie-date > .form-error { position: absolute; top: 100%; left: 0; white-space: nowrap; font-size: 0.8rem; }
+/* Settings › Details: without JavaScript the title form (in <noscript>) comes first, with a rule before the note. */
+@media (scripting: none) { .settings-note { border-top: 1px solid var(--line); padding-top: 1rem; } }
+/* The owner's "Add a description" on a list without one: quiet, and gone while the field is open or saving. */
+.list-desc-add { color: var(--ink-3); }
+.ie:not([hidden]) + .list-desc-add { display: none; }

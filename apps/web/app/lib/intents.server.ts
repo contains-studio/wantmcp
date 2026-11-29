@@ -111,12 +111,51 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         return { ok: true, intent };
       }
       case "edit-item": {
-        const text = str(form, "text");
-        if (!text) return data({ error: "Describe what you want", intent }, 400);
-        const body: Record<string, unknown> = { text };
+        // The ⋯ menu's form sends all three; an inline field sends only its own (owner, 29 Nov 2026: edits inline).
+        const body: Record<string, unknown> = {};
+        if (form.has("text")) {
+          const text = str(form, "text");
+          if (!text) return data({ error: "Describe what you want", intent }, 400);
+          body.text = text;
+        }
         if (form.has("details")) body.details = str(form, "details");
         if (form.has("due_at")) body.due_at = dueDate(str(form, "due_at"));
+        if (!Object.keys(body).length) return data({ error: "Nothing to change", intent }, 400);
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body });
+        return { ok: true, intent, itemId: str(form, "item_id") };
+      }
+      case "edit-entry-field": {
+        // One part of an update, answer or product, changed in place: only what was sent is patched.
+        const body: Record<string, unknown> = {};
+        if (form.has("title")) {
+          const title = str(form, "title");
+          if (!title) return data({ error: "A title can't be empty", intent }, 400);
+          body.title = title;
+        }
+        if (form.has("description")) body.description = str(form, "description");
+        if (form.has("links")) {
+          const links = str(form, "links").split(/\s+/).filter(Boolean);
+          if (links.length > 8) return data({ error: "Up to 8 links, please", intent }, 400);
+          const bad = links.find((l) => !/^https:\/\//i.test(l));
+          if (bad) return data({ error: `Links must start with https:// (${bad.slice(0, 60)})`, intent }, 400);
+          body.links = links;
+        }
+        if (!Object.keys(body).length) return data({ error: "Nothing to change", intent }, 400);
+        await api(request, `/entries/${encodeURIComponent(str(form, "entry_id"))}`, { method: "PATCH", body });
+        return { ok: true, intent };
+      }
+      case "edit-list": {
+        // The list's title and description, changed on the list page by its owner (the API allows only the owner).
+        const id = listId ?? str(form, "list_id");
+        const body: Record<string, unknown> = {};
+        if (form.has("title")) {
+          const title = str(form, "title");
+          if (!title) return data({ error: "A list needs a title", intent }, 400);
+          body.title = title;
+        }
+        if (form.has("description")) body.description = str(form, "description");
+        if (!id || !Object.keys(body).length) return data({ error: "Nothing to change", intent }, 400);
+        await api(request, `/lists/${encodeURIComponent(id)}`, { method: "PATCH", body });
         return { ok: true, intent };
       }
       case "set-field": {
