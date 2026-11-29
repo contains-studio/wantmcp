@@ -21,7 +21,7 @@ test("three at once: a name, one line, the picture and a button and the real lis
   const s = section(page);
   await expect(s.getByRole("heading", { level: 2 })).toHaveText("Lists for any type of want");
   await expect(s.getByRole("heading", { level: 3 })).toHaveText(["To buy", "To get done", "To research"]);
-  await expect(s.locator(".kind-line")).toHaveText(["Agents find products with prices and coupons. You compare and buy.", "Agents start a task, post updates and mark it done.", "Agents answer with sources. You accept the best one."]);
+  await expect(s.locator(".kind-line")).toHaveText(["Agents find the best price.", "Agents do it and report back.", "Agents answer with sources."]);
   // No tabs, and nothing to press but the three actions: the pictures are not controls.
   await expect(page.getByRole("navigation", { name: "Kinds of list" })).toHaveCount(0);
   await expect(s.locator(":is(a, button, summary, input, select):not(.kind-shot *)")).toHaveCount(3);
@@ -141,4 +141,18 @@ test("the section has no accessibility violations on a phone and at 1280, light 
       const result = await new AxeBuilder({ page }).include("section[aria-labelledby=kinds-h]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       expect(result.violations.map((x) => `${x.id}: ${x.nodes.length} × ${x.help} (${x.nodes[0]?.target.join(" ")})`), `${scheme} ${size.width}`).toEqual([]);
     }
+});
+
+// Owner, 29 Nov 2026: "our second line shouldn't ever be 2 lines long". Each kind's line fits one line at every width.
+test("each kind's line stays on one line, phone to desktop", async ({ page }) => {
+  for (const width of [320, 390, 640, 960, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const lines = page.locator(".kind-line");
+    await expect(lines).toHaveCount(3);
+    for (const l of await lines.all()) {
+      const { h, lh } = await l.evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 24 }));
+      expect(h, `${width}px: "${await l.textContent()}"`).toBeLessThan(lh * 1.5);
+    }
+  }
 });

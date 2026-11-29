@@ -40,9 +40,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const now = requestNow(request);
   // The three kinds of list, each shown as its real list, drawn large (lib/kind-pictures.server.ts).
   const kinds = [
-    { format: "shopping" as const, title: "To buy", line: "Agents find products with prices and coupons. You compare and buy.", start: "Start a shopping list", theme: getThemeView("sheet") },
-    { format: "tasks" as const, title: "To get done", line: "Agents start a task, post updates and mark it done.", start: "Start a task list", theme: getThemeView("today") },
-    { format: "research" as const, title: "To research", line: "Agents answer with sources. You accept the best one.", start: "Start a research list", theme: getThemeView("doc") },
+    { format: "shopping" as const, title: "To buy", line: "Agents find the best price.", start: "Start a shopping list", theme: getThemeView("sheet") },
+    { format: "tasks" as const, title: "To get done", line: "Agents do it and report back.", start: "Start a task list", theme: getThemeView("today") },
+    { format: "research" as const, title: "To research", line: "Agents answer with sources.", start: "Start a research list", theme: getThemeView("doc") },
   ].map((k) => {
     const sample = sampleList(now, k.format);
     const picture = kindPicture(k.format, sample);
