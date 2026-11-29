@@ -106,7 +106,7 @@ export const CHAPTERS: LookChapter[] = [
     paras: [
       "The proposal made Heat follow the device, light by day, put the scale under its title and gave each bar's words the full width. Reviewed blind it scored a little higher than the old one. Both scored lowest of the eight, because the order is carried by color and position alone.",
       "The owner preferred Heat as it is: always dark, its blocks, its header. It stays. One thing changed that you cannot see here: in an opened item, agents' marks are the ones made for dark surfaces.",
-      "One fault stays with it. On a phone a long title is squeezed beside its count and breaks over four lines. The fix is easy to see, so it is not ours to make without asking.",
+      "One fault did not stay with it. On a phone a long title was squeezed beside its count and broke over four lines. The fix is easy to see, so it was not ours to make without asking. We asked, and on 28 November the owner allowed it: on a phone a bar's words now take its whole width, with its status and count under them. On a wider screen nothing moved.",
     ],
     tryView: { format: "research", width: "phone" },
     tryLabel: "Show a research list at phone width",

@@ -293,7 +293,9 @@ Board's band is the one place a layout carries a colour of its own beside the si
 kept the old ones: "doc and heat i like the old ways better. so only make subtle changes on those."
 Doc keeps its numbered headings, the rule beside each answer and its serif; Heat stays always dark,
 with its blocks and its header. A change to either that can be seen at arm's length is not subtle,
-and is the owner's to approve.
+and is the owner's to approve. One such change is approved (28 Nov 2026): on a phone a Heat bar's
+words take the bar's whole width, with its status and count under them, so a long title is not
+squeezed into a narrow column.
 
 How the redesign was made, reviewed and decided, with every layout before and after, is at
 [/explorations/redesigning-the-looks](https://wantmcp.com/explorations/redesigning-the-looks). The
