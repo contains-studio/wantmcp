@@ -6,18 +6,19 @@ test.beforeAll(resetMock);
 
 /** SPEC 26.3: what routines tell a person, under "For you" at the top of /app. */
 
-test("notices: grouped by list, above the agents' changes; Open marks it seen and goes to the want; ✕ dismisses", async ({ page }) => {
+test("notices: each names its list (they are about two), above the agents' changes; the notice opens it and marks it seen; ✕ dismisses", async ({ page }) => {
   await signIn(page, "routines@example.com");
   const forYou = page.getByRole("region", { name: "For you" });
   const price = forYou.getByRole("listitem").filter({ hasText: "At your price: $39.99 at Target" });
   await expect(price).toBeVisible();
-  await expect(forYou.getByRole("heading", { name: "Kitchen" })).toBeVisible();
-  await expect(forYou.getByRole("heading", { name: "Ana's birthday" })).toBeVisible();
+  await expect(price).toContainText("Kitchen");
+  await expect(forYou.getByRole("listitem").filter({ hasText: "28 days to Christmas" })).toContainText("Ana's birthday");
   // Above the agents' changes.
   const first = await price.boundingBox();
   const change = await forYou.getByRole("listitem").filter({ hasText: "reported you said" }).first().boundingBox();
   if (change) expect(first!.y).toBeLessThan(change.y);
-  await price.getByRole("link", { name: /^Open/ }).click();
+  // The whole card is the notice's link (hourly review, 29 Nov 2026: "Open" was 35×22px).
+  await price.getByRole("link", { name: /^At your price: \$39\.99/ }).click();
   await expect(page).toHaveURL(/\/l\/lst_rt_kitchen#itm_rt_pan$/);
   await page.goto("/app");
   await expect(page.getByRole("region", { name: "For you" })).not.toContainText("At your price: $39.99");

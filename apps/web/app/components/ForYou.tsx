@@ -42,34 +42,94 @@ export function hasForYou(d: ForYouData | null): d is ForYouData {
   return !!d && (d.notices.length > 0 || d.changes.length > 0 || d.blocked.length > 0);
 }
 
-export function ForYou({ data: d }: { data: ForYouData }) {
+/** How many notice rows show before "Show all" (hourly review, 29 Nov 2026: For you pushed Waiting on you two screens down). */
+const FIRST_NOTICES = 3;
+
+/** "Mon 30 Nov" for a local date (YYYY-MM-DD). */
+const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(",", "");
+
+/** Several notices of one kind on one list, said once: "4 things to order by Mon 30 Nov". */
+function foldedWords(ns: RoutineNotice[]): string {
+  const n = ns.length;
+  const first = ns[0];
+  switch (first.what) {
+    case "order_by":
+      return first.due_on ? `${n} things to order by ${day(first.due_on)}` : `${n} things to order soon`;
+    case "due_soon":
+      return first.due_on ? `${n} things due ${day(first.due_on)}` : `${n} things due soon`;
+    case "overdue":
+      return `${n} things overdue`;
+    case "at_price":
+      return `${n} things at your price`;
+    default:
+      return `${n} notes from "${first.routine.name}"`;
+  }
+}
+
+/** The things a folded row is about, as their own words: '"a", "b" and 2 more'. */
+function foldedItems(ns: RoutineNotice[]): string {
+  const texts = ns.map((x) => x.item?.text).filter((t): t is string => !!t);
+  if (!texts.length) return "";
+  const cut = (t: string) => (t.length > 40 ? `${t.slice(0, 40).replace(/\s+\S*$/, "")}…` : t);
+  // Straight quotes, as the server's own notices beside it quote a want.
+  const shown = texts.slice(0, 2).map((t) => `"${cut(t)}"`);
+  return texts.length > 2 ? `${shown.join(", ")} and ${texts.length - 2} more` : shown.join(" and ");
+}
+
+/** Where a notice opens: the app's own path, from the server's full link. */
+function openPath(link: string): string {
+  try {
+    const u = new URL(link, "https://wantmcp.com");
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return "/app";
+  }
+}
+
+export function ForYou({ data: d, waitingItems = [] }: { data: ForYouData; waitingItems?: string[] }) {
   // Key problems on the person's own key, one line per cause.
   const byKey = new Map<BlockReason, typeof d.blocked>();
   for (const r of d.blocked) if (r.blocked && KEY_WORDS[r.blocked.reason] && r.uses_my_key) byKey.set(r.blocked.reason, [...(byKey.get(r.blocked.reason) ?? []), r]);
   const unattended = d.blocked.filter((r) => r.blocked?.reason === "unattended");
-  const noticeGroups: Array<{ key: string; title: string | null; notices: RoutineNotice[] }> = [];
-  for (const n of d.notices) {
-    const key = n.list?.id ?? "-";
-    const g = noticeGroups.find((x) => x.key === key);
-    if (g) g.notices.push(n);
-    else noticeGroups.push({ key, title: n.list?.title ?? null, notices: [n] });
+  // A notice about a want that is itself waiting on the person (its question is under Waiting on you) isn't said twice.
+  const skip = new Set(waitingItems);
+  const shown = d.notices.filter((n) => !n.item || !skip.has(n.item.id));
+  // Notices of one kind on one list (and one date) fold into one row, in the order the first of them came.
+  const rows: RoutineNotice[][] = [];
+  for (const n of shown) {
+    const key = `${n.list?.id ?? "-"}|${n.what}|${n.what === "order_by" || n.what === "due_soon" ? (n.due_on ?? "") : ""}|${n.routine.id}`;
+    const row = rows.find((r) => `${r[0].list?.id ?? "-"}|${r[0].what}|${r[0].what === "order_by" || r[0].what === "due_soon" ? (r[0].due_on ?? "") : ""}|${r[0].routine.id}` === key);
+    if (row) row.push(n);
+    else rows.push([n]);
   }
+  if (!rows.length && !byKey.size && !unattended.length && !d.changes.length) return null;
+  // Each row names its list only when the rows are about more than one.
+  const manyLists = new Set(rows.map((r) => r[0].list?.id ?? "-")).size > 1;
   return (
     <section aria-labelledby="for-you-h" className="grid gap-3">
       <h2 id="for-you-h" className="text-[0.95rem] font-semibold text-ink-2">
         For you
       </h2>
-      {/* What routines want to tell the person, grouped by list, above everything else here (26.3). */}
-      {noticeGroups.map((g) => (
-        <div key={g.key} className="grid gap-1.5">
-          {g.title && <h3 className="text-[0.82rem] font-medium text-ink-3">{g.title}</h3>}
-          <ul className="grid gap-2">
-            {g.notices.map((n) => (
-              <Notice key={n.id} notice={n} />
+      {/* What routines want to tell the person (26.3): at most three rows, then the rest behind "Show all". */}
+      {rows.length > 0 && (
+        <ul className="grid gap-2">
+          {rows.slice(0, FIRST_NOTICES).map((r) => (
+            <Notice key={r[0].id} notices={r} showList={manyLists} />
+          ))}
+        </ul>
+      )}
+      {rows.length > FIRST_NOTICES && (
+        <details className="group grid gap-2">
+          <summary className="textlink-btn w-fit text-[0.9rem]">
+            Show all ({rows.length})
+          </summary>
+          <ul className="mt-2 grid gap-2">
+            {rows.slice(FIRST_NOTICES).map((r) => (
+              <Notice key={r[0].id} notices={r} showList={manyLists} />
             ))}
           </ul>
-        </div>
-      ))}
+        </details>
+      )}
       <ul className="grid gap-2">
         {[...byKey].map(([reason, rs]) => (
           <li key={reason} className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
@@ -172,29 +232,34 @@ function AgentChange({ change: c }: { change: RoutineChangeRecord }) {
 /**
  * One notice: the server's sentence, "Open" (marks it seen, then goes to its link on this site) and ✕ (seen, gone).
  */
-function Notice({ notice: n }: { notice: RoutineNotice }) {
-  const f = useFetcher<RoutineResult>({ key: `notice-${n.id}` });
+/**
+ * One notice, or several of one kind on one list folded into one row. The whole card opens it (a stretched link, as
+ * the list cards are); the ✕ is its own 44px target and dismisses everything in the row.
+ */
+function Notice({ notices, showList = true }: { notices: RoutineNotice[]; showList?: boolean }) {
+  const f = useFetcher<RoutineResult>({ key: `notice-${notices[0].id}` });
   if (f.state !== "idle" || f.data?.ok) return null;
-  const to = (() => {
-    try {
-      const u = new URL(n.link, "https://wantmcp.com");
-      return `${u.pathname}${u.search}${u.hash}`;
-    } catch {
-      return "/app";
-    }
-  })();
+  const n = notices[0];
+  const folded = notices.length > 1;
+  const text = folded ? foldedWords(notices) : n.text;
+  const items = folded ? foldedItems(notices) : "";
+  // A folded row opens the list; one notice opens what it is about.
+  const to = folded && n.list ? `/l/${n.list.id}` : openPath(n.link);
   return (
-    <li className="card flex items-start gap-3 px-4 py-3">
-      <div className="grid min-w-0 flex-1 gap-1">
-        <p className="text-[0.95rem]">{n.text}</p>
-        <a href={`/app/notices/${encodeURIComponent(n.id)}/open?to=${encodeURIComponent(to)}`} className="link w-fit text-[0.88rem]">
-          Open<span className="sr-only">: {n.text}</span>
+    <li className="card relative flex items-start gap-3 px-4 py-3">
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <a href={`/app/notices/${encodeURIComponent(n.id)}/open?to=${encodeURIComponent(to)}`} className="stretched-link text-[0.95rem]">
+          {text}
+          {items && <span className="text-ink-2">: {items}</span>}
         </a>
+        {showList && n.list && <span className="text-[0.82rem] text-ink-3">{n.list.title}</span>}
       </div>
-      <f.Form method="post" className="flex-none">
+      <f.Form method="post" className="relative z-[2] flex-none">
         <input type="hidden" name="intent" value="notice-seen" />
-        <input type="hidden" name="notice_id" value={n.id} />
-        <button className="notice-x" aria-label={`Dismiss: ${n.text}`} title="Dismiss">
+        {notices.map((x) => (
+          <input key={x.id} type="hidden" name="notice_id" value={x.id} />
+        ))}
+        <button className="notice-x" aria-label={`Dismiss: ${text}`} title="Dismiss">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>

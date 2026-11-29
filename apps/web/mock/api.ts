@@ -317,6 +317,9 @@ function listsWithSummary(c: NonNullable<Caller>): ListWithSummary[] {
       const e = entries[0];
       const price = e ? pricesFor(e.id).at(-1) : undefined;
       const noted = items.filter((i) => i.status_note && i.claimed_by && i.status !== "done").sort((a, b) => (b.status_note_at ?? "").localeCompare(a.status_note_at ?? ""))[0];
+      // A question asked more recently than anything was posted is the card's latest (the server's "question" kind).
+      const q = store.questions.filter((x) => ids.has(x.item_id)).sort((a, b) => b.asked_at.localeCompare(a.asked_at))[0];
+      const askedLast = q && (!e || q.asked_at > e.created_at);
       return {
         ...listSummary(l, c),
         summary: {
@@ -326,7 +329,9 @@ function listsWithSummary(c: NonNullable<Caller>): ListWithSummary[] {
           // SPEC 16.2: the caller writes these lists, so the real number.
           awaiting_review: store.items.filter((i) => i.list_id === l.id && i.pending_review).length,
           // A routine's find is summed up by its run, as the server does (lists.ts foundLine): never the page's own title.
-          latest: e
+          latest: askedLast
+            ? { actor: q.asked_by, kind: "question" as const, title: q.text, at: q.asked_at, anchor: q.item_id }
+            : e
             ? {
                 actor: e.author,
                 kind: "entry" as const,

@@ -152,10 +152,11 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
           {announce}
         </p>
         {invites.length > 0 && <PendingInvites invites={invites} />}
-        {hasForYou(loaderData.forYou) && <ForYou data={loaderData.forYou} />}
+        {/* The person's open questions first: For you (routines' notices) came above and pushed them two screens down. */}
         {waiting.length > 0 && (
           <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} />
         )}
+        {hasForYou(loaderData.forYou) && <ForYou data={loaderData.forYou} waitingItems={waiting.map((q) => q.item.id)} />}
         {loaderData.listsError && (
           <p role="alert" className="card px-5 py-4 text-[0.95rem]">
             We couldn't load your lists just now.{" "}
@@ -448,8 +449,9 @@ function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: 
         ) : c.latest?.question && c.waiting === 0 ? (
           // The question was the last thing that happened and nothing waits on you now: you answered it (review A1).
           <p className="flex items-baseline gap-2">
+            {/* What was answered, not only whom (hourly review, 29 Nov 2026: "You answered [P] Prompt Test"). */}
             <span className="min-w-0 flex-1 text-ink-2">
-              You answered <ActorTag actor={c.latest.actor} compact />
+              You answered <ActorTag actor={c.latest.actor} compact />: <span className="text-ink">“{cutAtWord(c.latest.title, 90)}”</span>
             </span>
             <span className="flex-none text-[0.82rem] text-ink-3">
               <Time ts={c.latest.at} />

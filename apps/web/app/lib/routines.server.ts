@@ -51,8 +51,12 @@ export async function routineAction(request: Request, form: FormData): Promise<R
   try {
     switch (intent) {
       case "notice-seen":
-        // ✕ on a notice in "For you" (SPEC 26.3): seen, gone from the list.
-        await api(request, `/me/notices/${encodeURIComponent(String(form.get("notice_id") ?? ""))}/seen`, { method: "POST" });
+        // ✕ on a notice in "For you" (SPEC 26.3): seen, gone from the list. A folded row sends every notice in it.
+        {
+          const ids = form.getAll("notice_id").map(String).filter(Boolean);
+          if (ids.length > 1) await api(request, "/me/notices/seen", { method: "POST", body: { ids } });
+          else await api(request, `/me/notices/${encodeURIComponent(ids[0] ?? "")}/seen`, { method: "POST" });
+        }
         return done("Dismissed.");
       case "routine-follow":
         // The card's buttons: follow in the app, add email, at once (for the kinds that have it) or back to the app only.

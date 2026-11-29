@@ -439,4 +439,24 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
   );
   rs.asks.set("ask_seed_kitchen", { routine_id: "rtn_kitchen", used: null });
   rs.asks.set("ask_seed_garden", { routine_id: "rtn_garden", used: null });
+
+  // "For you" on /app (hourly review, 29 Nov 2026): routines-foryou@example.com has one list with four order-by notices
+  // for one day (they fold into one row), an open question on the kettle and a due-soon notice about that same kettle
+  // (said once, under Waiting on you), and two other notices (more than three rows: "Show all").
+  s.users.push({ id: "usr_rt_fy", email: "routines-foryou@example.com", handle: "kind-finch-5150", updates_opt_in: false, created_at: at(30 * DAY) });
+  s.lists.push({ id: "lst_rt_fy", title: "Christmas presents", description: "", owner_id: "usr_rt_fy", allow_outside_suggestions: false, format: "shopping", visibility: "private", created_at: at(9 * DAY), updated_at: at(HOUR) });
+  s.members.push({ id: "mem_rt_fy", list_id: "lst_rt_fy", user_id: "usr_rt_fy", invited_email: null, role: "owner", status: "active", token: null, created_at: at(9 * DAY) });
+  const fyMe: ActorRef = { kind: "user", handle: "kind-finch-5150" };
+  const fyItems = ["Wool socks for Dad", "A puzzle for Gran", "Board game for the kids", "Candles for Ana", "A pour-over kettle"];
+  fyItems.forEach((text, n) => s.items.push({ id: `itm_rt_fy${n}`, list_id: "lst_rt_fy", text, created_by: fyMe, created_at: at((9 - n) * DAY), purchase: null }));
+  s.questions.push({ id: "qst_rt_fy", item_id: "itm_rt_fy4", text: "Gooseneck or a regular spout?", options: ["Gooseneck", "Regular"], asked_by: claude, asked_at: at(2 * HOUR), answer: null });
+  const fyRoutine = { id: "rtn_rt_fy", name: "Countdown to Christmas", name_by: "server" as const, kind: "countdown" as const };
+  const fyNotice = (id: string, what: "order_by" | "due_soon" | "countdown" | "at_price", item: number | null, text: string, due: string | null, ago: number) =>
+    rs.notices.push({ id, user_id: "usr_rt_fy", routine: fyRoutine, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: item === null ? null : { id: `itm_rt_fy${item}`, text: fyItems[item] }, what, text, link: `https://wantmcp.com/l/lst_rt_fy${item === null ? "" : `#itm_rt_fy${item}`}`, due_on: due, created_at: at(ago), seen: false });
+  for (const n of [0, 1, 2, 3]) fyNotice(`ntc_fy_order${n}`, "order_by", n, `Order by Mon 30 Nov so it arrives in time: "${fyItems[n]}"`, "2026-11-30", HOUR + n * 60_000);
+  fyNotice("ntc_fy_kettle", "due_soon", 4, `Due tomorrow: "${fyItems[4]}"`, "2026-11-30", 30 * 60_000);
+  fyNotice("ntc_fy_count", "countdown", null, '26 days to Christmas on "Christmas presents": 5 wants have nothing yet', null, 3 * HOUR);
+  fyNotice("ntc_fy_price", "at_price", 0, `At your price: $18 at Example Store for "${fyItems[0]}"`, null, 4 * HOUR);
+  rs.notices.at(-1)!.routine = { id: "rtn_rt_fy_price", name: 'Tell me when "Wool socks for Dad" is at my price', name_by: "server", kind: "target_price" };
+  rs.notices.push({ id: "ntc_fy_added", user_id: "usr_rt_fy", routine: { id: "rtn_rt_fy_added", name: 'Tell me when something is added to "Christmas presents"', name_by: "server", kind: "new_items" }, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: { id: "itm_rt_fy3", text: fyItems[3] }, what: "new_items", text: `Added to "Christmas presents": "${fyItems[3]}" by Claude for @kind-finch-5150`, link: "https://wantmcp.com/l/lst_rt_fy#itm_rt_fy3", due_on: null, created_at: at(5 * HOUR), seen: false });
 }
