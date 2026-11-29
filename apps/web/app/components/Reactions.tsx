@@ -52,7 +52,8 @@ export function ReactionRow({ target, reactions = [], buttons, label }: { target
   const chosen = pending !== undefined && pending !== null ? String(pending) || null : mine && !mine.retired ? mine.choice : null;
   return (
     <div className="react-row">
-      <f.Form method="post" className="react-choices" role="group" aria-label={label}>
+      <f.Form method="post">
+        <div className="react-choices" role="group" aria-label={label}>
         <input type="hidden" name="intent" value="react" />
         <input type="hidden" name="target_kind" value={target.kind} />
         <input type="hidden" name="target_id" value={target.id} />
@@ -66,6 +67,7 @@ export function ReactionRow({ target, reactions = [], buttons, label }: { target
             </button>
           );
         })}
+        </div>
       </f.Form>
       {mine?.retired && chosen === null && (
         <span className="react-others">

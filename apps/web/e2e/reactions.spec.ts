@@ -133,7 +133,7 @@ test("axe on the choices, dark", async ({ page }) => {
   await signIn(page, DEMO);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/l/lst_react_tasks");
-  const r = await new AxeBuilder({ page }).include(".react-row").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const r = await new AxeBuilder({ page }).include(".react-row").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });
 
