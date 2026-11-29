@@ -33,8 +33,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <ul>
         <li>
           <strong>Your email address.</strong> We use it to send you sign-in codes. When you make an account, a box “Email me about new features”
-          is shown: it starts ticked, except for visitors from the EU, the EEA, the UK and Switzerland, where it starts unticked. Untick it and we
-          send only sign-in codes. It applies when the account is made; signing in later never changes it. To stop those emails, use the
+          is shown, unticked: tick it if you want them, or leave it and we send only sign-in codes. It applies when the account is made; signing
+          in later never changes it. To stop those emails, use the
           unsubscribe link in any of them, or write to <a href="mailto:hello@wantmcp.com" className="link">hello@wantmcp.com</a>.
         </li>
         <li>

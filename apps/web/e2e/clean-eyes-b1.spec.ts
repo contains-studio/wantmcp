@@ -9,12 +9,12 @@ test.beforeAll(resetMock);
 test("Privacy and Terms say what is true", async ({ page }) => {
   await page.goto("/privacy");
   const main = page.locator("main");
-  await expect(main).toContainText("it starts ticked, except for visitors from the EU, the EEA, the UK and Switzerland");
+  await expect(main).toContainText("is shown, unticked: tick it if you want them");
   await expect(main).toContainText("Every new list starts private.");
   await expect(main).not.toContainText("unticked unless you tick it");
   await expect(main).not.toContainText("Shopping lists start public");
   await expect(main).not.toContainText("public feed");
-  await expect(main).toContainText("updated 25 November 2026");
+  await expect(main).toContainText("updated 29 November 2026");
   await page.goto("/terms");
   await expect(page.locator("main")).toContainText("lists of what you want, public or private");
   await expect(page.locator("main")).not.toContainText("public want lists");

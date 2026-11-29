@@ -1,9 +1,9 @@
 export const CONTACT_EMAIL = "hello@wantmcp.com";
 export const EFFECTIVE_DATE = "24 November 2026";
 // The day in the US, where the owner is: dated by their calendar, not UTC's.
-export const UPDATED_DATE = "25 November 2026";
+export const UPDATED_DATE = "29 November 2026";
 /** /privacy with its routines part (shown once routines are launched for the reader): the day it was updated for them. */
-export const ROUTINES_UPDATED_DATE = "28 November 2026";
+export const ROUTINES_UPDATED_DATE = "29 November 2026";
 
 export function ContactLink() {
   return (

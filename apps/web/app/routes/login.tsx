@@ -5,8 +5,6 @@ import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
-import { apiBaseUrl } from "~/lib/config.server";
-import { updatesOptInDefault } from "~/lib/consent";
 import { cleanRef, RefField } from "~/lib/ref";
 import { safeNext } from "~/lib/url";
 import type { VerifyResult } from "~/lib/types";
@@ -24,8 +22,8 @@ export function meta() {
 export async function loader({ request }: Route.LoaderArgs) {
   const next = safeNext(new URL(request.url).searchParams.get("next"));
   if (await getUser(request)) throw redirect(next);
-  // Computed here, so the box renders in its right state with or without JavaScript (lib/consent explains the list).
-  return { optInDefault: updatesOptInDefault(visitorCountry(request)), occasion: occasionName(next) };
+  // "Email me about new features" starts unticked everywhere (owner, 29 Nov 2026): the person ticks it if they want it.
+  return { optInDefault: false, occasion: occasionName(next) };
 }
 
 /** Starting an occasion's list (/start?occasion=black-friday): the occasion's own name, so the title can say it. */
@@ -37,15 +35,6 @@ function occasionName(next: string): string | null {
   return OCCASIONS.find((o) => o.slug === slug)?.name ?? null;
 }
 
-/**
- * Cloudflare's country for this visitor. Local dev supplies a stand-in request.cf, so with the mock API (local dev and
- * the tests) a cf-ipcountry header wins, letting tests pretend to be in Germany; production reads request.cf first.
- */
-function visitorCountry(request: Request): string | null {
-  const cf = (request as unknown as { cf?: { country?: string } }).cf?.country ?? null;
-  const header = request.headers.get("cf-ipcountry");
-  return apiBaseUrl() === "mock" ? (header ?? cf) : (cf ?? header);
-}
 
 /** The API's own message is user-facing; for email delivery problems it says what went wrong. */
 /** The same plain messages every form uses (api.server friendlyError). */
@@ -114,7 +103,7 @@ export async function action({ request }: Route.ActionArgs) {
 export default function Login({ loaderData }: Route.ComponentProps) {
   const result = useActionData<typeof action>() as ActionResult | undefined;
   // Re-shown after an error: the person's own choice; first time: the default for where they are.
-  const optInChecked = result ? result.optIn : (loaderData?.optInDefault ?? true);
+  const optInChecked = result ? result.optIn : (loaderData?.optInDefault ?? false);
   const nav = useNavigation();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));

@@ -301,7 +301,7 @@ test.describe("launched for everyone (the switch on, as after the flip)", () => 
 
   test("a signed-out reader gets /privacy's routines part, dated the day it was written", async ({ page }) => {
     await page.goto("/privacy");
-    await expect(page.getByText("Effective 24 November 2026 · updated 28 November 2026")).toBeVisible();
+    await expect(page.getByText("Effective 24 November 2026 · updated 29 November 2026")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Routines" })).toBeVisible();
     await expect(page.locator("main")).toContainText("They come from reminders@wantmcp.com");
   });
@@ -318,6 +318,6 @@ test.describe("launched for everyone (the switch on, as after the flip)", () => 
 
 test("before the flip, a signed-out reader's /privacy is today's: no routines part, the old date", async ({ page }) => {
   await page.goto("/privacy");
-  await expect(page.getByText("Effective 24 November 2026 · updated 25 November 2026")).toBeVisible();
+  await expect(page.getByText("Effective 24 November 2026 · updated 29 November 2026")).toBeVisible();
   await expect(page.locator("#routines")).toHaveCount(0);
 });
