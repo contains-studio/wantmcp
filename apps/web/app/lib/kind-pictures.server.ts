@@ -15,8 +15,8 @@ const who = (a: ActorRef) => (a.kind === "agent" ? a.name : a.kind === "user" ? 
 const finished = (i: ItemWithEntries) => !!i.purchase || i.status === "done";
 
 /**
- * The list a tile draws. The shopping one leaves out its first want, the TV: the season's band draws that one just
- * above this section, and the page should not show the same list twice in a row.
+ * The list a tile draws. The shopping one leaves out its first want, the TV, and shows the next: every miniature in the
+ * looks row further down draws the TV, and this picture ends on a whole card.
  */
 export function kindPicture(format: ListFormat, sample: BuiltSample): BuiltSample {
   return format === "shopping" ? { ...sample, items: sample.items.slice(1) } : sample;

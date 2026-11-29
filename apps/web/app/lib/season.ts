@@ -1,6 +1,8 @@
 /**
- * The seasonal band under the home page hero: one small config, so it can be swapped after the
- * holidays without touching layout code. Each tile starts a shopping list dressed for its occasion.
+ * The gift season: one small config, so it can be swapped after the holidays without touching layout code. Its
+ * occasions each start a shopping list dressed for them (/start?occasion=, from the occasion's Sheet preview), and its
+ * dates order the occasions on /themes and in the home page's themes row. Until 28 Nov 2026 it also drew a band of
+ * tiles under the home page hero; the owner took that out.
  */
 export interface Season {
   heading: string;
@@ -9,13 +11,13 @@ export interface Season {
   /** The title a new list starts with, per occasion (the person can change it). */
   listTitle: Record<string, string>;
   /**
-   * When each occasion's last day is over (midnight US Pacific, written with its offset). Its tile leaves the band
-   * then, and the band leads with the next occasion; /themes puts it after the occasions still to come. The occasion
-   * itself (its look, its /for page, a list already dressed for it) is unaffected. An occasion can have a date here
-   * without being in the band: only `occasions` decides what the band shows (New Year is dated, not in the band).
+   * When each occasion's last day is over (midnight US Pacific, written with its offset). From then /themes and the
+   * home page's themes row put it after the occasions still to come. The occasion itself (its look, its /for page, a
+   * list already dressed for it) is unaffected. An occasion can have a date here without being one of the season's own:
+   * only `occasions` decides which start a gift list (New Year is dated, and is not one).
    */
   over: Record<string, string>;
-  /** ISO instant; the whole band is hidden from then on (to switch it off early). null keeps it to `over`. */
+  /** ISO instant; the season is over from then on (to switch it off early). null keeps it to `over`. */
   endsAt: string | null;
 }
 
@@ -36,13 +38,13 @@ export const SEASON: Season = {
     chanukah: "2026-12-13T00:00:00-08:00", // through Sat 12 Dec 2026 (25 Kislev to 2 Tevet 5787)
     christmas: "2026-12-26T00:00:00-08:00", // through Fri 25 Dec 2026
     kwanzaa: "2027-01-02T00:00:00-08:00", // through Fri 1 Jan 2027
-    // Not in the band (the owner's gift-season row): dated so /themes orders it with the others.
+    // Not one of the season's own: dated so /themes orders it with the others.
     "new-year": "2027-01-02T00:00:00-08:00", // through Fri 1 Jan 2027
   },
   endsAt: null,
 };
 
-/** The occasions the band shows at `now`, in order: those whose last day isn't over yet. */
+/** The season's occasions still to come at `now`, in order: those whose last day isn't over yet. */
 export function seasonTiles(season: Season, now: number): string[] {
   if (season.endsAt && now >= Date.parse(season.endsAt)) return [];
   return season.occasions.filter((slug) => {
@@ -51,13 +53,13 @@ export function seasonTiles(season: Season, now: number): string[] {
   });
 }
 
-/** Whether the band shows at `now`: not switched off, and some occasion still to come. */
+/** Whether the season is on at `now` (a public list's "make your own" card says so): not switched off, and some occasion still to come. */
 export function seasonActive(season: Season, now: number): boolean {
   return seasonTiles(season, now).length > 0;
 }
 
 /**
- * Occasions in the order a person needs them at `now`, by the band's own dates: those still to come first, soonest
+ * Occasions in the order a person needs them at `now`, by the season's own dates: those still to come first, soonest
  * first; then those with no date in the season (a birthday is any day); then those whose last day is over. None is
  * dropped: a passed occasion is still a look you can choose. Each group keeps the order it came in.
  */
@@ -69,18 +71,6 @@ export function occasionsByDate<T>(items: readonly T[], slugOf: (item: T) => str
   return [...coming, ...undated, ...passed];
 }
 
-/**
- * The home page's "Add a theme" row. The band under the hero already shows the season's own occasions, a few screens
- * above, so the row leads with the ones the band does not have (a birthday, New Year), in the order given; then the
- * band's own that are still to come, soonest first; then those whose last day is over. /themes keeps plain date order.
- */
-export function outsideBandFirst<T>(items: readonly T[], slugOf: (item: T) => string, season: Season, now: number): T[] {
-  const passed = (item: T) => !!season.over[slugOf(item)] && now >= Date.parse(season.over[slugOf(item)]);
-  const inBand = (item: T) => season.occasions.includes(slugOf(item));
-  const coming = items.filter((i) => !passed(i));
-  return [...coming.filter((i) => !inBand(i)), ...occasionsByDate(coming.filter(inBand), slugOf, season, now), ...items.filter(passed)];
-}
-
 /** The /for pages written for one of the season's occasions: page slug to occasion slug. */
 export const SEASON_PAGES: Record<string, string> = {
   "black-friday-shopping-list": "black-friday",
@@ -89,7 +79,7 @@ export const SEASON_PAGES: Record<string, string> = {
   "kwanzaa-gift-list": "kwanzaa",
 };
 
-/** Whether a /for page is about an occasion whose last day is over at `now` (the band's own dates). */
+/** Whether a /for page is about an occasion whose last day is over at `now` (the season's own dates). */
 export function occasionPassed(season: Season, pageSlug: string, now: number): boolean {
   const over = season.over[SEASON_PAGES[pageSlug] ?? ""];
   return !!over && now >= Date.parse(over);

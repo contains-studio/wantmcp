@@ -44,7 +44,7 @@ test("/app has no accessibility violations", async ({ page }) => {
 // A miniature of a list holds links of its own. Wrapped in a link, the HTML parser splits the outer link and
 // leaves it empty, so the tile cannot be clicked. Check the server's HTML as the browser parses it, without scripts.
 test("look tiles stay whole links in the server HTML", async ({ browser }) => {
-  // On Black Friday 2026, when the season band has all five occasions (helpers.ts: atTime).
+  // On Black Friday 2026, when all five of the season's occasions are still to come (helpers.ts: atTime).
   const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-now": BLACK_FRIDAY_2026 } });
   const page = await ctx.newPage();
   for (const path of ["/", "/themes"]) {
@@ -55,19 +55,16 @@ test("look tiles stay whole links in the server HTML", async ({ browser }) => {
     expect(empty, `${path}: links with no text`).toBe(0);
   }
   await page.goto("/");
-  // 8 layouts and the season's 5 occasions each link to their previews.
+  // 8 layouts each link to their previews.
   const layouts = page.locator("section[aria-labelledby=looks-h] .look-tile a.stretched-link");
   await expect(layouts).toHaveCount(8);
   await expect(layouts.first()).toHaveAttribute("href", /^\/themes\//);
-  const occasions = page.locator("section[aria-labelledby=season-h] .look-tile a.stretched-link");
-  await expect(occasions).toHaveCount(5);
-  await expect(occasions.first()).toHaveAttribute("href", /^\/themes\/sheet--/);
-  // And the seven themes after the looks, each on a layout of its own: the two the band does not show lead, then the
-  // band's own in the order the days come.
+  // And the seven themes after the looks, each on a layout of its own, in the order the days come: on Black Friday
+  // it leads, and the one with no date is last.
   const themes = page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link");
   await expect(themes).toHaveCount(7);
-  await expect(themes.first()).toHaveAttribute("href", "/themes/gallery--birthday");
-  await expect(themes.last()).toHaveAttribute("href", "/themes/doc--kwanzaa");
-  await expect(page.locator(".look-tile .stretched-link")).toHaveCount(20);
+  await expect(themes.first()).toHaveAttribute("href", "/themes/heat--black-friday");
+  await expect(themes.last()).toHaveAttribute("href", "/themes/gallery--birthday");
+  await expect(page.locator(".look-tile .stretched-link")).toHaveCount(15);
   await ctx.close();
 });

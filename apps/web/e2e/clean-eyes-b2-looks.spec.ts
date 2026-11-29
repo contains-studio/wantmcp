@@ -6,10 +6,11 @@ test.beforeAll(resetMock);
 
 /** Clean-eyes review, batch 2 (25 Nov 2026): looks, the holiday tiles and the /for pages. */
 
-test("a holiday tile opens its preview, whose one button starts that occasion's list @phone", async ({ page }) => {
+test("a holiday's Sheet preview has one button, which starts that occasion's list @phone", async ({ page }) => {
   await atTime(page);
-  await page.goto("/");
-  await page.locator("section[aria-labelledby=season-h]").getByRole("link", { name: "Black Friday", exact: true }).click();
+  // (Reached from /themes: the home page's holiday tiles are gone, owner, 28 Nov 2026.)
+  await page.goto("/themes?layout=sheet&occasion=black-friday");
+  await page.getByRole("link", { name: "Full preview" }).click();
   await expect(page).toHaveURL(/\/themes\/sheet--black-friday$/);
   const start = page.getByRole("link", { name: "Start a Black Friday list" });
   await expect(start).toHaveAttribute("href", `/login?next=${encodeURIComponent("/start?occasion=black-friday")}`);

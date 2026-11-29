@@ -18,14 +18,12 @@ test("the retired Cards layout: old links redirect, nothing offers it", async ({
   await expect(page.getByText("Cards", { exact: true })).toHaveCount(0);
 });
 
-test("a season tile opens its preview, which starts a gift list in its look, after sign-in", async ({ page }) => {
+test("a season occasion's Sheet preview starts a gift list in its look, after sign-in", async ({ page }) => {
   await atTime(page);
-  await page.goto("/");
-  const band = page.locator("section[aria-labelledby=season-h]");
-  await expect(band.getByRole("heading", { name: "Have your agents help you get the right gifts this season." })).toBeVisible();
-  await expect(band.locator(".look-tile")).toHaveCount(5);
-  // The tile opens the occasion's preview; its one button starts the list. Signed out: sign in first, then one tap.
-  await band.getByRole("link", { name: "Christmas", exact: true }).click();
+  // (The home page's band of season tiles led here until the owner took it out, 28 Nov 2026; /themes still does.)
+  await page.goto("/themes?layout=sheet&occasion=christmas");
+  await page.getByRole("link", { name: "Full preview" }).click();
+  // The preview's one button starts the list. Signed out: sign in first, then one tap.
   await expect(page).toHaveURL(/\/themes\/sheet--christmas$/);
   await page.getByRole("link", { name: "Start a Christmas list" }).click();
   await expect(page).toHaveURL(/\/login\?next=/);

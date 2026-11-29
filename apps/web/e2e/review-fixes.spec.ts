@@ -137,11 +137,10 @@ test("people see 'you', not their own handle", async ({ page }) => {
   await expect(page.locator("main").getByText("quiet-otter-4821", { exact: false }).filter({ hasNotText: "/" })).toHaveCount(0);
 });
 
-test("a gift list from the home page is private", async ({ page }) => {
+test("a gift list from an occasion's preview is private", async ({ page }) => {
   await atTime(page);
   await signIn(page, freshEmail("giftprivate"));
-  await page.goto("/");
-  await page.locator("section[aria-labelledby=season-h]").getByRole("link", { name: "Christmas", exact: true }).click();
+  await page.goto("/themes/sheet--christmas");
   await page.getByRole("link", { name: "Start a Christmas list" }).click();
   await expect(page).toHaveURL(/\/start\?occasion=christmas$/);
   await page.getByRole("button", { name: "Start the list" }).click();

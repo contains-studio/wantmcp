@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SEASON, seasonActive, seasonTiles, occasionPassed, occasionsByDate, outsideBandFirst, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
+import { SEASON, seasonActive, seasonTiles, occasionPassed, occasionsByDate, passedOccasionsLast, SEASON_PAGES } from "./season.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
-test("each occasion leaves the band at midnight Pacific after its last day", () => {
+test("each of the season's occasions is over at midnight Pacific after its last day", () => {
   assert.deepEqual(seasonTiles(SEASON, at("2026-11-27T23:59:59-08:00")), ["black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"]);
   assert.deepEqual(seasonTiles(SEASON, at("2026-11-28T00:00:00-08:00")), ["cyber-monday", "chanukah", "christmas", "kwanzaa"]);
   assert.deepEqual(seasonTiles(SEASON, at("2026-12-12T23:59:59-08:00")), ["chanukah", "christmas", "kwanzaa"]);
@@ -19,18 +19,18 @@ test("in UTC terms, Black Friday's tile stays until 08:00 on Saturday", () => {
   assert.ok(!seasonTiles(SEASON, at("2026-11-28T08:00:00Z")).includes("black-friday"));
 });
 
-test("endsAt switches the whole band off early", () => {
+test("endsAt switches the whole season off early", () => {
   const early = { ...SEASON, endsAt: "2026-12-01T00:00:00-08:00" };
   assert.equal(seasonTiles(early, at("2026-11-30T12:00:00-08:00")).length, 4);
   assert.deepEqual(seasonTiles(early, at("2026-12-01T00:00:00-08:00")), []);
   assert.equal(seasonActive(early, at("2026-12-05T00:00:00-08:00")), false);
 });
 
-test("every occasion in the band has a last day", () => {
+test("every one of the season's occasions has a last day", () => {
   for (const slug of SEASON.occasions) assert.ok(SEASON.over[slug], slug);
 });
 
-test("a /for page about an occasion that is over goes after the rest, on the band's own dates", () => {
+test("a /for page about an occasion that is over goes after the rest, on the season's own dates", () => {
   const pages = ["black-friday-shopping-list", "wait-for-the-right-price", "christmas-hosting-checklist", "chanukah-gift-planner", "wish-list-to-share"].map((slug) => ({ slug }));
   const at = (iso: string) => passedOccasionsLast(pages, SEASON, Date.parse(iso)).map((p) => p.slug);
   // Through Black Friday itself, nothing moves.
@@ -68,25 +68,10 @@ test("the occasions in the order they come: still to come by date, then undated,
   assert.deepEqual(occasionsByDate(["kwanzaa", "birthday", "christmas"], (s) => s, SEASON, at("2026-12-01T00:00:00-08:00")), ["christmas", "kwanzaa", "birthday"]);
 });
 
-test("the home page's themes row leads with what the band does not show, then the band's own by date, then what is over", () => {
-  // The row's own order: the two the band never shows first.
-  const row = ["birthday", "new-year", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"];
-  const order = (iso: string) => outsideBandFirst(row, (s) => s, SEASON, at(iso));
-  assert.deepEqual(order("2026-11-27T12:00:00-08:00"), row);
-  assert.deepEqual(order("2026-11-28T00:00:00-08:00"), ["birthday", "new-year", "cyber-monday", "chanukah", "christmas", "kwanzaa", "black-friday"]);
-  assert.deepEqual(order("2026-12-13T00:00:00-08:00"), ["birthday", "new-year", "christmas", "kwanzaa", "black-friday", "cyber-monday", "chanukah"]);
-  // Once New Year's own day is over it goes last too; a birthday has no day, so it always leads.
-  assert.deepEqual(order("2027-01-02T00:00:00-08:00"), ["birthday", "new-year", "black-friday", "cyber-monday", "chanukah", "christmas", "kwanzaa"]);
-  // The band's own come by date, whatever order they are given in; the others keep theirs.
-  assert.deepEqual(outsideBandFirst(["kwanzaa", "new-year", "christmas", "birthday"], (s) => s, SEASON, at("2026-12-01T00:00:00-08:00")), ["new-year", "birthday", "christmas", "kwanzaa"]);
-  // While the band shows an occasion, the row never leads with it.
-  for (const iso of ["2026-11-27T12:00:00-08:00", "2026-12-05T12:00:00-08:00", "2026-12-30T12:00:00-08:00"]) assert.ok(!seasonTiles(SEASON, at(iso)).includes(order(iso)[0]!), iso);
-});
-
-test("New Year has a date but is not in the band: the band is the gift-season row", () => {
+test("New Year has a date but is not one of the season's own: those are the gift lists", () => {
   assert.ok(SEASON.over["new-year"]);
   assert.ok(!SEASON.occasions.includes("new-year"));
   for (const iso of ["2026-11-27T12:00:00-08:00", "2026-12-28T12:00:00-08:00", "2027-01-01T12:00:00-08:00"]) assert.ok(!seasonTiles(SEASON, at(iso)).includes("new-year"), iso);
-  // On New Year's Day the band shows Kwanzaa's last day alone.
+  // On New Year's Day only Kwanzaa's last day is left of the season.
   assert.deepEqual(seasonTiles(SEASON, at("2027-01-01T12:00:00-08:00")), ["kwanzaa"]);
 });

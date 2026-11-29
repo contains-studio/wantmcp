@@ -5,34 +5,35 @@ import { atTime, resetMock } from "./helpers";
 test.beforeAll(resetMock);
 
 /**
- * The home page's season band (app/lib/season.ts): each occasion leaves the band once its last day is over (midnight
- * US Pacific), so the band leads with the next one; with none left, no band and no heading. The clock is set per test
- * (helpers.ts: atTime), so nothing here depends on today's date.
+ * The season (app/lib/season.ts). The home page no longer has a band of gift lists under the hero (owner, 28 Nov 2026):
+ * on no date does it show one, and what was behind the band still works. The clock is set per test (helpers.ts:
+ * atTime), so nothing here depends on today's date.
  */
-const BAND = "section[aria-labelledby=season-h]";
-const CASES: Array<[when: string, at: string, tiles: string[]]> = [
-  ["Black Friday", "2026-11-27T23:59:00-08:00", ["Black Friday", "Cyber Monday", "Chanukah", "Christmas", "Kwanzaa"]],
-  ["the day after", "2026-11-28T00:00:00-08:00", ["Cyber Monday", "Chanukah", "Christmas", "Kwanzaa"]],
-  ["1 December", "2026-12-01T09:00:00-08:00", ["Chanukah", "Christmas", "Kwanzaa"]],
-  ["26 December", "2026-12-26T09:00:00-08:00", ["Kwanzaa"]],
-];
+const HEADING = "Have your agents help you get the right gifts this season.";
 
-for (const [when, at, tiles] of CASES) {
-  test(`the season band on ${when}: ${tiles.join(", ")}`, async ({ page }) => {
+for (const [when, at] of [
+  ["Black Friday", "2026-11-27T23:59:00-08:00"],
+  ["1 December", "2026-12-01T09:00:00-08:00"],
+  ["2 January 2027", "2027-01-02T00:00:00-08:00"],
+] as const) {
+  test(`the home page has no season band on ${when}: the logo row, then the three kinds of list`, async ({ page }) => {
     await atTime(page, at);
     await page.goto("/");
-    const band = page.locator(BAND);
-    await expect(band.getByRole("heading", { name: "Have your agents help you get the right gifts this season." })).toBeVisible();
-    await expect(band.locator(".look-tile")).toHaveCount(tiles.length);
-    for (const [i, name] of tiles.entries()) await expect(band.locator(".look-tile").nth(i).getByRole("link", { name, exact: true })).toBeVisible();
+    await expect(page.locator("section[aria-labelledby=season-h]")).toHaveCount(0);
+    await expect(page.getByText(HEADING)).toHaveCount(0);
+    // Nothing on the page starts a gift list by itself any more, and no occasion is drawn on Sheet (the band's layout).
+    await expect(page.locator("main a[href^='/themes/sheet--'], main form[action='/start']")).toHaveCount(0);
+    const kinds = page.locator("section[aria-labelledby=kinds-h]");
+    expect(await kinds.evaluate((el) => el.previousElementSibling?.getAttribute("aria-label"))).toBe("Works with");
   });
 }
 
-test("on 2 January 2027 there is no band and no heading", async ({ page }) => {
-  await atTime(page, "2027-01-02T00:00:00-08:00");
-  await page.goto("/");
-  await expect(page.locator(BAND)).toHaveCount(0);
-  await expect(page.getByText("Have your agents help you get the right gifts this season.")).toHaveCount(0);
+test("a gift list still starts from an occasion's Sheet preview, reached from /themes", async ({ page }) => {
+  await atTime(page, "2026-12-01T09:00:00-08:00");
+  await page.goto("/themes?layout=sheet&occasion=christmas");
+  await page.getByRole("link", { name: "Full preview" }).click();
+  await expect(page).toHaveURL(/\/themes\/sheet--christmas$/);
+  await expect(page.getByRole("link", { name: "Start a Christmas list" })).toHaveAttribute("href", `/login?next=${encodeURIComponent("/start?occasion=christmas")}`);
 });
 
 test("a passed occasion keeps its preview, and a list can still start in its look", async ({ page }) => {

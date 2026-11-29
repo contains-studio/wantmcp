@@ -824,12 +824,6 @@ button.check-toggle:hover { border-color: var(--ink); }
    classes set (these rules are unlayered, so they beat utilities), which left the look names oversized and flush
    against the tile's edge. */
 button.stretched-link { background: none; border: 0; padding: 0; font: inherit; }
-/* The season's tiles: five across on wide screens, a snap-scroll row on phones. */
-.season-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
-@media (max-width: 899px) {
-  .season-row { display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -1rem; padding: 0 1rem 0.5rem; scroll-padding-inline: 1rem; }
-  .season-row > li { flex: 0 0 min(15rem, 70%); scroll-snap-align: start; }
-}
 .stretched-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .stretched-link:focus-visible { outline: none; }
 .stretched-link:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }

@@ -40,8 +40,8 @@ test("three tiles at once: a name, one line, one action and the real list as the
   for (const t of ["Holiday shopping", "A stand mixer that can handle bread dough", "Tilt-head stand mixer, 5.5 qt", "$279", "Copperline Kitchen", "Claude", "checked 3 hr. ago", "checked on the store's page", "Lowest"]) expect(drawn[0], t).toContain(t);
   for (const t of ["Moving on the 15th", "Transfer the internet service to the new apartment", "In progress", "Booked: free transfer, install on the 16th"]) expect(drawn[1], t).toContain(t);
   for (const t of ["Before we replace the furnace", "Which rebates and tax credits apply?", "A utility rebate and a state program fit"]) expect(drawn[2], t).toContain(t);
-  // The season's band, just above, draws the TV: the shopping tile shows another want, so the page does not repeat itself.
-  await expect(page.locator("section[aria-labelledby=season-h]")).toContainText("A 65-inch TV for the living room, under $900");
+  // The looks row further down draws the TV in every miniature: the shopping tile shows the list's next want.
+  await expect(page.locator("section[aria-labelledby=looks-h]")).toContainText("A 65-inch TV for the living room, under $900");
   expect(drawn[0]).not.toContain("65-inch TV");
   // In the picture no line of who, when and where starts or ends with a dot: the dot sits before each piece, in the
   // gap, and the one that would lead a row falls outside the line's own edge.
@@ -81,8 +81,8 @@ test("three tiles at once: a name, one line, one action and the real list as the
   }
   // Nothing moves sideways, on the page or inside a picture.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  // The sections around it: the season's band above, "Share a list." next.
-  expect(await s.evaluate((el) => [el.previousElementSibling?.getAttribute("aria-labelledby"), el.nextElementSibling?.getAttribute("aria-labelledby")])).toEqual(["season-h", "share-h"]);
+  // The sections around it: the logo row above (no band of gift lists between them), "Share a list." next.
+  expect(await s.evaluate((el) => [el.previousElementSibling?.getAttribute("aria-label"), el.nextElementSibling?.getAttribute("aria-labelledby")])).toEqual(["Works with", "share-h"]);
   await ctx.close();
 });
 

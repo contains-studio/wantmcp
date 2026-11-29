@@ -20,22 +20,22 @@ import type { ThemeView } from "~/themes/view";
 import { OFFERED_OCCASIONS, occasionViews, templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
-import { outsideBandFirst, passedOccasionsLast, SEASON, seasonTiles } from "~/lib/season";
+import { occasionsByDate, passedOccasionsLast, SEASON } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
 
 /**
- * The themes row: which layout each occasion is shown on. Never Sheet (the layout of the season's band under the hero),
- * and a different layout each time, so a theme reads as something any look can wear. The two the band never shows come
- * first here; the loader orders the rest (outsideBandFirst in lib/season.ts).
+ * The themes row: which layout each occasion is shown on. A different layout each time, so a theme reads as something
+ * any look can wear. The loader shows them in the order the days come; this order, the one /themes starts from, settles
+ * two that share a last day.
  */
 const THEME_ROW: Array<[occasion: string, layout: string]> = [
-  ["birthday", "gallery"],
-  ["new-year", "today"],
   ["black-friday", "heat"],
   ["cyber-monday", "tracker"],
   ["chanukah", "sections"],
   ["christmas", "board"],
   ["kwanzaa", "doc"],
+  ["new-year", "today"],
+  ["birthday", "gallery"],
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -61,14 +61,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   });
   // Every look, rendered with the same sample list so the differences are the looks themselves.
   const sample = sampleList(now, "shopping");
-  // Layouts only below; the season's occasions get their own band under the hero (app/lib/season.ts).
+  // Layouts only here; the occasions are the themes row after it.
   const looks = { sample, layouts: templateViews() };
   // Themes: every offered occasion, each on a different layout with that layout's own kind of list, so the row shows
-  // what a theme is (how any list can be dressed) and never repeats the season's band (gift lists, all on Sheet).
+  // what a theme is (how any list can be dressed).
   const samples = Object.fromEntries(kinds.map((k) => [k.format, k.sample])) as Record<ListFormat, ThemeSample>;
-  // The ones the season's band does not show lead (it shows its own a few screens above); then the band's own in the
-  // order the days come; a day that is over goes last. /themes itself is in plain date order.
-  const themes = outsideBandFirst(
+  // In the order the days come, as /themes lists them (the same clock and dates): what is next leads, one with no date
+  // (a birthday) follows the dated ones, and a day that is over goes last. The page's one seasonal signal (owner,
+  // 28 Nov 2026: the band of gift lists under the hero is gone).
+  const themes = occasionsByDate(
     THEME_ROW.flatMap(([occasion, layout]) => {
       const view = occasionViews(layout, [occasion])[0];
       const on = looks.layouts.find((l) => l.template === layout);
@@ -78,13 +79,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     SEASON,
     now,
   );
-  // Only occasions still to come; none left, no band (and no heading over an empty row).
-  const tiles = seasonTiles(SEASON, now);
-  const season = tiles.length ? { heading: SEASON.heading, sample, occasions: occasionViews("sheet", tiles) } : null;
   // A few of the /for pages, and the way to the rest.
-  // A page about an occasion that is over never leads (the band's own clock and dates, app/lib/season.ts).
+  // A page about an occasion that is over never leads (the season's clock and dates, app/lib/season.ts).
   const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).slice(0, 8).map(({ slug, label }) => ({ slug, label }));
-  return { feed, cursor, accountDeleted, kinds, looks, themes, season, jobs, origin: siteOrigin(request) };
+  return { feed, cursor, accountDeleted, kinds, looks, themes, jobs, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -129,7 +127,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { feed, cursor, accountDeleted, kinds, looks, themes, season, jobs, origin } = loaderData;
+  const { feed, cursor, accountDeleted, kinds, looks, themes, jobs, origin } = loaderData;
   const { user } = useRootData();
 
   return (
@@ -157,9 +155,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </section>
 
       <WorksWith />
-
-      {season && <SeasonBand season={season} origin={origin} />}
-
 
       <Kinds kinds={kinds} signedIn={!!user} origin={origin} />
 
@@ -258,38 +253,6 @@ function WorksWith() {
         {row(true)}
       </div>
     </nav>
-  );
-}
-
-/**
- * The season's band under the hero: one tile per occasion. Like the look tiles below, a tap opens the occasion's
- * preview, whose one button starts a gift list dressed for it (through sign-in when needed).
- */
-function SeasonBand({ season, origin }: { season: { heading: string; sample: ThemeSample; occasions: ThemeView[] }; origin: string }) {
-  return (
-    <section aria-labelledby="season-h" className="bg-sunk">
-      <div className="wrap grid gap-5 pt-7 pb-10 sm:pt-8 sm:pb-12">
-        <h2 id="season-h" className="serif max-w-3xl text-[1.6rem] leading-tight sm:text-[2rem]">
-          {season.heading}
-        </h2>
-        <ul className="season-row">
-          {season.occasions.map((v) => {
-            const name = v.name.split(" · ").pop()!;
-            return (
-              <li key={v.slug}>
-                {/* The miniature holds links of its own, so it sits beside the link, never inside it: the link stretches over the tile. */}
-                <div className="look-tile relative grid overflow-hidden rounded-[14px] bg-card shadow-[var(--shadow)]">
-                  <ThemeThumb theme={v} sample={season.sample} origin={origin} className="h-36 sm:h-40" />
-                  <Link to={`/themes/${v.slug}`} className="stretched-link flex min-h-[var(--ctl)] items-center bg-card px-3 py-2 text-[0.9rem] font-medium">
-                    {name}
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
   );
 }
 
@@ -446,8 +409,9 @@ function Routines({ signedIn }: { signedIn: boolean }) {
 /**
  * Themes, directly after the looks (owner, 28 Nov 2026). A look is how a list is laid out; a theme is how it is dressed
  * for an occasion, on any look. So each tile is an occasion on a different layout, with that layout's own kind of list,
- * and says which: "Christmas" over "on Board". (The season's band under the hero is a different thing: its tiles start
- * a gift list for a day that is coming, all on Sheet.)
+ * and says which: "Christmas" over "on Board". Until 28 Nov 2026 a band of gift lists for the season sat under the hero;
+ * the owner took it out, and this row is where the page shows the season. A gift list still starts from an occasion's
+ * Sheet preview on /themes.
  */
 function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: ThemeView; on: string; sample: ThemeSample }>; origin: string }) {
   if (!themes.length) return null;
