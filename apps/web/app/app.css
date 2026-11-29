@@ -1343,3 +1343,30 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
   .kind-tile:first-child .kind-shot { margin-inline: 5rem; }
   .kind-tile:first-child .kind-shot .theme-thumb-inner { --z: 1; }
 }
+
+/* The home page's one distance between sections (owner, 28 Nov 2026: "we don't need so much space", and of two sizes
+   shown: "B: 48px, tightest"). --sec-gap is what a person sees: from the last thing of one section (a tile, a row of
+   pictures, a link's words) to the top of the next one's heading, 48px on a phone and 72px from 640px. Each section
+   brings it as its top padding and has none below, so two never add up; --sec-lead takes off the empty part of the
+   heading's own first line. Before, a phone had gaps from 66px to 161px. */
+.home-flow { --sec-gap: 3rem; --sec-lead: 0.4rem; margin-bottom: -4rem; }
+@media (min-width: 640px) { .home-flow { --sec-gap: 4.5rem; --sec-lead: 0.55rem; } }
+.sec { padding-top: calc(var(--sec-gap) - var(--sec-lead)); padding-bottom: 0; }
+/* The last section keeps the same distance to the footer's edge (.home-flow takes off the footer's own margin). */
+.sec-last { padding-bottom: var(--sec-gap); }
+/* A section that ends in a quiet link: the link stays 44px tall to tap, but the empty half under its words is not
+   added to the space after the section. */
+.sec-tail { margin-bottom: -1rem; }
+/* ("See all" is 44px tall on a touch screen only; with a mouse it is 36px, with less empty under its words.) */
+@media not (pointer: coarse) { .btn-quiet.sec-tail { margin-bottom: -0.75rem; } }
+/* And the empty half over its words is not added to the space before it: the link stays nearer to its own section's
+   last tile than to the next section's heading. */
+.sec-tail-close { margin-top: -1rem; }
+/* One that ends in a row of captioned pictures: the room kept under the row for its focus ring, and under its last
+   line of words. */
+.sec-tail-scroll { margin-bottom: -0.72rem; }
+/* A heading that shares its row with a quiet link: on a touch screen the link is 44px tall, taller than a phone's
+   heading, which then stands a little lower in the row. */
+@media (pointer: coarse) and (max-width: 639px) { .sec-head-row { --sec-lead: 0.85rem; } }
+/* The logo row: the space under its logos inside the row. */
+.sec-tail-row { margin-bottom: -1rem; }

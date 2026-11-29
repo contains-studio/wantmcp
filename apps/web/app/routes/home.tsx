@@ -120,7 +120,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const { user } = useRootData();
 
   return (
-    <div>
+    // One distance between sections down the whole page (.home-flow and .sec in app.css).
+    <div className="home-flow">
       {accountDeleted && (
         <div role="status" className="border-b border-line">
           <p className="wrap py-3 text-[0.92rem] text-deal">Your account and lists are deleted.</p>
@@ -155,7 +156,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <Themes themes={themes} origin={origin} />
 
-      <section aria-labelledby="jobs-h" className="wrap grid gap-6 py-16">
+      <section aria-labelledby="jobs-h" className="wrap sec grid gap-6">
         <h2 id="jobs-h" className="serif text-[2rem] sm:text-[2.4rem]">
           Lists for every kind of job
         </h2>
@@ -167,15 +168,16 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               </Link>
             </li>
           ))}
-          <li>
-            <Link to="/for" className="btn-quiet">
+          {/* (A flex box, so the link's own height is the row's when it stands alone on the last line.) */}
+          <li className="flex">
+            <Link to="/for" className="btn-quiet sec-tail">
               See all
             </Link>
           </li>
         </ul>
       </section>
 
-      <section aria-labelledby="end-h" className="wrap grid justify-items-center gap-4 py-14 text-center">
+      <section aria-labelledby="end-h" className="wrap sec sec-last grid justify-items-center gap-4 text-center">
         <h2 id="end-h" className="serif text-[1.75rem] sm:text-[2.1rem]">
           Write down what you want
         </h2>
@@ -209,7 +211,7 @@ function WorksWith() {
     </ul>
   );
   return (
-    <nav aria-label="Works with" className="marquee border-t border-line">
+    <nav aria-label="Works with" className="marquee sec-tail-row border-t border-line">
       <div className="marquee-track">
         {row(false)}
         {row(true)}
@@ -228,9 +230,8 @@ function WorksWith() {
 type Kind = { format: ListFormat; title: string; line: string; start: string; theme: ThemeView; picture: ThemeSample; label: string };
 function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; origin: string }) {
   return (
-    // "Share a list." brings the space between the two sections.
     <section aria-labelledby="kinds-h">
-      <div className="wrap grid gap-10 pt-16 sm:gap-14 sm:pt-24">
+      <div className="wrap sec grid gap-10 sm:gap-14">
         <h2 id="kinds-h" className="display text-center text-[2.6rem] sm:text-[3.6rem]">
           Three kinds of list.
         </h2>
@@ -294,7 +295,7 @@ function Sharing() {
   ];
   return (
     <section aria-labelledby="share-h">
-      <div className="wrap grid gap-10 py-16 sm:gap-14 sm:py-24">
+      <div className="wrap sec grid gap-10 sm:gap-14">
         <BigHead id="share-h" heading="Share a list." line="The people you invite and every agent you use, on one list." />
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
@@ -320,7 +321,7 @@ function Sharing() {
           ))}
         </ul>
 
-        <Link to="/connect" className="link-more justify-self-center">
+        <Link to="/connect" className="link-more sec-tail sec-tail-close justify-self-center">
           How agents connect<span aria-hidden="true">&nbsp;›</span>
         </Link>
       </div>
@@ -339,7 +340,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
   const ours = <LogoMark size={20} />;
   return (
     <section aria-labelledby="routines-h">
-      <div className="wrap grid gap-10 pb-16 sm:gap-14 sm:pb-24">
+      <div className="wrap sec grid gap-10 sm:gap-14">
         <BigHead id="routines-h" heading="Set a routine." line="Your list keeps working while you're away. A routine never changes a list without asking." />
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
@@ -360,7 +361,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
           </BigTile>
         </div>
 
-        <Link to={signedIn ? "/app" : "/login?next=/app/new"} className="link-more justify-self-center">
+        <Link to={signedIn ? "/app" : "/login?next=/app/new"} className="link-more sec-tail sec-tail-close justify-self-center">
           Routines are in each list's settings<span aria-hidden="true">&nbsp;›</span>
         </Link>
       </div>
@@ -380,7 +381,7 @@ function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: Th
   if (!themes.length) return null;
   return (
     <section aria-labelledby="themes-h">
-      <div className="wrap grid gap-5 pb-10 sm:gap-8 sm:pb-20">
+      <div className="wrap sec sec-head-row grid gap-5 sm:gap-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="themes-h" className="serif text-[2rem] sm:text-[2.4rem]">
             Add a theme
@@ -390,7 +391,7 @@ function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: Th
           </Link>
         </div>
         {/* The looks row's own pattern: one row that scrolls sideways on a phone, a grid on wider screens. */}
-        <ul className="looks-row -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        <ul className="looks-row sec-tail-scroll -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
           {themes.map(({ view, sample }) => (
             <li key={view.slug} className="w-40 flex-none snap-start sm:w-auto">
               <div className="look-tile look-captioned relative grid gap-2.5">
@@ -423,7 +424,7 @@ function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: Theme
   );
   return (
     <section aria-labelledby="looks-h">
-      <div className="wrap grid gap-5 py-10 sm:gap-8 sm:py-20">
+      <div className="wrap sec sec-head-row grid gap-5 sm:gap-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="looks-h" className="serif text-[2rem] sm:text-[2.4rem]">
             Pick a look
@@ -433,7 +434,7 @@ function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: Theme
           </Link>
         </div>
         {/* Phones: one row that scrolls sideways; wider screens: a grid. */}
-        <ul className="looks-row -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        <ul className="looks-row sec-tail-scroll -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
           {looks.layouts.map(tile)}
         </ul>
       </div>
