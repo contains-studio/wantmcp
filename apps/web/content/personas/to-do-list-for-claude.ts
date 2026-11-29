@@ -9,7 +9,7 @@ export default {
   title: "A to-do list for Claude: connector and skill",
   description:
     "Give Claude a to-do list it can read, work through and report back on. One connector, on any plan including Free, and your other AI apps can share it.",
-  h1: "A to-do list for Claude",
+  h1: "A to-do list Claude works through",
   intro: "Claude takes a task, does it and writes back what it did. Free, on any Claude plan.",
   label: "A to-do list for Claude",
   index: true,

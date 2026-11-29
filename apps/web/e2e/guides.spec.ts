@@ -27,7 +27,7 @@ const AMAZON = "https://www.aboutamazon.com/news/retail/alexa-for-shopping-ai-as
 const PAGES = [
   {
     path: "/for/to-do-list-for-claude",
-    h1: "A to-do list for Claude",
+    h1: "A to-do list Claude works through",
     title: "A to-do list for Claude: connector and skill · The Want MCP",
     action: ["Connect Claude", "/connect?app=claude"],
     sample: "A sample task list",
