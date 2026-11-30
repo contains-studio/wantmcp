@@ -23,7 +23,7 @@ export const FEEDBACK_STATUS_LINE: Record<string, string> = {
 
 /** Pages whose second path segment is a fixed name (never a token, id or handle), and which names are allowed. */
 const NAMED_CHILDREN: Record<string, RegExp> = {
-  app: /^(new|activity|skills|account)$/,
+  app: /^(new|activity|skills|preferences|account)$/,
   themes: /^[a-z][a-z-]{0,23}$/,
   for: /^[a-z][a-z-]{0,23}$/,
 };

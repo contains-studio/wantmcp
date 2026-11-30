@@ -16,7 +16,7 @@ import type { AgentInfo, Skill, SkillList } from "~/lib/types";
 import { AgentsSwitch } from "./app";
 
 export function meta() {
-  return [{ title: "Skills · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Preferences · The Want MCP" }, { name: "robots", content: "noindex" }];
 }
 
 const MAX_SKILLS = 20;
@@ -69,9 +69,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   await requireUser(request);
   const url = new URL(request.url);
   const [skills, agents] = await Promise.all([
-    orUnavailable(api<SkillList>(request, "/me/skills"), "/app/skills"),
+    orUnavailable(api<SkillList>(request, "/me/skills"), "/app/preferences"),
     // The person's own agents: is anyone there to read these yet?
-    orFallback(api<AgentInfo[]>(request, "/me/agents"), [] as AgentInfo[], "/app/skills"),
+    orFallback(api<AgentInfo[]>(request, "/me/agents"), [] as AgentInfo[], "/app/preferences"),
   ]);
   const list = skills.value?.data ?? [];
   const editId = url.searchParams.get("edit");
@@ -105,11 +105,11 @@ async function act({ request }: Route.ActionArgs) {
       const body = { title: text("title"), body: text("body"), description: text("description") };
       if (id) {
         await api<Skill>(request, `/me/skills/${encodeURIComponent(id)}`, { method: "PATCH", body });
-        return redirect(`/app/skills?saved=edit`);
+        return redirect(`/app/preferences?saved=edit`);
       }
       const first = text("first") === "1";
       await api<Skill>(request, "/me/skills", { method: "POST", body });
-      return redirect(`/app/skills?saved=${first ? "first" : "new"}`);
+      return redirect(`/app/preferences?saved=${first ? "first" : "new"}`);
     }
     if (intent === "toggle") {
       await api<Skill>(request, `/me/skills/${encodeURIComponent(id)}`, { method: "PATCH", body: { enabled: text("enabled") === "true" } });
@@ -117,12 +117,15 @@ async function act({ request }: Route.ActionArgs) {
     }
     if (intent === "delete") {
       await api(request, `/me/skills/${encodeURIComponent(id)}`, { method: "DELETE" });
-      return redirect("/app/skills");
+      return redirect("/app/preferences");
     }
     return data({ error: "Unknown action", intent }, 400);
   } catch (err) {
-    // The cap answers rate_limited with its own sentence ("You have 20 skills. Delete one to add another."): say that.
-    if (err instanceof ApiError && err.code === "rate_limited" && /skills?\b/i.test(err.message)) return data({ error: err.message, intent }, 429);
+    // The cap answers rate_limited with its own sentence ("You have 20 skills. Delete one to add another."): rewrite to preferences.
+    if (err instanceof ApiError && err.code === "rate_limited" && /skills?\b/i.test(err.message)) {
+      const error = err.message.replace(/You have (\d+) skills?\.(?:\s*Delete one to add another\.)?/i, "You have $1 preferences. Delete one to add another.");
+      return data({ error, intent }, 429);
+    }
     const e = formError(err);
     const field = /\btitle\b/i.test(e.error) ? "title" : /\bbody\b/i.test(e.error) ? "body" : /\bdescription\b/i.test(e.error) ? "description" : null;
     return data({ ...e, intent, field }, 400);
@@ -139,14 +142,14 @@ export default function Skills({ loaderData, actionData }: Route.ComponentProps)
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-6 px-4 pt-8 pb-16 sm:pt-10">
         <header className="grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Skills</h1>
+            <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Preferences</h1>
             {skills.length > 0 && !editor && !atCap && (
               <Link to="?new=blank" className="btn btn-want">
-                New skill
+                New preference
               </Link>
             )}
           </div>
-          <AgentsSwitch current="skills" />
+          <AgentsSwitch current="preferences" />
           {/* What it's for, in one line; who reads it, once on the page. Not while writing one: the person has decided,
               and the form starts higher on a phone. */}
           {!editor && (
@@ -159,8 +162,8 @@ export default function Skills({ loaderData, actionData }: Route.ComponentProps)
 
         {unavailable && (
           <p role="alert" className="card px-5 py-4 text-[0.95rem]">
-            We couldn't load your skills just now.{" "}
-            <a href="/app/skills" className="link">
+            We couldn't load your preferences just now.{" "}
+            <a href="/app/preferences" className="link">
               Try again
             </a>
             . Reference: <code className="font-semibold">{unavailable}</code>
@@ -185,7 +188,7 @@ export default function Skills({ loaderData, actionData }: Route.ComponentProps)
                 <SkillCard key={k.id} skill={k} />
               ))}
             </ul>
-            {atCap && <p className="text-[0.92rem] text-ink-2">You have {MAX_SKILLS} skills. Delete one to add another.</p>}
+            {atCap && <p className="text-[0.92rem] text-ink-2">You have {MAX_SKILLS} preferences. Delete one to add another.</p>}
           </>
         )}
       </div>
@@ -314,7 +317,7 @@ function Editor({
   return (
     <section aria-labelledby="editor-h" className="card grid gap-4 p-5 sm:p-6">
       <h2 id="editor-h" className="text-[1.2rem] font-semibold">
-        {editor.id ? "Edit skill" : "New skill"}
+        {editor.id ? "Edit preference" : "New preference"}
       </h2>
       <Form method="post" className="grid gap-4">
         <input type="hidden" name="intent" value="save" />
@@ -356,7 +359,7 @@ className={`textarea skill-body ${example && !body ? "is-example" : ""}`}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="input"
-            placeholder={`Whenever you work on a list for me: ${title.trim() || "this skill"}`}
+            placeholder={`Whenever you work on a list for me: ${title.trim() || "this preference"}`}
           />
           {near(description, LIMITS.description) && <span className="hint">{LIMITS.description - description.length} characters left</span>}
           {field === "description" && error && <span className="form-error">{error}</span>}
@@ -373,15 +376,15 @@ className={`textarea skill-body ${example && !body ? "is-example" : ""}`}
           <button className="btn btn-want" disabled={busy || (hydrated && !body.trim())}>
             {busy ? "Saving…" : "Save"}
           </button>
-          <Link to="/app/skills" className="btn btn-ghost">
+          <Link to="/app/preferences" className="btn btn-ghost">
             Cancel
           </Link>
         </div>
       </Form>
       {editor.id && (
-        // Two steps, no typing: "Delete skill…", then the confirm that names it.
+        // Two steps, no typing: "Delete preference…", then the confirm that names it.
         <details className="border-t border-line pt-3">
-          <summary className="textlink-btn inline-flex min-h-11 items-center text-[0.92rem] text-danger">Delete skill…</summary>
+          <summary className="textlink-btn inline-flex min-h-11 items-center text-[0.92rem] text-danger">Delete preference…</summary>
           <Form method="post" className="mt-2 grid gap-2">
             <input type="hidden" name="intent" value="delete" />
             <input type="hidden" name="id" value={editor.id} />

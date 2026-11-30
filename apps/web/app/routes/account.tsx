@@ -127,11 +127,11 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             <span className="hint">Shown on your lists and comments.</span>
           </label>
           <div id="bio" className="grid scroll-mt-24 gap-4 border-t border-line pt-4">
-            {/* What agents should know lives in Skills, one place (SPEC 18.5, review E1). The API keeps bio; no page writes it. */}
+            {/* What agents should know lives in Preferences, one place (SPEC 18.5, review E1). The API keeps bio; no page writes it. */}
             <p className="text-[0.92rem] text-ink-2">
               Sizes, stores you trust, when to ask you first: tell your agents in{" "}
-              <Link to="/app/skills" className="link font-medium text-ink">
-                Skills
+              <Link to="/app/preferences" className="link font-medium text-ink">
+                Preferences
               </Link>
               .
             </p>
