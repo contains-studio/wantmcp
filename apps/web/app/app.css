@@ -1678,3 +1678,16 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 @media (min-width: 640px) { .routine-tile { padding: 1.25rem; } .routine-tile-title { font-size: 1.0625rem; } .routine-tile-line { font-size: 0.875rem; } }
 /* A phone: a little less padding and 12.5px lines, so two tiles side by side keep each line to two. */
 @media (max-width: 639.98px) { .routine-tile { padding: 0.75rem 0.7rem; } .routine-tile-line { font-size: 0.78rem; } }
+
+/* The New routine chooser as the home page's tiles (owner, 29 Nov 2026): two across on a phone, a radio in each
+   (visually hidden: the tile is the control), the chosen one ringed. */
+.rt-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 640px) { .rt-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; } }
+.rt-tile { position: relative; display: grid !important; align-content: start; gap: 0.35rem; min-height: 2.75rem; padding: 0.75rem; border-radius: 16px; background: var(--sunk); border: 1.5px solid transparent; cursor: pointer; }
+.rt-tile .rt-kind-radio { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.rt-tile:has(.rt-kind-radio:focus-visible) { outline: 2px solid var(--want); outline-offset: 2px; }
+.rt-tile.is-on, .rt-tile:has(.rt-kind-radio:checked) { border-color: var(--ink); background: var(--card); }
+.rt-tile-name { font-weight: 650; font-size: 0.9375rem; line-height: 1.25; }
+.rt-tile-line { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
+.rt-tile-needs { font-size: 0.75rem; line-height: 1.35; color: var(--ink-3); }
+.rt-kind-label { font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; color: var(--ink-3); }

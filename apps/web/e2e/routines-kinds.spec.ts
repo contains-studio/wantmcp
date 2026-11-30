@@ -28,16 +28,15 @@ test("the chooser offers exactly the launched kinds, each saying what it does an
   // A fresh list has no wants yet, so "at my price" has nothing to watch. "Tell me when something is added" (SPEC 29)
   // is launched for this preview account.
   await expect(kinds).toHaveCount(5);
-  await expect(page.getByText("Tell me when something is added", { exact: true })).toBeVisible();
-  await expect(page.getByText("Search the web for these wants")).toBeVisible();
+  // The home page's names (owner, 29 Nov 2026), each a tile with its icon.
+  await expect(page.locator(".rt-tile-name")).toHaveText(["Find options", "Count down", "Get reminders", "Get notifications", "Send changes"]);
+  await expect(page.locator(".rt-tile .routine-icon[aria-hidden=true]")).toHaveCount(5);
   // A new account has no key and no URL yet: the options say what they need.
   await expect(page.getByText("Needs an Exa key of your own, about 2 cents a search")).toBeVisible();
-  await expect(page.getByText("Countdown and order-by dates")).toBeVisible();
-  await expect(page.getByText("Remind me before things are due")).toBeVisible();
   await expect(page.getByText("No key needed")).toHaveCount(3);
   await expect(page.getByText("Needs a URL of yours")).toBeVisible();
   // Never on a list: the weekly summary is made on the Routines tab.
-  await expect(page.getByText("A weekly summary")).toHaveCount(0);
+  await expect(page.getByText("Weekly summary")).toHaveCount(0);
   // Launched on the server (kinds_visible) but not known to this page: never offered.
   await expect(page.locator("input[name=kind][value=future_kind]")).toHaveCount(0);
 });
@@ -48,7 +47,7 @@ test("from a want: “Tell me when it's at my price”, the follow choice requir
   await page.locator("section#itm_rt_pan").getByRole("button", { name: /^More actions for/ }).click();
   await page.locator(".menu-panel:popover-open").getByRole("link", { name: "Tell me when it's at my price" }).click();
   await expect(page).toHaveURL(/settings\?new=target_price&item=itm_rt_pan#routines$/);
-  await expect(page.getByRole("radio", { name: /Tell me when it's at my price/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Watch prices/ })).toBeChecked();
   await expect(page.getByLabel("Which want")).toHaveValue("itm_rt_pan");
   await page.getByRole("textbox", { name: "At or under" }).fill("45");
   // Two real choices, nothing preselected; "at once" only once email is chosen.
@@ -77,7 +76,7 @@ test("a countdown to an occasion and due-date reminders, each with its own setti
   const id = await createList(page, { format: "Shopping", title: "Gifts" });
   await page.goto(`/app/lists/${id}/settings#routines`);
   await page.locator("summary", { hasText: "New routine" }).click();
-  await page.getByRole("radio", { name: /Countdown and order-by dates/ }).check();
+  await page.getByRole("radio", { name: /^Count down/ }).check();
   await page.getByLabel("The day").selectOption("christmas");
   await expect(page.getByLabel("Allow this many days for delivery")).toHaveValue("5");
   await page.getByRole("radio", { name: "In the app, under For you" }).check();
@@ -87,8 +86,8 @@ test("a countdown to an occasion and due-date reminders, each with its own setti
   await page.reload();
   await page.locator("summary", { hasText: "New routine" }).click();
   // The countdown is one per list: not offered again.
-  await expect(page.getByRole("radio", { name: /Countdown and order-by dates/ })).toHaveCount(0);
-  await page.getByRole("radio", { name: /Remind me before things are due/ }).check();
+  await expect(page.getByRole("radio", { name: /^Count down/ })).toHaveCount(0);
+  await page.getByRole("radio", { name: /^Get reminders/ }).check();
   // An empty list: it says when it will have something to tell.
   await expect(page.getByText("No want on this list has a due date yet. It starts telling you once one does.")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "1 day" })).toBeChecked();
@@ -96,7 +95,7 @@ test("a countdown to an occasion and due-date reminders, each with its own setti
   await expect(page.getByRole("radio", { name: "Tell me once" })).toBeChecked();
   await page.getByRole("radio", { name: "In the app, under For you" }).check();
   await page.getByRole("button", { name: "Make this routine" }).click();
-  await expect(page.locator("article").filter({ hasText: "Remind me before things are due" })).toContainText("for wants with a due date");
+  await expect(page.locator("article").filter({ has: page.getByRole("heading", { name: "Get reminders" }) })).toContainText("for wants with a due date");
 });
 
 test("email for a routine: chosen when making it, changed on its card and in Notifications, or stopped for all", async ({ page }) => {
@@ -104,12 +103,12 @@ test("email for a routine: chosen when making it, changed on its card and in Not
   const id = await createList(page, { format: "Shopping", title: "Gifts" });
   await page.goto(`/app/lists/${id}/settings#routines`);
   await page.locator("summary", { hasText: "New routine" }).click();
-  await page.getByRole("radio", { name: /Remind me before things are due/ }).check();
+  await page.getByRole("radio", { name: /^Get reminders/ }).check();
   // Not a target price: no "at once".
   await page.getByRole("radio", { name: /^In the app and by email/ }).check();
   await expect(page.getByRole("checkbox", { name: /at once/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Make this routine" }).click();
-  const card = page.locator("article").filter({ hasText: "Remind me before things are due" });
+  const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Get reminders" }) });
   await expect(card).toContainText("You get these in the app and by email");
   await card.getByRole("button", { name: /^App only/ }).click();
   await expect(card).toContainText("You see these in the app");
@@ -118,7 +117,7 @@ test("email for a routine: chosen when making it, changed on its card and in Not
 
   await page.goto("/app/account#notifications");
   const n = page.getByRole("region", { name: "Notifications" });
-  const mine = n.getByRole("group", { name: "Email me about these routines" }).getByRole("checkbox", { name: /^Remind me before things are due/ });
+  const mine = n.getByRole("group", { name: "Email me about these routines" }).getByRole("checkbox", { name: /^Get reminders/ });
   await expect(mine).toBeChecked();
   await expect(n.getByRole("link", { name: "Gifts" })).toHaveAttribute("href", `/app/lists/${id}/settings#routines`);
   await expect(n.getByLabel("It comes at")).toHaveValue("8");
@@ -148,7 +147,7 @@ test("ask my agent to check: one of my own agents, what to check, and whether it
   await signIn(page, RT);
   await page.goto("/app/lists/lst_rt_garden/settings#routines");
   await page.locator("summary", { hasText: "New routine" }).click();
-  await page.getByRole("radio", { name: /Ask my agent to check/ }).check();
+  await page.getByRole("radio", { name: /^Agent checks/ }).check();
   const agent = page.getByLabel("Which agent");
   // Both of my agents on this list; nothing chosen while there are two.
   await expect(agent.locator("option:not([disabled])")).toHaveText(["Claude", "Hermes"]);
@@ -173,7 +172,7 @@ test("ask my agent to check: one of my own agents, what to check, and whether it
   // Claude has one now: only Hermes is left, chosen for me, and Hermes listens.
   await page.reload();
   await page.locator("summary", { hasText: "New routine" }).click();
-  await page.getByRole("radio", { name: /Ask my agent to check/ }).check();
+  await page.getByRole("radio", { name: /^Agent checks/ }).check();
   await expect(page.getByLabel("Which agent")).toHaveValue("agt_rt_hermes");
   await page.getByRole("radio", { name: "In the app, under For you" }).check();
   await page.getByRole("button", { name: "Make this routine" }).click();
@@ -187,17 +186,19 @@ for (const [agentName, every, named] of [
   ["Gemini", "day", /^Ask Gemini to check every day/],
   ["Codex", "month", /^Ask Codex to check .*every month/],
 ] as const) {
-  test(`ask my agent to check every ${every}: made, and named by its schedule`, async ({ page }) => {
+  test(`ask my agent to check every ${every}: made, titled as on the home page, the server's name saying which agent and when`, async ({ page }) => {
     await signIn(page, RT);
     await page.goto("/app/lists/lst_rt_kitchen/settings#routines");
     await page.locator("summary", { hasText: "New routine" }).click();
-    await page.getByRole("radio", { name: /Ask my agent to check/ }).check();
+    await page.getByRole("radio", { name: /^Agent checks/ }).check();
     await page.getByLabel("Which agent").selectOption({ label: agentName });
     await page.locator("form").filter({ has: page.getByRole("group", { name: "What should it do?" }) }).locator("select[name=every]").selectOption(every);
     await page.getByRole("radio", { name: "In the app, under For you" }).check();
     await page.getByRole("button", { name: "Make this routine" }).click();
-    const card = page.locator("article").filter({ has: page.getByRole("heading", { name: named }) });
+    // The server's name, under the title (not at the start of the card's text).
+    const card = page.locator("article").filter({ hasText: new RegExp(named.source.replace(/^\^/, "")) });
     await expect(card).toBeVisible();
+    await expect(card.getByRole("heading")).toHaveText("Agent checks");
     await expect(card).toContainText(every === "day" ? "Every day at 9:00" : /every month at 9:00/i);
   });
 }
@@ -207,7 +208,7 @@ test("ask my agent to check: not offered without an agent of my own on the list"
   // Ana's birthday is Sam's list; none of my agents writes it.
   await page.goto("/app/lists/lst_rt_ana/settings#routines");
   await page.locator("summary", { hasText: "New routine" }).click();
-  await expect(page.getByRole("radio", { name: /Ask my agent to check/ })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /^Agent checks/ })).toHaveCount(0);
 });
 
 test("a weekly summary: made on the Routines tab, never on a list; which lists, its day and hour, and where I see it", async ({ page }) => {
@@ -265,7 +266,7 @@ test("restock: made on a want with no follow choice; its proposal says what it w
 
   await page.goto("/app/lists/lst_rt_kitchen/settings#routines");
   await page.locator("summary", { hasText: "New routine" }).click();
-  await page.getByRole("radio", { name: /Bring it back after I buy it/ }).check();
+  await page.getByRole("radio", { name: /^Restock essentials/ }).check();
   // It tells nobody anything: no follow choice.
   await expect(page.getByRole("radio", { name: "In the app, under For you" })).toHaveCount(0);
   await page.locator("select[name=restock_item_id]").selectOption("itm_rt_kettle");
@@ -284,10 +285,10 @@ test.describe("phone", () => {
     await page.locator("summary", { hasText: "New routine" }).click();
     const options = page.locator("input[name=kind]");
     await expect(options).toHaveCount(5);
-    for (const name of [/Countdown and order-by dates/, /Remind me before things are due/, /Search the web for these wants/]) {
+    for (const name of [/^Count down/, /^Get reminders/, /^Find options/]) {
       await page.getByRole("radio", { name }).check();
       await expect(options).toHaveCount(1);
-      if (!/Search the web/.test(String(name))) {
+      if (!/Find options/.test(String(name))) {
         // The follow choice comes before the button.
         const follow = await page.getByRole("radio", { name: "In the app, under For you" }).boundingBox();
         const make = await page.getByRole("button", { name: "Make this routine" }).boundingBox();

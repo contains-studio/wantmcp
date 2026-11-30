@@ -147,7 +147,7 @@ test("New routine: the Exa notice before confirming; without a key, the way to a
   const id = await createList(page, { format: "Shopping", title: "Hall cupboard" });
   await page.goto(`/app/lists/${id}/settings#routines`);
   await page.locator("#routines").locator("xpath=ancestor::details[1]").locator("summary", { hasText: "New routine" }).click();
-  await page.getByRole("radio", { name: /Search the web for these wants/ }).check();
+  await page.getByRole("radio", { name: /^Find options/ }).check();
   await expect(page.getByText("The text of every open want on this list, including other people's, goes to your Exa account each time it runs.")).toBeVisible();
   // Said first, before the schedule (a new account has no key), and Make waits for one.
   await expect(page.getByText("It runs on your own Exa key, and you haven't saved one yet.")).toBeVisible();

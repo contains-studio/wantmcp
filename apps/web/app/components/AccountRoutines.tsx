@@ -6,6 +6,7 @@
  * The Exa key is typed once and never shown again: the field is write-only (empty on every load, never in the
  * address), and afterwards only its last 4 characters and status appear.
  */
+import { kindName, RoutineIcon } from "~/lib/routine-icons";
 import { useEffect, useState } from "react";
 import { Link, useActionData, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
@@ -215,7 +216,11 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
                   <label className="check rt-check">
                     <input type="checkbox" name={`follow_email:${x.routine_id}`} defaultChecked={x.email} />
                     <span>
-                      <span className="block">{x.routine.name}</span>
+                      <span className="flex items-center gap-2">
+                        <RoutineIcon kind={x.routine.kind} size={22} />
+                        {/* The kind's name for a routine the server named; the person's or an agent's own name otherwise. */}
+                        <span>{x.routine.name_by === "server" ? (kindName(x.routine.kind) ?? x.routine.name) : x.routine.name}</span>
+                      </span>
                       <span className="hint">
                         {x.list ? (
                           <Link to={`/app/lists/${x.list.id}/settings#routines`} className="link">

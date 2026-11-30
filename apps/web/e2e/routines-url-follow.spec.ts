@@ -19,7 +19,7 @@ async function newRoutine(page: Page, listId: string) {
 test("in full needs the person's own yes; the card says it sends in full", async ({ page }) => {
   await signIn(page, RT);
   await newRoutine(page, "lst_rt_garden");
-  await page.getByRole("radio", { name: /Send this list's changes to a URL/ }).check();
+  await page.getByRole("radio", { name: /^Send changes/ }).check();
   await page.getByLabel("Send to").selectOption({ label: "My n8n (hooks.n8n.example)" });
   await expect(page.getByRole("radio", { name: "Only which things changed" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /Send the text to my URL/ })).toHaveCount(0);
@@ -37,7 +37,7 @@ test("in full needs the person's own yes; the card says it sends in full", async
 test("a follow can also call one of my URLs: chosen when made, changed in Notifications", async ({ page }) => {
   await signIn(page, RT);
   await newRoutine(page, "lst_rt_garden");
-  await page.getByRole("radio", { name: /Countdown and order-by dates/ }).check();
+  await page.getByRole("radio", { name: /^Count down/ }).check();
   await page.getByRole("radio", { name: "In the app, under For you" }).check();
   await page.getByLabel("And call one of my URLs").selectOption({ label: "My n8n (hooks.n8n.example)" });
   await page.getByRole("button", { name: "Make this routine" }).click();
@@ -65,7 +65,7 @@ test("while the server doesn't offer them, neither shows", async ({ page }) => {
   await expect(page).toHaveURL(/\/l\//);
   const id = page.url().split("/l/")[1].split(/[?#]/)[0];
   await newRoutine(page, id);
-  await page.getByRole("radio", { name: /Remind me before things are due/ }).check();
+  await page.getByRole("radio", { name: /^Get reminders/ }).check();
   await expect(page.getByLabel("And call one of my URLs")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "What changed, in full" })).toHaveCount(0);
 });

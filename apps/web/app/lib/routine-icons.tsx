@@ -111,14 +111,26 @@ export function RoutineIcon({ kind, size = 44, className = "" }: { kind: Routine
   );
 }
 
-/** The home page's tiles (owner, 29 Nov 2026: "Keep the headlines to 2 words… no me"), in this order. */
-export const ROUTINE_TILES: Array<{ kind: RoutineKind; title: string; line: string }> = [
-  { kind: "exa_search", title: "Find options", line: "Searches the web for your wants overnight." },
-  { kind: "target_price", title: "Watch prices", line: "Alerts you when a price hits your number." },
-  { kind: "countdown", title: "Count down", line: "Shows the last day to order each thing." },
-  { kind: "due_reminders", title: "Get reminders", line: "A few days before something is due." },
-  { kind: "restock", title: "Restock essentials", line: "Puts things back after you buy them." },
-  { kind: "agent_check", title: "Agent checks", line: "Rechecks old prices and stuck wants." },
-  { kind: "new_items", title: "Get notifications", line: "When someone adds to the list." },
-  { kind: "list_changes", title: "Send changes", line: "To your own tools and automations." },
-];
+/**
+ * Every kind's name and one line, in the home page's words (owner, 29 Nov 2026: "Keep the headlines to 2 words… Should
+ * just be Find Options, Get Notifications etc"). One place, so the home page, the chooser, the cards and Notifications
+ * can't drift apart.
+ */
+export const ROUTINE_KINDS: Partial<Record<RoutineKind, { name: string; line: string }>> = {
+  exa_search: { name: "Find options", line: "Searches the web for your wants overnight." },
+  target_price: { name: "Watch prices", line: "Alerts you when a price hits your number." },
+  countdown: { name: "Count down", line: "Shows the last day to order each thing." },
+  due_reminders: { name: "Get reminders", line: "A few days before something is due." },
+  restock: { name: "Restock essentials", line: "Puts things back after you buy them." },
+  agent_check: { name: "Agent checks", line: "Rechecks old prices and stuck wants." },
+  new_items: { name: "Get notifications", line: "When someone adds to the list." },
+  list_changes: { name: "Send changes", line: "To your own tools and automations." },
+  weekly_summary: { name: "Weekly summary", line: "Once a week, what changed on your lists." },
+};
+
+/** A kind's two-word name; null for one this build doesn't know. */
+export const kindName = (kind: string): string | null => ROUTINE_KINDS[kind as RoutineKind]?.name ?? null;
+
+/** The home page's tiles, in this order. */
+const HOME_ORDER: RoutineKind[] = ["exa_search", "target_price", "countdown", "due_reminders", "restock", "agent_check", "new_items", "list_changes"];
+export const ROUTINE_TILES: Array<{ kind: RoutineKind; title: string; line: string }> = HOME_ORDER.map((kind) => ({ kind, title: ROUTINE_KINDS[kind]!.name, line: ROUTINE_KINDS[kind]!.line }));
