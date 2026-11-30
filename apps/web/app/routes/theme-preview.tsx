@@ -39,9 +39,9 @@ export function headers() {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Look not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
   const { theme, origin } = loaderData;
-  const title = `${theme.name} look`;
+  const title = theme.name;
   const url = `${origin}/themes/${theme.slug}`;
   // The same share tags as the other public pages; looks have no card of their own, so the site's card.
   return [
@@ -65,7 +65,7 @@ export default function ThemePreview({ loaderData }: Route.ComponentProps) {
     <div>
       <div className="wrap flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-[0.9rem]">
         <Link to="/themes" className="link text-ink-3">
-          ← All looks
+          ← Layouts and themes
         </Link>
         <span className="text-ink-2">
           <strong className="text-ink">{theme.name}</strong>
@@ -84,7 +84,7 @@ export default function ThemePreview({ loaderData }: Route.ComponentProps) {
             </Link>
           ))}
         </nav>
-        <StartWithLook href={user ? startHref : `/login?next=${encodeURIComponent(startHref)}`} label={season ? `Start a ${season.name} list` : "Start a list with this look"} />
+        <StartWithLook href={user ? startHref : `/login?next=${encodeURIComponent(startHref)}`} label={season ? `Start a ${season.name} list` : "Start a list like this"} />
       </div>
       <ListView
         list={sample.list}

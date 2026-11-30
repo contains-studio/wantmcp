@@ -126,3 +126,47 @@ test("SPEC 16.6: the id follows one report through every status, with no credent
   assert.equal((await look()).status, "closed");
   assert.equal((await call("GET", "/feedback/fbk_nope")).status, 404);
 });
+
+test("closed/done held items are excluded from awaiting_review and Needs you", async () => {
+  resetMockStore();
+  const team = await session("team@example.com");
+
+  // Seed starts with 1 open held feedback item (itm_fb_held) on lst_feedback.
+  const beforeList = await call("GET", "/lists/lst_feedback", team);
+  assert.equal(beforeList.body.awaiting_review, 1);
+  const beforeNeeds = await call("GET", "/me/needs-you", team);
+  assert.equal(beforeNeeds.body.counts.held_item, 1);
+  assert.ok(beforeNeeds.body.cards.some((c: { id: string }) => c.id === "held_item:itm_fb_held"));
+
+  // Marking the held item done without accepting it keeps pending_review=true,
+  // but excludes it from awaiting_review and Needs you.
+  const closed = await call("POST", "/items/itm_fb_held/status", team, { status: "done" });
+  assert.equal(closed.status, 200);
+  assert.equal(closed.body.status, "done");
+  assert.equal(closed.body.pending_review, true);
+
+  const afterList = await call("GET", "/lists/lst_feedback", team);
+  assert.equal(afterList.body.awaiting_review, 0);
+  const afterHome = await call("GET", "/me/lists?include=summary", team);
+  const card = afterHome.body.data.find((l: { id: string }) => l.id === "lst_feedback");
+  assert.equal(card.awaiting_review, 0);
+  assert.equal(card.summary.awaiting_review, 0);
+
+  const afterNeeds = await call("GET", "/me/needs-you", team);
+  assert.equal(afterNeeds.body.counts.held_item, 0);
+  assert.ok(!afterNeeds.body.cards.some((c: { id: string }) => c.id === "held_item:itm_fb_held"));
+  const afterCount = await call("GET", "/me/needs-you/count", team);
+  assert.equal(afterCount.body.held_item, 0);
+  assert.equal(afterCount.body.total, 0);
+
+  // Shopping list restock-proposed held item (itm_rt_beans) marked purchased is also excluded.
+  const rt = await session("routines@example.com");
+  const beforeKitchen = await call("GET", "/lists/lst_rt_kitchen", rt);
+  assert.equal(beforeKitchen.body.awaiting_review, 1);
+  assert.ok((await call("GET", "/me/needs-you", rt)).body.cards.some((c: { id: string }) => c.id === "held_item:itm_rt_beans"));
+
+  const bought = await call("POST", "/items/itm_rt_beans/purchase", rt, { retailer: "Trader Joe's", price: "14.99", currency: "USD" });
+  assert.equal(bought.status, 200);
+  assert.equal((await call("GET", "/lists/lst_rt_kitchen", rt)).body.awaiting_review, 0);
+  assert.ok(!(await call("GET", "/me/needs-you", rt)).body.cards.some((c: { id: string }) => c.id === "held_item:itm_rt_beans"));
+});

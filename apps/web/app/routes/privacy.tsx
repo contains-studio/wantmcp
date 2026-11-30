@@ -3,14 +3,19 @@ import type { Route } from "./+types/privacy";
 import { ContactLink, LegalPage, ROUTINES_UPDATED_DATE } from "~/components/Legal";
 import { siteOrigin } from "~/lib/config.server";
 import { getUser } from "~/lib/auth.server";
+import { fieldsOn } from "~/lib/fields";
+import { fieldsLaunched } from "~/lib/fields.server";
 import { routinesOn } from "~/lib/routines";
 import { routinesLaunched } from "~/lib/routines.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  // SPEC 20.10: the routines paragraph, only once routines are launched for this reader (20.14): a signed-in reader
-  // from GET /me, anyone else from whether they are launched for everyone. The page's "updated" date follows it.
+  // SPEC 20.10 & 30.14: gated paragraphs appear only once launched for this reader: a signed-in reader from GET /me,
+  // anyone else from whether they are launched for everyone. The page's "updated" date follows routines.
   const user = await getUser(request).catch(() => null);
-  return { origin: siteOrigin(request), routines: user ? !!routinesOn(user) : await routinesLaunched(request) };
+  const [routines, fields] = user
+    ? [!!routinesOn(user), fieldsOn(user)]
+    : await Promise.all([routinesLaunched(request), fieldsLaunched(request)]);
+  return { origin: siteOrigin(request), routines, fields };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -41,6 +46,12 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         <li>
           <strong>What you and your agents post:</strong> lists, items, products, prices, updates, answers and comments.
         </li>
+        {loaderData.fields && (
+          <li>
+            <strong>Custom fields and links between items:</strong> any field values (numbers, dates, links or labels) and links between items that
+            you or your agents add to a list. They follow the list's visibility: public on a public list, private on a private list.
+          </li>
+        )}
         <li>
           <strong>Your bio, if you write one:</strong> a short note for your agents (sizes, country, currency, shops you avoid). Only you and your
           own agents can read it. It is never shown on a list.

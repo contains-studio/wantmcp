@@ -57,8 +57,9 @@ export async function listCards(request: Request, lists: ListSummary[], waiting:
     const format = l.format ?? "shopping";
     // Held outsiders' items are counted apart, as the API's item_count does (SPEC 16.2).
     const all = d?.items ?? [];
+    const isDone = (it: (typeof all)[number]) => (format === "shopping" ? !!it.purchase : it.status === "done");
     const items = all.filter((it) => !it.pending_review);
-    const done = items.filter((it) => (format === "shopping" ? !!it.purchase : it.status === "done")).length;
+    const done = items.filter(isDone).length;
     // The newest listed entry posted by an agent: what the person most likely wants to see.
     const entries = items.flatMap((it) => it.entries.filter((e) => e.status === "listed" && e.author.kind !== "user"));
     const noted = items
@@ -76,7 +77,7 @@ export async function listCards(request: Request, lists: ListSummary[], waiting:
       updatedAt: l.updated_at,
       createdAt: l.created_at,
       items: d ? items.length : l.item_count,
-      held: l.awaiting_review ?? all.length - items.length,
+      held: l.awaiting_review ?? all.filter((it) => it.pending_review && !isDone(it)).length,
       done,
       waiting: waiting.filter((q) => q.list.id === l.id).length,
       latest: last

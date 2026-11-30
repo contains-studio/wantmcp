@@ -980,7 +980,6 @@ function ThemePicker({
           ))}
         </div>
       </fieldset>
-
       <fieldset className="grid min-w-0 gap-2">
         <legend className="label mb-2">Add a theme</legend>
         <div className="theme-mode-row">

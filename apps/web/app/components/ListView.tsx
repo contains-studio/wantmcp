@@ -111,8 +111,10 @@ export function ListView(props: ListViewProps) {
   const isDone = (i: ItemWithEntries) => (shopping ? !!i.purchase : i.status === "done");
   // SPEC 16.2: outsiders' items waiting for a writer to accept them. They keep their place in the list (re-sorting on
   // Accept would slide the next one under the finger), and the connect card waits until after them.
-  const heldCount = isWriter ? (list.awaiting_review ?? items.filter((i) => i.pending_review).length) : 0;
+  const openHeldCount = items.filter((i) => i.pending_review && !isDone(i)).length;
+  const heldCount = isWriter ? (list.awaiting_review ?? openHeldCount) : 0;
   const wanted = items.filter((i) => !isDone(i)).slice(0, previewItems ?? Infinity);
+  const openCount = Math.max(0, wanted.length - Math.min(heldCount, wanted.length));
   // Newest first, so what was just checked off sits at the top of the Done group (and isn't folded away).
   const doneAt = (i: ItemWithEntries) => i.purchase?.purchased_at ?? i.completion?.completed_at ?? "";
   const bought = previewItems ? [] : items.filter(isDone).sort((a, b) => doneAt(b).localeCompare(doneAt(a)));
@@ -146,7 +148,7 @@ export function ListView(props: ListViewProps) {
   // Zero counts say nothing: they're left out.
   const meta: MetaItem[] = props.sample ? [<span className="chip">Sample</span>] : [
     // Held reports (SPEC 16.2) are counted apart, as the API does: "2 open · 1 waiting for you to accept".
-    ...(wanted.length - heldCount > 0 ? [<>{wanted.length - heldCount} open</>] : []),
+    ...(openCount > 0 ? [<>{openCount} open</>] : []),
     ...(heldCount > 0 ? [<span className="font-medium text-warn">{heldCount} waiting for you to accept</span>] : []),
     ...(bought.length ? [<>{bought.length} {fi.done}</>] : []),
     // On a phone the products count is the one that goes, rather than wrap alone onto a second line.
@@ -732,11 +734,11 @@ function ItemSection({
           {/* Who added it, only when that tells the owner something: an agent or another person. Once a person rewrites an
               agent's want (text_by "person"), the words are theirs and the line goes. An outsider's item (SPEC 16.2, a
               feedback task) always says so, and while it is held, that readers can't see it yet and how to let them. */}
-          {isWriter && item.proposed_by ? (
+          {isWriter && item.proposed_by && !done ? (
             // SPEC 26.10: a restock routine brought it back; held until a writer adds it back.
             <RestockProposal itemId={item.id} itemText={item.text} proposal={item.proposed_by} />
           ) : outsider ? (
-            <OutsiderLine held={held && isWriter} itemId={item.id} itemText={item.text} headingId={headingId} />
+            <OutsiderLine held={held && !done && isWriter} itemId={item.id} itemText={item.text} headingId={headingId} />
           ) : !(item.created_by.kind === "user" && item.created_by.handle === ownerHandle) && !(item.text_by === "person" && item.created_by.kind === "agent") && (
             <span className="inline-flex items-center gap-1.5">
               Added by <ActorTag actor={item.created_by} compact /> <Time ts={item.created_at} />
@@ -777,7 +779,7 @@ function ItemSection({
         <div className="item-indent sm:pl-11 empty:hidden">
           <RelatedItems item={item} />
         </div>
-        {!held && (!shopping || status === "waiting_on_owner" || !!item.status_note) && (
+        {(!held || done) && (!shopping || status === "waiting_on_owner" || !!item.status_note) && (
           <ItemStatusBar
             itemId={item.id}
             status={status}
