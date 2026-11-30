@@ -35,7 +35,9 @@ export async function loader({ request }: Route.LoaderArgs) {
         ]).then(([mine, key]): ForYouData => ({
           notices: [],
           changes: [],
-          blocked: mine.filter((r) => r.blocked && ["key_refused", "out_of_credit", "key_missing", "unattended"].includes(r.blocked.reason)),
+          blocked: mine.filter(
+            (r) => r.blocked && (r.blocked.reason === "unattended" || (r.uses_my_key && ["key_refused", "out_of_credit", "key_missing"].includes(r.blocked.reason))),
+          ),
           keyOk: key?.status === "ok",
         }))
       : null,
