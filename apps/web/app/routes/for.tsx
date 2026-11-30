@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/for";
 import { siteOrigin } from "~/lib/config.server";
@@ -9,10 +10,23 @@ import { getThemeView } from "~/themes/catalogue.server";
 
 export function loader({ request }: Route.LoaderArgs) {
   // Only pages cleared for search are listed; the rest stay unlinked until confirmed.
-  const pages = PERSONAS.filter((p) => p.index).map(({ slug, path, group, label, h1, lists }) => {
-    // A small swatch of the page's first list's look: its paper and its accent.
-    const s = getThemeView(lists.shopping.look ?? DEFAULT_LOOK.shopping, "shopping").swatch;
-    return { slug, to: personaPath({ slug, path }), group, label, h1, swatch: { paper: s.paper, want: s.want, ink: s.ink } };
+  const pages = PERSONAS.filter((p) => p.index).map(({ slug, path, group, label, h1, lists, opens }) => {
+    // A small swatch of the page's primary list's look: its paper and its accent in light and dark.
+    const primary = opens ?? "shopping";
+    const v = getThemeView(lists[primary].look ?? DEFAULT_LOOK[primary], primary);
+    return {
+      slug,
+      to: personaPath({ slug, path }),
+      group,
+      label,
+      h1,
+      swatch: {
+        paper: v.swatch.paper,
+        want: v.swatch.want,
+        darkPaper: v.style["--td-card"] ?? v.swatch.darkPaper,
+        darkWant: v.swatch.darkWant,
+      },
+    };
   });
   const groups = (Object.keys(PERSONA_GROUPS) as PersonaGroup[])
     .map((g) => ({ id: g, name: PERSONA_GROUPS[g], pages: pages.filter((p) => p.group === g) }))
@@ -65,10 +79,17 @@ export default function ForIndex({ loaderData }: Route.ComponentProps) {
                   <Link to={p.to} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-0.5 py-3 hover:text-ink">
                     <span
                       aria-hidden="true"
-                      className="row-span-2 mt-0.5 grid h-9 w-9 place-items-center rounded-[10px] border border-line"
-                      style={{ background: p.swatch.paper }}
+                      className="for-swatch row-span-2 mt-0.5 grid h-9 w-9 place-items-center rounded-[10px] border border-line"
+                      style={
+                        {
+                          "--sw-l-bg": p.swatch.paper,
+                          "--sw-l-fg": p.swatch.want,
+                          "--sw-d-bg": p.swatch.darkPaper,
+                          "--sw-d-fg": p.swatch.darkWant,
+                        } as CSSProperties
+                      }
                     >
-                      <span className="h-3 w-5 rounded-full" style={{ background: p.swatch.want }} />
+                      <span className="h-3 w-5 rounded-full" />
                     </span>
                     <span className="font-semibold">{p.label}</span>
                     <span className="text-[0.9rem] text-ink-2">{p.h1}</span>

@@ -108,7 +108,7 @@ function Header({ minimal = false }: { minimal?: boolean }) {
     ((pathname.startsWith("/app") && !pathname.startsWith("/app/account") && !agentsOn) || pathname.startsWith("/l/"));
   const onListPage = /^\/l\/[^/]+\/?$/.test(pathname);
   const navCls = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap px-1.5 py-2.5 text-[0.92rem] font-medium sm:px-3 ${isActive ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-2 hover:text-ink"}`;
+    `inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-[0.92rem] font-medium sm:px-3 ${isActive ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-2 hover:text-ink"}`;
   return (
     // A list page: the site header scrolls away with the page; the list's own bar takes the top (ListView's ListBar).
     <header className={`${onListPage ? "relative" : "sticky top-0"} z-30 border-b border-line bg-paper`}>
@@ -119,7 +119,7 @@ function Header({ minimal = false }: { minimal?: boolean }) {
       <div className="wrap flex h-16 items-center gap-1 sm:gap-2">
         {/* `flex`, not an inline box: an inline box leaves room for descenders under the mark and
             lifts it 3px above the links beside it. */}
-        <Link to={user ? "/app" : "/"} className="mr-auto flex flex-none items-center rounded-md py-1" aria-label={user ? "The Want MCP, your lists" : "The Want MCP, home"}>
+        <Link to={user ? "/app" : "/"} className="mr-auto flex min-h-11 flex-none items-center rounded-md py-1" aria-label={user ? "The Want MCP, your lists" : "The Want MCP, home"}>
           {/* Very narrow screens: the mark alone, so the links keep one row. */}
           <Wordmark textClass={user ? "max-[339px]:sr-only" : ""} />
         </Link>

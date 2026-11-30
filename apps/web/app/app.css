@@ -292,6 +292,14 @@
   --occ-cool: var(--td-occ-cool);
   --occ-bar-ink: var(--td-occ-bar-ink);
 }
+.for-swatch { background: var(--sw-l-bg); }
+.for-swatch > span { background: var(--sw-l-fg); }
+:root[data-theme="dark"] .for-swatch { background: var(--sw-d-bg); }
+:root[data-theme="dark"] .for-swatch > span { background: var(--sw-d-fg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .for-swatch { background: var(--sw-d-bg); }
+  :root:not([data-theme="light"]) .for-swatch > span { background: var(--sw-d-fg); }
+}
 .themed .list-hero { background: none; }
 @media (max-width: 639px) {
   .themed .list-hero { background: none; }

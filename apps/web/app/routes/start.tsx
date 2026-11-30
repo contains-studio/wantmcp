@@ -55,7 +55,7 @@ export default function Start({ loaderData, actionData }: Route.ComponentProps) 
         <button className="btn btn-want">Start the list</button>
       </Form>
       {actionData && "error" in actionData && <p className="form-error">{actionData.error}</p>}
-      <Link to="/" className="link text-[0.9rem] text-ink-3">
+      <Link to="/" className="link tap-44 text-[0.9rem] text-ink-3">
         Not now
       </Link>
     </div>
