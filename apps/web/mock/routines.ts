@@ -1207,7 +1207,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
 
   const stateViewFor = (r: RoutineRow, c: any): RoutineStateView => {
     const row = rs().states.get(r.id);
-    const st = (r.settings ?? {}) as { skill_id?: string | null; instruction?: string | null; instruction_by?: "person" | "agent" | null };
+    const st = (r.settings ?? {}) as { skill_id?: string | null; instruction?: string | null; instruction_by?: "person" | "agent" | "other_member" | null };
     const sk = st.skill_id ? h.skills().find((x: any) => x.id === st.skill_id && x.user_id === c.user.id) : null;
     const systemState: RoutineSystemState | null =
       r.kind === "exa_search"
@@ -1221,6 +1221,14 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         ? (row?.agent_state ?? { slots: {}, ruled_out: [], queries_tried: [], next_focus: { item_ids: [], note: null }, watermarks: {} })
         : null;
     const bytes = JSON.stringify(agentState ?? systemState ?? {}).length;
+    const instructionBy: "person" | "agent" | "other_member" =
+      st.instruction_by === "agent"
+        ? "agent"
+        : st.instruction_by === "other_member"
+          ? "other_member"
+          : r.created.by.kind === "user" && c?.user?.handle && r.created.by.handle !== c.user.handle
+            ? "other_member"
+            : "person";
     return {
       routine_id: r.id,
       kind: r.kind,
@@ -1232,7 +1240,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       updated_at: row?.updated_at ?? null,
       reset_at: row?.reset_at ?? null,
       skill: sk ? { id: sk.id, name: sk.name, title: sk.title, uri: `skill://me/${sk.name}/SKILL.md` } : null,
-      instruction: st.instruction ? { text: st.instruction, by: st.instruction_by ?? "person" } : null,
+      instruction: st.instruction ? { text: st.instruction, by: instructionBy } : null,
     };
   };
 
@@ -1290,15 +1298,15 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     } else if (r.kind === "exa_search") {
       const includeOffers = body?.include_offers === true;
       r.stopped_items = [];
+      const prevOffers = existing.system_state?.offers_count ?? existing.system_state?.offered_links_count ?? 0;
       existing.system_state = {
         stopped_items: [],
-        searched_count: 0,
-        last_searched_at: null,
+        searched: {},
         unseen_rounds: 0,
-        offered_links_count: includeOffers ? 0 : (existing.system_state?.offered_links_count ?? 0),
+        offers_count: includeOffers ? 0 : prevOffers,
       };
-      cleared.push("stopped_items", "searched_count", "unseen_rounds");
-      if (includeOffers) cleared.push("offered_links");
+      cleared.push("stopped_items", "searched", "unseen_rounds");
+      if (includeOffers) cleared.push("offers");
     }
     const at = h.nowIso();
     existing.rev += 1;

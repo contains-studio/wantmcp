@@ -329,7 +329,15 @@ function LinkGone({ signedIn, message }: { signedIn: boolean; message?: string }
         <Link to={signedIn ? "/app/new" : "/login?next=/app/new"} className="btn btn-want mt-2">
           Start a list
         </Link>
-        {!signedIn && (
+        {signedIn ? (
+          <p className="hint">
+            Kept it already? It's in{" "}
+            <Link to="/app" className="link">
+              your lists
+            </Link>
+            .
+          </p>
+        ) : (
           <p className="hint">
             Kept it already?{" "}
             <Link to="/login" className="link">

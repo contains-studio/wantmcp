@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { Form, Link, useFetcher } from "react-router";
 import { Time } from "./Time";
-import { actorName } from "~/lib/routines";
+import { actorName, exaSystemStats, instructionAuthorChip } from "~/lib/routines";
 import type { RoutineResult } from "~/lib/routines.server";
 import type { RoutineStateView } from "~/lib/types";
 
@@ -119,11 +119,9 @@ export function RoutineMemoryPanel({
   const watermarks = aState ? Object.entries(aState.watermarks) : [];
   const agentEmpty = isAgent && slotEntries.length === 0 && ruledOut.length === 0 && queries.length === 0 && focusIds.length === 0 && !focusNote && watermarks.length === 0;
 
-  const stoppedItems = sState?.stopped_items ?? [];
-  const searchedCount = typeof sState?.searched_count === "number" ? sState.searched_count : null;
-  const lastSearchedAt = typeof sState?.last_searched_at === "string" ? sState.last_searched_at : null;
-  const unseenRounds = typeof sState?.unseen_rounds === "number" ? sState.unseen_rounds : null;
-  const offeredLinks = typeof sState?.offered_links_count === "number" ? sState.offered_links_count : null;
+  const { searchedCount, lastSearchedAt, unseenRounds, offeredLinks, stoppedItems } = exaSystemStats(sState);
+  const exaEmpty = isExa && searchedCount === null && unseenRounds === null && offeredLinks === null && stoppedItems.length === 0;
+  const instructionChip = state.instruction ? instructionAuthorChip(state.instruction.by) : null;
 
   return (
     <div className="grid gap-3 rounded-[12px] bg-sunk p-3.5 text-[0.88rem] sm:p-4">
@@ -163,7 +161,7 @@ export function RoutineMemoryPanel({
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-2">
               <span className="text-ink-3">Instruction:</span>
               <span className="break-words">“{state.instruction.text}”</span>
-              {state.instruction.by === "agent" && <span className="chip">by agent</span>}
+              {instructionChip && <span className="chip">{instructionChip}</span>}
             </p>
           )}
         </div>
@@ -219,7 +217,7 @@ export function RoutineMemoryPanel({
                             <input type="hidden" name="ruled_out_key" value={r.key} />
                             <button
                               type="submit"
-                              className="btn btn-sm btn-ghost min-h-9 min-w-9 px-2.5"
+                              className="btn btn-sm btn-ghost min-h-11 min-w-11 px-2.5"
                               disabled={busy}
                               aria-label={`Remove ${r.key} from ruled out`}
                               title="Remove from ruled out"
@@ -297,54 +295,62 @@ export function RoutineMemoryPanel({
 
       {isExa && (
         <div className="grid gap-3 border-t border-line pt-2.5">
-          <dl className="grid gap-1">
-            {searchedCount !== null && (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <dt className="text-ink-3">Wants searched</dt>
-                <dd className="text-ink">
-                  {searchedCount}
-                  {lastSearchedAt && (
-                    <span className="text-ink-3">
-                      {" "}
-                      (last <Time ts={lastSearchedAt} />)
-                    </span>
+          {exaEmpty ? (
+            <p className="text-ink-3">{state.reset_at ? "Memory was reset. No searches recorded yet." : "No searches recorded yet."}</p>
+          ) : (
+            <>
+              {(searchedCount !== null || unseenRounds !== null || offeredLinks !== null) && (
+                <dl className="grid gap-1">
+                  {searchedCount !== null && (
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <dt className="text-ink-3">Wants searched</dt>
+                      <dd className="text-ink">
+                        {searchedCount}
+                        {lastSearchedAt && (
+                          <span className="text-ink-3">
+                            {" "}
+                            (last <Time ts={lastSearchedAt} />)
+                          </span>
+                        )}
+                      </dd>
+                    </div>
                   )}
-                </dd>
-              </div>
-            )}
-            {unseenRounds !== null && (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <dt className="text-ink-3">Unseen rounds</dt>
-                <dd className="text-ink">{unseenRounds}</dd>
-              </div>
-            )}
-            {offeredLinks !== null && (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <dt className="text-ink-3">Links offered so far</dt>
-                <dd className="text-ink">{offeredLinks}</dd>
-              </div>
-            )}
-          </dl>
+                  {unseenRounds !== null && (
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <dt className="text-ink-3">Unseen rounds</dt>
+                      <dd className="text-ink">{unseenRounds}</dd>
+                    </div>
+                  )}
+                  {offeredLinks !== null && (
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <dt className="text-ink-3">Links offered so far</dt>
+                      <dd className="text-ink">{offeredLinks}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
 
-          {stoppedItems.length > 0 && (
-            <section className="grid gap-1.5 border-t border-line pt-2.5">
-              <Heading className="text-[0.82rem] font-semibold text-ink-2">Stopped looking for</Heading>
-              <ul className="grid gap-1.5">
-                {stoppedItems.map((itemId) => (
-                  <li key={itemId} className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="min-w-0 break-words text-ink">{items[itemId] ?? itemId}</span>
-                    <FormComp method="post">
-                      <input type="hidden" name="intent" value="routine-item-resume" />
-                      <input type="hidden" name="routine_id" value={state.routine_id} />
-                      <input type="hidden" name="item_id" value={itemId} />
-                      <button type="submit" className="btn btn-sm btn-ghost" disabled={busy}>
-                        Search again
-                      </button>
-                    </FormComp>
-                  </li>
-                ))}
-              </ul>
-            </section>
+              {stoppedItems.length > 0 && (
+                <section className="grid gap-1.5 border-t border-line pt-2.5">
+                  <Heading className="text-[0.82rem] font-semibold text-ink-2">Stopped looking for</Heading>
+                  <ul className="grid gap-1.5">
+                    {stoppedItems.map((itemId) => (
+                      <li key={itemId} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 break-words text-ink">{items[itemId] ?? itemId}</span>
+                        <FormComp method="post">
+                          <input type="hidden" name="intent" value="routine-item-resume" />
+                          <input type="hidden" name="routine_id" value={state.routine_id} />
+                          <input type="hidden" name="item_id" value={itemId} />
+                          <button type="submit" className="btn btn-sm btn-ghost" disabled={busy}>
+                            Search again
+                          </button>
+                        </FormComp>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
           )}
         </div>
       )}

@@ -465,9 +465,15 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
   const sfMe: ActorRef = { kind: "user", handle: "steady-lark-3401" };
   const sfClaude: ActorRef = { kind: "agent", agent_id: "agt_rt_sf_claude", name: "Claude", owner_handle: sfMe.handle };
   const sfHermes: ActorRef = { kind: "agent", agent_id: "agt_rt_sf_hermes", name: "Hermes", owner_handle: sfMe.handle };
-  s.users.push({ id: "usr_rt_sf", email: "routines-stateful@example.com", handle: sfMe.handle, updates_opt_in: false, country: "US", time_zone: "America/New_York", created_at: at(30 * DAY) });
+  s.users.push(
+    { id: "usr_rt_sf", email: "routines-stateful@example.com", handle: sfMe.handle, updates_opt_in: false, country: "US", time_zone: "America/New_York", created_at: at(30 * DAY) },
+    { id: "usr_rt_sf_sam", email: "routines-stateful-sam@example.com", handle: "sf-sam", updates_opt_in: false, country: "US", time_zone: "America/New_York", created_at: at(25 * DAY) },
+  );
   s.lists.push({ id: "lst_rt_sf_gear", title: "Hiking gear", description: "Spring backpacking kit", owner_id: "usr_rt_sf", allow_outside_suggestions: false, format: "shopping", visibility: "private", created_at: at(14 * DAY), updated_at: at(HOUR) });
-  s.members.push({ id: "mem_rt_sf_me", list_id: "lst_rt_sf_gear", user_id: "usr_rt_sf", invited_email: null, role: "owner", status: "active", token: null, created_at: at(14 * DAY) });
+  s.members.push(
+    { id: "mem_rt_sf_me", list_id: "lst_rt_sf_gear", user_id: "usr_rt_sf", invited_email: null, role: "owner", status: "active", token: null, created_at: at(14 * DAY) },
+    { id: "mem_rt_sf_sam", list_id: "lst_rt_sf_gear", user_id: "usr_rt_sf_sam", invited_email: null, role: "member", status: "active", token: null, created_at: at(12 * DAY) },
+  );
   s.agents.push(
     { id: "agt_rt_sf_claude", name: "Claude", kind: "oauth", key: null, list_ids: ["lst_rt_sf_gear"], owner_id: "usr_rt_sf", created_at: at(10 * DAY), last_used_at: at(HOUR) },
     { id: "agt_rt_sf_hermes", name: "Hermes", kind: "account", key: "ak_mock_rt_sf_hermes", list_ids: ["lst_rt_sf_gear"], owner_id: "usr_rt_sf", created_at: at(8 * DAY), last_used_at: at(2 * HOUR) },
@@ -564,10 +570,13 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
     agent_state: null,
     system_state: {
       stopped_items: ["itm_rt_sf_filter"],
-      searched_count: 14,
-      last_searched_at: at(6 * HOUR),
+      searched: {
+        itm_rt_sf_tent: { at: now - 6 * HOUR, text: "Ultralight 2-person tent" },
+        itm_rt_sf_stove: { at: now - 12 * HOUR, text: "Titanium camp stove" },
+        itm_rt_sf_jacket: { at: now - 24 * HOUR, text: "Waterproof rain shell, size M" },
+      },
       unseen_rounds: 2,
-      offered_links_count: 9,
+      offers_count: 9,
     },
     updated_by: null,
     updated_at: at(6 * HOUR),

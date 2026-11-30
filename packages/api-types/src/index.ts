@@ -1038,6 +1038,8 @@ export interface AgentRoutineState {
 /** System-maintained memory for built-in routines such as exa_search. */
 export interface RoutineSystemState {
   stopped_items?: string[];
+  searched?: Record<string, { at: number; text: string }>;
+  offers_count?: number;
   searched_count?: number;
   last_searched_at?: Timestamp | null;
   unseen_rounds?: number;
@@ -1057,7 +1059,7 @@ export interface RoutineStateView {
   updated_at: Timestamp | null;
   reset_at: Timestamp | null;
   skill?: { id?: string; name: string; title: string; uri: string } | null;
-  instruction?: { text: string; by: "person" | "agent" } | null;
+  instruction?: { text: string; by: "person" | "agent" | "other_member" } | null;
 }
 
 /** PATCH /v1/routines/{id}/state body. */

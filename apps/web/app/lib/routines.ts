@@ -4,7 +4,7 @@
  * here rebuilds them. A routine's name may be an agent's words (`name_by: "agent"`): it is shown as a name, in quotes
  * where it sits in a sentence, never as the site's own words.
  */
-import type { ActorRef, Routine, RoutineRun, RoutineRunState, UserSelf } from "./types";
+import type { ActorRef, Routine, RoutineRun, RoutineRunState, RoutineStateView, RoutineSystemState, UserSelf } from "./types";
 
 export type RoutinesSwitch = NonNullable<UserSelf["routines"]>;
 
@@ -185,3 +185,53 @@ export const AT_ONCE_WORDS: Record<string, string> = {
   new_items: "Email me at once when something is added",
   field_watch: "Email me at once when a field matches",
 };
+
+/**
+ * Derive exa_search memory counters from system_state: prefers the API's `searched` map and `offers_count`,
+ * falling back to legacy `searched_count`, `last_searched_at`, and `offered_links_count` only when absent.
+ */
+export function exaSystemStats(sState: RoutineSystemState | null | undefined): {
+  searchedCount: number | null;
+  lastSearchedAt: string | null;
+  unseenRounds: number | null;
+  offeredLinks: number | null;
+  stoppedItems: string[];
+} {
+  const stoppedItems = sState?.stopped_items ?? [];
+  const hasSearchedMap =
+    sState?.searched !== null &&
+    sState?.searched !== undefined &&
+    typeof sState.searched === "object" &&
+    !Array.isArray(sState.searched);
+  let searchedCount: number | null;
+  let lastSearchedAt: string | null;
+  if (hasSearchedMap) {
+    const entries = Object.values(sState.searched!);
+    searchedCount = entries.length;
+    let maxAt = 0;
+    for (const entry of entries) {
+      if (entry && typeof entry.at === "number" && Number.isFinite(entry.at) && entry.at > maxAt) {
+        maxAt = entry.at;
+      }
+    }
+    lastSearchedAt = maxAt > 0 ? new Date(maxAt).toISOString() : null;
+  } else {
+    searchedCount = typeof sState?.searched_count === "number" ? sState.searched_count : null;
+    lastSearchedAt = typeof sState?.last_searched_at === "string" ? sState.last_searched_at : null;
+  }
+  const unseenRounds = typeof sState?.unseen_rounds === "number" ? sState.unseen_rounds : null;
+  const offeredLinks =
+    typeof sState?.offers_count === "number"
+      ? sState.offers_count
+      : typeof sState?.offered_links_count === "number"
+        ? sState.offered_links_count
+        : null;
+  return { searchedCount, lastSearchedAt, unseenRounds, offeredLinks, stoppedItems };
+}
+
+/** Attribution chip text for a routine's standing instruction, or null when written by the viewer themselves. */
+export function instructionAuthorChip(by: NonNullable<RoutineStateView["instruction"]>["by"]): string | null {
+  if (by === "agent") return "by agent";
+  if (by === "other_member") return "by another member";
+  return null;
+}

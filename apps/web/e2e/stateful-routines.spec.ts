@@ -34,8 +34,15 @@ test.describe("SPEC 34 Phase 1: stateful routines @phone", () => {
     await expect(memory).toContainText("Re-check REI Outlet for the rain shell on Friday");
     await expect(memory).toContainText("Watermarks");
 
+    // One-tap unrule button meets 44x44px touch target
+    const unruleBtn = memory.getByRole("button", { name: "Remove amazon-3p-tent from ruled out" });
+    const unruleBox = await unruleBtn.boundingBox();
+    expect(unruleBox).not.toBeNull();
+    expect(unruleBox!.width).toBeGreaterThanOrEqual(44);
+    expect(unruleBox!.height).toBeGreaterThanOrEqual(44);
+
     // One-tap unrule
-    await memory.getByRole("button", { name: "Remove amazon-3p-tent from ruled out" }).click();
+    await unruleBtn.click();
     await expect(memory).not.toContainText("Third-party seller with no warranty");
     await expect(memory).toContainText("Over 2.2 kg packed weight");
     await expect(memory).toContainText("rev 5");
@@ -85,7 +92,7 @@ test.describe("SPEC 34 Phase 1: stateful routines @phone", () => {
     await memory.locator("summary").click();
 
     await expect(memory).toContainText("Wants searched");
-    await expect(memory).toContainText("14");
+    await expect(memory.locator("dl")).toContainText(/Wants searched\s*3\s*\(last /);
     await expect(memory).toContainText("Unseen rounds");
     await expect(memory).toContainText("2");
     await expect(memory).toContainText("Links offered so far");
@@ -187,5 +194,12 @@ test.describe("SPEC 34 Phase 1: stateful routines @phone", () => {
 
     const res = await page.request.get("/app/routines/rtn_seed_check/state");
     expect(res.status()).toBe(404);
+  });
+
+  test("another list member viewing a standing instruction sees the 'by another member' chip", async ({ page }) => {
+    await signIn(page, "routines-stateful-sam@example.com");
+    await page.goto("/app/routines/rtn_sf_check/state");
+    await expect(page.locator("main")).toContainText("Compare weight and packed size, skip marketplace resellers.");
+    await expect(page.locator("main .chip", { hasText: "by another member" })).toBeVisible();
   });
 });
