@@ -1865,7 +1865,15 @@ export interface MiniappBlueprintSummary {
   seed_item_count: number;
 }
 
-export interface MiniappBlueprint extends MiniappBlueprintSummary {
+export interface MiniappBlueprint {
+  slug: string;
+  version: number;
+  name: string;
+  tagline: string;
+  format: ListFormat;
+  theme: string | null;
+  group_by: string | null;
+  reactions: string[] | null;
   fields: MiniappBlueprintField[];
   routines: MiniappBlueprintRoutine[];
   skill_starter?: MiniappBlueprintSkillStarter;
@@ -1873,18 +1881,19 @@ export interface MiniappBlueprint extends MiniappBlueprintSummary {
 }
 
 export interface BlueprintInstallOptions {
-  follow?: { email: boolean; at_once?: boolean };
+  follow?: { email: boolean; at_once?: boolean; endpoint_id?: string | null };
   add_starter_skill?: boolean;
   include_seed_items?: boolean;
 }
 
 export interface BlueprintInstallResult {
-  blueprint: string;
+  slug: string;
   version: number;
   fields_created: number;
   routines_created: Array<{ id: string; kind: RoutineKind; name: string; paused: boolean }>;
   seed_items_created: number;
   skill_created?: { id: string; name: string; title: string } | null;
+  starter_skill_url?: string | null;
 }
 
 /** POST /lists input. */

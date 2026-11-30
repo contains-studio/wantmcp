@@ -14,10 +14,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
     theme: "board",
     group_by: "stage",
     reactions: ["Tour", "Maybe", "Pass"],
-    field_count: 6,
-    routine_count: 2,
-    has_skill_starter: true,
-    seed_item_count: 2,
     fields: [
       { key: "rent", type: "number" },
       { key: "stage", type: "choice", options: ["New", "Touring", "Applied", "Shortlist", "Rejected"] },
@@ -95,10 +91,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
     theme: "sheet",
     group_by: null,
     reactions: ["Shortlist", "Backup", "Skip"],
-    field_count: 5,
-    routine_count: 2,
-    has_skill_starter: true,
-    seed_item_count: 2,
     fields: [
       { key: "quote", type: "number" },
       { key: "stage", type: "choice", options: ["Requested", "Received", "Negotiating", "Selected"] },
@@ -171,10 +163,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
     theme: "tracker",
     group_by: null,
     reactions: ["Buy now", "Wait", "Skip"],
-    field_count: 5,
-    routine_count: 3,
-    has_skill_starter: true,
-    seed_item_count: 2,
     fields: [
       { key: "target_price", type: "number" },
       { key: "current_price", type: "number" },
@@ -261,10 +249,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
     theme: "board",
     group_by: "stage",
     reactions: ["Apply", "Maybe", "Pass"],
-    field_count: 6,
-    routine_count: 2,
-    has_skill_starter: true,
-    seed_item_count: 2,
     fields: [
       { key: "comp", type: "number" },
       { key: "stage", type: "choice", options: ["Saved", "Applied", "Interview", "Offer", "Passed"] },
@@ -334,8 +318,20 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
 ];
 
 export function blueprintSummary(bp: MiniappBlueprint): MiniappBlueprintSummary {
-  const { fields: _f, routines: _r, skill_starter: _s, seed_items: _i, ...summary } = bp;
-  return summary;
+  return {
+    slug: bp.slug,
+    version: bp.version,
+    name: bp.name,
+    tagline: bp.tagline,
+    format: bp.format,
+    theme: bp.theme,
+    group_by: bp.group_by,
+    reactions: bp.reactions ? [...bp.reactions] : null,
+    field_count: bp.fields.length,
+    routine_count: bp.routines.length,
+    has_skill_starter: Boolean(bp.skill_starter),
+    seed_item_count: bp.seed_items?.length ?? 0,
+  };
 }
 
 export function findBlueprint(slug: string): MiniappBlueprint | undefined {

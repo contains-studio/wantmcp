@@ -140,7 +140,7 @@ export function BlueprintInstallForm({
               <dd>
                 <ul className="grid gap-1.5">
                   {blueprint.routines.map((r, idx) => {
-                    const isExaPaused = r.kind === "exa_search" && (r.default_paused || !hasExaKey);
+                    const isExaPaused = r.kind === "exa_search" && !hasExaKey;
                     const label = r.name || ROUTINE_KINDS[r.kind]?.name || r.kind;
                     return (
                       <li key={`${r.kind}-${idx}`} className="flex items-start gap-2 text-ink">

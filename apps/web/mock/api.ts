@@ -1130,7 +1130,7 @@ route("POST", "/lists", ({ caller, body }) => {
     for (const rSpec of bp.routines) {
       const rid = newId("rtn");
       const isExa = rSpec.kind === "exa_search";
-      const paused = Boolean(rSpec.default_paused || (isExa && !exaKey));
+      const paused = isExa ? !exaKey : Boolean(rSpec.default_paused);
       const norm = rSpec.schedule ? normaliseSchedule(rSpec.schedule, tz) : null;
       const schedule = norm && typeof norm !== "string" ? norm : null;
       const start = schedule ? "schedule" : rSpec.kind === "due_reminders" ? "date" : "event";
@@ -1146,7 +1146,7 @@ route("POST", "/lists", ({ caller, body }) => {
         schedule,
         paused: paused ? { by, at: t } : null,
         blocked: null,
-        key_user_id: isExa && exaKey ? c.user.id : null,
+        key_user_id: isExa && !paused ? c.user.id : null,
         next_run_at: schedule && !paused ? nextRun(schedule) : null,
         created: { by, at: t },
         changed: { by, at: t },
@@ -1164,15 +1164,15 @@ route("POST", "/lists", ({ caller, body }) => {
       routinesCreated.push({ id: rid, kind: rSpec.kind, name: row.name, paused });
     }
 
-    const blueprint_install: BlueprintInstallResult = {
-      blueprint: bp.slug,
+    const blueprint_installed: BlueprintInstallResult = {
+      slug: bp.slug,
       version: bp.version,
       fields_created: fieldDefs.length,
       routines_created: routinesCreated,
       seed_items_created: seedItemsCreated,
       skill_created: skillCreated,
     };
-    return created({ ...listSummary(l, c), blueprint_install });
+    return created({ ...listSummary(l, c), blueprint_installed });
   }
 
   const format = listFormat(body.format ?? "shopping");
