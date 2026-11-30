@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { addItem, atTime, createList, freshEmail, resetMock, signIn } from "./helpers";
 
@@ -83,4 +84,48 @@ test("Sections: the writer's tick is named and 44px to tap; no decorative rail o
   expect(hit).toBeGreaterThanOrEqual(43.5);
   const rail = await page.locator(".themed").first().evaluate((el) => getComputedStyle(el, "::before").content);
   expect(rail === "none" || rail === "normal").toBe(true);
+});
+
+test("preview format switcher distinguishes the active tab in light and dark mode with no a11y violations", async ({ page }) => {
+  const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/themes/sheet");
+    const nav = page.getByRole("navigation", { name: "Sample list format" });
+    const active = nav.locator('a.view-tab.is-on[aria-current="page"]');
+    const inactive = nav.locator("a.view-tab:not(.is-on)");
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveText("Shopping");
+    await expect(inactive).toHaveCount(2);
+    const activeBg = await active.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const inactiveBgs = await inactive.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+    for (const bg of inactiveBgs) {
+      expect(bg, `${scheme}: active tab background should differ from inactive tab`).not.toBe(activeBg);
+    }
+    const result = await new AxeBuilder({ page }).withTags(tags).analyze();
+    const summary = result.violations.map((v) => `${v.id}: ${v.nodes.length} × ${v.help}`);
+    expect(summary, `${scheme} /themes/sheet\n${summary.join("\n")}`).toEqual([]);
+  }
+});
+
+test("/themes shows the start CTA for layouts and seasonal occasions with 44px phone targets and no overflow @phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/themes");
+  const start = page.getByRole("link", { name: "Start a list like this" });
+  await expect(start).toBeVisible();
+  await expect(start).toHaveAttribute("href", `/login?next=${encodeURIComponent("/app/new?format=shopping&look=sheet")}`);
+  const fullPreview = page.getByRole("link", { name: "Full preview" });
+  await expect(fullPreview).toBeVisible();
+  expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await fullPreview.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await atTime(page);
+  await page.goto("/themes?layout=sheet&occasion=black-friday");
+  const seasonal = page.getByRole("link", { name: "Start a Black Friday list" });
+  await expect(seasonal).toBeVisible();
+  await expect(seasonal).toHaveAttribute("href", `/login?next=${encodeURIComponent("/start?occasion=black-friday")}`);
+  expect((await seasonal.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByRole("link", { name: "Full preview" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

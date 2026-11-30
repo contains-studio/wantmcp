@@ -85,3 +85,55 @@ test("/connect says what each app's check covers: ChatGPT's plans up front, what
   await page.goto("/connect?app=hark");
   await expect(page.getByRole("link", { name: "Sign in to fill this in" })).toHaveAttribute("href", `/login?next=${encodeURIComponent("/connect?app=hark")}`);
 });
+
+test("/connect code.input fields inside #steps keep input styling and KeyPrompt uses .select @phone", async ({ page }) => {
+  const readStyle = (loc: import("@playwright/test").Locator) =>
+    loc.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        radius: parseFloat(s.borderTopLeftRadius),
+        bg: s.backgroundColor,
+        padLeft: parseFloat(s.paddingLeft),
+        padTop: parseFloat(s.paddingTop),
+        padBottom: parseFloat(s.paddingBottom),
+      };
+    });
+
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/connect");
+    const headerCode = page.locator("header code.input").first();
+    const urlCopyCode = page.locator("#steps code.input").first();
+    await expect(urlCopyCode).toBeVisible();
+    const headerStyle = await readStyle(headerCode);
+    const urlCopyStyle = await readStyle(urlCopyCode);
+    expect(urlCopyStyle.radius).toBeGreaterThan(6);
+    expect(urlCopyStyle.radius).toBeCloseTo(headerStyle.radius, 1);
+    expect(urlCopyStyle.bg).toBe(headerStyle.bg);
+    expect(urlCopyStyle.padLeft).toBeCloseTo(headerStyle.padLeft, 1);
+    expect(urlCopyStyle.padTop).toBeGreaterThanOrEqual(8);
+    expect(urlCopyStyle.padBottom).toBeGreaterThanOrEqual(8);
+
+    await page.goto("/connect?app=claude-code");
+    const rememberCode = page.locator("#steps code.input").last();
+    await expect(rememberCode).toBeVisible();
+    const rememberStyle = await readStyle(rememberCode);
+    expect(rememberStyle.radius).toBeGreaterThan(6);
+    expect(rememberStyle.radius).toBeCloseTo(headerStyle.radius, 1);
+    expect(rememberStyle.bg).toBe(headerStyle.bg);
+    expect(rememberStyle.padLeft).toBeCloseTo(headerStyle.padLeft, 1);
+    expect(rememberStyle.padTop).toBeGreaterThanOrEqual(8);
+    expect(rememberStyle.padBottom).toBeGreaterThanOrEqual(8);
+  }
+
+  await signIn(page, DEMO);
+  await page.goto("/connect?app=grok-bot");
+  const select = page.locator('#steps select[name="list_id"]');
+  await expect(select).toBeVisible();
+  await expect(select).toHaveClass(/\bselect\b/);
+  const selectPadRight = await select.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+  expect(selectPadRight).toBeGreaterThanOrEqual(32);
+});

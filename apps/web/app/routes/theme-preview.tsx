@@ -70,19 +70,21 @@ export default function ThemePreview({ loaderData }: Route.ComponentProps) {
         <span className="text-ink-2">
           <strong className="text-ink">{theme.name}</strong>
         </span>
-        <nav aria-label="Sample list format" className="flex gap-1">
-          {Object.values(FORMATS).map((f) => (
-            <Link
-              key={f.format}
-              to={`?format=${f.format}`}
-              replace
-              preventScrollReset
-              aria-current={f.format === format ? "page" : undefined}
-              className={`btn btn-sm hit ${f.format === format ? "" : "btn-ghost"}`}
-            >
-              {f.label}
-            </Link>
-          ))}
+        <nav aria-label="Sample list format">
+          <div className="view-switch">
+            {Object.values(FORMATS).map((f) => (
+              <Link
+                key={f.format}
+                to={`?format=${f.format}`}
+                replace
+                preventScrollReset
+                aria-current={f.format === format ? "page" : undefined}
+                className={`view-tab ${f.format === format ? "is-on" : ""}`}
+              >
+                {f.label}
+              </Link>
+            ))}
+          </div>
         </nav>
         <StartWithLook href={user ? startHref : `/login?next=${encodeURIComponent(startHref)}`} label={season ? `Start a ${season.name} list` : "Start a list like this"} />
       </div>
