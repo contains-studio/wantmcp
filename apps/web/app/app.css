@@ -1719,6 +1719,11 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .theme-adjusted-dot { background: var(--adj-l); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-adjusted-dot { background: var(--adj-d); } }
 :root[data-theme="dark"] .theme-adjusted-dot { background: var(--adj-d); }
+.theme-adjusted-note { display: flex; }
+.theme-adjusted-dark-only { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-adjusted-light-only { display: none; } :root:not([data-theme="light"]) .theme-adjusted-dark-only { display: flex; } }
+:root[data-theme="dark"] .theme-adjusted-light-only { display: none; }
+:root[data-theme="dark"] .theme-adjusted-dark-only { display: flex; }
 .theme-style-fold { border-top: 1px solid var(--line); padding-top: 0.75rem; }
 .theme-style-fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; cursor: pointer; list-style: none; font-size: 0.9rem; font-weight: 600; color: var(--ink-2); }
 .theme-style-fold > summary::-webkit-details-marker { display: none; }

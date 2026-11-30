@@ -166,10 +166,17 @@ export function derive(seed: Seed): DerivedPalette {
   return { light: L.palette, dark: D.palette, accents: { light: L.accents, dark: D.accents } };
 }
 
+/** Whether derive() shifted the picked accent's lightness in light and/or dark mode to maintain AA readability. */
+export function accentAdjusted(seed: Seed, derived: DerivedPalette = derive(seed)): { light: boolean; dark: boolean } {
+  const [h, s0, l0] = toHsl(normalizeHex(seed.accent));
+  const base = hsl(h, Math.max(s0, 0.08), l0);
+  return { light: derived.light.want !== base, dark: derived.dark.want !== base };
+}
+
 /** True when derive() shifted the picked accent's lightness to maintain AA readability. */
-export function isAccentAdjusted(seed: Seed, derived: DerivedPalette = derive(seed)): boolean {
-  const picked = normalizeHex(seed.accent);
-  return derived.light.want !== picked || derived.dark.want !== picked;
+export function isAccentAdjusted(seed: Seed, derived: DerivedPalette = derive(seed), scheme?: "light" | "dark"): boolean {
+  const adj = accentAdjusted(seed, derived);
+  return scheme === "light" ? adj.light : scheme === "dark" ? adj.dark : adj.light && adj.dark;
 }
 
 /** Twelve everyday color presets, each a named seed derived through the same AA engine. */

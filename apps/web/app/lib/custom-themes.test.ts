@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getThemeView, lookSlug, parseLook, presetViews, resolveLook, TEMPLATES } from "../themes/catalogue.server.ts";
 import {
+  accentAdjusted,
   customView,
   decodeSeed,
   derive,
@@ -109,9 +110,17 @@ test("always-dark templates stay dark with presets and custom seeds in both serv
   assert.equal(clientView.style["--card-border-w"], "1.5px");
 });
 
-test("isAccentAdjusted detects when derive() shifts lightness for AA contrast", () => {
+test("accentAdjusted and isAccentAdjusted track per-mode lightness shifts for AA contrast", () => {
   const yellow: Seed = { accent: "#f5e642", tint: "soft" };
-  const d = derive(yellow);
-  assert.equal(isAccentAdjusted(yellow, d), true);
-  assert.notEqual(d.light.want, "#f5e642");
+  const dy = derive(yellow);
+  assert.deepEqual(accentAdjusted(yellow, dy), { light: true, dark: false });
+  assert.equal(isAccentAdjusted(yellow, dy, "light"), true);
+  assert.equal(isAccentAdjusted(yellow, dy, "dark"), false);
+  assert.notEqual(dy.light.want, "#f5e642");
+
+  const green: Seed = { accent: "#2d6a4f", tint: "soft" };
+  const dg = derive(green);
+  assert.deepEqual(accentAdjusted(green, dg), { light: false, dark: true });
+  assert.equal(isAccentAdjusted(green, dg, "light"), false);
+  assert.equal(isAccentAdjusted(green, dg, "dark"), true);
 });

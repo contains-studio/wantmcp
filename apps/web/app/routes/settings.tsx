@@ -24,7 +24,7 @@ import { kindFlag, routinesOn, type RoutinesSwitch } from "~/lib/routines";
 import { myEndpoints, myExaKey, routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt } from "~/lib/agent-prompt";
 import { getThemeView, occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
-import { customView, decodeSeed, derive, encodeSeed, FONT_PAIRS, isAccentAdjusted, isHex, PRESET_BY_SLUG, PRESETS, SWATCHES, type CardStyle, type FontPair, type Seed, type Tint } from "~/themes/custom";
+import { accentAdjusted, customView, decodeSeed, derive, encodeSeed, FONT_PAIRS, isHex, PRESET_BY_SLUG, PRESETS, SWATCHES, type CardStyle, type FontPair, type Seed, type Tint } from "~/themes/custom";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -887,7 +887,7 @@ function ThemePicker({
     [accent, tint, card, font],
   );
   const derivedCustom = useMemo(() => derive(customSeed), [customSeed]);
-  const accentAdjusted = useMemo(() => isAccentAdjusted(customSeed, derivedCustom), [customSeed, derivedCustom]);
+  const adj = useMemo(() => accentAdjusted(customSeed, derivedCustom), [customSeed, derivedCustom]);
 
   const dressing: string | null =
     mode === "default"
@@ -1075,13 +1075,26 @@ function ThemePicker({
               />
             </label>
           </div>
-          {accentAdjusted && (
-            <p className="mt-1 flex items-center gap-2 text-[0.85rem] text-ink-3">
+          {(shown.scheme === "dark" ? adj.dark : adj.light || adj.dark) && (
+            <p
+              className={[
+                "theme-adjusted-note mt-1 items-center gap-2 text-[0.85rem] text-ink-3",
+                shown.scheme !== "dark" && adj.light && !adj.dark ? "theme-adjusted-light-only" : "",
+                shown.scheme !== "dark" && !adj.light && adj.dark ? "theme-adjusted-dark-only" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
               <span className="h-4 w-4 shrink-0 rounded-full" style={{ background: accent, boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent)" }} aria-hidden="true" />
               <span aria-hidden="true">→</span>
               <span
                 className="theme-adjusted-dot h-4 w-4 shrink-0 rounded-full"
-                style={{ "--adj-l": derivedCustom.light.want, "--adj-d": derivedCustom.dark.want } as React.CSSProperties}
+                style={
+                  {
+                    "--adj-l": shown.scheme === "dark" ? derivedCustom.dark.want : derivedCustom.light.want,
+                    "--adj-d": derivedCustom.dark.want,
+                  } as React.CSSProperties
+                }
                 aria-hidden="true"
               />
               <span>Adjusted so text on it stays readable.</span>
