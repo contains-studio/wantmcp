@@ -16,8 +16,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ActorTag } from "~/components/ActorTag";
 import { Time } from "~/components/Time";
+import { fitLine, rawFieldParts } from "~/lib/fields";
 import { formatMoney } from "~/lib/format";
-import type { NeedsYouCard, NeedsYouMedia } from "~/lib/types";
+import type { FieldValue, NeedsYouCard, NeedsYouMedia } from "~/lib/types";
 
 /** A video page we can play in place once tapped (privacy-friendly forms); null for anything else. */
 export function embedUrl(url: string): string | null {
@@ -323,8 +324,40 @@ function Ask({ card }: { card: NeedsYouCard }) {
         <p className="ny-from">{card.held_item.proposed_by ? card.held_item.proposed_by.note : "From outside, not on the list yet"}</p>
       </div>
     );
-  if (card.notice) return <p className="ny-ask">{card.notice.text}</p>;
+  if (card.notice) {
+    return (
+      <div className="ny-ask">
+        {card.notice.what === "field_matched" && <p className="ny-from">Field match</p>}
+        <p>{card.notice.text}</p>
+      </div>
+    );
+  }
   return null;
+}
+
+/** Compact muted `·`-joined field value line on a Needs you card, strictly bounded to one line. */
+function ItemFields({ fields }: { fields: Record<string, FieldValue> | undefined }) {
+  const parts = rawFieldParts(fields);
+  if (!parts.length) return null;
+  const { shown, more } = fitLine(parts, 44, 4);
+  return (
+    <p className="ny-fields">
+      {shown.map((p, i) => (
+        <span key={p.key}>
+          {i > 0 && (
+            <>
+              <span aria-hidden="true" className="field-sep">
+                {" · "}
+              </span>
+              <span className="sr-only">, </span>
+            </>
+          )}
+          {p.text}
+        </span>
+      ))}
+      {more > 0 && <span className="field-more"> +{more}</span>}
+    </p>
+  );
 }
 
 export function NeedsYouCardView({
@@ -386,6 +419,7 @@ export function NeedsYouCardView({
         <span className="min-w-0 truncate">{by ? "" : card.context}</span>
         <Time ts={card.created_at} />
       </p>
+      <ItemFields fields={card.item?.fields} />
       {media.length > 0 && <MediaStrip media={media} count={Math.max(card.media_count, media.length)} />}
       {(card.item?.details_preview || card.latest_entry) && (
         <div className="ny-about">

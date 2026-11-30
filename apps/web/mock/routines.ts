@@ -11,6 +11,8 @@ import type {
   AgentRoutineState,
   BlockReason,
   EmailPrefs,
+  FieldPredicate,
+  FieldType,
   RoutineAgentRun,
   RoutineNameBy,
   Routine,
@@ -33,6 +35,7 @@ import type {
   UserSelf,
   Weekday,
 } from "../app/lib/types.ts";
+import { predicateProblem } from "../app/lib/field-triggers.ts";
 
 export interface RoutineRow {
   id: string;
@@ -188,17 +191,18 @@ export const mockRoutinesLaunched = () => launchedForAll;
 export function routinesFor(email: string): UserSelf["routines"] | undefined {
   if (!launchedForAll && !email.includes("routines")) return undefined;
   const running = !email.includes("paused");
+  const fwOn = email.includes("fieldwatch");
   // SPEC 26.14: kinds_visible says which kinds are launched (server c6278c7: these four for preview accounts).
-  const all = ["exa_search", "due_reminders", "countdown", "target_price", "restock", "weekly_summary", "agent_check", "list_changes", "new_items"] as const;
+  const all = ["exa_search", "due_reminders", "countdown", "target_price", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", "field_watch"] as const;
   // SPEC 29: new_items is shown to preview accounts here; on the server it is off until switched on.
-  const built = new Set<string>(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items"]);
-  const kinds = Object.fromEntries(all.map((k) => [k, running])) as Record<(typeof all)[number], boolean>;
+  const built = new Set<string>(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", ...(fwOn ? ["field_watch"] : [])]);
+  const kinds = Object.fromEntries(all.map((k) => [k, running && (k !== "field_watch" || fwOn)])) as Record<(typeof all)[number], boolean>;
   const kinds_visible = Object.fromEntries(all.map((k) => [k, built.has(k)])) as Record<(typeof all)[number], boolean>;
   // A kind a later server launches before this web build knows it: the chooser must not offer it.
   Object.assign(kinds_visible, { future_kind: true });
   // SPEC 26.21.3 and 26.21.7: both URL switches, on for preview accounts here (off on the server until switched on);
   // left out, as an API that doesn't send them, for an email with "nourl" in it.
-  // Stateful routines: on only for accounts whose email includes "stateful" (dark by default).
+  // Stateful routines and field_watch: dark by default, enabled only for preview emails.
   return {
     visible: true,
     running,
@@ -206,6 +210,7 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
     kinds_visible,
     ...(email.includes("nourl") ? {} : { url: { follow_calls: true, full: true } }),
     ...(email.includes("stateful") ? { stateful: true } : {}),
+    ...(fwOn ? { field_watch: true } : {}),
     about: { exa_search: { cost_per_search_usd: { shopping: 0.017, tasks: 0.012, research: 0.012 }, key_check_usd: 0.007 }, target_price: { at_once_per_week: 5 } },
   };
 }
@@ -558,6 +563,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (r.kind === "countdown") return `Counting down to ${st.occasion_label ?? new Date(`${st.date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`;
     if (r.kind === "due_reminders") return "Every day at about 7:00, for wants with a due date";
     if (r.kind === "new_items") return "Whenever something is added to the list";
+    if (r.kind === "field_watch") return "Whenever an item's fields match";
     if (r.kind === "list_changes") return sendsText(st, r.key_user_id ? h.userById(r.key_user_id).handle : "someone");
     if (r.kind === "restock") {
       const item = h.items().find((i: any) => i.id === r.item_id);
@@ -568,9 +574,14 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   }
   function kindStatus(r: RoutineRow, last: RunRow | null): string {
     if (r.paused) return `Paused by ${r.paused.by.kind === "user" ? `@${r.paused.by.handle}` : "someone"}`;
-    if (r.blocked && r.kind !== "list_changes") return r.blocked.reason === "finished" ? "Finished: its job is done" : "Stopped";
+    if (r.blocked && r.kind !== "list_changes") {
+      if (r.blocked.reason === "finished") return "Finished: its job is done";
+      if (r.blocked.reason === "field_removed") return "Stopped: a field or label used by this rule was removed";
+      return "Stopped";
+    }
     const st = (r.settings ?? {}) as any;
     const told = last?.finished_at ? `Last checked ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}: ${last.note ?? "nothing to tell"}` : "Not checked yet";
+    if (r.kind === "field_watch") return last?.finished_at ? told : "Watching for field updates";
     if (r.kind === "target_price") return `${told} · Watching for ${st.currency ?? ""} ${st.target ?? ""} or less`.replace("  ", " ");
     if (r.kind === "countdown") return `${told} · Next message: ${(st.milestones ?? [14])[0]} days before`;
     if (r.kind === "due_reminders") return `${told} · Next check: tomorrow at about 7:00`;
@@ -677,7 +688,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const run: RunRow = {
       id: h.newId("run"), routine_id: r.id, trigger: "run_now", run_by: h.actorRef(c), state: "ok", attempts: 1,
       queued_at: at, started_at: at, finished_at: at, wants_searched: 0, suggestions_posted: 0, searches_used: 0,
-      note: r.kind === "target_price" ? "nothing at your price yet" : r.kind === "agent_check" ? "1 price to re-check" : r.kind === "weekly_summary" ? "a quiet week" : "nothing to tell today", wants_total: null, current: null, counts: { notices: 0 },
+      note: r.kind === "target_price" ? "nothing at your price yet" : r.kind === "field_watch" ? "checked open items; 0 new matches" : r.kind === "agent_check" ? "1 price to re-check" : r.kind === "weekly_summary" ? "a quiet week" : "nothing to tell today", wants_total: null, current: null, counts: { notices: 0 },
     };
     rs().runs.push(run);
     return run;
@@ -849,7 +860,21 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         st.stateful = true;
       }
       const hasGuidance = stateful && (!!st.skill_id || !!st.instruction);
-      if (st.prices_older_than_days === null && st.stuck_after_days === null && !hasGuidance) {
+      const fwOn = !!routinesFor(userOf(c).email)?.field_watch;
+      if (fwOn && st.field_trigger) {
+        const ft = st.field_trigger as { all?: FieldPredicate[] };
+        if (!Array.isArray(ft.all) || ft.all.length < 1 || ft.all.length > 2) throw h.invalid("field_trigger.all must have 1 or 2 conditions");
+        const liveFieldsList = ((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; type: FieldType; options: string[]; removed_at?: string | null }>).filter((f) => !f.removed_at);
+        for (const p of ft.all) {
+          const problem = predicateProblem(p, liveFieldsList.find((f) => f.key === p.field));
+          if (problem) throw h.invalid(problem);
+        }
+        st.wake_on = st.wake_on === "field_trigger" || st.wake_on === "schedule" || st.wake_on === "both" ? st.wake_on : "both";
+      } else {
+        delete st.field_trigger;
+        delete st.wake_on;
+      }
+      if (st.prices_older_than_days === null && st.stuck_after_days === null && !hasGuidance && !st.field_trigger) {
         throw h.invalid("Choose what to check: old prices, stuck wants, or both");
       }
       const user = h.userById(c.user.id);
@@ -861,6 +886,22 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       // As the server names it: "Ask Claude to check" and its schedule's words without the time.
       const words = scheduleText(sched).replace(/ at \d.*$/, "");
       name = `Ask ${agentLabel} to check ${words[0].toLowerCase()}${words.slice(1)}`.slice(0, 60);
+    } else if (kind === "field_watch") {
+      if (!routinesFor(userOf(c).email)?.field_watch) throw h.invalid("field_watch is not enabled");
+      const trig = st.trigger as { all?: FieldPredicate[]; cooldown_hours?: number } | undefined;
+      if (!trig || !Array.isArray(trig.all) || trig.all.length < 1 || trig.all.length > 2) throw h.invalid("trigger.all must have 1 or 2 conditions");
+      const liveFieldsList = ((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; type: FieldType; options: string[]; removed_at?: string | null }>).filter((f) => !f.removed_at);
+      for (const p of trig.all) {
+        const problem = predicateProblem(p, liveFieldsList.find((f) => f.key === p.field));
+        if (problem) throw h.invalid(problem);
+      }
+      st.asking = st.asking !== false;
+      st.urgency_hint = st.urgency_hint === "at_once" ? "at_once" : "daily";
+      const existingFw = rs().routines.filter((r) => r.kind === "field_watch" && r.list_id === listId && !r.deleted_at);
+      if (existingFw.length >= 10) throw h.conflict("This list already has 10 field watch routines.");
+      const firstField = trig.all[0]!.field!;
+      name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : `Watch ${firstField}`.slice(0, 60);
+      start = "event";
     } else {
       const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
       if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });

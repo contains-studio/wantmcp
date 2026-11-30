@@ -34,10 +34,11 @@ import {
   zoneCity,
   type RoutinesSwitch,
 } from "~/lib/routines";
-import type { Routine, Schedule } from "~/lib/types";
+import { formatTriggerSummary, formatWakeOn } from "~/lib/field-triggers";
+import type { AgentCheckSettings, Field, FieldWatchSettings, Routine, Schedule } from "~/lib/types";
 
 /** The kinds this page knows how to show in full; any other is shown with its name and status (SPEC 26.2). */
-export const KNOWN_KINDS = new Set(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items"]);
+export const KNOWN_KINDS = new Set(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", "field_watch"]);
 
 /** Blocks a person can lift by resuming (20.10); key blocks lift when the key holder fixes their key. */
 const RESUMABLE = new Set(["key_holder_left", "all_rejected", "unattended"]);
@@ -55,6 +56,7 @@ export function RoutineCard({
   keyOk,
   inSettings = false,
   listPrivate = false,
+  fields: _fields,
 }: {
   routine: Routine;
   sw: RoutinesSwitch;
@@ -62,6 +64,8 @@ export function RoutineCard({
   inSettings?: boolean;
   /** Its list is private: adding an address says what they'll see, and offers to name the list. */
   listPrivate?: boolean;
+  /** The list's live custom fields (when available). */
+  fields?: Field[];
 }) {
   const f = useFetcher<RoutineResult>({ key: `routine-${r.id}` });
   const result = f.data?.routineId === r.id ? f.data : undefined;
@@ -88,6 +92,9 @@ export function RoutineCard({
   const runs = !r.paused && !r.blocked;
   const titleId = `rt-${r.id}-h`;
   const live = useHydrated();
+  const fieldWatchOn = sw.field_watch === true;
+  const fwSettings = fieldWatchOn && r.kind === "field_watch" ? (r.settings as Partial<FieldWatchSettings>) : null;
+  const acSettings = fieldWatchOn && r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
   return (
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
     <article aria-labelledby={titleId} className={inSettings ? "grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" : "card grid gap-3 p-4 sm:p-5"} id={`routine-${r.id}`}>
@@ -139,6 +146,23 @@ export function RoutineCard({
           <p className="text-[0.84rem] text-ink-3">
             Last run by {r.state_summary.last_agent_run.agent_name} (<Time ts={r.state_summary.last_agent_run.finished_at} />) · {r.state_summary.last_agent_run.items_checked}{" "}
             {r.state_summary.last_agent_run.items_checked === 1 ? "item" : "items"} checked
+          </p>
+        )}
+        {fwSettings?.trigger?.all?.length ? (
+          <p className="text-[0.88rem] text-ink-2">
+            Rule: <span className="font-medium text-ink">{formatTriggerSummary(fwSettings.trigger)}</span>
+            {fwSettings.asking ? " · Asks in Needs you" : ""}
+            {fwSettings.trigger.cooldown_hours ? ` · Cooldown ${fwSettings.trigger.cooldown_hours}h` : ""}
+          </p>
+        ) : null}
+        {acSettings?.field_trigger?.all?.length ? (
+          <p className="text-[0.88rem] text-ink-2">
+            {formatWakeOn(acSettings.wake_on)}: <span className="font-medium text-ink">{formatTriggerSummary(acSettings.field_trigger)}</span>
+          </p>
+        ) : null}
+        {fieldWatchOn && blockedReason === "field_removed" && (
+          <p className="rounded-[10px] bg-sunk p-3 text-[0.88rem] text-ink-2">
+            A field or choice option used by this rule was removed. Restore it in Fields settings, or delete this routine.
           </p>
         )}
       </div>
@@ -196,6 +220,17 @@ export function RoutineCard({
           <Link to="/app/account#urls" className="btn btn-sm btn-ghost">
             Your URLs
           </Link>
+        )}
+        {fieldWatchOn && blockedReason === "field_removed" && (
+          inSettings ? (
+            <a href="#fields-h" className="btn btn-sm btn-ghost">
+              Restore in Fields
+            </a>
+          ) : r.list_id ? (
+            <Link to={`/app/lists/${r.list_id}/settings#fields-h`} className="btn btn-sm btn-ghost">
+              Fields settings
+            </Link>
+          ) : null
         )}
         {fixMyKey && (
           <Link to="/app/account#keys" className="btn btn-sm btn-want">

@@ -13,7 +13,7 @@ import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from 
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult, SpamBy } from "~/lib/types";
+import type { Occasion, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, Field, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult, SpamBy } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -661,6 +661,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           listId={list.id}
           format={formatOf(list)}
           {...loaderData.routines}
+          fields={list.fields ?? fieldList?.fields ?? []}
           myAgents={listAgents
             .filter(
               (a) =>
@@ -1418,6 +1419,7 @@ function RoutinesSection({
   listPrivate,
   urls,
   skills,
+  fields,
   anyDue,
   preset,
   open,
@@ -1437,6 +1439,7 @@ function RoutinesSection({
   listPrivate: boolean;
   urls: Array<{ id: string; name: string; host: string }>;
   skills: Array<{ id: string; title: string; description?: string }>;
+  fields: Field[];
   anyDue: boolean;
   preset: { kind: RoutineKind | null; item: string | null; open?: boolean };
   open: boolean;
@@ -1449,7 +1452,7 @@ function RoutinesSection({
   return (
     <Section id="routines" title="Routines" desc={desc} open={open}>
       {routines.map((r) => (
-        <RoutineCard key={r.id} routine={r} sw={sw} keyOk={keyOk} inSettings listPrivate={listPrivate} />
+        <RoutineCard key={r.id} routine={r} sw={sw} keyOk={keyOk} inSettings listPrivate={listPrivate} fields={fields} />
       ))}
       <NewRoutine
         listId={listId}
@@ -1466,6 +1469,7 @@ function RoutinesSection({
         myAgents={myAgents}
         agentCheckCount={agentCheckCount}
         skills={skills}
+        fields={fields}
         urls={urls}
         anyDue={anyDue}
         listPrivate={listPrivate}

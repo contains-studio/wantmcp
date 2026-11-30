@@ -853,6 +853,7 @@ export type RoutineKind =
   | "list_changes"
   // SPEC 29: "Tell me when something is added" (ahead of the server's shapes; adjust when they arrive).
   | "new_items"
+  | "field_watch"
   | "chase_claims";
 /**
  * The kinds that can exist (SPEC 26.20 item 3: `chase_claims` is reserved, never built: no routine nudges another
@@ -909,7 +910,7 @@ export type RoutineNameBy = NoteAuthor | "server";
  * endpoint answers the handshake again), `url_removed` (its endpoint was removed; lifts when the holder points it at
  * another), `url_holder_left` (the URL holder no longer writes the list; doesn't lift).
  */
-export type BlockReason = "key_missing" | "key_refused" | "out_of_credit" | "key_holder_left" | "all_rejected" | "unattended" | "by_admin" | "finished" | "agent_gone" | "agent_not_looking" | "url_failing" | "url_removed" | "url_holder_left";
+export type BlockReason = "key_missing" | "key_refused" | "out_of_credit" | "key_holder_left" | "all_rejected" | "unattended" | "by_admin" | "finished" | "agent_gone" | "agent_not_looking" | "url_failing" | "url_removed" | "url_holder_left" | "field_removed";
 
 export type RoutineRunState = "queued" | "running" | "ok" | "partial" | "skipped" | "blocked" | "failed";
 
@@ -1267,6 +1268,48 @@ export interface CountdownSettings {
   occasion?: string;
 }
 
+/** Operators supported by field triggers, by field type. */
+export type FieldTriggerOp =
+  | "lte"
+  | "gte"
+  | "lt"
+  | "gt"
+  | "eq"
+  | "is"
+  | "is_not"
+  | "in"
+  | "within_days"
+  | "overdue_days"
+  | "before"
+  | "after"
+  | "present"
+  | "missing"
+  | "stale_days";
+
+/** One predicate in a field trigger. */
+export interface FieldPredicate {
+  field: string;
+  field_id?: string;
+  op: FieldTriggerOp;
+  value?: number | string;
+  values?: string[];
+  days?: number;
+}
+
+/** A field-based trigger combining 1 or 2 AND predicates. */
+export interface FieldTrigger {
+  all: [FieldPredicate] | [FieldPredicate, FieldPredicate];
+  statuses?: Array<"open" | "in_progress">;
+  cooldown_hours?: number;
+}
+
+/** Settings for a field_watch routine. */
+export interface FieldWatchSettings {
+  trigger: FieldTrigger;
+  asking?: boolean;
+  urgency_hint?: "daily" | "at_once";
+}
+
 /** SPEC 26.9: which agent an agent_check asks (one of the person's own agents on the list, or "any"), and what to check. */
 export interface AgentCheckSettings {
   /** An agent id, "any" for any of the person's own agents, or "me" when an agent makes it for itself. */
@@ -1283,6 +1326,10 @@ export interface AgentCheckSettings {
   instruction_by?: "person" | "agent" | null;
   /** Whether this routine keeps learned state between runs. */
   stateful?: boolean;
+  /** Optional field trigger that wakes this agent_check. */
+  field_trigger?: FieldTrigger | null;
+  /** What wakes this agent_check when a field trigger is attached. */
+  wake_on?: "schedule" | "field_trigger" | "both";
 }
 
 /** SPEC 26.12: which of the person's lists a weekly summary covers ("all" they write when it runs, or chosen ones). */
@@ -1320,7 +1367,7 @@ export interface RoutineFollow {
 }
 
 /** `url_failing` (SPEC 26.21.6): the person's own URL stopped answering; in the app only, to its owner. */
-export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items";
+export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items" | "field_matched";
 
 /**
  * SPEC 26.3: one thing a routine tells one person, in the app ("For you"). The text is ours, with only the list's own
@@ -1402,6 +1449,8 @@ export interface RoutineSwitches {
   url?: { follow_calls: boolean; full: boolean };
   /** Whether stateful routines (memory inspector, reset, structured agent runs, pool/skill/instruction setup) are enabled. */
   stateful?: boolean;
+  /** Whether field_watch routines and field triggers on agent_check are enabled. */
+  field_watch?: boolean;
 }
 
 /** SPEC 20.14 item 12: roughly what a routine kind costs on the person's own key, in US dollars. */
@@ -1667,7 +1716,7 @@ export interface NeedsYouCard {
   kind: NeedsYouKind;
   list: { id: string; title: string; format: ListFormat; url: string };
   /** text cut to 140, details to 300. */
-  item: { id: string; text: string; url: string; details_preview: string } | null;
+  item: { id: string; text: string; url: string; details_preview: string; fields?: Record<string, FieldValue> } | null;
   /** One line, the server's words. */
   context: string;
   created_at: Timestamp;

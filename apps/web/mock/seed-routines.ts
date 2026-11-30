@@ -613,4 +613,216 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
       summary: i === 11 ? "Initial baseline pass across all four hiking gear wants." : tpl.summary,
     });
   }
+
+  // Field-watch preview persona (routines-fieldwatch@example.com): field_watch switch on, list with all 4 field types
+  // plus a removed field, active field_watch, field_removed blocked card, agent_check with field_trigger, and Needs you
+  // cards carrying item.fields + a field_matched notice.
+  const fwMe: ActorRef = { kind: "user", handle: "keen-owl-4812" };
+  const fwClaude: ActorRef = { kind: "agent", agent_id: "agt_rt_fw_claude", name: "Claude", owner_handle: fwMe.handle };
+  s.users.push({ id: "usr_rt_fw", email: "routines-fieldwatch@example.com", handle: fwMe.handle, updates_opt_in: false, country: "US", time_zone: "America/New_York", created_at: at(25 * DAY) });
+  s.lists.push(
+    {
+      id: "lst_rt_fw_apts",
+      title: "Apartment hunt",
+      description: "2BR rentals near transit",
+      owner_id: "usr_rt_fw",
+      allow_outside_suggestions: false,
+      format: "research",
+      visibility: "private",
+      created_at: at(14 * DAY),
+      updated_at: at(HOUR),
+      fieldDefs: [
+        { id: "fld_fw_rent", key: "rent", type: "number", options: [], key_by: "person", created_by: fwMe, created_at: at(14 * DAY), removed_at: null },
+        { id: "fld_fw_stage", key: "stage", type: "choice", options: ["New", "Touring", "Applied", "Shortlist"], key_by: "person", created_by: fwMe, created_at: at(14 * DAY), removed_at: null },
+        { id: "fld_fw_move_in", key: "move_in", type: "date", options: [], key_by: "person", created_by: fwMe, created_at: at(14 * DAY), removed_at: null },
+        { id: "fld_fw_listing", key: "listing", type: "link", options: [], key_by: "person", created_by: fwMe, created_at: at(14 * DAY), removed_at: null },
+        { id: "fld_fw_pet_fee", key: "pet_fee", type: "number", options: [], key_by: "person", created_by: fwMe, created_at: at(12 * DAY), removed_at: at(2 * DAY) },
+      ],
+    },
+    {
+      id: "lst_rt_fw_nofields",
+      title: "Plain errands",
+      description: "List without custom fields",
+      owner_id: "usr_rt_fw",
+      allow_outside_suggestions: false,
+      format: "tasks",
+      visibility: "private",
+      created_at: at(10 * DAY),
+      updated_at: at(2 * HOUR),
+    },
+  );
+  s.members.push(
+    { id: "mem_rt_fw_apts", list_id: "lst_rt_fw_apts", user_id: "usr_rt_fw", invited_email: null, role: "owner", status: "active", token: null, created_at: at(14 * DAY) },
+    { id: "mem_rt_fw_nofields", list_id: "lst_rt_fw_nofields", user_id: "usr_rt_fw", invited_email: null, role: "owner", status: "active", token: null, created_at: at(10 * DAY) },
+  );
+  s.agents.push(
+    { id: "agt_rt_fw_claude", name: "Claude", kind: "oauth", key: null, list_ids: ["lst_rt_fw_apts", "lst_rt_fw_nofields"], owner_id: "usr_rt_fw", created_at: at(10 * DAY), last_used_at: at(HOUR) },
+    { id: "agt_rt_fw_codex", name: "Codex", kind: "oauth", key: null, list_ids: ["lst_rt_fw_apts"], owner_id: "usr_rt_fw", created_at: at(8 * DAY), last_used_at: at(2 * HOUR) },
+  );
+  s.items.push(
+    {
+      id: "itm_rt_fw_oak",
+      list_id: "lst_rt_fw_apts",
+      text: "Oak St 2BR with balcony",
+      details: "South-facing, in-unit laundry, 4 min walk to subway.",
+      created_by: fwMe,
+      created_at: at(6 * DAY),
+      purchase: null,
+      fieldValues: {
+        fld_fw_rent: { v: 2750, b: "p" },
+        fld_fw_stage: { v: "Touring", b: "p" },
+        fld_fw_move_in: { v: "2026-12-15", b: "a" },
+        fld_fw_listing: { v: "https://apartments.example.com/oak-2br", b: "a" },
+      },
+    },
+    {
+      id: "itm_rt_fw_elm",
+      list_id: "lst_rt_fw_apts",
+      text: "Elm Ave sunlit loft",
+      details: "Top floor, renovated kitchen.",
+      created_by: fwMe,
+      created_at: at(5 * DAY),
+      purchase: null,
+      fieldValues: {
+        fld_fw_rent: { v: 3100, b: "a" },
+        fld_fw_stage: { v: "New", b: "p" },
+        fld_fw_move_in: { v: "2027-01-01", b: "a" },
+      },
+    },
+    {
+      id: "itm_rt_fw_cedar",
+      list_id: "lst_rt_fw_apts",
+      text: "Cedar Court garden flat",
+      created_by: fwMe,
+      created_at: at(3 * DAY),
+      purchase: null,
+      fieldValues: {
+        fld_fw_rent: { v: 2600, b: "p" },
+        fld_fw_stage: { v: "Shortlist", b: "p" },
+        fld_fw_move_in: { v: "2026-12-20", b: "p" },
+      },
+    },
+    {
+      id: "itm_rt_fw_errand",
+      list_id: "lst_rt_fw_nofields",
+      text: "Return library books",
+      created_by: fwMe,
+      created_at: at(2 * DAY),
+      purchase: null,
+    },
+  );
+  s.questions.push({
+    id: "qst_rt_fw_tour",
+    item_id: "itm_rt_fw_oak",
+    text: "Schedule a second tour this weekend?",
+    options: ["Yes, Saturday", "Yes, Sunday", "Skip it"],
+    asked_by: fwClaude,
+    asked_at: at(2 * HOUR),
+    answer: null,
+  });
+  rs.routines.push(
+    {
+      id: "rtn_fw_active",
+      list_id: "lst_rt_fw_apts",
+      kind: "field_watch",
+      item_id: null,
+      settings: {
+        trigger: {
+          all: [
+            { field: "rent", op: "lte", value: 2800 },
+            { field: "stage", op: "is", value: "Touring" },
+          ],
+          cooldown_hours: 24,
+        },
+        asking: true,
+        urgency_hint: "at_once",
+      },
+      start: "event",
+      name: "Budget touring alerts",
+      name_by: "person",
+      schedule: null,
+      paused: null,
+      blocked: null,
+      key_user_id: null,
+      next_run_at: null,
+      created: { by: fwMe, at: at(7 * DAY) },
+      changed: { by: fwMe, at: at(7 * DAY) },
+      run_now_day: "",
+      run_now_count: 0,
+      deleted_at: null,
+      stopped_items: [],
+    },
+    {
+      id: "rtn_fw_blocked",
+      list_id: "lst_rt_fw_apts",
+      kind: "field_watch",
+      item_id: null,
+      settings: {
+        trigger: {
+          all: [{ field: "pet_fee", op: "lte", value: 50 }],
+        },
+        asking: true,
+        urgency_hint: "daily",
+      },
+      start: "event",
+      name: "Low pet fee watch",
+      name_by: "person",
+      schedule: null,
+      paused: null,
+      blocked: { reason: "field_removed", at: at(2 * DAY) },
+      key_user_id: null,
+      next_run_at: null,
+      created: { by: fwMe, at: at(9 * DAY) },
+      changed: { by: fwMe, at: at(2 * DAY) },
+      run_now_day: "",
+      run_now_count: 0,
+      deleted_at: null,
+      stopped_items: [],
+    },
+    {
+      id: "rtn_fw_agent",
+      list_id: "lst_rt_fw_apts",
+      kind: "agent_check",
+      item_id: null,
+      settings: {
+        agent_id: "agt_rt_fw_claude",
+        prices_older_than_days: null,
+        stuck_after_days: 7,
+        field_trigger: {
+          all: [{ field: "stage", op: "is", value: "Touring" }],
+        },
+        wake_on: "both",
+      },
+      start: "schedule",
+      name: "Ask Claude to check every Friday",
+      name_by: "server",
+      schedule: weekly,
+      paused: null,
+      blocked: null,
+      key_user_id: null,
+      next_run_at: nextRun(weekly, new Date(now)),
+      created: { by: fwMe, at: at(6 * DAY) },
+      changed: { by: fwMe, at: at(6 * DAY) },
+      run_now_day: "",
+      run_now_count: 0,
+      deleted_at: null,
+      stopped_items: [],
+    },
+  );
+  rs.follows.set("rtn_fw_active", new Map([["usr_rt_fw", { routine_id: "rtn_fw_active", email: true, at_once: true }]]));
+  rs.follows.set("rtn_fw_blocked", new Map([["usr_rt_fw", { routine_id: "rtn_fw_blocked", email: false, at_once: false }]]));
+  rs.follows.set("rtn_fw_agent", new Map([["usr_rt_fw", { routine_id: "rtn_fw_agent", email: false, at_once: false }]]));
+  rs.notices.push({
+    id: "ntc_fw_match",
+    user_id: "usr_rt_fw",
+    routine: { id: "rtn_fw_active", name: "Budget touring alerts", name_by: "person", kind: "field_watch" },
+    list: { id: "lst_rt_fw_apts", title: "Apartment hunt" },
+    item: { id: "itm_rt_fw_cedar", text: "Cedar Court garden flat" },
+    what: "field_matched",
+    text: 'Matched "rent <= 2800 · stage is Shortlist": "Cedar Court garden flat"',
+    link: "https://wantmcp.com/l/lst_rt_fw_apts#itm_rt_fw_cedar",
+    due_on: null,
+    created_at: at(HOUR),
+    seen: false,
+  });
 }

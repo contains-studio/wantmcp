@@ -62,6 +62,8 @@ function foldedWords(ns: RoutineNotice[]): string {
       return `${n} things overdue`;
     case "at_price":
       return `${n} things at your price`;
+    case "field_matched":
+      return `${n} items matched "${first.routine.name}"`;
     default:
       return `${n} notes from "${first.routine.name}"`;
   }

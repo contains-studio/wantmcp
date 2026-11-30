@@ -95,6 +95,15 @@ const ICONS: Partial<Record<RoutineKind, Icon>> = {
       </>
     ),
   },
+  field_watch: {
+    color: "#0d9488",
+    paths: (
+      <>
+        <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+        <circle cx="12" cy="12" r="2.8" />
+      </>
+    ),
+  },
 };
 
 /** The routine's icon; nothing for a kind this build doesn't know (its name and status still say what it is). */
@@ -126,6 +135,7 @@ export const ROUTINE_KINDS: Partial<Record<RoutineKind, { name: string; line: st
   new_items: { name: "Get notifications", line: "When someone adds to the list." },
   list_changes: { name: "Send changes", line: "To your own tools and automations." },
   weekly_summary: { name: "Weekly summary", line: "Once a week, what changed on your lists." },
+  field_watch: { name: "Watch a field", line: "Alerts you when an item's field matches a rule." },
 };
 
 /** A kind's two-word name; null for one this build doesn't know. */
