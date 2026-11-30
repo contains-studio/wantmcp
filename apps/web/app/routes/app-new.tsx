@@ -7,12 +7,14 @@ import { cleanRef, RefField } from "~/lib/ref";
 import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/app-new";
+import { BlueprintGallery, BlueprintInstallForm, type BlueprintGalleryItem, type BlueprintInstallDetail } from "~/components/BlueprintGallery";
 import { api, formError } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { FORMATS, type FormatInfo } from "~/lib/formats";
 import { moneyPlaceholder, useCurrency } from "~/lib/hooks";
+import { atOnceHint } from "~/lib/routines";
 import { assertSameOrigin } from "~/lib/session.server";
-import type { ListFormat, ListSummary, ListVisibility } from "~/lib/types";
+import type { BlueprintInstallOptions, ListFormat, ListSummary, ListVisibility, MiniappBlueprint, MiniappBlueprintSummary, ServiceKey } from "~/lib/types";
 
 export function meta() {
   return [{ title: "New list · The Want MCP" }, { name: "robots", content: "noindex" }];
@@ -20,15 +22,95 @@ export function meta() {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
-  const lists = await api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]);
-  return data({ first: lists.length === 0 }, { headers: { "Cache-Control": "private, no-store" } });
+  const blueprintsEnabled = user.routines?.blueprints === true;
+  if (!blueprintsEnabled) {
+    const lists = await api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]);
+    return data(
+      { first: lists.length === 0, blueprints: null as BlueprintGalleryItem[] | null, selectedBlueprint: null as BlueprintInstallDetail | null, hasExaKey: false, atOnceHintText: "" },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  const url = new URL(request.url);
+  const rawSlug = url.searchParams.get("blueprint")?.trim() ?? "";
+  const slug = /^[a-z0-9-]{1,64}$/.test(rawSlug) ? rawSlug : null;
+
+  const [lists, bpRes, selected] = await Promise.all([
+    api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
+    api<{ data: MiniappBlueprintSummary[] } | MiniappBlueprintSummary[]>(request, "/blueprints").catch(() => null),
+    slug ? api<MiniappBlueprint>(request, `/blueprints/${encodeURIComponent(slug)}`).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const rawList = Array.isArray(bpRes) ? bpRes : (bpRes?.data ?? []);
+  const blueprints: BlueprintGalleryItem[] = rawList.map((bp) => ({
+    ...bp,
+    layoutName: resolveLook(bp.theme, bp.format).template.name,
+  }));
+
+  let hasExaKey = false;
+  if (selected?.routines.some((r) => r.kind === "exa_search")) {
+    const keysRes = await api<{ data: ServiceKey[] } | ServiceKey[]>(request, "/me/service-keys").catch(() => null);
+    const keys = Array.isArray(keysRes) ? keysRes : (keysRes?.data ?? []);
+    hasExaKey = keys.some((k) => k.service === "exa" && k.status === "ok");
+  }
+
+  const selectedBlueprint: BlueprintInstallDetail | null = selected
+    ? { ...selected, layoutName: resolveLook(selected.theme, selected.format).template.name }
+    : null;
+
+  return data(
+    {
+      first: lists.length === 0,
+      blueprints,
+      selectedBlueprint,
+      hasExaKey,
+      atOnceHintText: atOnceHint(user.routines),
+    },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 export async function action({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
   const form = await request.formData();
+  const intent = String(form.get("intent") ?? "create-list");
   const title = String(form.get("title") ?? "").trim();
-  if (!title) return data({ error: "Give the list a title" }, 400);
+  if (!title) return data({ error: "Give the list a title", intent }, 400);
+
+  if (intent === "create-blueprint") {
+    const slug = String(form.get("blueprint") ?? "").trim();
+    if (!/^[a-z0-9-]{1,64}$/.test(slug)) return data({ error: "Choose a valid template", intent }, 400);
+    const needsFollow = form.get("needs_follow") === "1";
+    const followRaw = String(form.get("follow") ?? "");
+    if (needsFollow && followRaw !== "app" && followRaw !== "email") {
+      return data({ error: "Choose where you'll see routine notices", intent }, 400);
+    }
+    const blueprint_options: BlueprintInstallOptions = {
+      add_starter_skill: form.get("add_starter_skill") === "on",
+      include_seed_items: form.get("include_seed_items") === "on",
+      ...(followRaw === "app"
+        ? { follow: { email: false } }
+        : followRaw === "email"
+          ? { follow: { email: true, ...(form.get("at_once") === "on" ? { at_once: true } : {}) } }
+          : {}),
+    };
+    try {
+      const list = await api<ListSummary>(request, "/lists", {
+        method: "POST",
+        body: {
+          title,
+          visibility: form.get("visibility") === "public" ? "public" : "private",
+          blueprint: slug,
+          blueprint_options,
+        },
+        ref: cleanRef(form.get("ref")),
+      });
+      return redirect(`/l/${list.id}?new=1`);
+    } catch (err) {
+      return data({ ...formError(err), intent }, 400);
+    }
+  }
+
   try {
     const list = await api<ListSummary>(request, "/lists", {
       method: "POST",
@@ -47,27 +129,44 @@ export async function action({ request }: Route.ActionArgs) {
     if (/^[a-z0-9-]{1,60}$/.test(look)) await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: resolveLook(look, list.format ?? "shopping").slug } }).catch(() => null);
     return redirect(`/l/${list.id}?new=1`);
   } catch (err) {
-    return data(formError(err), 400);
+    return data({ ...formError(err), intent }, 400);
   }
 }
 
 export default function NewList({ loaderData }: Route.ComponentProps) {
+  const result = useActionData<typeof action>() as { error?: string; intent?: string } | undefined;
+  const showGallery = !loaderData.selectedBlueprint && loaderData.blueprints !== null && loaderData.blueprints.length > 0;
   return (
     <div className="bg-sunk">
-      <div className="mx-auto grid w-full max-w-[47.5rem] gap-4 px-4 pt-8 pb-16 sm:pt-10">
+      <div className="mx-auto grid w-full max-w-[47.5rem] gap-5 px-4 pt-8 pb-16 sm:pt-10">
         <Link to="/app" className="link w-fit text-[0.9rem] text-ink-3">
           ← Your lists
         </Link>
-        <CreateList first={loaderData.first} />
+        {loaderData.selectedBlueprint ? (
+          <BlueprintInstallForm
+            key={loaderData.selectedBlueprint.slug}
+            blueprint={loaderData.selectedBlueprint}
+            hasExaKey={loaderData.hasExaKey}
+            atOnceHintText={loaderData.atOnceHintText}
+            error={result?.intent === "create-blueprint" ? result.error : undefined}
+          />
+        ) : showGallery ? (
+          <>
+            <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">New list</h1>
+            <BlueprintGallery blueprints={loaderData.blueprints!} />
+            <CreateList first={loaderData.first} asSubheading error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
+          </>
+        ) : (
+          <CreateList first={loaderData.first} error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
+        )}
       </div>
     </div>
   );
 }
 
-function CreateList({ first }: { first: boolean }) {
+function CreateList({ first, asSubheading = false, error }: { first: boolean; asSubheading?: boolean; error?: string }) {
   const currency = useCurrency();
   const nav = useNavigation();
-  const result = useActionData<typeof action>() as { error?: string } | undefined;
   const busy = nav.state === "submitting" && nav.formData?.get("intent") === "create-list";
   // ?format= from a "Start a … list" button picks the format; the person can still change it.
   const [params] = useSearchParams();
@@ -78,9 +177,15 @@ function CreateList({ first }: { first: boolean }) {
   const fi = FORMATS[format];
   return (
     <section aria-labelledby="new-h" className="card grid gap-4 p-5 sm:p-7">
-      <h1 id="new-h" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
-        New list
-      </h1>
+      {asSubheading ? (
+        <h2 id="new-h" className="text-[1.25rem] leading-tight font-semibold tracking-[-0.01em]">
+          Start a blank list
+        </h2>
+      ) : (
+        <h1 id="new-h" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
+          New list
+        </h1>
+      )}
       {/* Title first and focused; the rest fits on one phone screen with Create; extras one tap away. */}
       <Form method="post" className="grid gap-4">
         <input type="hidden" name="intent" value="create-list" />
@@ -91,7 +196,7 @@ function CreateList({ first }: { first: boolean }) {
           <input
             name="title"
             required
-            autoFocus
+            autoFocus={!asSubheading}
             maxLength={140}
             placeholder={format === "shopping" ? "Christmas gifts" : format === "tasks" ? "Moving day" : "Heat pump questions"}
             className="input"
@@ -124,9 +229,9 @@ function CreateList({ first }: { first: boolean }) {
             </label>
           ))}
         </fieldset>
-        {result?.error && (
+        {error && (
           <p className="form-error" role="alert">
-            {result.error}
+            {error}
           </p>
         )}
         <button className="btn btn-want w-full sm:w-fit" disabled={busy}>

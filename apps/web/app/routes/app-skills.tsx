@@ -12,7 +12,7 @@ import { api, ApiError, formError } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { orFallback, orUnavailable } from "~/lib/degrade.server";
 import { assertSameOrigin } from "~/lib/session.server";
-import type { AgentInfo, Skill, SkillList } from "~/lib/types";
+import type { AgentInfo, MiniappBlueprint, Skill, SkillList } from "~/lib/types";
 import { AgentsSwitch } from "./app";
 
 export function meta() {
@@ -66,17 +66,25 @@ const STARTERS: Record<string, { title: string; description: string; body: strin
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireUser(request);
+  const user = await requireUser(request);
   const url = new URL(request.url);
-  const [skills, agents] = await Promise.all([
+  const starter = url.searchParams.get("new");
+  const bpSlug =
+    user.routines?.blueprints === true && starter?.startsWith("blueprint:")
+      ? starter.slice("blueprint:".length).trim()
+      : "";
+  const validBpSlug = /^[a-z0-9-]{1,64}$/.test(bpSlug) ? bpSlug : null;
+
+  const [skills, agents, blueprint] = await Promise.all([
     orUnavailable(api<SkillList>(request, "/me/skills"), "/app/preferences"),
     // The person's own agents: is anyone there to read these yet?
     orFallback(api<AgentInfo[]>(request, "/me/agents"), [] as AgentInfo[], "/app/preferences"),
+    validBpSlug ? api<MiniappBlueprint>(request, `/blueprints/${encodeURIComponent(validBpSlug)}`).catch(() => null) : Promise.resolve(null),
   ]);
   const list = skills.value?.data ?? [];
   const editId = url.searchParams.get("edit");
-  const starter = url.searchParams.get("new");
   const editing = editId ? (list.find((k) => k.id === editId) ?? null) : null;
+  const bpStarter = blueprint?.skill_starter ?? null;
   return data(
     {
       skills: list,
@@ -87,7 +95,9 @@ export async function loader({ request }: Route.LoaderArgs) {
         : starter && STARTERS[starter] && list.length < MAX_SKILLS
           ? // A starter's text is an example, never someone else's details saved as yours (review D1): the box starts empty.
             { id: null, title: STARTERS[starter].title, description: STARTERS[starter].description, body: "", example: STARTERS[starter].body, enabled: true }
-          : null,
+          : bpStarter && list.length < MAX_SKILLS
+            ? { id: null, title: bpStarter.title, description: bpStarter.description, body: "", example: bpStarter.body_template, enabled: true }
+            : null,
       saved: url.searchParams.get("saved"),
     },
     { headers: { "Cache-Control": "private, no-store" } },

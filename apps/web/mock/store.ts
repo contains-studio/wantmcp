@@ -40,6 +40,8 @@ export interface ListRow {
   reactions?: string[] | null;
   /** SPEC 30.9 phase 3: the choice field's id the Board groups by; absent: by status. */
   group_by?: string | null;
+  /** Miniapp blueprint slug used to create this list, if any. */
+  blueprint?: string | null;
   /** SPEC 30.4: the list's fields, in order; a removed one keeps its row (it stops the name being made again). */
   fieldDefs?: FieldDefRow[];
   created_at: Timestamp;
