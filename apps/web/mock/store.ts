@@ -202,6 +202,19 @@ export interface CustomTemplateRow {
   updated_at: Timestamp;
 }
 
+export interface FeedbackVerificationRow {
+  attempt_id: string;
+  email: string;
+  code: string;
+  attempts: number;
+  expires: number;
+  kind: "bug" | "expectation" | "request";
+  text: string;
+  expected: string | null;
+  about: string | null;
+  list: string | null;
+}
+
 export interface Store {
   users: UserRow[];
   sessions: Map<string, string>; // token -> user id
@@ -223,6 +236,7 @@ export interface Store {
   /** SPEC 16.2: the list feedback lands on (set by the admin on the server). */
   feedback_list: string | null;
   feedback: Array<{ id: string; kind: string; text: string; expected: string | null; about: string | null; list: string | null; created_at: Timestamp; item_id?: string | null }>;
+  feedbackVerifications: Map<string, FeedbackVerificationRow>;
   claims: ClaimRow[];
   skills: SkillRow[];
   /** SPEC 23: page views (route pattern, referring host, tag, signed in). */
@@ -274,6 +288,7 @@ export function emptyStore(): Store {
     reports: [],
     feedback: [],
     feedback_list: null,
+    feedbackVerifications: new Map(),
     claims: [],
     skills: [],
     visits: [],

@@ -1,6 +1,7 @@
 /**
- * SPEC 16.5: feedback from anyone, signed in or not. It becomes a task on our own feedback list. No email field, no
- * promise of a reply. `about` is the page the person came from (the footer link passes it), never a token or id.
+ * SPEC 16.5: feedback from anyone, signed in or not. It becomes a task on our own feedback list. Signed-in people send
+ * in one step; signed-out visitors verify their email with a one-time 6-digit code first (not saved with the feedback,
+ * no account created). `about` is the page the person came from (the footer link passes it), never a token or id.
  */
 import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
@@ -8,9 +9,18 @@ import { CopyButton } from "~/components/CopyButton";
 import { siteOrigin } from "~/lib/config.server";
 import type { Route } from "./+types/feedback";
 import { api, ApiError, formError } from "~/lib/api.server";
+import { getUser } from "~/lib/auth.server";
+import { INVALID_EMAIL } from "~/lib/errors";
 import { FEEDBACK_ID, FEEDBACK_KINDS, FEEDBACK_LIMITS, feedbackAbout } from "~/lib/feedback";
-import { assertSameOrigin, feedbackSentCookie, readFeedbackSent } from "~/lib/session.server";
-import type { FeedbackInput, FeedbackKind, FeedbackResult } from "~/lib/types";
+import {
+  assertSameOrigin,
+  clearFeedbackAttemptCookie,
+  feedbackAttemptCookie,
+  feedbackSentCookie,
+  getFeedbackAttemptId,
+  readFeedbackSent,
+} from "~/lib/session.server";
+import type { FeedbackInput, FeedbackKind, FeedbackResult, FeedbackStartInput, FeedbackStartResult, FeedbackVerifyInput } from "~/lib/types";
 
 // After sending, the URL carries the report's id: keep it out of caches and out of other sites' referrers. same-origin,
 // not no-referrer: no-referrer makes a post sent before the page is live carry `Origin: null`, which is refused.
@@ -22,40 +32,109 @@ export function meta() {
   return [{ title: "Feedback · The Want MCP" }, { name: "robots", content: "noindex" }];
 }
 
-export function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   // After sending: the report's id, so the thanks screen can give its status page (SPEC 16.6). Only the sender reaches
   // this URL; the id is theirs to keep or pass on.
   const sent = url.searchParams.get("sent");
   const id = sent && FEEDBACK_ID.test(sent) ? sent : null;
+  const signedIn = Boolean(await getUser(request));
   return {
     about: feedbackAbout(url.searchParams.get("from")) ?? null,
     sent: !!sent,
     // The API's own status_url for this report (kept in a cookie across the redirect); built only for older API builds.
     statusUrl: id ? (statusUrlFor(readFeedbackSent(request), id) ?? `${siteOrigin(request)}/feedback/${id}`) : null,
+    signedIn,
   };
 }
+
+type ActionResult =
+  | { step: "code"; email: string; expiresInMinutes?: number; devCode?: string; error?: string }
+  | { step: "form"; kind?: FeedbackKind; text?: string; expected?: string; email?: string; error: string };
 
 export async function action({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
   const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+
+  if (intent === "verify") {
+    const email = String(form.get("email") ?? "").trim();
+    const code = String(form.get("code") ?? "").replace(/\s+/g, "");
+    const attemptId = getFeedbackAttemptId(request);
+    if (!/^\d{6}$/.test(code)) return data<ActionResult>({ step: "code", email, error: "Enter the 6-digit code." }, 400);
+    const body: FeedbackVerifyInput = { email, code, ...(attemptId ? { attempt_id: attemptId } : {}) };
+    let result: FeedbackResult;
+    try {
+      result = await api<FeedbackResult>(request, "/feedback/verify", { method: "POST", anonymous: true, body });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "rate_limited") return data<ActionResult>({ step: "code", email, error: err.message }, 429);
+      if (err instanceof ApiError || err instanceof TypeError) {
+        return data<ActionResult>({ step: "code", email, error: formError(err).error }, err instanceof ApiError ? err.status : 503);
+      }
+      throw err;
+    }
+    const id = FEEDBACK_ID.test(result?.id ?? "") ? result.id : null;
+    const headers = new Headers();
+    headers.append("Set-Cookie", clearFeedbackAttemptCookie(request));
+    if (result?.status_url) headers.append("Set-Cookie", feedbackSentCookie(request, result.status_url));
+    throw redirect(`/feedback?sent=${id ?? "1"}`, { headers });
+  }
+
   const kind = String(form.get("kind") ?? "") as FeedbackKind;
   const text = String(form.get("text") ?? "").trim();
   const expected = kind === "request" ? "" : String(form.get("expected") ?? "").trim();
   const about = feedbackAbout(String(form.get("about") ?? ""));
-  if (!FEEDBACK_KINDS.some((k) => k.kind === kind)) return data({ error: "Pick one of the three." }, 400);
-  if (!text) return data({ error: kind === "request" ? "Say what you'd like it to do." : "Say what happened." }, 400);
-  const body: FeedbackInput = { kind, text, ...(expected ? { expected } : {}), ...(about ? { about } : {}) };
-  let result: FeedbackResult;
-  try {
-    result = await api<FeedbackResult>(request, "/feedback", { method: "POST", body });
-  } catch (err) {
-    // The limit is the server's own sentence (SPEC 16.3), as are its validation messages.
-    if (err instanceof ApiError && err.code === "rate_limited") return data({ error: err.message }, 429);
-    return data(formError(err), err instanceof ApiError ? err.status : 503);
+  const email = String(form.get("email") ?? "").trim();
+
+  if (!FEEDBACK_KINDS.some((k) => k.kind === kind)) {
+    return data<ActionResult>({ step: "form", text, expected, email, error: "Pick one of the three." }, 400);
   }
-  const id = FEEDBACK_ID.test(result?.id ?? "") ? result.id : null;
-  throw redirect(`/feedback?sent=${id ?? "1"}`, result?.status_url ? { headers: { "Set-Cookie": feedbackSentCookie(request, result.status_url) } } : undefined);
+  if (!text) {
+    return data<ActionResult>({ step: "form", kind, text, expected, email, error: kind === "request" ? "Say what you'd like it to do." : "Say what happened." }, 400);
+  }
+
+  const user = await getUser(request);
+  if (user) {
+    const body: FeedbackInput = { kind, text, ...(expected ? { expected } : {}), ...(about ? { about } : {}) };
+    let result: FeedbackResult;
+    try {
+      result = await api<FeedbackResult>(request, "/feedback", { method: "POST", body });
+    } catch (err) {
+      // The limit is the server's own sentence (SPEC 16.3), as are its validation messages.
+      if (err instanceof ApiError && err.code === "rate_limited") return data<ActionResult>({ step: "form", kind, text, expected, email, error: err.message }, 429);
+      if (err instanceof ApiError || err instanceof TypeError) {
+        return data<ActionResult>({ step: "form", kind, text, expected, email, error: formError(err).error }, err instanceof ApiError ? err.status : 503);
+      }
+      throw err;
+    }
+    const id = FEEDBACK_ID.test(result?.id ?? "") ? result.id : null;
+    throw redirect(`/feedback?sent=${id ?? "1"}`, result?.status_url ? { headers: { "Set-Cookie": feedbackSentCookie(request, result.status_url) } } : undefined);
+  }
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return data<ActionResult>({ step: "form", kind, text, expected, email, error: INVALID_EMAIL }, 400);
+  }
+  const body: FeedbackStartInput = { kind, text, ...(expected ? { expected } : {}), ...(about ? { about } : {}), email };
+  let devCode: string | undefined;
+  let res: FeedbackStartResult | undefined;
+  try {
+    res = await api<FeedbackStartResult>(request, "/feedback/start", {
+      method: "POST",
+      anonymous: true,
+      body,
+      onHeaders: (h) => {
+        if (import.meta.env.DEV) devCode = h.get("x-dev-feedback-code") ?? undefined;
+      },
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "rate_limited") return data<ActionResult>({ step: "form", kind, text, expected, email, error: err.message }, 429);
+    if (err instanceof ApiError || err instanceof TypeError) {
+      return data<ActionResult>({ step: "form", kind, text, expected, email, error: formError(err).error }, err instanceof ApiError ? err.status : 503);
+    }
+    throw err;
+  }
+  const payload: ActionResult = { step: "code", email, expiresInMinutes: res?.expires_in_minutes ?? 10, devCode };
+  return res?.attempt_id ? data<ActionResult>(payload, { headers: { "Set-Cookie": feedbackAttemptCookie(request, res.attempt_id) } }) : payload;
 }
 
 /** The cookie's status_url, if it is an https (or local http) link to this very report. */
@@ -70,11 +149,14 @@ function statusUrlFor(saved: string | null, id: string): string | null {
 }
 
 export default function Feedback({ loaderData, actionData }: Route.ComponentProps) {
-  const { about, sent, statusUrl } = loaderData;
+  const { about, sent, statusUrl, signedIn } = loaderData;
   const nav = useNavigation();
   const busy = nav.state === "submitting";
-  const [kind, setKind] = useState<FeedbackKind | null>(null);
-  const [text, setText] = useState("");
+  const formState = actionData?.step === "form" ? actionData : null;
+  const [kind, setKind] = useState<FeedbackKind | null>(formState?.kind ?? null);
+  const [text, setText] = useState(formState?.text ?? "");
+  const [expected, setExpected] = useState(formState?.expected ?? "");
+  const [email, setEmail] = useState(formState?.email ?? "");
   const textRef = useRef<HTMLTextAreaElement>(null);
   // Browsers without field-sizing: grow the box to its text.
   useEffect(() => {
@@ -83,7 +165,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [text]);
-  const error = actionData && "error" in actionData ? actionData.error : null;
+  const error = formState?.error ?? null;
 
   if (sent) {
     return (
@@ -104,6 +186,43 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
             </div>
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (actionData?.step === "code") {
+    return (
+      <div className="wrap grid max-w-xl gap-6 py-8 sm:py-14">
+        <header className="grid gap-2">
+          <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Check your email</h1>
+          <p className="text-ink-2">
+            We sent a code to <strong className="break-all text-ink">{actionData.email}</strong>. It works for {actionData.expiresInMinutes ?? 10} minutes. Enter it to send your feedback. It's sent when you've typed all six digits.
+          </p>
+        </header>
+        {actionData.devCode && (
+          <p className="chip chip-warn w-fit">
+            Local dev: your code is <code className="font-bold">{actionData.devCode}</code>
+          </p>
+        )}
+        <Form method="post" key="code" className="grid gap-5">
+          <input type="hidden" name="intent" value="verify" />
+          <input type="hidden" name="email" value={actionData.email} />
+          <CodeField result={actionData} busy={busy} />
+          {actionData.error && (
+            <p id="code-error" role="alert" className="form-error">
+              {actionData.error}
+            </p>
+          )}
+          <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
+            {busy ? "Checking…" : "Verify and send"}
+          </button>
+          <p className="text-[0.85rem] text-ink-3">
+            Wrong address or no email?{" "}
+            <Link to="/feedback" reloadDocument className="link">
+              Start again
+            </Link>
+          </p>
+        </Form>
       </div>
     );
   }
@@ -147,8 +266,36 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
             <span className="label">
               What did you expect? <span className="font-normal text-ink-3">(optional)</span>
             </span>
-            <textarea name="expected" maxLength={FEEDBACK_LIMITS.expected} rows={2} className="textarea feedback-text feedback-short" />
+            <textarea
+              name="expected"
+              maxLength={FEEDBACK_LIMITS.expected}
+              value={expected}
+              onChange={(e) => setExpected(e.target.value)}
+              rows={2}
+              className="textarea feedback-text feedback-short"
+            />
           </label>
+        )}
+        {!signedIn && (
+          <div className="field">
+            <label htmlFor="feedback-email" className="label">
+              Email
+            </label>
+            <input
+              id="feedback-email"
+              type="email"
+              name="email"
+              required
+              autoComplete="email"
+              aria-describedby="feedback-email-hint"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="input"
+            />
+            <span id="feedback-email-hint" className="hint">
+              We'll email a 6-digit code to send it. Not saved with your feedback, no account created.
+            </span>
+          </div>
         )}
         {error && (
           <p role="alert" className="form-error">
@@ -156,9 +303,59 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
           </p>
         )}
         <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
-          {busy ? "Sending…" : "Send"}
+          {signedIn ? (busy ? "Sending…" : "Send") : busy ? "Sending code…" : "Send code"}
         </button>
       </Form>
     </div>
+  );
+}
+
+/**
+ * Six-digit verification code field (matching login.tsx's CodeField): auto-submits once six digits are entered by the
+ * user, clears and refocuses after a wrong code, and keeps the submit button for no-JS.
+ */
+function CodeField({ result, busy }: { result: { error?: string }; busy: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const sent = useRef(false);
+  useEffect(() => {
+    sent.current = false;
+    if (result.error && input.current) {
+      input.current.value = "";
+      input.current.focus();
+    }
+  }, [result]);
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => {
+      if (e.persisted) sent.current = false;
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+  return (
+    <label className="field">
+      <span className="label">Code</span>
+      <input
+        ref={input}
+        name="code"
+        required
+        autoFocus
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        maxLength={6}
+        placeholder="123456"
+        readOnly={busy}
+        aria-invalid={result.error ? true : undefined}
+        aria-describedby={result.error ? "code-error" : undefined}
+        className="input text-center font-mono text-2xl tracking-[0.4em]"
+        onInput={(e) => {
+          if (!e.nativeEvent.isTrusted || sent.current || busy) return;
+          const el = e.currentTarget;
+          if (!/^\d{6}$/.test(el.value.replace(/\s+/g, ""))) return;
+          sent.current = true;
+          el.form?.requestSubmit();
+        }}
+      />
+    </label>
   );
 }

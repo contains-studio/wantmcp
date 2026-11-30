@@ -59,7 +59,7 @@ class HttpError extends Error {
 
 const notFound = (what = "Not found") => new HttpError(404, "not_found", what);
 const forbidden = (what = "You can't do that on this list") => new HttpError(403, "forbidden", what);
-const unauthorized = () => new HttpError(401, "unauthorized", "Sign in first");
+const unauthorized = (what = "Sign in first") => new HttpError(401, "unauthorized", what);
 const invalid = (what: string) => new HttpError(400, "invalid", what);
 const conflict = (what: string) => new HttpError(409, "conflict", what);
 
@@ -2391,8 +2391,9 @@ route("POST", "/reports", ({ body }) => {
   return NO_CONTENT;
 });
 
-// SPEC 16.1: feedback, from anyone. Mock only: text "mock: rate limit" answers as the daily limit would.
-route("POST", "/feedback", ({ body, caller }) => {
+// SPEC 16.1: feedback. Signed-in people and agents post in one step; signed-out visitors verify their email first
+// via POST /feedback/start -> POST /feedback/verify. Mock only: text "mock: rate limit" answers as the daily limit would.
+function parseFeedbackBody(body: Record<string, unknown>) {
   const kind = String(body.kind ?? "");
   if (kind !== "bug" && kind !== "expectation" && kind !== "request") throw invalid("kind must be bug, expectation or request");
   const t = text("text", body.text, 2000, true);
@@ -2400,21 +2401,78 @@ route("POST", "/feedback", ({ body, caller }) => {
   const expected = text("expected", body.expected, 1000) || null;
   const about = text("about", body.about, 80) || null;
   const list = typeof body.list === "string" && body.list ? body.list : null;
+  return { kind: kind as "bug" | "expectation" | "request", t, expected, about, list };
+}
+
+function recordFeedback(p: { kind: "bug" | "expectation" | "request"; t: string; expected: string | null; about: string | null; list: string | null; sourceLine: string }) {
   const id = newId("fbk");
-  const row: (typeof store.feedback)[number] = { id, kind, text: t, expected, about, list, created_at: nowIso(), item_id: null };
+  const row: (typeof store.feedback)[number] = { id, kind: p.kind, text: p.t, expected: p.expected, about: p.about, list: p.list, created_at: nowIso(), item_id: null };
   store.feedback.push(row);
   // SPEC 16.2: a task on the feedback list, written by an outsider and held until a writer accepts it.
   if (store.feedback_list) {
-    const prefix = kind === "bug" ? "Bug" : kind === "expectation" ? "Expected" : "Request";
+    const prefix = p.kind === "bug" ? "Bug" : p.kind === "expectation" ? "Expected" : "Request";
     row.item_id = newId("itm");
     store.items.push({
-      id: row.item_id, list_id: store.feedback_list, text: `${prefix}: ${t.replace(/\s+/g, " ").slice(0, 120)}`,
-      details: [t, expected ? `Expected: ${expected}` : "", `${caller?.kind === "user" ? "From a person" : caller ? "From an agent" : "From someone not signed in"} on the web${about ? `, about ${about}` : ""}`].filter(Boolean).join("\n\n"),
+      id: row.item_id, list_id: store.feedback_list, text: `${prefix}: ${p.t.replace(/\s+/g, " ").slice(0, 120)}`,
+      details: [p.t, p.expected ? `Expected: ${p.expected}` : "", p.sourceLine].filter(Boolean).join("\n\n"),
       created_by: { kind: "outside", name: null }, created_at: nowIso(), purchase: null, status: "open", claimed_by: null, completion: null,
       text_by: "outsider", pending_review: true,
     });
   }
   return created({ id, received: true as const, status_url: `${WEB}/feedback/${id}` });
+}
+
+route("POST", "/feedback", ({ body, caller }) => {
+  if (!caller) throw unauthorized("Verify your email before sending feedback, or sign in first.");
+  const { kind, t, expected, about, list } = parseFeedbackBody(body);
+  const sourceLine = `${caller.kind === "user" ? "From a person" : "From an agent"} on the web${about ? `, about ${about}` : ""}`;
+  return recordFeedback({ kind, t, expected, about, list, sourceLine });
+});
+
+route("POST", "/feedback/start", ({ body }) => {
+  const { kind, t, expected, about, list } = parseFeedbackBody(body);
+  const email = text("email", body.email, 254, true).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw invalid("email is not valid");
+  const attempt_id = "fva_" + randomToken(24);
+  store.feedbackVerifications.set(attempt_id, {
+    attempt_id,
+    email,
+    code: MOCK_LOGIN_CODE,
+    attempts: 0,
+    expires: Date.now() + 10 * 60_000,
+    kind,
+    text: t,
+    expected,
+    about,
+    list,
+  });
+  return new Response(JSON.stringify({ attempt_id, expires_in_minutes: 10 }), {
+    status: 202,
+    headers: { "content-type": "application/json", "x-dev-feedback-code": MOCK_LOGIN_CODE },
+  });
+});
+
+route("POST", "/feedback/verify", ({ body }) => {
+  const email = text("email", body.email, 254, true).toLowerCase();
+  const code = text("code", body.code, 12, true);
+  const attemptId = typeof body.attempt_id === "string" && body.attempt_id ? body.attempt_id : null;
+  let rec = attemptId ? store.feedbackVerifications.get(attemptId) : undefined;
+  if (attemptId && rec && rec.email !== email) rec = undefined;
+  if (!attemptId) {
+    for (const v of store.feedbackVerifications.values()) {
+      if (v.email === email) rec = v;
+    }
+  }
+  if (!rec || rec.expires < Date.now()) throw invalid("That code has expired. Start again for a new one.");
+  rec.attempts += 1;
+  if (rec.attempts > 5) {
+    store.feedbackVerifications.delete(rec.attempt_id);
+    throw new HttpError(429, "rate_limited", "Too many attempts. Start again for a new code.");
+  }
+  if (code !== rec.code) throw invalid("That code isn't right");
+  store.feedbackVerifications.delete(rec.attempt_id);
+  const sourceLine = `From a verified email on the web${rec.about ? `, about ${rec.about}` : ""}`;
+  return recordFeedback({ kind: rec.kind, t: rec.text, expected: rec.expected, about: rec.about, list: rec.list, sourceLine });
 });
 
 // SPEC 16.6: where a report stands, for whoever holds its id; no credential. Never the report's text or its sender.
