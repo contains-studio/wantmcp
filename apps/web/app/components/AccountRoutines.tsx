@@ -16,6 +16,7 @@ import { useRootData } from "~/lib/hooks";
 import type { AccountRoutineResult } from "~/lib/routines.server";
 import type { EmailPrefs, RoutineEndpoint, ServiceKey } from "~/lib/types";
 import { CopyButton } from "./CopyButton";
+import { SAYS_MORE } from "./RoutineCard";
 
 function Result({ f, intent }: { f: ReturnType<typeof useFetcher<AccountRoutineResult>>; intent: string }) {
   const r = f.data?.intent === intent ? f.data : undefined;
@@ -221,6 +222,7 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
                         {/* The kind's name for a routine the server named; the person's or an agent's own name otherwise. */}
                         <span>{x.routine.name_by === "server" ? (kindName(x.routine.kind) ?? x.routine.name) : x.routine.name}</span>
                       </span>
+                      {x.routine.name_by === "server" && kindName(x.routine.kind) && SAYS_MORE.has(x.routine.kind) && <span className="block text-[0.88rem] text-ink-2">{x.routine.name}</span>}
                       <span className="hint">
                         {x.list ? (
                           <Link to={`/app/lists/${x.list.id}/settings#routines`} className="link">

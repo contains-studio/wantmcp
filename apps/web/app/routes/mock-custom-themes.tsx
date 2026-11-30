@@ -19,7 +19,10 @@ export function loader({ request }: Route.LoaderArgs) {
   const layout = q.get("layout") === "board" ? "board" : "sheet";
   const format = layout === "board" ? "tasks" : "shopping";
   const preset = PRESETS.find((p) => p.slug === q.get("preset")) ?? PRESETS[0];
-  const accent = isHex(q.get("accent")) ? q.get("accent")!.toLowerCase() : a === "b" ? "#12a594" : "#c0582b";
+  // A checked swatch and the wheel both send "accent"; the one that moved from the last accent ("was") is the pick.
+  const picks = q.getAll("accent").filter(isHex).map((c) => c.toLowerCase());
+  const picked = picks.find((c) => c !== q.get("was")) ?? picks[0];
+  const accent = picked ?? (a === "b" ? "#12a594" : "#c0582b");
   const tint = (["none", "soft", "rich"].includes(q.get("tint") ?? "") ? q.get("tint") : a === "b" ? "soft" : "rich") as Seed["tint"];
   const card = (["raised", "flat", "outline"].includes(q.get("card") ?? "") ? q.get("card") : "flat") as NonNullable<Seed["card"]>;
   const font = (q.get("font") ?? "") in FONT_PAIRS ? (q.get("font") as NonNullable<Seed["font"]>) : "classic";
@@ -136,6 +139,7 @@ function AccentPicker({ L }: { L: Data }) {
     <>
       <fieldset>
         <legend className="mb-2 text-[0.95rem] font-semibold">Pick a color</legend>
+        <input type="hidden" name="was" value={L.accent} />
         <div className="flex flex-wrap gap-2">
           {SWATCHES.map((c) => (
             <label key={c} className="mock-dot" data-on={L.accent === c || undefined} style={{ background: c }}>
