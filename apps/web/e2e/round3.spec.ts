@@ -64,13 +64,13 @@ test("list settings: sections in order, Format only while the list is empty", as
   await page.goto(`/app/lists/${id}/settings`);
   // The section titles only: the closed Look section also holds a decorative, aria-hidden miniature with headings of its own.
   const titles = await page.locator("details.settings-section > summary > span > h2").allTextContents();
-  expect(titles).toEqual(["Details", "Sharing", "Agents", "Layout and theme", "Reactions", "Format", "Give away or delete"]);
+  expect(titles).toEqual(["Details", "Sharing", "Agents", "Layout and theme", "Reactions", "Format", "Hidden spam", "Give away or delete"]);
   await page.goto(`/l/${id}`);
   await page.locator("#new-item").fill("Book the van");
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(page.locator(".item-section", { hasText: "Book the van" })).toBeVisible();
   await page.goto(`/app/lists/${id}/settings`);
-  await expect(page.locator("details.settings-section > summary > span > h2")).toHaveText(["Details", "Sharing", "Agents", "Layout and theme", "Reactions", "Give away or delete"]);
+  await expect(page.locator("details.settings-section > summary > span > h2")).toHaveText(["Details", "Sharing", "Agents", "Layout and theme", "Reactions", "Hidden spam", "Give away or delete"]);
 });
 
 test("home: three kinds of list at once, each with its own start", async ({ page }) => {
