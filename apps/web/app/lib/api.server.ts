@@ -57,8 +57,9 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
   const headers = new Headers({ accept: "application/json" });
-  // Tests only: the mock's routines launch switch (mock/routines.ts). Never sent to the real API.
+  // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
   if (base === "mock" && request.headers.get("x-wantmcp-routines")) headers.set("x-wantmcp-routines", request.headers.get("x-wantmcp-routines")!);
+  if (base === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
   const token = init.anonymous ? null : init.token !== undefined ? init.token : getSessionToken(request);
   if (token) headers.set("authorization", `Bearer ${token}`);
   if (init.body !== undefined) headers.set("content-type", "application/json");

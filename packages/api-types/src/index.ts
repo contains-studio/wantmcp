@@ -43,6 +43,8 @@ export interface UserSelf {
    */
   /** SPEC 20.14, 26.14: whether routines exist yet, run, and which kinds are launched. Absent: show nothing. */
   routines?: RoutineSwitches;
+  /** SPEC 30.14: whether custom fields and links between items are visible to this reader. Absent or false: show nothing. */
+  fields?: { visible: boolean };
 
   /** SPEC 12.2. The person's standing preferences, 0..600 plain text. Only ever returned to its person (and as context to their own agents). */
   bio: string;
@@ -1019,7 +1021,7 @@ export type ListChangeType =
   | "comment.created"
   | "list.claimed";
 
-/** "ids": only which things changed (built). "full": what changed, in full (26.21.7: not built yet; refused). */
+/** "ids": only which things changed. "full": what changed, in full (SPEC 26.21.7; gated by routine.url.full.enabled, requires content_ack). */
 export type ListChangesContent = "ids" | "full";
 
 /**
