@@ -224,6 +224,7 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
                       </span>
                       {x.routine.name_by === "server" && kindName(x.routine.kind) && SAYS_MORE.has(x.routine.kind) && <span className="block text-[0.88rem] text-ink-2">{x.routine.name}</span>}
                       <span className="hint">
+                        {x.routine.name_by === "server" && SAYS_MORE.has(x.routine.kind) && <>{x.routine.name} · </>}
                         {x.list ? (
                           <Link to={`/app/lists/${x.list.id}/settings#routines`} className="link">
                             {x.list.title}

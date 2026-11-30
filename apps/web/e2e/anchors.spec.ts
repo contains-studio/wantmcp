@@ -37,15 +37,14 @@ function expectBelowBar(at: { bar: number; top: number; bottom: number; scrollY:
   expect(at.bottom, `${what}: heading is on screen`).toBeLessThanOrEqual(PHONE.height);
 }
 
-test("All themes on the home page lands on the Theme heading, wholly below the top bar, at 390; so does the address itself", async ({ page }) => {
+test("/themes#occ-h lands on the Theme heading, wholly below the top bar, at 390", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto("/");
-  await live(page);
-  await page.getByRole("link", { name: "All themes" }).click();
-  await expect(page).toHaveURL(/\/themes#occ-h$/);
-  expectBelowBar(await landing(page, "#occ-h"), "home link");
   await page.goto("/themes#occ-h");
   expectBelowBar(await landing(page, "#occ-h"), "address");
+  await page.goto("/themes");
+  await live(page);
+  await page.evaluate(() => document.getElementById("occ-h")!.scrollIntoView());
+  expectBelowBar(await landing(page, "#occ-h"), "scrollIntoView");
 });
 
 test("in-page anchors people land on clear the top bar, both as an address and from an in-app link", async ({ page }) => {
@@ -134,11 +133,8 @@ test("account anchors land the same in WebKit, as on an iPhone: the page is not 
     await page.waitForTimeout(1500);
     expectBelowBar(await landing(page, heading), `WebKit /app/account#${id}`);
   }
-  await page.goto("/");
-  await live(page);
-  await page.getByRole("link", { name: "All themes" }).click();
-  await expect(page).toHaveURL(/\/themes#occ-h$/);
-  expectBelowBar(await landing(page, "#occ-h"), "WebKit home link");
+  await page.goto("/themes#occ-h");
+  expectBelowBar(await landing(page, "#occ-h"), "WebKit /themes#occ-h");
   expect(errors.filter((e) => /Hydration/.test(e))).toEqual([]);
   await engine!.close();
 });

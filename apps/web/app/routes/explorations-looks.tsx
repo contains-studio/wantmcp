@@ -304,9 +304,9 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
         </section>
 
         <p className="essay-end">
-          Pick a look for a list of your own in{" "}
+          Choose a layout for a list of your own in{" "}
           <Link to="/themes" className="link">
-            Looks
+            Layouts and themes
           </Link>
           , or read{" "}
           <Link to="/explorations" className="link">

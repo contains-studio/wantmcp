@@ -26,8 +26,8 @@ test("Routines: after Share a list, a tile per kind: its icon, two words and one
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const order = await page.locator("main section[aria-labelledby]").evaluateAll((ss) => ss.map((el) => el.getAttribute("aria-labelledby")).filter((id) => /^[a-z]+-h$/.test(id ?? "")));
-  // Share a list, then Routines, then the looks, then the themes.
-  expect(order.slice(order.indexOf("share-h"), order.indexOf("share-h") + 4)).toEqual(["share-h", "routines-h", "looks-h", "themes-h"]);
+  // Share a list, then Routines, then Choose a layout.
+  expect(order.slice(order.indexOf("share-h"), order.indexOf("share-h") + 3)).toEqual(["share-h", "routines-h", "looks-h"]);
   const section = page.locator("section[aria-labelledby=routines-h]");
   await expect(section.getByRole("heading", { level: 2 })).toHaveText("Set a routine.");
   // Approach A (owner, 29 Nov 2026: "Keep the headlines to 2 words. i dont like the language of having me").
@@ -60,44 +60,33 @@ test("Routines: 2 across on a phone, 4 on a desktop; a line is one line where th
   }
 });
 
-test("Themes: directly after the looks, in the order the days come, each occasion on a different layout @phone", async ({ page }) => {
+test("Layouts on home say Choose a layout and Add a theme only shows on /themes @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const order = () => page.locator("section[aria-labelledby=themes-h] .look-tile a.stretched-link").evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("--")[1]));
-  // The day after Cyber Monday: what is next leads, a birthday (no date) follows the dated ones, and the days that are
-  // over go last. The order /themes uses, on the same clock. (The page has no band of gift lists to repeat any more.)
-  await atTime(page, "2026-12-01T09:00:00-08:00");
   await page.goto("/");
-  const shown = await order();
-  expect(shown).toEqual(["chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday"]);
-  await page.goto("/themes");
-  const all = await page.locator("#occ-h").locator("xpath=ancestor::section[1]").locator("a[href*='occasion=']").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("occasion")));
-  expect(all.filter((o) => shown.includes(o!))).toEqual(shown);
-  // On Black Friday itself it leads.
-  await atTime(page, "2026-11-27T09:00:00-08:00");
-  await page.goto("/");
-  const row = page.locator("section[aria-labelledby=themes-h]");
-  await expect(row.getByRole("heading", { level: 2 })).toHaveText("Add a theme");
-  await expect(row.getByRole("link", { name: "All themes" })).toHaveAttribute("href", "/themes#occ-h");
-  const tiles = row.locator(".look-tile a.stretched-link");
-  const hrefs = await tiles.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual(["/themes/heat--black-friday", "/themes/tracker--cyber-monday", "/themes/sections--chanukah", "/themes/board--christmas", "/themes/doc--kwanzaa", "/themes/today--new-year", "/themes/gallery--birthday"]);
-  // A tile is named for its occasion alone: the picture shows the layout (owner, 28 Nov 2026: "Too much info").
-  await expect(tiles).toHaveText(["Black Friday", "Cyber Monday", "Chanukah", "Christmas", "Kwanzaa", "New Year", "Birthday"]);
-  await expect(row.locator(".look-note")).toHaveCount(0);
-  // The looks row above keeps its one line under each name: there it says what the layout is for.
-  expect(await page.locator("section[aria-labelledby=looks-h] .look-note").count()).toBeGreaterThan(0);
-  // A theme is shown on some look other than Sheet, each on a different one.
-  expect(hrefs.some((h) => h!.includes("/sheet--"))).toBe(false);
-  expect(new Set(hrefs.map((h) => h!.split("/")[2]!.split("--")[0])).size).toBe(hrefs.length);
-  // The looks row's own pattern: one row that moves sideways inside itself on a phone; the page does not.
-  const list = row.locator("ul.looks-row");
-  expect(await list.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect(page.locator("section[aria-labelledby=themes-h]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Add a theme" })).toHaveCount(0);
+  const layouts = page.locator("section[aria-labelledby=looks-h]");
+  await expect(layouts.getByRole("heading", { level: 2 })).toHaveText("Choose a layout");
+  await expect(layouts.getByRole("link", { name: "All layouts" })).toHaveAttribute("href", "/themes");
+  await expect(layouts.locator(".look-tile a.stretched-link")).toHaveCount(8);
+  expect(await layouts.locator(".look-note").count()).toBeGreaterThan(0);
+  const row = layouts.locator("ul.looks-row");
+  expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
-  // Each tile draws its occasion (its own class and stylesheet) and opens its preview.
-  await expect(row.locator(".themed.occ-birthday.tpl-gallery")).toHaveCount(1);
-  for (const h of hrefs) expect((await page.request.get(h!)).status(), h!).toBe(200);
   await page.setViewportSize({ width: 1280, height: 900 });
-  expect(await list.evaluate((el) => getComputedStyle(el).display)).toBe("grid");
+  expect(await row.evaluate((el) => getComputedStyle(el).display)).toBe("grid");
+
+  // Add a theme lives on /themes (the layouts page), with occasions ordered by date.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const themesOrder = () => page.locator("#occ-h").locator("xpath=ancestor::section[1]").locator("a[href*='occasion=']").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("occasion")));
+  await atTime(page, "2026-12-01T09:00:00-08:00");
+  await page.goto("/themes");
+  await expect(page.locator("#tpl-h")).toHaveText("Choose a layout");
+  await expect(page.locator("#occ-h")).toHaveText("Add a theme");
+  expect(await themesOrder()).toEqual(["chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday"]);
+  await atTime(page, "2026-11-27T09:00:00-08:00");
+  await page.goto("/themes");
+  expect((await themesOrder())[0]).toBe("black-friday");
 });
 
 test("the home page has no accessibility violations with the new sections, light and dark", async ({ page }) => {

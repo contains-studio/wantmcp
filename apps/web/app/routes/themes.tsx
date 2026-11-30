@@ -110,7 +110,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="tpl-h" className="grid gap-3">
         <h2 id="tpl-h" className="serif text-[1.6rem] leading-tight">
-          Pick a layout
+          Choose a layout
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {templates.map((t) => (
@@ -130,7 +130,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="colors-h" className="grid gap-3">
         <h2 id="colors-h" className="serif text-[1.6rem] leading-tight">
-          Color themes
+          Color presets
         </h2>
         <ul className="theme-tiles sm:!grid-cols-6">
           {presets.map((p) => (
@@ -168,7 +168,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="occ-h" className="grid gap-3">
         <h2 id="occ-h" className="serif text-[1.6rem] leading-tight">
-          Seasonal themes
+          Add a theme
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <li>

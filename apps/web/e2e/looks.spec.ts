@@ -66,7 +66,7 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   await expect(picture(look)).toHaveAttribute("data-list-theme", "sheet");
   await expect(look.locator(".look-cap")).toHaveText("SheetPrice table");
   // Every layout is one radio with its name and a swatch; the list's own is the checked one.
-  const radios = look.getByRole("group", { name: "Pick a layout" }).getByRole("radio");
+  const radios = look.getByRole("group", { name: "Choose a layout" }).getByRole("radio");
   await expect(radios).toHaveCount(8);
   for (const name of ["Sheet", "Checklist", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
     await expect(option(look, name).locator("svg.look-glyph")).toHaveCount(1);
@@ -96,7 +96,7 @@ test("structure: one picture of the list's own look, eight named layouts in thei
 
 test("a tap previews, Keep goes back, Save commits and the page says so", async ({ page }) => {
   await signIn(page, freshEmail("look-pick"));
-  const id = await createList(page, { format: "Shopping", title: "Pick a look" });
+  const id = await createList(page, { format: "Shopping", title: "Choose a layout" });
   for (const t of ["A lamp", "A chair"]) await addItem(page, t);
   const look = await openLook(page, id);
   // With two wants of its own, the picture is this list, not the sample.
