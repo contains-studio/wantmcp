@@ -56,7 +56,7 @@ test("out of credit: its routines stop, For you says so with Change key, and Che
   await expect(page.locator("article").filter({ hasText: "your Exa key" })).toBeVisible();
   const keys = await saveKey(page, "empty-credit-key-0000");
   await expect(keys).toContainText("Out of credit");
-  await page.goto("/app");
+  await page.goto("/app/needs-you");
   const line = page.getByRole("region", { name: "For you" }).getByRole("listitem").filter({ hasText: "Your Exa account ran out of credit" });
   await expect(line).toContainText("1 routine is stopped");
   await line.getByRole("link", { name: "Change key" }).click();

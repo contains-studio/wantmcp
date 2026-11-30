@@ -17,7 +17,7 @@ import { kindFlag, PAUSED_FOR_EVERYONE, ROUTINES_INTRO, routinesOn } from "~/lib
 import { myEmailPrefs, myExaKey, routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { assertSameOrigin } from "~/lib/session.server";
 import type { ListSummary, Routine } from "~/lib/types";
-import { ViewSwitch } from "./app";
+import { AgentsSwitch } from "./app";
 
 export function meta() {
   return [{ title: "Routines · The Want MCP" }, { name: "robots", content: "noindex" }];
@@ -78,7 +78,7 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-6 px-4 pt-8 pb-16 sm:pt-10">
         <header className="grid gap-5">
           <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Routines</h1>
-          <ViewSwitch current="routines" />
+          <AgentsSwitch current="routines" />
           <p className="text-[0.95rem] text-ink-2">{ROUTINES_INTRO}</p>
           {!sw.running && <p className="font-medium text-warn">{PAUSED_FOR_EVERYONE}.</p>}
         </header>

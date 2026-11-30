@@ -95,9 +95,16 @@ function Header({ minimal = false }: { minimal?: boolean }) {
   const { user } = useRootData();
   const nav = useNavigation();
   const { pathname } = useLocation();
-  // Every app page under "Lists" (lists, Activity, Skills, a list and its settings) marks it, so the header always says
-  // where you are (review C2); Account marks its own link.
-  const listsOn = (pathname.startsWith("/app") && !pathname.startsWith("/app/account")) || pathname.startsWith("/l/");
+  // Signed-in top bar has three pillars: Lists (/app, Needs you, Activity, lists), Agents (/connect, Skills, Routines),
+  // and Account (/app/account). Each marks its own top-level link.
+  const agentsOn =
+    pathname.startsWith("/app/agents") ||
+    pathname.startsWith("/app/skills") ||
+    pathname.startsWith("/app/routines") ||
+    pathname === "/connect" ||
+    pathname.startsWith("/connect/");
+  const listsOn =
+    ((pathname.startsWith("/app") && !pathname.startsWith("/app/account") && !agentsOn) || pathname.startsWith("/l/"));
   const onListPage = /^\/l\/[^/]+\/?$/.test(pathname);
   const navCls = ({ isActive }: { isActive: boolean }) =>
     `whitespace-nowrap px-1.5 py-2.5 text-[0.92rem] font-medium sm:px-3 ${isActive ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-2 hover:text-ink"}`;
@@ -118,23 +125,32 @@ function Header({ minimal = false }: { minimal?: boolean }) {
         {!minimal && (
         <>
         <nav aria-label="Main" className="flex flex-none items-center gap-0.5 sm:gap-1">
-          <NavLink to="/connect" className={navCls}>
-            Connect
-          </NavLink>
           {user ? (
             <>
               <Link to="/app" className={navCls({ isActive: listsOn })} aria-current={listsOn ? (pathname === "/app" || pathname === "/app/" ? "page" : "true") : undefined}>
                 Lists
+              </Link>
+              <Link
+                to="/app/agents"
+                className={navCls({ isActive: agentsOn })}
+                aria-current={agentsOn ? (pathname === "/app/agents" ? "page" : "true") : undefined}
+              >
+                Agents
               </Link>
               <NavLink to="/app/account" className={navCls}>
                 Account
               </NavLink>
             </>
           ) : (
-            // On a list's address, signing in comes back to it (an invited person lands on the invitation).
-            <NavLink to={onListPage ? `/login?next=${encodeURIComponent(pathname)}` : "/login"} className={navCls}>
-              Sign in
-            </NavLink>
+            <>
+              <NavLink to="/connect" className={navCls}>
+                Connect
+              </NavLink>
+              {/* On a list's address, signing in comes back to it (an invited person lands on the invitation). */}
+              <NavLink to={onListPage ? `/login?next=${encodeURIComponent(pathname)}` : "/login"} className={navCls}>
+                Sign in
+              </NavLink>
+            </>
           )}
         </nav>
         {!user && (

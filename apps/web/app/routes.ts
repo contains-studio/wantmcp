@@ -12,6 +12,7 @@ export default [
   route("app/needs-you", "routes/app-needs-you.tsx"),
   route("app/needs-you/count", "routes/app-needs-you-count.ts"),
   route("app/needs-you/card/:id", "routes/app-needs-you-card.ts"),
+  route("app/agents", "routes/app-agents.tsx"),
   route("app/skills", "routes/app-skills.tsx"),
   route("app/traffic", "routes/app-traffic.tsx"),
   route("app/routines", "routes/app-routines.tsx"),

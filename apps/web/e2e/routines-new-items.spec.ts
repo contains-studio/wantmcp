@@ -79,10 +79,10 @@ test("another writer follows it from the card: app, then email, then at once; wh
   await sam.locator("#add-item").getByRole("button", { name: /^Add / }).click();
   await expect(sam.getByRole("heading", { name: "A bread board for the counter" })).toBeVisible();
 
-  await page.goto("/app");
+  await page.goto("/app/activity");
   const forYou = page.getByRole("region", { name: "For you" }).or(page.locator("section[aria-labelledby=for-you-h]")).first();
   await expect(forYou).toContainText('Added to "Kitchen": "A bread board for the counter" by @sam');
-  await sam.goto("/app");
+  await sam.goto("/app/activity");
   await expect(sam.locator("main")).not.toContainText('Added to "Kitchen"');
 
   // The card now says when it last told someone.

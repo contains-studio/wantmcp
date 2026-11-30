@@ -141,8 +141,8 @@ ok(waitingAnon.count === 0, "signed out: no waiting count");
 const waitingOther = await get("/waiting", other);
 ok(/no-store/.test(waitingOther.headers.get("cache-control") ?? ""), "waiting count is private, no-store");
 const appOwner = await (await get("/app", owner)).text();
-// What waits on the person lives in Needs you (owner, 29 Nov 2026): /app has one line pointing there, with the question.
-ok(appOwner.includes(QUESTION_SNIPPET) && /needs? you/.test(appOwner), "owner: /app gathers the open questions");
+// What waits on the person lives in Needs you (Option A IA): /app links there in ViewSwitch with the count; /app/needs-you shows the question.
+ok(appOwner.includes("/app/needs-you") && /Needs you/.test(appOwner), "owner: /app links to Needs you");
 const needsOwner = await (await get("/app/needs-you", owner)).text();
 ok(needsOwner.includes(QUESTION_SNIPPET), "owner: Needs you shows the question");
 

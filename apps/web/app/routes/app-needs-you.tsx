@@ -12,8 +12,11 @@ import { api } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { afterChange } from "~/lib/prg.server";
-import { ROUTINE_INTENTS, routineAction } from "~/lib/routines.server";
+import { routinesOn } from "~/lib/routines";
+import { myExaKey, ROUTINE_INTENTS, routineAction } from "~/lib/routines.server";
+import { assertSameOrigin } from "~/lib/session.server";
 import type { NeedsYouCard, NeedsYouPage } from "~/lib/types";
+import { ForYou, hasForYou, type ForYouData } from "~/components/ForYou";
 import { ViewSwitch } from "./app";
 import { NeedsYouCardView, type CardAction } from "~/components/NeedsYou";
 
@@ -22,12 +25,28 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireUser(request);
-  const page = await api<NeedsYouPage>(request, "/me/needs-you", { query: { limit: "50" } });
-  return data({ page });
+  const user = await requireUser(request);
+  const [page, blockedForYou] = await Promise.all([
+    api<NeedsYouPage>(request, "/me/needs-you", { query: { limit: "50" } }),
+    routinesOn(user)
+      ? Promise.all([
+          api<{ data: ForYouData["blocked"] }>(request, "/me/routines").then((r) => r.data).catch(() => [] as ForYouData["blocked"]),
+          myExaKey(request, user),
+        ]).then(([mine, key]): ForYouData => ({
+          notices: [],
+          changes: [],
+          blocked: mine.filter(
+            (r) => r.blocked && (r.blocked.reason === "unattended" || (r.uses_my_key && ["key_refused", "out_of_credit", "key_missing"].includes(r.blocked.reason))),
+          ),
+          keyOk: key?.status === "ok",
+        }))
+      : null,
+  ]);
+  return data({ page, blockedForYou });
 }
 
 export async function action(args: Route.ActionArgs) {
+  assertSameOrigin(args.request);
   const form = await args.request.formData();
   const intent = String(form.get("intent") ?? "");
   const result = ROUTINE_INTENTS.has(intent) ? await routineAction(args.request, form) : await handleWriterIntent(args.request, form);
@@ -37,7 +56,7 @@ export async function action(args: Route.ActionArgs) {
 const HOLD_MS = 5000;
 
 export default function NeedsYou({ loaderData }: Route.ComponentProps) {
-  const { page } = loaderData;
+  const { page, blockedForYou } = loaderData;
   const [params] = useSearchParams();
   const revalidator = useRevalidator();
   // Cards taken off (answered, held or sent) and cards skipped to the end, on this visit.
@@ -138,6 +157,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
             {error}
           </p>
         )}
+        {hasForYou(blockedForYou) && <ForYou data={blockedForYou} />}
         <div className="ny-stack" aria-live="polite">
           {card ? (
             <NeedsYouCardView
@@ -150,9 +170,9 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
               skipHref={left.length > 1 ? `?at=${at + 1 < left.length ? at + 1 : 0}` : undefined}
               onSkip={left.length > 1 ? () => setSkipped((s) => [...s.filter((x) => x !== card.id), card.id]) : undefined}
             />
-          ) : (
+          ) : !hasForYou(blockedForYou) ? (
             <p className="needs-empty">Nothing needs you.</p>
-          )}
+          ) : null}
         </div>
         {held && (
           <div className="ny-undo" role="status">
