@@ -10,13 +10,14 @@
  * Sign-in: any email, code 123456.
  */
 import type { LeavePreview, LeaveResult, ListSpam, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
-  ActivityEvent, ActorRef, AgentInfo, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
+  ActivityEvent, ActorRef, AgentInfo, BlueprintInstallOptions, BlueprintInstallResult, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent, FieldPredicate,
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { predicateProblem } from "../app/lib/field-triggers.ts";
+import { MOCK_BLUEPRINTS, blueprintNeedsFollow, blueprintSummary, findBlueprint } from "./blueprints.ts";
 import { seedStore } from "./seed.ts";
-import { emptyRoutineStore, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
+import { emptyRoutineStore, nextRun, normaliseSchedule, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineRow, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
 import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
@@ -306,6 +307,7 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
   // SPEC 30.9 phase 3: the choice field the Board follows, by its current name (absent while fields are off).
   const groupField = l.group_by ? liveFields(l).find((f) => f.id === l.group_by && f.type === "choice") : undefined;
   if (fieldsVisible(c) && groupField) out.group_by = groupField.key;
+  if (l.blueprint) out.blueprint = l.blueprint;
   if (c) out.my_role = roleOf(c, l.id);
   // SPEC 12.2: the note is for writers only.
   if (canWrite(c, l.id)) out.note = l.note ?? "";
@@ -1007,13 +1009,174 @@ route("GET", "/lists", ({ url, caller }) => {
   return paginate(rows, url.searchParams.get("cursor"));
 });
 
+// ---- Miniapp blueprints (dark-gated behind user.routines?.blueprints === true)
+route("GET", "/blueprints", ({ caller }) => {
+  const c = requireSession(caller);
+  if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
+  return { data: MOCK_BLUEPRINTS.map(blueprintSummary) };
+});
+
+route("GET", "/blueprints/{slug}", ({ caller, params }) => {
+  const c = requireSession(caller);
+  if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
+  const bp = findBlueprint(params[0]);
+  if (!bp) throw notFound("Template not found");
+  return bp;
+});
+
 route("POST", "/lists", ({ caller, body }) => {
   const c = requireSession(caller);
   const title = text("title", body.title, 140, true);
   const description = text("description", body.description, 500);
+  const blueprintSlug = typeof body.blueprint === "string" && body.blueprint.trim() ? body.blueprint.trim() : null;
+  const t = nowIso();
+
+  if (blueprintSlug) {
+    if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Template not found");
+    const bp = findBlueprint(blueprintSlug);
+    if (!bp) throw invalid(`Unknown blueprint: ${blueprintSlug}`);
+    const opts = (body.blueprint_options && typeof body.blueprint_options === "object" ? body.blueprint_options : {}) as BlueprintInstallOptions;
+    if (blueprintNeedsFollow(bp) && (!opts.follow || typeof opts.follow.email !== "boolean")) {
+      throw invalid("Choose where to see notices from this template's routines");
+    }
+    const visibility = body.visibility === undefined || body.visibility === null ? "private" : listVisibility(body.visibility);
+    const by = actorRef(c);
+    const fieldDefs: FieldDefRow[] = bp.fields.map((f) => ({
+      id: newId("fld"),
+      key: f.key,
+      type: f.type,
+      options: f.options ? [...f.options] : [],
+      key_by: "person",
+      created_by: by,
+      created_at: t,
+      removed_at: null,
+    }));
+    const groupField = bp.group_by ? fieldDefs.find((f) => f.key === bp.group_by && f.type === "choice") : undefined;
+    const l: ListRow = {
+      id: newId("lst"),
+      title,
+      description,
+      owner_id: c.user.id,
+      allow_outside_suggestions: visibility === "public",
+      theme: bp.theme,
+      format: bp.format,
+      visibility,
+      note: text("note", body.note, 600),
+      reactions: bp.reactions ? [...bp.reactions] : null,
+      group_by: groupField?.id ?? null,
+      blueprint: bp.slug,
+      fieldDefs,
+      created_at: t,
+      updated_at: t,
+    };
+    store.lists.push(l);
+    store.members.push({ id: newId("mem"), list_id: l.id, user_id: c.user.id, invited_email: null, role: "owner", status: "active", token: null, created_at: t });
+    for (const a of store.agents) {
+      if (a.owner_id === c.user.id && a.scope === "all" && !a.list_ids.includes(l.id)) a.list_ids.push(l.id);
+    }
+
+    // Optional example items
+    let seedItemsCreated = 0;
+    if (opts.include_seed_items && bp.seed_items?.length) {
+      const byKey = new Map(fieldDefs.map((f) => [f.key, f.id]));
+      for (const seed of bp.seed_items) {
+        const fieldValues: Record<string, { v: number | string; b: "p" | "a" }> = {};
+        for (const [k, v] of Object.entries(seed.fields ?? {})) {
+          const fid = byKey.get(k);
+          if (fid) fieldValues[fid] = { v, b: "p" };
+        }
+        store.items.push({
+          id: newId("itm"),
+          list_id: l.id,
+          text: seed.text,
+          details: seed.details ?? "",
+          created_by: by,
+          created_at: t,
+          purchase: null,
+          status: "open",
+          claimed_by: null,
+          completion: null,
+          ...(Object.keys(fieldValues).length ? { fieldValues } : {}),
+        });
+        seedItemsCreated++;
+      }
+    }
+
+    // Optional starter preference
+    let skillCreated: BlueprintInstallResult["skill_created"] = null;
+    if (opts.add_starter_skill && bp.skill_starter) {
+      const userSkills = store.skills.filter((k) => k.user_id === c.user.id);
+      if (userSkills.length < SKILL_LIMIT) {
+        const k: SkillRow = {
+          id: newId("skl"),
+          user_id: c.user.id,
+          name: skillName(c.user.id, bp.skill_starter.title),
+          title: bp.skill_starter.title,
+          description: bp.skill_starter.description,
+          body: bp.skill_starter.body_template,
+          enabled: true,
+          created_at: t,
+          updated_at: t,
+        };
+        store.skills.push(k);
+        skillCreated = { id: k.id, name: k.name, title: k.title };
+      }
+    }
+
+    // Routines
+    const tz = c.user.time_zone || "UTC";
+    const exaKey = routineStore.keys.find((k) => k.user_id === c.user.id && k.status === "ok");
+    const routinesCreated: BlueprintInstallResult["routines_created"] = [];
+    for (const rSpec of bp.routines) {
+      const rid = newId("rtn");
+      const isExa = rSpec.kind === "exa_search";
+      const paused = isExa ? !exaKey : Boolean(rSpec.default_paused);
+      const norm = rSpec.schedule ? normaliseSchedule(rSpec.schedule, tz) : null;
+      const schedule = norm && typeof norm !== "string" ? norm : null;
+      const start = schedule ? "schedule" : rSpec.kind === "due_reminders" ? "date" : "event";
+      const row: RoutineRow = {
+        id: rid,
+        list_id: l.id,
+        item_id: null,
+        kind: rSpec.kind,
+        settings: rSpec.settings ? structuredClone(rSpec.settings) : {},
+        start,
+        name: rSpec.name ?? rSpec.kind,
+        name_by: "server",
+        schedule,
+        paused: paused ? { by, at: t } : null,
+        blocked: null,
+        key_user_id: isExa && !paused ? c.user.id : null,
+        next_run_at: schedule && !paused ? nextRun(schedule) : null,
+        created: { by, at: t },
+        changed: { by, at: t },
+        run_now_day: "",
+        run_now_count: 0,
+        deleted_at: null,
+        stopped_items: [],
+      };
+      routineStore.routines.push(row);
+      if (rSpec.kind !== "exa_search" && rSpec.kind !== "restock" && rSpec.kind !== "list_changes" && opts.follow) {
+        const email = Boolean(opts.follow.email);
+        const atOnce = rSpec.kind === "field_watch" && email && Boolean(opts.follow.at_once);
+        routineStore.follows.set(rid, new Map([[c.user.id, { routine_id: rid, email, at_once: atOnce }]]));
+      }
+      routinesCreated.push({ id: rid, kind: rSpec.kind, name: row.name, paused });
+    }
+
+    const blueprint_installed: BlueprintInstallResult = {
+      slug: bp.slug,
+      version: bp.version,
+      fields_created: fieldDefs.length,
+      routines_created: routinesCreated,
+      seed_items_created: seedItemsCreated,
+      skill_created: skillCreated,
+    };
+    return created({ ...listSummary(l, c), blueprint_installed });
+  }
+
   const format = listFormat(body.format ?? "shopping");
   const visibility = body.visibility === undefined || body.visibility === null ? (format === "shopping" ? "public" : "private") : listVisibility(body.visibility);
-  const t = nowIso();
   const l: ListRow = {
     id: newId("lst"), title, description, owner_id: c.user.id, allow_outside_suggestions: visibility === "public",
     theme: themeSlug(body.theme), format, visibility, note: text("note", body.note, 600), created_at: t, updated_at: t,
@@ -2192,7 +2355,7 @@ route("PUT", "/entries/{id}/reaction", ({ caller, params, body }) => react(calle
 // route "not found" ("No route for", as the server's router answers).
 let fieldsLaunchedForAll = false;
 function fieldsSwitchFor(email: string): boolean {
-  return fieldsLaunchedForAll || (email.includes("fields") && !email.includes("nofields"));
+  return fieldsLaunchedForAll || ((email.includes("fields") || email.includes("blueprints")) && !email.includes("nofields"));
 }
 function fieldsVisible(c: Caller): boolean {
   return !(c && c.user.email.includes("nofields"));

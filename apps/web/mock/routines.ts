@@ -189,9 +189,11 @@ export function setMockRoutinesLaunched(on: boolean) {
 export const mockRoutinesLaunched = () => launchedForAll;
 
 export function routinesFor(email: string): UserSelf["routines"] | undefined {
-  if (!launchedForAll && !email.includes("routines")) return undefined;
+  const bpOn = email.includes("blueprints");
+  if (!launchedForAll && !email.includes("routines") && !bpOn) return undefined;
   const running = !email.includes("paused");
-  const fwOn = email.includes("fieldwatch");
+  const fwOn = email.includes("fieldwatch") || bpOn;
+  const sfOn = email.includes("stateful") || bpOn;
   // SPEC 26.14: kinds_visible says which kinds are launched (server c6278c7: these four for preview accounts).
   const all = ["exa_search", "due_reminders", "countdown", "target_price", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", "field_watch"] as const;
   // SPEC 29: new_items is shown to preview accounts here; on the server it is off until switched on.
@@ -202,15 +204,16 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
   Object.assign(kinds_visible, { future_kind: true });
   // SPEC 26.21.3 and 26.21.7: both URL switches, on for preview accounts here (off on the server until switched on);
   // left out, as an API that doesn't send them, for an email with "nourl" in it.
-  // Stateful routines and field_watch: dark by default, enabled only for preview emails.
+  // Stateful routines, field_watch, and blueprints: dark by default, enabled only for preview emails.
   return {
     visible: true,
     running,
     kinds,
     kinds_visible,
     ...(email.includes("nourl") ? {} : { url: { follow_calls: true, full: true } }),
-    ...(email.includes("stateful") ? { stateful: true } : {}),
+    ...(sfOn ? { stateful: true } : {}),
     ...(fwOn ? { field_watch: true } : {}),
+    ...(bpOn ? { blueprints: true } : {}),
     about: { exa_search: { cost_per_search_usd: { shopping: 0.017, tasks: 0.012, research: 0.012 }, key_check_usd: 0.007 }, target_price: { at_once_per_week: 5 } },
   };
 }

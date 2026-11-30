@@ -825,4 +825,28 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
     created_at: at(HOUR),
     seen: false,
   });
+
+  // Blueprints preview persona (blueprints@example.com): blueprints, fields, stateful, and field_watch enabled;
+  // starts with no Exa key so price-watch installs with web search paused.
+  const bpMe: ActorRef = { kind: "user", handle: "bright-cedar-3403" };
+  s.users.push({
+    id: "usr_rt_bp",
+    email: "blueprints@example.com",
+    handle: bpMe.handle,
+    updates_opt_in: false,
+    country: "US",
+    time_zone: "America/New_York",
+    created_at: at(15 * DAY),
+  });
+  s.agents.push({
+    id: "agt_rt_bp_claude",
+    name: "Claude",
+    kind: "account",
+    key: "ak_mock_rt_bp_claude",
+    list_ids: [],
+    scope: "all",
+    owner_id: "usr_rt_bp",
+    created_at: at(10 * DAY),
+    last_used_at: at(HOUR),
+  });
 }

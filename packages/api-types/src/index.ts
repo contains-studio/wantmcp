@@ -111,6 +111,8 @@ export interface ListSummary {
    * list has one; absent otherwise. Set with PATCH /v1/lists/{id}/fields/{key} { groups }.
    */
   group_by?: string | null;
+  /** Slug of the miniapp blueprint used to create this list, if any. */
+  blueprint?: string | null;
   /** Present only for the signed-in caller. */
   my_role?: "owner" | "member" | null;
   /** SPEC 20.10: the list's routines, for writers only; null for everyone else. Absent from older API builds. */
@@ -1451,6 +1453,8 @@ export interface RoutineSwitches {
   stateful?: boolean;
   /** Whether field_watch routines and field triggers on agent_check are enabled. */
   field_watch?: boolean;
+  /** Whether miniapp blueprints (list templates) are enabled. */
+  blueprints?: boolean;
 }
 
 /** SPEC 20.14 item 12: roughly what a routine kind costs on the person's own key, in US dollars. */
@@ -1816,4 +1820,90 @@ export interface ListSpam {
   items: SpamItem[];
   entries: SpamEntry[];
   comments: SpamComment[];
+}
+
+// ---- Miniapp blueprints (list templates) ----
+
+export interface MiniappBlueprintField {
+  key: string;
+  type: FieldType;
+  options?: string[];
+}
+
+export interface MiniappBlueprintRoutine {
+  kind: RoutineKind;
+  name?: string;
+  schedule?: ScheduleInput | null;
+  settings?: Record<string, unknown>;
+  default_paused?: boolean;
+}
+
+export interface MiniappBlueprintSkillStarter {
+  title: string;
+  description: string;
+  body_template: string;
+}
+
+export interface MiniappBlueprintSeedItem {
+  text: string;
+  details?: string;
+  fields?: Record<string, FieldValue>;
+}
+
+export interface MiniappBlueprintSummary {
+  slug: string;
+  version: number;
+  name: string;
+  tagline: string;
+  format: ListFormat;
+  theme: string | null;
+  group_by: string | null;
+  reactions: string[] | null;
+  field_count: number;
+  routine_count: number;
+  has_skill_starter: boolean;
+  seed_item_count: number;
+}
+
+export interface MiniappBlueprint {
+  slug: string;
+  version: number;
+  name: string;
+  tagline: string;
+  format: ListFormat;
+  theme: string | null;
+  group_by: string | null;
+  reactions: string[] | null;
+  fields: MiniappBlueprintField[];
+  routines: MiniappBlueprintRoutine[];
+  skill_starter?: MiniappBlueprintSkillStarter;
+  seed_items?: MiniappBlueprintSeedItem[];
+}
+
+export interface BlueprintInstallOptions {
+  follow?: { email: boolean; at_once?: boolean; endpoint_id?: string | null };
+  add_starter_skill?: boolean;
+  include_seed_items?: boolean;
+}
+
+export interface BlueprintInstallResult {
+  slug: string;
+  version: number;
+  fields_created: number;
+  routines_created: Array<{ id: string; kind: RoutineKind; name: string; paused: boolean }>;
+  seed_items_created: number;
+  skill_created?: { id: string; name: string; title: string } | null;
+  starter_skill_url?: string | null;
+}
+
+/** POST /lists input. */
+export interface CreateListInput {
+  title: string;
+  description?: string;
+  format?: ListFormat;
+  visibility?: ListVisibility;
+  theme?: string | null;
+  note?: string;
+  blueprint?: string;
+  blueprint_options?: BlueprintInstallOptions;
 }
