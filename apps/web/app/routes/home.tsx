@@ -1,9 +1,10 @@
 import { BrandLogo } from "~/components/BrandLogo";
-import { Link } from "react-router";
+import { Link, redirect } from "react-router";
 import { useEffect, useRef } from "react";
 import type { Route } from "./+types/home";
 import { LookFrame } from "~/components/LookFrame";
 import { ThemeThumb } from "~/components/ThemeThumb";
+import { getUser } from "~/lib/auth.server";
 import { LIVE_BRANDS, type Brand } from "~/lib/brands";
 import { siteOrigin } from "~/lib/config.server";
 import { useRootData } from "~/lib/hooks";
@@ -23,7 +24,16 @@ import { passedOccasionsLast, SEASON } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const accountDeleted = new URL(request.url).searchParams.get("account") === "deleted";
+  const url = new URL(request.url);
+  // Match both full document (/about) and client-side data requests (/about.data).
+  const isAbout = /^\/about(\/|\.data)?$/.test(url.pathname);
+  // Signed-in visitors go straight to their lists (/app). Signed-out visitors and crawlers carry no
+  // wm_session cookie, so getUser short-circuits with zero API calls and `/` stays publicly cacheable.
+  // /about renders this public overview even while signed in (noindex, canonical /).
+  if (!isAbout && (await getUser(request))) {
+    throw redirect("/app", { headers: { "Cache-Control": "private, no-store" } });
+  }
+  const accountDeleted = !isAbout && url.searchParams.get("account") === "deleted";
   const now = requestNow(request);
   // The three kinds of list, each shown as its real list, drawn large (lib/kind-pictures.server.ts).
   const kinds = [
@@ -42,7 +52,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // all the lists so we dont have to have a see all button"). One that is about an occasion that is over never leads
   // (the season's clock and dates, app/lib/season.ts).
   const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).map((p) => ({ slug: p.slug, href: personaPath(p), label: p.label, card: p.card ?? "" }));
-  return { accountDeleted, kinds, looks, jobs, origin: siteOrigin(request) };
+  return { accountDeleted, isAbout, kinds, looks, jobs, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -73,7 +83,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { name: "twitter:card", content: "summary_large_image" },
     // Instructions for agents reading the site (SPEC 13.4).
     { tagName: "link", rel: "alternate", type: "text/plain", href: `${origin}/llms.txt`, title: "Instructions for AI agents" },
-    ...(loaderData?.accountDeleted ? [{ name: "robots", content: "noindex, follow" }] : []),
+    ...(loaderData?.accountDeleted || loaderData?.isAbout ? [{ name: "robots", content: "noindex, follow" }] : []),
     {
       "script:ld+json": {
         "@context": "https://schema.org",

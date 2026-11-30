@@ -118,7 +118,7 @@ function Header({ minimal = false }: { minimal?: boolean }) {
       <div className="wrap flex h-16 items-center gap-1 sm:gap-2">
         {/* `flex`, not an inline box: an inline box leaves room for descenders under the mark and
             lifts it 3px above the links beside it. */}
-        <Link to="/" className="mr-auto flex flex-none items-center rounded-md py-1" aria-label="The Want MCP, home">
+        <Link to={user ? "/app" : "/"} className="mr-auto flex flex-none items-center rounded-md py-1" aria-label={user ? "The Want MCP, your lists" : "The Want MCP, home"}>
           {/* Very narrow screens: the mark alone, so the links keep one row. */}
           <Wordmark textClass={user ? "max-[339px]:sr-only" : ""} />
         </Link>
@@ -185,6 +185,10 @@ function Footer() {
       </div>
       {/* Five links keep one row on a 360px phone with any system font; the source link sits with the small print. */}
       <p className="wrap -mt-4 pb-8 text-[0.72rem] text-ink-3">
+        <Link to="/about" className="link">
+          About
+        </Link>
+        .{" "}
         {sourceUrl && (
           <>
             <a href={sourceUrl} className="link">

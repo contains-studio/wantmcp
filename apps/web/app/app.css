@@ -678,6 +678,13 @@ button.check-toggle:hover { border-color: var(--ink); }
   .chip-link { display: inline-flex; align-items: center; min-height: var(--ctl-sm); padding: 0 0.9rem; border-radius: 980px; background: var(--card); color: var(--ink-2); font-size: 0.9rem; text-decoration: none; }
   .chip-link:hover { color: var(--ink); }
   .chip-link.is-on { background: var(--ink); color: var(--paper); }
+  /* Activity list filter chips: one horizontal-scrolling pill row on phones (>=44px tap targets), wrapping on wider screens. */
+  .activity-chips { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .activity-chips::-webkit-scrollbar { display: none; }
+  .activity-chips .chip-link { flex: none; white-space: nowrap; }
+  @media (max-width: 639px) {
+    .activity-chips .chip-link { min-height: var(--ctl); }
+  }
 
   /* The list header: the title with icon-only actions at its right end, on every screen. */
   .list-titlebar { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }

@@ -2,6 +2,8 @@ import { type RouteConfig, index, route } from "@react-router/dev/routes";
 
 export default [
   index("routes/home.tsx"),
+  // Public product overview reachable even while signed in (noindex, canonical /).
+  route("about", "routes/home.tsx", { id: "about" }),
   route("l/:id", "routes/list.tsx"),
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),

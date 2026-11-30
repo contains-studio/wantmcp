@@ -37,9 +37,9 @@ test("Skills follows Choose a layout and precedes Lists for every kind of job, w
   expect((await cta.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
 
-test("signed in, the Skills closing link goes directly to /app/skills", async ({ page }) => {
+test("signed in, the Skills closing link on /about goes directly to /app/skills", async ({ page }) => {
   await signIn(page, freshEmail("home-skills"));
-  await page.goto("/");
+  await page.goto("/about");
   await expect(section(page).getByRole("link", { name: /^Write a skill/ })).toHaveAttribute("href", "/app/skills");
 });
 
