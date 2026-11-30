@@ -83,17 +83,19 @@ export function lookColors(template: Theme, occasion: Theme | null, mode: "light
   return { palette, accents };
 }
 
-/** Combines a template and an optional occasion into what a page needs. */
+/** Combines a template and an optional occasion, preset or custom seed into what a page needs. */
 export function lookView(template: Theme, occasion: Theme | null, slug: string): ThemeView {
-  // The layout sets the shape; an occasion dresses it (colors, art, the title's display face).
+  // The layout sets the shape; an occasion, preset or custom seed dresses it.
   const dressed = template;
+  const isDerived = occasion?.group === "preset" || occasion?.group === "custom";
+  const card = isDerived && occasion?.card ? occasion.card : dressed.card;
   const style: Record<string, string> = {};
   for (const [mode, prefix] of [["light", "tl"], ["dark", "td"]] as const) {
     const { palette: p, accents: a } = lookColors(template, occasion, mode);
     for (const [k, css] of KEYS) style[`--${prefix}-${css}`] = p[k] as string;
     for (const [k, css] of ACCENT_KEYS) style[`--${prefix}-occ-${css}`] = a[k];
     style[`--${prefix}-motif`] = "none"; // header art now comes from occasion stylesheets
-    const flat = dressed.card === "flat" || dressed.card === "outline";
+    const flat = card === "flat" || card === "outline";
     style[`--${prefix}-shadow`] = flat
       ? "none"
       : p.shadow ?? (mode === "dark" ? "0 1px 0 rgb(0 0 0 / 0.3), 0 10px 30px -14px rgb(0 0 0 / 0.7)" : "0 1px 0 rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.18)");
@@ -101,12 +103,14 @@ export function lookView(template: Theme, occasion: Theme | null, slug: string):
   if (dressed.fonts?.display) style["--font-display"] = FONTS[dressed.fonts.display];
   if (dressed.fonts?.body) style["--font-sans"] = FONTS[dressed.fonts.body];
   if (dressed.fonts?.price) style["--font-price"] = FONTS[dressed.fonts.price];
-  // On other templates the occasion lends its display face to the list title only.
+  // On other templates the occasion lends its display face to the list title only; derived themes can also set body type.
   if (occasion && dressed !== occasion && occasion.fonts?.display) style["--font-occ-display"] = FONTS[occasion.fonts.display];
+  if (isDerived && occasion?.fonts?.display) style["--font-display"] = FONTS[occasion.fonts.display];
+  if (isDerived && occasion?.fonts?.body) style["--font-sans"] = FONTS[occasion.fonts.body];
   if (dressed.radius?.card) style["--r-card"] = dressed.radius.card;
   // Control radius is not a look's to change (docs/design-standards.md, "Actions"): buttons stay rectangles everywhere.
   if (dressed.radius?.image) style["--r-image"] = dressed.radius.image;
-  if (dressed.card === "outline") style["--card-border-w"] = "1.5px";
+  if (card === "outline") style["--card-border-w"] = "1.5px";
 
   const layout = template.layout ?? "grid";
   const traits = dressed.traits ?? [];
@@ -124,8 +128,8 @@ export function lookView(template: Theme, occasion: Theme | null, slug: string):
     caption: occasion ? occasion.caption : template.caption,
     template: template.slug,
     occasion: occasion?.slug ?? null,
-    group: occasion ? "occasion" : template.group,
-    idea: occasion ? `${template.idea} Dressed for ${occasion.name}.` : template.idea,
+    group: occasion ? occasion.group : template.group,
+    idea: occasion ? (isDerived ? `${template.idea} ${occasion.idea}` : `${template.idea} Dressed for ${occasion.name}.`) : template.idea,
     layout,
     checklist: traits.includes("checklist") || !!template.traits?.includes("checklist"),
     scheme,

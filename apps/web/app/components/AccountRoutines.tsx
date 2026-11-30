@@ -222,6 +222,7 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
                         {/* The kind's name for a routine the server named; the person's or an agent's own name otherwise. */}
                         <span>{x.routine.name_by === "server" ? (kindName(x.routine.kind) ?? x.routine.name) : x.routine.name}</span>
                       </span>
+                      {x.routine.name_by === "server" && kindName(x.routine.kind) && SAYS_MORE.has(x.routine.kind) && <span className="block text-[0.88rem] text-ink-2">{x.routine.name}</span>}
                       <span className="hint">
                         {x.routine.name_by === "server" && SAYS_MORE.has(x.routine.kind) && <>{x.routine.name} · </>}
                         {x.list ? (
