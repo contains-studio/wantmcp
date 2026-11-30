@@ -391,7 +391,7 @@ const URL_STATE: Record<RoutineEndpoint["state"], string> = {
  * (not in an address, a log or storage). Each URL: its name and host (its owner only), its state and the server's
  * sentence for the last problem, what uses it, and Verify again, Send a test, New secret, Remove.
  */
-export function UrlsSection({ urls }: { urls: RoutineEndpoint[] }) {
+export function UrlsSection({ urls, fullEnabled = false }: { urls: RoutineEndpoint[]; fullEnabled?: boolean }) {
   const f = useFetcher<AccountRoutineResult>({ key: "urls" });
   // Without JavaScript the answer comes as the page's own action data.
   const page = useActionData() as AccountRoutineResult | undefined;
@@ -406,8 +406,11 @@ export function UrlsSection({ urls }: { urls: RoutineEndpoint[] }) {
           URLs
         </h2>
         <p className="text-[0.92rem] text-ink-2">
-          A routine can send a list's changes to a URL of yours: an automation tool, or your own server. Only which things changed is sent, not their
-          text. Your URL must answer with the challenge it receives.{" "}
+          A routine can send a list's changes to a URL of yours: an automation tool, or your own server.{" "}
+          {fullEnabled
+            ? "By default only which things changed is sent, not their text, unless you set a routine to send what changed in full."
+            : "Only which things changed is sent, not their text."}{" "}
+          Your URL must answer with the challenge it receives.{" "}
           <Link to="/developers" className="link">
             See the developer page
           </Link>

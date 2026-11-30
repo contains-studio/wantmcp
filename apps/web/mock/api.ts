@@ -546,6 +546,8 @@ function userSelf(u: UserRow): UserSelf {
     bio: u.bio ?? "", country: u.country ?? null, currency: u.currency ?? null, created_at: u.created_at,
     // SPEC 20.14: absent until routines are visible for this person (mock rule in mock/routines.ts).
     ...(routinesFor(u.email) ? { time_zone: u.time_zone ?? null, routines: routinesFor(u.email) } : {}),
+    // SPEC 30.14: absent until custom fields are visible for this person (launched globally, or a preview email).
+    ...(fieldsSwitchFor(u.email) ? { fields: { visible: true } } : {}),
   };
 }
 
@@ -2040,8 +2042,8 @@ route("GET", "/sitemap", () => ({
   lists: store.lists.filter((l) => vis(l) === "public" && store.items.some((i) => i.list_id === l.id && !i.pending_review)).map((l) => ({ id: l.id, updated_at: l.updated_at })),
 }));
 
-// SPEC 20.14 (server 8692c9a): anyone may read whether routines are launched, following the launch switch only.
-route("GET", "/health", () => ({ ok: true, mock: true, routines_launched: mockRoutinesLaunched() }));
+// SPEC 20.14 & 30.14: anyone may read whether routines or fields are launched, following the launch switches only.
+route("GET", "/health", () => ({ ok: true, mock: true, routines_launched: mockRoutinesLaunched(), fields_launched: fieldsLaunchedForAll }));
 
 route("POST", "/__reset", () => {
   resetMockStore();
@@ -2090,8 +2092,9 @@ const routineOut = (r: Parameters<typeof routineApi.out>[0]) => routineApi.out(r
 
 export async function handleMockRequest(req: Request): Promise<Response> {
   if (!store) seedAll();
-  // Tests only: the routines launch switch for this request (forwarded by the web, against the mock only).
+  // Tests only: the launch switches for this request (forwarded by the web, against the mock only).
   setMockRoutinesLaunched(req.headers.get("x-wantmcp-routines") === "launched");
+  fieldsLaunchedForAll = req.headers.get("x-wantmcp-fields") === "launched";
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";
   try {
@@ -2157,6 +2160,10 @@ route("PUT", "/entries/{id}/reaction", ({ caller, params, body }) => react(calle
 // ---- SPEC 30: custom fields and relations (phase 1). Visible to everyone in the mock, except an account whose email
 // has "nofields" in it, which gets what the server gives while fields.visible is off: no fields, and every fields
 // route "not found" ("No route for", as the server's router answers).
+let fieldsLaunchedForAll = false;
+function fieldsSwitchFor(email: string): boolean {
+  return fieldsLaunchedForAll || (email.includes("fields") && !email.includes("nofields"));
+}
 function fieldsVisible(c: Caller): boolean {
   return !(c && c.user.email.includes("nofields"));
 }

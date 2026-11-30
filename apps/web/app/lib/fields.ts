@@ -3,7 +3,12 @@
  * link speak for themselves ("Testing", "tiktok.com"); a number and a date carry their field's name ("Score 7",
  * "Launch 12 Dec"). Never more than one line: what doesn't fit ends in "+2", shown when the item is opened.
  */
-import type { Field, FieldValue } from "./types";
+import type { Field, FieldValue, UserSelf } from "./types";
+
+/** SPEC 30.14: whether custom fields are visible to this signed-in reader (absent or false: show nothing). */
+export function fieldsOn(user: Pick<UserSelf, "fields"> | null | undefined): boolean {
+  return user?.fields?.visible === true;
+}
 
 /** "launch_date" → "Launch date": how the website shows a field's name. */
 export function fieldName(key: string): string {

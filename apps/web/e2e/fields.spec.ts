@@ -289,3 +289,30 @@ test.describe("without JavaScript", () => {
     await expect(page.locator("#itm_rm_ridgeline .field-line .field-value").first()).toHaveText(/^Quote 50,000/);
   });
 });
+
+test.describe("privacy page gating (SPEC 30.14)", () => {
+  test("before launch, signed-out and ordinary signed-in readers see nothing about custom fields", async ({ page }) => {
+    await page.goto("/privacy");
+    await expect(page.locator("main")).not.toContainText("Custom fields and links between items");
+    await signIn(page, DEMO);
+    await page.goto("/privacy");
+    await expect(page.locator("main")).not.toContainText("Custom fields and links between items");
+  });
+
+  test("preview accounts see the custom fields disclosure on /privacy", async ({ page }) => {
+    await signIn(page, "fields-preview@example.com");
+    await page.goto("/privacy");
+    await expect(page.locator("main")).toContainText("Custom fields and links between items:");
+    await expect(page.locator("main")).toContainText("They follow the list's visibility: public on a public list, private on a private list.");
+  });
+
+  test.describe("once launched globally", () => {
+    test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-fields": "launched" } });
+
+    test("signed-out readers see the custom fields disclosure on /privacy", async ({ page }) => {
+      await page.goto("/privacy");
+      await expect(page.locator("main")).toContainText("Custom fields and links between items:");
+      await expect(page.locator("main")).toContainText("They follow the list's visibility: public on a public list, private on a private list.");
+    });
+  });
+});
