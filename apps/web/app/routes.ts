@@ -73,5 +73,6 @@ export default [
   route("reference/:file", "routes/skill.ts", { id: "skill-reference" }),
   route("account", "routes/redirects.ts", { id: "redirect-account" }),
   route("settings", "routes/redirects.ts", { id: "redirect-settings" }),
+  route("agents", "routes/redirects.ts", { id: "redirect-agents" }),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

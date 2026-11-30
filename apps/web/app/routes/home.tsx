@@ -57,7 +57,7 @@ export function headers() {
 export function meta({ loaderData }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://wantmcp.com";
   const title = "The Want MCP: an MCP server for getting what you want";
-  const description = "Write down what you want to buy, get done or find out. ChatGPT, Claude or any AI agent works on it. Free, no affiliate links.";
+  const description = "Write down what you want to buy, get done or find out. Wabi, ChatGPT, Claude or any AI agent works on it. Free, no affiliate links.";
   return [
     { title },
     { name: "description", content: description },
@@ -73,7 +73,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: "The marks of ChatGPT, Claude, Grok Bot, Muse, OpenClaw, Hermes, Instinct and Gemini. What do you want? Three stickers: To buy, To get done, To research. Tell your agent \u201cset up wantmcp.com for the things I want\u201d and it will take care of the rest.",
+      content: "The marks of Wabi, ChatGPT, Claude, Grok Bot, Muse, OpenClaw, Hermes, Instinct and Gemini. What do you want? Three stickers: To buy, To get done, To research. Tell your agent \u201cset up wantmcp.com for the things I want\u201d and it will take care of the rest.",
     },
     { name: "twitter:card", content: "summary_large_image" },
     // Instructions for agents reading the site (SPEC 13.4).
@@ -118,6 +118,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           )}
         </div>
         {!user && <AgentLine />}
+        <Link
+          to="/connect?app=wabi"
+          className="inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-line bg-card px-4 py-2 text-[0.9rem] text-ink transition hover:border-line-strong"
+        >
+          <span className="inline-flex h-4 w-4 flex-none items-center justify-center" aria-hidden="true">
+            <img src="/brands/wabi-mark-on-light.svg" alt="" width={16} height={16} className="brand-logo-light h-4 w-4" />
+            <img src="/brands/wabi-mark-on-dark.svg" alt="" width={16} height={16} className="brand-logo-dark h-4 w-4" />
+          </span>
+          <span>New: Wabi supports custom MCP</span>
+          <span className="font-semibold text-want">
+            Connect Wabi<span aria-hidden="true">&nbsp;›</span>
+          </span>
+        </Link>
       </section>
 
       <WorksWith />
@@ -324,8 +337,8 @@ function Sharing() {
             heading="With your agents"
             text="Let your agents add things, find options and post updates."
           >
-            <AccessRow mark={<AgentMark name="Claude" />} name="Claude" meta="Signed in through its app · active 2 min. ago" />
-            <AccessRow mark={<AgentMark name="ChatGPT" />} name="ChatGPT" meta="With a key · active 1 hr. ago" />
+            <AccessRow mark={<AgentMark name="Wabi" />} name="Wabi" meta="With a key · active 2 min. ago" />
+            <AccessRow mark={<AgentMark name="Claude" />} name="Claude" meta="Signed in through its app · active 1 hr. ago" />
           </BigTile>
           <BigTile heading="With people" text="Work on a private list together, or share a public link with anyone.">
             <AccessRow mark={<PersonMark />} name="sam" meta="Member" />

@@ -5,6 +5,7 @@ import type { Route } from "./+types/redirects";
 const TO: Record<string, string> = {
   "/account": "/app/account",
   "/settings": "/app/account",
+  "/agents": "/connect",
   "/for/task-list-for-multiple-coding-agents": "/for/task-board-for-ai-agents",
 };
 

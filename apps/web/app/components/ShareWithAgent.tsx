@@ -5,8 +5,8 @@ import { agentMark, clientKind, markStyle } from "~/lib/brands";
 import { useRootData } from "~/lib/hooks";
 import { CopyButton } from "./CopyButton";
 
-/** The owner's choice (25 Nov 2026): these four first, then "Other". */
-const FIRST = ["ChatGPT", "Claude", "Muse", "Grok Bot"];
+/** The owner's choice: Wabi first, then these four, then "Other". */
+const FIRST = ["Wabi", "ChatGPT", "Claude", "Muse", "Grok Bot"];
 // msgblast is an app (SPEC 24.2): it takes the plain key, so it is named here with its mark.
 const OTHER = ["msgblast", "Codex", "Gemini", "OpenClaw", "Cursor", "Grok", "Hermes", "Hark", "Instinct"];
 
@@ -83,15 +83,38 @@ export function AppKeyDone({
   /** In a menu the done state is taller than the picker: bring it into view. Not on a page where it is already. */
   scroll?: boolean;
 }) {
+  const { mcpUrl } = useRootData();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (scroll) ref.current?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [scroll]);
   // "msgblast › Wants › Connect list": each › stays with the word before it, so a line never starts with one.
   const where = (pasteInto ?? "").replace(/ › /g, "\u00a0› ");
+  const isWabi = who.trim().toLowerCase() === "wabi";
+  const urlId = `url-${listId}`;
   const fieldId = `key-${listId}`;
   return (
     <div ref={ref} className="grid scroll-mt-20 gap-3 p-1">
+      {isWabi && (
+        <div className="grid gap-1.5">
+          <label htmlFor={urlId} className="label">
+            Server URL
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              id={urlId}
+              readOnly
+              value={mcpUrl}
+              className="input key-field min-w-0 flex-1 font-mono text-[0.85rem]"
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <CopyButton text={mcpUrl} label="Copy URL" ariaLabel="Copy server URL" doneText="Copied" className="btn flex-none" />
+          </div>
+        </div>
+      )}
       <div className="grid gap-1.5">
         <label htmlFor={fieldId} className="label">
           Key for {who}
@@ -211,7 +234,7 @@ function Step({ round, listId, listUrl, existing, onList }: { round: number; lis
   const kinds = [...new Set(onList.map((n) => n.trim().toLowerCase()).filter(Boolean))];
   // Only a name with a chip, so what is picked can be seen (an agent named by hand is typed again under "Other").
   const known = kinds.length === 1 ? [...FIRST, ...OTHER].find((n) => n.toLowerCase() === kinds[0].toLowerCase()) : undefined;
-  const [name, setName] = useState<string>(known ?? "");
+  const [name, setName] = useState<string>(known ?? "Wabi");
   const [typed, setTyped] = useState("");
   const [again, setAgain] = useState(false);
 

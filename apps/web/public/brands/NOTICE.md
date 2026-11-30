@@ -13,6 +13,7 @@ delete the file.
 
 | File | Mark | Owner | Source | Owner's guidelines |
 |---|---|---|---|---|
+| `wabi-on-light.svg`, `wabi-on-dark.svg`, `wabi-mark-on-light.svg`, `wabi-mark-on-dark.svg` | Wabi logo and 5-dot mark (on-dark files use `#ffffff` fill; square mark isolates the 5 circles on a 168 × 168 canvas) | Wabi | https://wabi.ai (`.wabi-logo-svg` paths) | none published |
 | `openai-blossom-on-light.svg`, `openai-blossom-on-dark.svg` | OpenAI Blossom (used for ChatGPT and Codex, with the product name beside it; OpenAI publishes no product marks) | OpenAI | https://cdn.openai.com/brand/openai-logos.zip (`SVGs/OAI_OpenAI-Blossom_Black.svg`, `_White.svg`), linked from https://openai.com/brand/ | https://openai.com/brand/ asks for permission before use |
 | `claude-on-light.svg`, `claude-on-dark.svg` | Claude logo | Anthropic | Press kit https://www.anthropic.com/press-kit (zip: `Claude logos/1 Claude logo/SVG/Claude logo - Slate.svg`, `- Ivory.svg`) | https://www.anthropic.com/legal/trademark-guidelines asks for approval before use |
 | `claude-spark.svg` | Claude symbol (used for Claude Code, with its name beside it) | Anthropic | Cut from `claude-on-light.svg` above: its orange symbol path, unchanged, on its own 2000 × 2000 canvas (the press kit wordmark places it in that square) | https://www.anthropic.com/legal/trademark-guidelines asks for approval before use |

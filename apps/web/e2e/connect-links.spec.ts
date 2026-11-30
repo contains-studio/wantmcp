@@ -38,7 +38,7 @@ test("msgblast: Mac and iPhone steps, demo screenshots, the honest fine print an
 test("every app's section links to its own site and how it adds a server, with the date checked", async ({ page }) => {
   await page.goto("/connect");
   const apps = await page.getByRole("navigation", { name: "Pick your app" }).getByRole("link").evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).searchParams.get("app")!));
-  expect(apps.length).toBe(15);
+  expect(apps.length).toBe(16);
   for (const app of apps) {
     await page.goto(`/connect?app=${app}`);
     const line = page.locator("#steps .app-links");
