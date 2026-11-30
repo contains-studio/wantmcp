@@ -135,7 +135,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <Looks looks={looks} origin={origin} />
 
-      <Skills signedIn={!!user} />
+      <Preferences signedIn={!!user} />
 
       <section aria-labelledby="jobs-h" className="sec grid gap-6">
         <h2 id="jobs-h" className="wrap serif text-[2rem] sm:text-[2.4rem]">
@@ -447,13 +447,13 @@ const SKILL_PREVIEWS = [
   },
 ] as const;
 
-function Skills({ signedIn }: { signedIn: boolean }) {
+function Preferences({ signedIn }: { signedIn: boolean }) {
   return (
-    <section aria-labelledby="skills-h">
+    <section aria-labelledby="preferences-h">
       <div className="wrap sec grid gap-10 sm:gap-14">
         <BigHead
-          id="skills-h"
-          heading="Teach your agents once."
+          id="preferences-h"
+          heading="Set your preferences."
           line="Your sizes, stores you trust, and when to ask first. Only agents you connect read them, on every list."
         />
 
@@ -479,8 +479,8 @@ function Skills({ signedIn }: { signedIn: boolean }) {
           ))}
         </ul>
 
-        <Link to={signedIn ? "/app/skills" : "/login?next=/app/skills"} className="link-more sec-tail sec-tail-close justify-self-center">
-          Write a skill<span aria-hidden="true">&nbsp;›</span>
+        <Link to={signedIn ? "/app/preferences" : "/login?next=/app/preferences"} className="link-more sec-tail sec-tail-close justify-self-center">
+          Add a preference<span aria-hidden="true">&nbsp;›</span>
         </Link>
       </div>
     </section>

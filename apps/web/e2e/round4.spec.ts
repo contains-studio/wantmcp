@@ -21,14 +21,14 @@ test("deleting a list: two steps, no typing, and /app says it's gone", async ({ 
   await expect(page.getByText("Deleted “Temporary”.")).toHaveCount(0);
 });
 
-test("account: one Save; what agents should know lives in Skills; delete is a quiet link", async ({ page }) => {
+test("account: one Save; what agents should know lives in Preferences; delete is a quiet link", async ({ page }) => {
   await signIn(page, freshEmail("one-form"));
   await page.goto("/app/account");
   const profile = page.locator("section[aria-labelledby=profile-h]");
   await expect(profile.getByRole("button", { name: "Save" })).toHaveCount(1);
-  // SPEC 18.5: no "For your agents" box; one line to Skills.
+  // SPEC 18.5: no "For your agents" box; one line to Preferences.
   await expect(page.getByLabel("For your agents")).toHaveCount(0);
-  await expect(profile.getByRole("link", { name: "Skills" })).toHaveAttribute("href", "/app/skills");
+  await expect(profile.getByRole("link", { name: "Preferences" })).toHaveAttribute("href", "/app/preferences");
   await profile.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete account" })).not.toBeVisible();

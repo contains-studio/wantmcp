@@ -266,8 +266,8 @@ export function ViewSwitch({ current, needsCount }: { current: "needs" | "lists"
   );
 }
 
-/** Connect | Skills | Routines: the Agents pillar, fitting one row on a phone. */
-export function AgentsSwitch({ current }: { current: "connect" | "skills" | "routines" }) {
+/** Connect | Preferences | Routines: the Agents pillar, fitting one row on a phone. */
+export function AgentsSwitch({ current }: { current: "connect" | "preferences" | "routines" }) {
   // SPEC 20.3: Routines joins the row once routines are launched for this person (20.14).
   const routines = !!routinesOn(useRootData().user);
   const tab = (to: string, label: string, on: boolean) => (
@@ -278,7 +278,7 @@ export function AgentsSwitch({ current }: { current: "connect" | "skills" | "rou
   return (
     <nav aria-label="View" className="view-switch">
       {tab("/connect", "Connect", current === "connect")}
-      {tab("/app/skills", "Skills", current === "skills")}
+      {tab("/app/preferences", "Preferences", current === "preferences")}
       {routines && tab("/app/routines", "Routines", current === "routines")}
     </nav>
   );
@@ -718,11 +718,11 @@ function FirstRun({
       </ol>
       {needsBio && (
         <p className="text-[0.9rem] text-ink-2">
-          {/* Skills is the one place for what agents should know (SPEC 18.5). */}
-          <Link to="/app/skills" className="link">
+          {/* Preferences is the one place for what agents should know (SPEC 18.5). */}
+          <Link to="/app/preferences" className="link">
             Tell your agents your sizes and the stores you trust
           </Link>{" "}
-          in Skills.
+          in Preferences.
         </p>
       )}
     </section>

@@ -14,7 +14,7 @@ test("a new list's agent card shows what the prompt carries: the list's link and
   await expect(facts).toContainText("Server:");
 });
 
-test("Account: the country guess is saved without asking; what agents should know lives in Skills", async ({ page }) => {
+test("Account: the country guess is saved without asking; what agents should know lives in Preferences", async ({ page }) => {
   await page.setExtraHTTPHeaders({ "cf-ipcountry": "DE" });
   await signIn(page, freshEmail("guess"));
   await page.goto("/app/account");
@@ -25,7 +25,7 @@ test("Account: the country guess is saved without asking; what agents should kno
   await page.reload();
   await expect(page.getByLabel("Country")).toHaveValue(saved);
   await expect(page.getByLabel("For your agents")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Skills" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Preferences" }).first()).toBeVisible();
 });
 
 test("list settings: hand-over sits with Delete; a member shows as the email they were invited with", async ({ page }) => {

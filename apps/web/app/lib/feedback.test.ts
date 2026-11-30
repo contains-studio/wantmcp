@@ -8,6 +8,7 @@ test("about names the page, never a token, id or query string", () => {
   assert.equal(feedbackAbout("/invite/inv_secret"), "/invite");
   assert.equal(feedbackAbout("/unsubscribe/sometoken"), "/unsubscribe");
   assert.equal(feedbackAbout("/app/skills?edit=skl_1"), "/app/skills");
+  assert.equal(feedbackAbout("/app/preferences?edit=skl_1"), "/app/preferences");
   assert.equal(feedbackAbout("/app/lists/lst_1/settings"), "/app");
   assert.equal(feedbackAbout("/themes/heat"), "/themes/heat");
   assert.equal(feedbackAbout("/"), "/");

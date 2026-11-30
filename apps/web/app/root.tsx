@@ -95,10 +95,11 @@ function Header({ minimal = false }: { minimal?: boolean }) {
   const { user } = useRootData();
   const nav = useNavigation();
   const { pathname } = useLocation();
-  // Signed-in top bar has three pillars: Lists (/app, Needs you, Activity, lists), Agents (/connect, Skills, Routines),
+  // Signed-in top bar has three pillars: Lists (/app, Needs you, Activity, lists), Agents (/connect, Preferences, Routines),
   // and Account (/app/account). Each marks its own top-level link.
   const agentsOn =
     pathname.startsWith("/app/agents") ||
+    pathname.startsWith("/app/preferences") ||
     pathname.startsWith("/app/skills") ||
     pathname.startsWith("/app/routines") ||
     pathname === "/connect" ||
