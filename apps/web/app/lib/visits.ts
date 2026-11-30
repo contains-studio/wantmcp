@@ -29,7 +29,7 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/^\/app$/, "/app"],
   [/^\/app\/new$/, "/app/new"],
   [/^\/app\/activity$/, "/app/activity"],
-  [/^\/app\/skills$/, "/app/skills"],
+  [/^\/app\/preferences$/, "/app/skills"],
   [/^\/app\/account$/, "/app/account"],
   [/^\/app\/traffic$/, "/app/traffic"],
   [/^\/app\/lists\/[^/]+\/settings$/, "/app/lists/:id/settings"],
