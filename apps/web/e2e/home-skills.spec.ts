@@ -8,7 +8,7 @@ test.beforeAll(resetMock);
 const section = (page: import("@playwright/test").Page) => page.locator("section[aria-labelledby=preferences-h]");
 const sideways = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("Preferences follows Choose a layout and precedes Lists for every kind of job, with non-interactive previews", async ({ page }) => {
+test("Preferences follows Routines and precedes Lists for every kind of job, with non-interactive previews", async ({ page }) => {
   await page.goto("/");
   const s = section(page);
   await expect(s).toBeVisible();
@@ -16,7 +16,7 @@ test("Preferences follows Choose a layout and precedes Lists for every kind of j
   const order = await page
     .locator("main section[aria-labelledby]")
     .evaluateAll((ss) => ss.filter((el) => !el.parentElement!.closest("section")).map((el) => el.getAttribute("aria-labelledby")));
-  expect(order).toEqual(["kinds-h", "share-h", "routines-h", "looks-h", "preferences-h", "jobs-h", "end-h"]);
+  expect(order).toEqual(["kinds-h", "share-h", "routines-h", "preferences-h", "jobs-h", "end-h"]);
 
   await expect(s.getByRole("heading", { level: 2 })).toHaveText("Set your preferences.");
   await expect(s.getByRole("heading", { level: 3 })).toHaveText(["How I shop", "How to ask me things", "Gifts for my family"]);

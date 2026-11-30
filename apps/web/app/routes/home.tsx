@@ -2,7 +2,6 @@ import { BrandLogo } from "~/components/BrandLogo";
 import { Link, redirect } from "react-router";
 import { useEffect, useRef } from "react";
 import type { Route } from "./+types/home";
-import { LookFrame } from "~/components/LookFrame";
 import { ThemeThumb } from "~/components/ThemeThumb";
 import { getUser } from "~/lib/auth.server";
 import { LIVE_BRANDS, type Brand } from "~/lib/brands";
@@ -16,7 +15,6 @@ import { getThemeView } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeSample } from "~/components/ThemeThumb";
 import type { ThemeView } from "~/themes/view";
-import { templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
 import { personaPath } from "~/lib/personas";
@@ -45,14 +43,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     const picture = kindPicture(k.format, sample);
     return { ...k, sample, picture, label: kindPictureLabel(k.format, picture, now) };
   });
-  // Every layout, rendered with the same sample list so the differences are the layouts themselves.
-  const sample = sampleList(now, "shopping");
-  const looks = { sample, layouts: templateViews() };
   // Every /for page in the index, as a card in a moving row (owner, 29 Nov 2026: "make it a carousel that moves with
   // all the lists so we dont have to have a see all button"). One that is about an occasion that is over never leads
   // (the season's clock and dates, app/lib/season.ts).
   const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).map((p) => ({ slug: p.slug, href: personaPath(p), label: p.label, card: p.card ?? "" }));
-  return { accountDeleted, isAbout, kinds, looks, jobs, origin: siteOrigin(request) };
+  return { accountDeleted, isAbout, kinds, jobs, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -97,7 +92,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { accountDeleted, kinds, looks, jobs, origin } = loaderData;
+  const { accountDeleted, kinds, jobs, origin } = loaderData;
   const { user } = useRootData();
 
   return (
@@ -133,8 +128,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <Routines signedIn={!!user} />
 
-      <Looks looks={looks} origin={origin} />
-
       <Preferences signedIn={!!user} />
 
       <section aria-labelledby="jobs-h" className="sec grid gap-6">
@@ -151,6 +144,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <Link to={user ? "/app/new" : "/login?next=/app/new"} className="btn btn-want btn-lg">
           Start a list
         </Link>
+        <p className="sec-tail mt-1 text-[0.95rem] text-ink-2">
+          Want to customize how your list looks?{" "}
+          <Link to="/themes" className="link-more inline-flex min-h-11 items-center">
+            Explore layouts and themes<span aria-hidden="true">&nbsp;›</span>
+          </Link>
+        </p>
       </section>
     </div>
   );
@@ -369,41 +368,6 @@ function Routines({ signedIn }: { signedIn: boolean }) {
         <Link to={signedIn ? "/app" : "/login?next=/app/new"} className="link-more sec-tail sec-tail-close justify-self-center">
           Routines are in each list's settings<span aria-hidden="true">&nbsp;›</span>
         </Link>
-      </div>
-    </section>
-  );
-}
-
-/** Every layout as a real miniature of the same list, each linking to its preview. */
-function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: ThemeView[] }; origin: string }) {
-  const tile = (v: ThemeView) => (
-    <li key={v.slug} className="w-40 flex-none snap-start sm:w-auto">
-      {/* The miniature holds links of its own, so it sits beside the link, never inside it: the link stretches over the tile. */}
-      <div className="look-tile look-captioned relative grid gap-2.5">
-        <LookFrame view={v} sample={looks.sample} origin={origin} className="h-28 sm:h-44" />
-        <Link to={`/themes/${v.slug}`} className="stretched-link grid gap-0.5 px-0.5">
-          <span className="look-name">{v.name}</span>
-          {v.caption && <span className="look-note">{v.caption}</span>}
-        </Link>
-      </div>
-    </li>
-  );
-  return (
-    <section aria-labelledby="looks-h">
-      <div className="wrap sec sec-head-row grid gap-5 sm:gap-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          {/* Layouts only on the home page; themes live on /themes. */}
-          <h2 id="looks-h" className="serif text-[2rem] sm:text-[2.4rem]">
-            Choose a layout
-          </h2>
-          <Link to="/themes" className="btn-quiet">
-            All layouts
-          </Link>
-        </div>
-        {/* Phones: one row that scrolls sideways; wider screens: a grid. */}
-        <ul className="looks-row sec-tail-scroll -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {looks.layouts.map(tile)}
-        </ul>
       </div>
     </section>
   );
