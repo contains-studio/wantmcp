@@ -196,7 +196,7 @@ export function EntrySheet({
                         </span>
                       ),
                       e.buy_url && (
-                        <ExtLink key="buy" href={e.buy_url} className="link">
+                        <ExtLink key="buy" href={e.buy_url} className="link tap-44">
                           Buy<span className="sr-only"> {e.title} (new tab)</span>
                         </ExtLink>
                       ),

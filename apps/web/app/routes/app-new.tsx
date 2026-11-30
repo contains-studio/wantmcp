@@ -139,7 +139,7 @@ export default function NewList({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-5 px-4 pt-8 pb-16 sm:pt-10">
-        <Link to="/app" className="link w-fit text-[0.9rem] text-ink-3">
+        <Link to="/app" className="link tap-44 w-fit text-[0.9rem] text-ink-3">
           ← Your lists
         </Link>
         {loaderData.selectedBlueprint ? (

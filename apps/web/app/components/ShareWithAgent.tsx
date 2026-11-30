@@ -287,7 +287,7 @@ function Step({ round, listId, listUrl, existing, onList }: { round: number; lis
             <button type="button" className="btn btn-sm" onClick={() => setAgain(true)}>
               Create another
             </button>
-            <Link to={`/app/lists/${listId}/settings#keys-h`} className="link text-[0.9rem]">
+            <Link to={`/app/lists/${listId}/settings#keys-h`} className="link tap-44 text-[0.9rem]">
               Manage agents
             </Link>
           </div>
