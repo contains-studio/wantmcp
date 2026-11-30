@@ -71,13 +71,13 @@ for (const size of SIZES) {
     const gaps = await page.evaluate(measure);
     // Every pair of neighbors, from the logo row to the footer's edge (the hero and its logo row are one first screen).
     const between = gaps.filter((g) => g.from !== "hero");
-    expect(between.map((g) => g.to)).toEqual(["kinds-h", "share-h", "routines-h", "looks-h", "jobs-h", "end-h", "footer"]);
+    expect(between.map((g) => g.to)).toEqual(["kinds-h", "share-h", "routines-h", "looks-h", "skills-h", "jobs-h", "end-h", "footer"]);
     for (const g of between) expect(Math.abs(g.gap - size.gap), `${g.from} → ${g.to}: ${g.gap}px`).toBeLessThanOrEqual(3);
     // The space is each section's own top: none has space below it for the next one to add to (the last keeps the
     // distance to the footer).
     const pads = await page.locator(".home-flow .sec").evaluateAll((els) => els.map((e) => [e.closest("section")!.getAttribute("aria-labelledby"), getComputedStyle(e).paddingBottom]));
     for (const [id, bottom] of pads) expect(bottom, id!).toBe(id === "end-h" ? `${size.gap}px` : "0px");
-    expect(pads).toHaveLength(6);
+    expect(pads).toHaveLength(7);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
@@ -85,7 +85,11 @@ for (const size of SIZES) {
 test("a section's closing link is still 44px tall to tap, and the heading after it is not under it @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  for (const [name, next] of [["How agents connect", "#routines-h"], ["Routines are in each list's settings", "#looks-h"]] as const) {
+  for (const [name, next] of [
+    ["How agents connect", "#routines-h"],
+    ["Routines are in each list's settings", "#looks-h"],
+    ["Write a skill", "#jobs-h"],
+  ] as const) {
     const link = (await page.getByRole("link", { name }).boundingBox())!;
     const heading = (await page.locator(next).boundingBox())!;
     expect(link.height).toBeGreaterThanOrEqual(44);

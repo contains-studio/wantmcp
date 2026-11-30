@@ -19,7 +19,7 @@ test("the home page has no feed of recent products, and ends on starting a list 
   await expect(page.getByRole("link", { name: /^(Older|Newest)$/ })).toHaveCount(0);
   // The sections, in order: the last one is the next step, and nothing follows it but the footer.
   const order = await page.locator("main section[aria-labelledby]").evaluateAll((ss) => ss.filter((s) => !s.parentElement!.closest("section")).map((s) => s.getAttribute("aria-labelledby")));
-  expect(order).toEqual(["kinds-h", "share-h", "routines-h", "looks-h", "jobs-h", "end-h"]);
+  expect(order).toEqual(["kinds-h", "share-h", "routines-h", "looks-h", "skills-h", "jobs-h", "end-h"]);
   const end = page.locator("section[aria-labelledby=end-h]");
   await expect(end.getByRole("heading", { level: 2 })).toHaveText("Write down what you want");
   await expect(end.locator("a, button")).toHaveCount(1);
