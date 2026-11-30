@@ -505,7 +505,7 @@ export function UrlsSection({ urls, fullEnabled = false }: { urls: RoutineEndpoi
           onToggle={(e) => setAdding(e.currentTarget.open)}
         >
           {/* Closed, a button; open, the form's heading (still the way to fold it away). */}
-          <summary className={adding ? "w-fit cursor-pointer list-none text-[1.05rem] font-semibold [&::-webkit-details-marker]:hidden" : "btn btn-sm w-fit"}>Add a URL</summary>
+          <summary className={adding ? "tap-44 w-fit cursor-pointer list-none text-[1.05rem] font-semibold [&::-webkit-details-marker]:hidden" : "btn btn-sm w-fit"}>Add a URL</summary>
           <f.Form method="post" className="rt-fold-body grid gap-3" key={urls.length}>
             <input type="hidden" name="intent" value="url-add" />
             <label className="field">

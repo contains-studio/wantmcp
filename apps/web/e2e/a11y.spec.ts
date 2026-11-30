@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { BLACK_FRIDAY_2026, DEMO, resetMock, signIn } from "./helpers";
+import { BLACK_FRIDAY_2026, createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
@@ -218,4 +218,75 @@ test("signed-in switches have WCAG 1.4.11 contrast and standalone mobile links m
     const afterH = await buyLinks.nth(i).evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
     expect(afterH, `/l/lst_desk2026 Buy link #${i} ::after height`).toBeGreaterThanOrEqual(44);
   }
+});
+
+test.describe("routines launched accessibility and mobile touch targets", () => {
+  test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-routines": "launched" } });
+
+  test("/app/routines and /app/account have no accessibility violations, dark and light", async ({ page }) => {
+    await signIn(page, DEMO);
+    for (const scheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await audit(page, "/app/routines");
+      await audit(page, "/app/account");
+    }
+  });
+
+  test("themes preview, routines, and account mobile touch targets and empty-state picker a11y @phone-only", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // /themes/sheet: "← Layouts and themes" meets 44px height directly
+    await page.goto("/themes/sheet");
+    const backThemes = page.getByRole("link", { name: "← Layouts and themes" });
+    await expect(backThemes).toBeVisible();
+    const backThemesBox = (await backThemes.boundingBox())!;
+    expect(backThemesBox.height, "/themes/sheet ← Layouts and themes height").toBeGreaterThanOrEqual(44);
+
+    // /app/routines (DEMO): empty-state picker rows have no aria-label mismatching visible text and pass axe at 390x844 dark
+    await signIn(page, DEMO);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await audit(page, "/app/routines");
+    const pickerLinks = page.getByRole("region", { name: "No routines on your lists yet" }).locator("ul a");
+    const pickerCount = await pickerLinks.count();
+    expect(pickerCount, "/app/routines: expected empty-state picker links").toBeGreaterThan(0);
+    for (let i = 0; i < pickerCount; i++) {
+      await expect(pickerLinks.nth(i), `/app/routines picker link #${i} should not override visible text with aria-label`).not.toHaveAttribute("aria-label");
+    }
+
+    // /app/account (DEMO): open "Add a URL" <summary> carries .tap-44 (not .btn) with ::after height >= 44
+    await page.goto("/app/account#urls");
+    const urlsRegion = page.getByRole("region", { name: "URLs" });
+    const addUrlDetails = urlsRegion.locator("details.rt-fold");
+    const addUrlSummary = addUrlDetails.locator("summary", { hasText: "Add a URL" });
+    if ((await addUrlDetails.getAttribute("open")) === null) {
+      await addUrlSummary.click();
+    }
+    await expect(addUrlDetails).toHaveAttribute("open", "");
+    await expect(addUrlSummary).toHaveClass(/\btap-44\b/);
+    await expect(addUrlSummary).not.toHaveClass(/\bbtn\b/);
+    const addUrlAfterH = await addUrlSummary.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+    expect(addUrlAfterH, "/app/account open Add a URL summary ::after height").toBeGreaterThanOrEqual(44);
+
+    // /app/routines (routines@example.com): "List settings" carries .tap-44 with ::after height >= 44
+    await signIn(page, "routines@example.com");
+    await page.goto("/app/routines");
+    const listSettingsLinks = page.locator("a.tap-44", { hasText: "List settings" });
+    const listSettingsCount = await listSettingsLinks.count();
+    expect(listSettingsCount, "/app/routines: expected List settings links").toBeGreaterThan(0);
+    for (let i = 0; i < listSettingsCount; i++) {
+      const afterH = await listSettingsLinks.nth(i).evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+      expect(afterH, `/app/routines List settings link #${i} ::after height`).toBeGreaterThanOrEqual(44);
+    }
+
+    // /app/routines (fresh user with 6 lists, no routines): "All your lists" carries .tap-44 with ::after height >= 44
+    await signIn(page, freshEmail("a11y-routines-more"));
+    for (let i = 1; i <= 6; i++) {
+      await createList(page, { format: "Shopping", title: `Touch target list ${i}` });
+    }
+    await page.goto("/app/routines");
+    const allListsLink = page.locator("a.tap-44", { hasText: "All your lists" });
+    await expect(allListsLink).toHaveCount(1);
+    const allListsAfterH = await allListsLink.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+    expect(allListsAfterH, "/app/routines All your lists ::after height").toBeGreaterThanOrEqual(44);
+  });
 });

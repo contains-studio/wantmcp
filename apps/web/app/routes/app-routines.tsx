@@ -127,7 +127,6 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
                       <Link
                         to={`/app/lists/${l.id}/settings?new=1#routines`}
                         className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-ink"
-                        aria-label={`${l.title}${l.private ? " (private)" : ""}: add a routine`}
                       >
                         <span className="min-w-0 break-words font-medium">{l.title}</span>
                         <span className="flex flex-none items-center gap-3 text-[0.88rem]">
@@ -136,12 +135,13 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
                             ›
                           </span>
                         </span>
+                        <span className="sr-only">: add a routine</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
                 {pick.more && (
-                  <Link to="/app" className="link w-fit">
+                  <Link to="/app" className="link tap-44 w-fit">
                     All your lists
                   </Link>
                 )}
@@ -157,7 +157,7 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
                     {g.list.title}
                   </Link>
                 </h2>
-                <Link to={`/app/lists/${g.list.id}/settings#routines`} className="link text-[0.88rem] text-ink-3">
+                <Link to={`/app/lists/${g.list.id}/settings#routines`} className="link tap-44 text-[0.88rem] text-ink-3">
                   List settings
                 </Link>
               </div>
