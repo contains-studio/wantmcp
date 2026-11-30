@@ -1682,6 +1682,9 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* The New routine chooser as the home page's tiles (owner, 29 Nov 2026): two across on a phone, a radio in each
    (visually hidden: the tile is the control), the chosen one ringed. */
 .rt-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+/* Narrower than 390, two across leaves a line three or four lines long (the owner's rule: never more than two): one
+   across, as the home page's tiles. */
+@media (max-width: 389.98px) { .rt-kinds { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 640px) { .rt-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; } }
 .rt-tile { position: relative; display: grid !important; align-content: start; gap: 0.35rem; min-height: 2.75rem; padding: 0.75rem; border-radius: 16px; background: var(--sunk); border: 1.5px solid transparent; cursor: pointer; }
 .rt-tile .rt-kind-radio { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }

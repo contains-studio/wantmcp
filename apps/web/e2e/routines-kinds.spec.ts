@@ -306,3 +306,20 @@ test.describe("phone", () => {
     }
   });
 });
+
+test("the chooser's tiles on a phone: a kind's line is never more than two lines, 320 to 430 wide", async ({ page }) => {
+  await signIn(page, RT);
+  for (const width of [320, 360, 375, 390, 414, 430]) {
+    await page.setViewportSize({ width, height: 900 });
+    // A fresh load each width (the same address again would only move to the anchor and keep the fold as it was).
+    await page.goto(`/app/lists/lst_rt_kitchen/settings?w=${width}#routines`);
+    await page.locator("summary", { hasText: "New routine" }).click();
+    const lines = page.locator(".rt-tile .rt-tile-line");
+    await expect(lines.first()).toBeVisible();
+    // Watch prices is offered here (the kitchen list has wants), the line that wrapped to three.
+    await expect(page.locator(".rt-tile-name", { hasText: "Watch prices" })).toBeVisible();
+    const counts = await lines.evaluateAll((ps) => ps.map((p) => Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight))));
+    expect(Math.max(...counts), `${width}: lines ${counts.join(",")}`).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}`).toBeLessThanOrEqual(width);
+  }
+});

@@ -13,7 +13,7 @@ const sideways = (page: import("@playwright/test").Page) => page.evaluate(() => 
 
 const TILES = [
   ["Find options", "Searches the web on a schedule you set."],
-  ["Watch prices", "Alerts you when a price hits your number."],
+  ["Watch prices", "Alerts you at your target price."],
   ["Count down", "Shows the last day to order each thing."],
   ["Get reminders", "A few days before something is due."],
   ["Restock essentials", "Puts things back after you buy them."],
