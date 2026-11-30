@@ -32,7 +32,7 @@ export function BlueprintGallery({ blueprints }: { blueprints: BlueprintGalleryI
         <h2 id="templates-h" className="text-[1.25rem] leading-snug font-semibold tracking-[-0.01em]">
           Start from a template
         </h2>
-        <a href="#new-h" className="link text-[0.88rem] text-ink-3">
+        <a href="#new-h" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-3">
           Or start blank ↓
         </a>
       </div>
@@ -99,7 +99,7 @@ export function BlueprintInstallForm({
     <section aria-labelledby="bp-install-h" className="card grid gap-5 p-5 sm:p-7">
       <header className="grid gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link to="/app/new" className="link w-fit text-[0.88rem] text-ink-3">
+          <Link to="/app/new" className="link inline-flex min-h-11 w-fit items-center text-[0.88rem] text-ink-3">
             ← All templates
           </Link>
           <span className="rounded-full bg-sunk px-2.5 py-0.5 text-[0.78rem] font-medium text-ink-2">

@@ -16,7 +16,7 @@ export default {
     shopping: {
       format: "shopping",
       title: "Gifts and orders for J.",
-      description: "Private. Shopping lists start public, so this one was switched.",
+      description: "Private — shared only with J. and the agents helping.",
       look: "sheet--christmas",
       items: [
         {

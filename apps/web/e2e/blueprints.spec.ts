@@ -34,6 +34,10 @@ test.describe("SPEC 34 Phase 3: Miniapp Blueprints Web UI @phone", () => {
 
     const gallery = page.locator('section[aria-labelledby="templates-h"]');
     await expect(gallery).toBeVisible();
+    const startBlank = gallery.getByRole("link", { name: /Or start blank/ });
+    const startBlankBox = await startBlank.boundingBox();
+    expect(startBlankBox).not.toBeNull();
+    expect(startBlankBox!.height).toBeGreaterThanOrEqual(44);
     for (const name of ["Apartment Hunt", "Vendor Quotes", "Price Watch", "Job Pipeline"]) {
       await expect(gallery.getByRole("heading", { name })).toBeVisible();
     }
@@ -44,6 +48,10 @@ test.describe("SPEC 34 Phase 3: Miniapp Blueprints Web UI @phone", () => {
     // Select Apartment Hunt
     await gallery.getByRole("link", { name: /Apartment Hunt/ }).click();
     await expect(page).toHaveURL(/\/app\/new\?blueprint=apartment-hunt$/);
+    const allTemplates = page.getByRole("link", { name: /All templates/ });
+    const allTemplatesBox = await allTemplates.boundingBox();
+    expect(allTemplatesBox).not.toBeNull();
+    expect(allTemplatesBox!.height).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole("heading", { name: "Apartment Hunt" })).toBeVisible();
     await expect(page.getByText("What gets created")).toBeVisible();
     await expect(page.getByText("Board (grouped by stage)")).toBeVisible();

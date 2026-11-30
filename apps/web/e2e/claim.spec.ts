@@ -69,8 +69,17 @@ test("expired and unknown links explain themselves and offer a new list", async 
     await expect(page.getByRole("heading", { name: "This link doesn't work any more" })).toBeVisible();
     await expect(page.getByText(/deleted if nobody keeps it within 24 hours/)).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Start a list" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
     await expect(page.getByRole("button", { name: "Keep this list" })).toHaveCount(0);
   }
+
+  // Signed-in recovery hint links straight to /app ("your lists")
+  await signIn(page, DEMO);
+  await page.goto(`/claim/${token("expired")}`);
+  await expect(page.getByRole("heading", { name: "This link doesn't work any more" })).toBeVisible();
+  const yourLists = page.getByRole("main").getByRole("link", { name: "your lists" });
+  await expect(yourLists).toBeVisible();
+  await expect(yourLists).toHaveAttribute("href", "/app");
 });
 
 test("a hand-over names who made the list, and the old owner stays on it", async ({ page }) => {

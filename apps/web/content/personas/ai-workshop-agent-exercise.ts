@@ -78,7 +78,7 @@ export default {
           want: "Plan a pair-up for anyone whose assistant won't connect",
           details: "They can still add wants and tick things off on the web, then watch a partner's agent fill in an answer.",
         },
-        { want: "Remind learners to make a list private if it holds anything personal", details: "Shopping lists are public until the owner makes them private." },
+        { want: "Remind learners how list privacy works", details: "New lists start private; switch a list to public in Settings only when you want to share a link with the class." },
       ],
     },
     research: {

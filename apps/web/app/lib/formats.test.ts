@@ -34,3 +34,9 @@ test("a list with no format, or one this build doesn't know, reads as a shopping
   assert.equal(formatInfo({ format: "no-such-format" as never }).format, "shopping");
   assert.equal(formatInfo({ format: "research" }).done, "answered");
 });
+
+test("shopping lists start private by default", () => {
+  assert.equal(FORMATS.shopping.defaultVisibility, "private");
+  assert.equal(FORMATS.tasks.defaultVisibility, "private");
+  assert.equal(FORMATS.research.defaultVisibility, "private");
+});
