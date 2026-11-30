@@ -79,13 +79,16 @@ export function RoutineSuggestion({ entry: e, routines, me, shopping }: { entry:
       {/* Tasks and research: the page's own highlight, a few lines of plain text. */}
       {!shopping && e.description && <p className="rt-sugg-desc whitespace-pre-line break-words text-[0.88rem] text-ink-2">{e.description}</p>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-[calc(4.5rem+0.75rem)]">
-        <fetcher.Form method="post" className="flex gap-2">
+        <fetcher.Form method="post" className="flex flex-wrap gap-2">
           <input type="hidden" name="entry_id" value={e.id} />
           <button name="intent" value="promote" className="btn btn-ghost btn-sm" disabled={fetcher.state !== "idle"}>
             {pendingIntent === "promote" ? "Promoting…" : "Promote to list"}
           </button>
           <button name="intent" value="reject" className="btn-quiet" disabled={fetcher.state !== "idle"}>
             {pendingIntent === "reject" ? "Rejecting…" : "Reject"}
+          </button>
+          <button name="intent" value="mark-spam-entry" className="btn-quiet min-h-11" disabled={fetcher.state !== "idle"}>
+            {pendingIntent === "mark-spam-entry" ? "Marking…" : "Mark as spam"}
           </button>
         </fetcher.Form>
       </div>

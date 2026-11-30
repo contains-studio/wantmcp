@@ -17,7 +17,7 @@ import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/compon
 import { ItemIndex } from "~/components/ItemIndex";
 import { LiveUpdates } from "~/components/LiveUpdates";
 import { PreviewContext, ReportLink, ReportMenuItem } from "~/components/Report";
-import { closeMenuOf, Icon, Menu, MenuRemove, MenuSub } from "~/components/Actions";
+import { closeMenuOf, Icon, Menu, MenuRemove, MenuSpam, MenuSub } from "~/components/Actions";
 import { Time } from "~/components/Time";
 import { canManage, EditItem, EntryForm, MarkBoughtElsewhere, MarkBoughtForm } from "~/components/WriteTools";
 import { InlineDate, InlineEdit, startInline } from "~/components/InlineEdit";
@@ -723,6 +723,7 @@ function ItemSection({
                 </Link>
               )}
               <ReportMenuItem type="item" id={item.id} author={item.created_by} />
+              {isWriter && <MenuSpam intent="mark-spam-item" fields={{ item_id: item.id }} />}
               {canEditItem && (
                 <MenuRemove intent="delete-item" fields={{ item_id: item.id }} label="Remove" confirmText={`Remove “${item.text.slice(0, 80)}” and everything on it?`} />
               )}
@@ -892,7 +893,7 @@ function ItemSection({
         <div className="item-comments item-indent grid gap-3 sm:pl-11">
           <H3 className="eyebrow">{itemComments.length ? "Comments" : "Notes"}</H3>
           {/* Guides read as part of the conversation under the want: notes beside the comments, never products. */}
-          <GuideNotes held={item.heldGuides ?? []} kept={guides} canWrite={isWriter} />
+          <GuideNotes held={item.heldGuides ?? []} kept={guides} canWrite={isWriter} canManageEntry={(e) => canManage(e.author, user, role)} />
           <CommentList comments={itemComments} canDelete={canDeleteComment} />
           {isWriter && <CommentForm targetType="item" targetId={item.id} label={`Comment on this ${fi.item}`} />}
         </div>
@@ -1302,13 +1303,16 @@ function SuggestionCard({ entry: e }: { entry: Entry }) {
       <div className="flex flex-wrap items-center gap-2 text-[0.8rem] text-ink-3">
         <ActorTag actor={e.author} /> <Time ts={e.created_at} />
       </div>
-      <fetcher.Form method="post" className="mt-1 flex gap-2">
+      <fetcher.Form method="post" className="mt-1 flex flex-wrap gap-2">
         <input type="hidden" name="entry_id" value={e.id} />
         <button name="intent" value="promote" className="btn btn-ghost btn-sm" disabled={fetcher.state !== "idle"}>
           {pendingIntent === "promote" ? "Promoting…" : "Promote to list"}
         </button>
         <button name="intent" value="reject" className="btn-quiet" disabled={fetcher.state !== "idle"}>
           {pendingIntent === "reject" ? "Rejecting…" : "Reject"}
+        </button>
+        <button name="intent" value="mark-spam-entry" className="btn-quiet min-h-11" disabled={fetcher.state !== "idle"}>
+          {pendingIntent === "mark-spam-entry" ? "Marking…" : "Mark as spam"}
         </button>
       </fetcher.Form>
       {fetcher.data?.error && <p className="form-error" role="alert">{fetcher.data.error}</p>}

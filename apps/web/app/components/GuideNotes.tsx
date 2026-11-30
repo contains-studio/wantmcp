@@ -9,7 +9,7 @@
  * The title opens the page in a new tab. Every button is a form, so it works without JavaScript.
  */
 import { useFetcher } from "react-router";
-import { Menu, MenuRemove } from "./Actions";
+import { Menu, MenuRemove, MenuSpam } from "./Actions";
 import { ExaSearchTag, sourceHost } from "./RoutineSuggestion";
 import { Time } from "./Time";
 import { useRootData } from "~/lib/hooks";
@@ -39,7 +39,7 @@ function Head({ g, me, menu }: { g: Entry; me: string | null; menu?: React.React
   );
 }
 
-export function GuideNotes({ held, kept, canWrite }: { held: Entry[]; kept: Entry[]; canWrite: boolean }) {
+export function GuideNotes({ held, kept, canWrite, canManageEntry }: { held: Entry[]; kept: Entry[]; canWrite: boolean; canManageEntry?: (e: Entry) => boolean }) {
   const me = useRootData().user?.handle ?? null;
   if (!held.length && !kept.length) return null;
   return (
@@ -53,6 +53,7 @@ export function GuideNotes({ held, kept, canWrite }: { held: Entry[]; kept: Entr
             menu={
               canWrite && (
                 <Menu label="More actions for this guide">
+                  {canManageEntry?.(g) && <MenuSpam intent="mark-spam-entry" fields={{ entry_id: g.id }} />}
                   <MenuRemove intent="delete-entry" fields={{ entry_id: g.id }} label="Remove" confirmText="Remove this guide from the want?" />
                 </Menu>
               )
@@ -81,7 +82,7 @@ function HeldGuide({ g, me }: { g: Entry; me: string | null }) {
         Found a guide: <GuideTitle g={g} />
         {sourceHost(g.links?.[0]) && <> · {sourceHost(g.links?.[0])}</>}
       </p>
-      <f.Form method="post" className="mt-2 flex gap-2">
+      <f.Form method="post" className="mt-2 flex flex-wrap gap-2">
         <input type="hidden" name="entry_id" value={g.id} />
         <button name="intent" value="promote" className="btn btn-ghost btn-sm" disabled={f.state !== "idle"}>
           {pending === "promote" ? "Keeping…" : "Keep"}
@@ -89,6 +90,10 @@ function HeldGuide({ g, me }: { g: Entry; me: string | null }) {
         </button>
         <button name="intent" value="reject" className="btn-quiet" disabled={f.state !== "idle"}>
           {pending === "reject" ? "Dismissing…" : "Dismiss"}
+          <span className="sr-only"> the guide “{g.title}”</span>
+        </button>
+        <button name="intent" value="mark-spam-entry" className="btn-quiet min-h-11" disabled={f.state !== "idle"}>
+          {pending === "mark-spam-entry" ? "Marking…" : "Mark as spam"}
           <span className="sr-only"> the guide “{g.title}”</span>
         </button>
       </f.Form>

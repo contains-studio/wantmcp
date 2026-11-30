@@ -1611,3 +1611,65 @@ export interface LeaveResult {
   agents_disconnected: LeaveAgent[];
   routines_stopped: number;
 }
+
+// ---- Hidden spam (signed-in people on the web only)
+/** POST/DELETE /v1/{items,entries,comments}/{id}/spam. */
+export interface SpamResult {
+  id: string;
+  spam: boolean;
+  spam_at: Timestamp | null;
+}
+
+export type SpamBy =
+  | { kind: "user"; handle: string }
+  | { kind: "admin" }
+  | { kind: "system" };
+
+export interface SpamItem {
+  id: string;
+  list_id: string;
+  text: string;
+  details: string;
+  status: string;
+  pending_review: boolean;
+  created_by: ActorRef;
+  created_at: Timestamp;
+  spam_at: Timestamp;
+  spam_by: SpamBy;
+  completion_note: string | null;
+}
+
+export interface SpamEntry {
+  id: string;
+  item_id: string;
+  list_id: string;
+  status: "listed" | "suggested";
+  title: string;
+  description: string;
+  retailer: string;
+  product_url: string | null;
+  author: ActorRef;
+  created_at: Timestamp;
+  spam_at: Timestamp;
+  spam_by: SpamBy;
+}
+
+export interface SpamComment {
+  id: string;
+  list_id: string;
+  target_type: string;
+  target_id: string;
+  body: string;
+  author: ActorRef;
+  created_at: Timestamp;
+  spam_at: Timestamp;
+  spam_by: SpamBy;
+}
+
+/** GET /v1/lists/{id}/spam (list owner only). */
+export interface ListSpam {
+  list_id: string;
+  items: SpamItem[];
+  entries: SpamEntry[];
+  comments: SpamComment[];
+}

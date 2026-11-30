@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import type { Comment } from "~/lib/types";
-import { Menu, MenuRemove } from "./Actions";
+import { Menu, MenuRemove, MenuSpam } from "./Actions";
 import { ActorTag } from "./ActorTag";
 import { Linkify } from "./ExtLink";
 import { ReportMenuItem } from "./Report";
@@ -25,6 +25,7 @@ export function CommentList({
             <span className="ml-auto">
               <Menu label="More actions for this comment">
                 <ReportMenuItem type="comment" id={c.id} author={c.author} />
+                {canDelete?.(c) && <MenuSpam intent="mark-spam-comment" fields={{ comment_id: c.id }} />}
                 {canDelete?.(c) && <MenuRemove intent="delete-comment" fields={{ comment_id: c.id }} label="Delete" confirmText="Delete this comment?" />}
               </Menu>
             </span>

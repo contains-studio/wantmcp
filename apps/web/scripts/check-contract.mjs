@@ -225,6 +225,32 @@ for (const [specPath, mockPath, paged] of ROUTES) {
   }
 }
 
+// Hidden spam endpoints: checked once the live OpenAPI document has them (notes until server PR lands).
+{
+  const spamListOp = spec.paths["/lists/{id}/spam"]?.get;
+  if (!spamListOp) console.log("note GET /lists/{id}/spam: not in the API's document yet");
+  else {
+    const schema = ref(spamListOp.responses?.["200"]?.content?.["application/json"]?.schema);
+    const body = await call("/lists/lst_desk2026/spam", token);
+    const missing = (schema?.required ?? []).filter((k) => !(k in body));
+    console.log(`${missing.length ? "FAIL" : "ok  "} GET /lists/{id}/spam: ListSpam${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
+    if (missing.length) failures++;
+  }
+  const spamItemOp = spec.paths["/items/{id}/spam"]?.post;
+  if (!spamItemOp) console.log("note POST /items/{id}/spam: not in the API's document yet");
+  else {
+    const schema = ref(spamItemOp.responses?.["200"]?.content?.["application/json"]?.schema);
+    const listDetail = await call("/lists/lst_desk2026", token);
+    const itemId = listDetail.items[0].id;
+    const postRes = await handleMockRequest(new Request(`http://mock/v1/items/${itemId}/spam`, { method: "POST", headers: { authorization: `Bearer ${token}` } }));
+    const postBody = await postRes.json();
+    const missing = (schema?.required ?? []).filter((k) => !(k in postBody));
+    await handleMockRequest(new Request(`http://mock/v1/items/${itemId}/spam`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } }));
+    console.log(`${missing.length ? "FAIL" : "ok  "} POST /items/{id}/spam: SpamResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
+    if (missing.length) failures++;
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} route(s) differ from the API.`);
   process.exit(1);

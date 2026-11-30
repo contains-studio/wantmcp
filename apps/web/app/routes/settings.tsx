@@ -9,10 +9,11 @@ import { Time } from "~/components/Time";
 import { fieldName } from "~/lib/fields";
 import { formatDate } from "~/lib/format";
 import { api, ApiError, apiOptional, formError, toRouteError } from "~/lib/api.server";
+import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from "~/lib/spam.server";
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult } from "~/lib/types";
+import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult, SpamBy } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -50,7 +51,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     if (await invitationFor(request, params.id)) throw redirect(`/l/${id}`);
     throw new Response("Not found", { status: 404 });
   }
-  const [members, agents, access] = await Promise.all([
+  const [members, agents, access, spam] = await Promise.all([
     api<Member[]>(request, `/lists/${id}/members`).catch(() => [] as Member[]),
     // The owner sees every agent on the list, a member only their own. Older API servers
     // only have /me/agents, which lists the caller's own.
@@ -61,6 +62,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     ),
     // SPEC 21.5: who sent each pending invitation (an agent sends at once), joined on the invitation's id. Owner only.
     list.my_role === "owner" ? apiOptional<ListAccess>(request, `/lists/${id}/access`).catch(() => null) : Promise.resolve(null),
+    // Owner-only hidden spam listing; null for non-owners or older API builds.
+    list.my_role === "owner" ? getListSpam(request, params.id).catch(() => null) : Promise.resolve(null),
   ]);
   // SPEC 30: the list's fields, who added each and how many items have a value. While fields are off the route is
   // "not found": no Fields section.
@@ -122,6 +125,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       role: list.my_role,
       fieldList,
       leave,
+      spam,
       members,
       agents,
       invitedBy: Object.fromEntries((access?.pending_invites ?? []).filter((p) => p.invited_by).map((p) => [p.id, p.invited_by!])) as Record<string, ActorRef>,
@@ -332,6 +336,15 @@ async function act({ request, params }: Route.ActionArgs) {
         const agents = names.length ? ` ${joinNames(names)} ${names.length === 1 ? "was" : "were"} disconnected from it.` : "";
         return redirect("/app", { headers: { "Set-Cookie": flashCookie(request, `You left “${list.title}”.${agents}`) } });
       }
+      case "unmark-spam-item":
+        await unmarkItemSpam(request, s("item_id"));
+        return { ok: true, intent } satisfies ActionData;
+      case "unmark-spam-entry":
+        await unmarkEntrySpam(request, s("entry_id"));
+        return { ok: true, intent } satisfies ActionData;
+      case "unmark-spam-comment":
+        await unmarkCommentSpam(request, s("comment_id"));
+        return { ok: true, intent } satisfies ActionData;
       case "delete-list": {
         const list = await api<ListDetail>(request, `/lists/${id}`);
         if (s("confirm") !== "yes") return data({ error: "Confirm to delete.", intent } satisfies ActionData, 400);
@@ -353,14 +366,14 @@ async function act({ request, params }: Route.ActionArgs) {
  * One settings section: a collapsed row on a phone (title and what it holds, in a few words), open on desktop. It opens
  * when its own form was just used, when the address points at it, or (desktop) from the start.
  */
-function Section({ id, title, desc, open = false, children }: { id: string; title: string; desc?: React.ReactNode; open?: boolean; children: React.ReactNode }) {
+function Section({ id, title, desc, open = false, defaultClosed = false, children }: { id: string; title: string; desc?: React.ReactNode; open?: boolean; defaultClosed?: boolean; children: React.ReactNode }) {
   const [isOpen, setOpen] = useState(open);
   useEffect(() => {
     if (open) setOpen(true);
   }, [open]);
   useEffect(() => {
-    // Desktop: open from the start. Any width: open when the address points into this section.
-    if (window.matchMedia("(min-width: 640px)").matches) setOpen(true);
+    // Desktop: open from the start unless opt-in collapsed. Any width: open when the address points into this section.
+    if (!defaultClosed && window.matchMedia("(min-width: 640px)").matches) setOpen(true);
     const openIfTarget = () => {
       const target = window.location.hash ? document.getElementById(decodeURIComponent(window.location.hash.slice(1))) : null;
       if (target && target.closest(`[data-section="${id}"]`)) {
@@ -371,7 +384,7 @@ function Section({ id, title, desc, open = false, children }: { id: string; titl
     openIfTarget();
     window.addEventListener("hashchange", openIfTarget);
     return () => window.removeEventListener("hashchange", openIfTarget);
-  }, [id]);
+  }, [id, defaultClosed]);
   return (
     <details className="settings-section card group" open={isOpen} onToggle={(e) => setOpen(e.currentTarget.open)} data-section={id}>
       <summary className="flex items-center gap-3 p-5 sm:p-6">
@@ -678,6 +691,22 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           {canChangeFormat && (
             <Section id="format-h" title="Format" desc="Shopping, tasks or research" open={openFor(["format"])}>
             <FormatControl list={list} />
+            </Section>
+          )}
+
+          {/* Owner-only, collapsed by default: hidden spam items, entries, and comments with "Not spam" restore. */}
+          {loaderData.spam && (
+            <Section
+              id="spam-h"
+              title="Hidden spam"
+              desc={spamCountLine(loaderData.spam)}
+              open={openFor(["unmark-spam-item", "unmark-spam-entry", "unmark-spam-comment"])}
+              defaultClosed
+            >
+              <HiddenSpamList spam={loaderData.spam} />
+              {err("unmark-spam-item")}
+              {err("unmark-spam-entry")}
+              {err("unmark-spam-comment")}
             </Section>
           )}
 
@@ -1353,8 +1382,9 @@ function Handover({ result, busy }: { result: ActionData | undefined; busy: bool
 export async function action(args: Route.ActionArgs) {
   const result = await act(args);
   // A look saved without JavaScript lands back on the Look row, which names the look the list now has.
-  const lookSaved = !!result && typeof result === "object" && "intent" in result && result.intent === "theme";
-  return afterChange(args.request, result, lookSaved ? "theme-h" : null);
+  const intent = !!result && typeof result === "object" && "intent" in result ? String(result.intent) : "";
+  const anchor = intent === "theme" ? "theme-h" : intent.startsWith("unmark-spam-") ? "spam-h" : null;
+  return afterChange(args.request, result, anchor);
 }
 
 /**
@@ -1792,5 +1822,133 @@ function MemberActions({ m, me, isOwner, ownersOn, iAmFirst, owners }: { m: Memb
         <span key={k}>{a}</span>
       ))}
     </span>
+  );
+}
+
+function spamCountLine(spam: ListSpam): string {
+  const n = spam.items.length + spam.entries.length + spam.comments.length;
+  return n === 0 ? "Nothing hidden" : `${n} hidden`;
+}
+
+function spamByLabel(by: SpamBy): string {
+  if (by.kind === "user") return `@${by.handle}`;
+  return by.kind;
+}
+
+function SpamRestoreRow({
+  title,
+  detail,
+  spamBy,
+  spamAt,
+  intent,
+  fieldName: idField,
+  idValue,
+  srLabel,
+}: {
+  title: string;
+  detail?: string | null;
+  spamBy: SpamBy;
+  spamAt: string;
+  intent: "unmark-spam-item" | "unmark-spam-entry" | "unmark-spam-comment";
+  fieldName: "item_id" | "entry_id" | "comment_id";
+  idValue: string;
+  srLabel: string;
+}) {
+  const fetcher = useFetcher<ActionData>();
+  const busy = fetcher.state !== "idle";
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-line pt-3 first:border-t-0 first:pt-0">
+      <div className="min-w-0 flex-1 grid gap-0.5">
+        <p className="break-words text-[0.92rem] font-medium text-ink">{title}</p>
+        {detail && <p className="break-words text-[0.84rem] text-ink-2">{detail}</p>}
+        <p className="text-[0.8rem] text-ink-3">
+          Marked by {spamByLabel(spamBy)} · <Time ts={spamAt} />
+        </p>
+      </div>
+      <fetcher.Form method="post" className="shrink-0">
+        <input type="hidden" name="intent" value={intent} />
+        <input type="hidden" name={idField} value={idValue} />
+        <button className="btn btn-ghost btn-sm min-h-11" disabled={busy}>
+          {busy ? "Restoring…" : "Not spam"}
+          <span className="sr-only"> ({srLabel})</span>
+        </button>
+      </fetcher.Form>
+      {fetcher.data?.error && (
+        <p className="form-error w-full" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function HiddenSpamList({ spam }: { spam: ListSpam }) {
+  const total = spam.items.length + spam.entries.length + spam.comments.length;
+  if (total === 0) {
+    return <p className="text-[0.9rem] text-ink-3">Nothing is marked as spam on this list.</p>;
+  }
+  return (
+    <div className="grid gap-5">
+      <p className="text-[0.88rem] text-ink-3">Hidden from everyone on this list. Restoring something returns it where it was.</p>
+      {spam.items.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="text-[0.9rem] font-semibold text-ink-2">Items</h3>
+          <ul className="grid gap-3">
+            {spam.items.map((it) => (
+              <SpamRestoreRow
+                key={it.id}
+                title={it.text}
+                detail={it.pending_review ? "Held from outside" : it.details || null}
+                spamBy={it.spam_by}
+                spamAt={it.spam_at}
+                intent="unmark-spam-item"
+                fieldName="item_id"
+                idValue={it.id}
+                srLabel={it.text.slice(0, 60)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+      {spam.entries.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="text-[0.9rem] font-semibold text-ink-2">Entries</h3>
+          <ul className="grid gap-3">
+            {spam.entries.map((e) => (
+              <SpamRestoreRow
+                key={e.id}
+                title={e.title}
+                detail={[e.status === "suggested" ? "Suggestion" : null, e.retailer || null].filter(Boolean).join(" · ") || null}
+                spamBy={e.spam_by}
+                spamAt={e.spam_at}
+                intent="unmark-spam-entry"
+                fieldName="entry_id"
+                idValue={e.id}
+                srLabel={e.title.slice(0, 60)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+      {spam.comments.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="text-[0.9rem] font-semibold text-ink-2">Comments</h3>
+          <ul className="grid gap-3">
+            {spam.comments.map((cm) => (
+              <SpamRestoreRow
+                key={cm.id}
+                title={cm.body}
+                spamBy={cm.spam_by}
+                spamAt={cm.spam_at}
+                intent="unmark-spam-comment"
+                fieldName="comment_id"
+                idValue={cm.id}
+                srLabel={cm.body.slice(0, 60)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

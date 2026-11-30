@@ -13,7 +13,7 @@ import { PriceSparkline, PriceTable } from "./PriceHistory";
 import { ProductImage } from "./ProductImage";
 import { LOWEST_VERIFIED_NOTE } from "~/lib/prices";
 import { ReportMenuItem } from "./Report";
-import { Menu, MenuRemove, MenuSub } from "./Actions";
+import { Menu, MenuRemove, MenuSpam, MenuSub } from "./Actions";
 import { Provenance } from "./Provenance";
 import { Time } from "./Time";
 import { EntryForm, PostPrice } from "./WriteTools";
@@ -168,6 +168,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
                 </MenuSub>
               )}
               <ReportMenuItem type="entry" id={entry.id} author={entry.author} />
+              {canEdit && <MenuSpam intent="mark-spam-entry" fields={{ entry_id: entry.id }} />}
               {canEdit && (
                 <MenuRemove
                   intent="delete-entry"

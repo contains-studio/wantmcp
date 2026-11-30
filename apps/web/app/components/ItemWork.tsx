@@ -13,7 +13,7 @@ import type { ActorRef, Comment, Entry, ItemStatus, Question } from "~/lib/types
 import { ActorTag } from "./ActorTag";
 import { CommentForm, CommentList } from "./Comments";
 import { ExtLink, Linkify } from "./ExtLink";
-import { closeMenuOf, Menu, MenuRemove, MenuSub, useCloseOnDone } from "./Actions";
+import { closeMenuOf, Menu, MenuRemove, MenuSpam, MenuSub, useCloseOnDone } from "./Actions";
 import { PreviewContext, ReportMenuItem } from "./Report";
 import { Time } from "./Time";
 import type { IntentResult } from "./WriteTools";
@@ -406,6 +406,7 @@ export function TextEntryCard({
               </MenuSub>
             )}
             <ReportMenuItem type="entry" id={entry.id} author={entry.author} />
+            {canEdit && <MenuSpam intent="mark-spam-entry" fields={{ entry_id: entry.id }} />}
             {canEdit && (
               <MenuRemove intent="delete-entry" fields={{ entry_id: entry.id }} label={`Remove ${fi.entry}`} confirmText={`Remove “${entry.title}” and its comments?`} />
             )}
