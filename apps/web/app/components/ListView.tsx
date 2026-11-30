@@ -932,23 +932,20 @@ function OutsiderLine({ held, itemId, itemText, headingId }: { held: boolean; it
   );
 }
 
-/** One quiet action, in the row (no menu to open): the held item becomes an ordinary one, or is marked as spam. */
+/** One quiet action, in the row (no menu to open): the held item becomes an ordinary one. */
 function AcceptItem({ itemId, itemText, headingId }: { itemId: string; itemText: string; headingId: string }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const busy = fetcher.state !== "idle";
-  const pending = fetcher.formData?.get("intent");
   // The button goes away once accepted: keep keyboard focus on this item rather than dropping it to the page.
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) document.getElementById(headingId)?.focus();
   }, [fetcher.state, fetcher.data, headingId]);
   return (
-    <fetcher.Form method="post" className="inline-flex flex-wrap items-center gap-2">
+    <fetcher.Form method="post" className="inline-flex items-center gap-2">
+      <input type="hidden" name="intent" value="accept-item" />
       <input type="hidden" name="item_id" value={itemId} />
-      <button name="intent" value="accept-item" className="btn btn-sm" disabled={busy} aria-label={`Accept “${itemText.slice(0, 60)}”`}>
-        {busy && pending === "accept-item" ? "Accepting…" : "Accept"}
-      </button>
-      <button name="intent" value="mark-spam-item" className="btn-quiet min-h-11" disabled={busy} aria-label={`Mark “${itemText.slice(0, 60)}” as spam`}>
-        {busy && pending === "mark-spam-item" ? "Marking…" : "Mark as spam"}
+      <button className="btn btn-sm" disabled={busy} aria-label={`Accept “${itemText.slice(0, 60)}”`}>
+        {busy ? "Accepting…" : "Accept"}
       </button>
       {fetcher.data?.error && <span className="form-error text-[0.8rem]">{fetcher.data.error}</span>}
     </fetcher.Form>

@@ -147,48 +147,56 @@ test("non-owner member sees Mark as spam only where permitted and never sees Hid
   await expect(page.getByText("Hidden spam")).toHaveCount(0);
 });
 
-test("@phone Needs you, ListView, and Settings Hidden spam: 390x844 layout, >=44px tap targets, zero overflow, light & dark axe", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page, "team@example.com"); // owner of lst_feedback with held outsider item
+test.describe("on a touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  // Needs you held outsider item card on phone: Mark as spam fits, >=44px, zero overflow, passes axe (light + dark).
-  await page.goto(NEEDS);
-  const card = page.locator(".ny-card");
-  const spamBtn = card.getByRole("button", { name: "Mark as spam" });
-  await expect(spamBtn).toBeVisible();
-  const spamBox = await spamBtn.boundingBox();
-  expect(spamBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await checkAxe(page, ".needs-page");
-  await page.emulateMedia({ colorScheme: "dark" });
-  await checkAxe(page, ".needs-page");
+  test("@phone Needs you, ListView, and Settings Hidden spam: 390x844 layout, >=44px tap targets, zero overflow, light & dark axe", async ({ page }) => {
+    await signIn(page, "team@example.com"); // owner of lst_feedback with held outsider item
 
-  // Mark held item as spam from ListView inline button.
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto(FEEDBACK);
-  const inlineSpam = page.getByRole("button", { name: /Mark .* as spam/ }).first();
-  await expect(inlineSpam).toBeVisible();
-  const inlineBox = await inlineSpam.boundingBox();
-  expect(inlineBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await inlineSpam.click();
-  await expect(inlineSpam).toHaveCount(0);
+    // Needs you held outsider item card on phone: Mark as spam fits, >=44px, zero overflow, passes axe (light + dark).
+    await page.goto(NEEDS);
+    const card = page.locator(".ny-card");
+    const spamBtn = card.getByRole("button", { name: "Mark as spam" });
+    await expect(spamBtn).toBeVisible();
+    const spamBox = await spamBtn.boundingBox();
+    expect(spamBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await checkAxe(page, ".needs-page");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await checkAxe(page, ".needs-page");
 
-  // Settings Hidden spam drawer on phone: collapsed by default, >=44px Not spam button, zero overflow, light & dark axe.
-  await page.goto(FEEDBACK_SETTINGS);
-  const drawer = page.locator('details[data-section="spam-h"]');
-  await expect(drawer).not.toHaveAttribute("open", "");
-  await drawer.locator("summary").click();
-  const restoreBtn = drawer.getByRole("button", { name: /Not spam/ }).first();
-  await expect(restoreBtn).toBeVisible();
-  const restoreBox = await restoreBtn.boundingBox();
-  expect(restoreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await checkAxe(page, "main");
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.reload();
-  await page.locator('details[data-section="spam-h"] > summary').click();
-  await checkAxe(page, "main");
+    // Mark held item as spam from ListView item menu (keeps held row compact at <=180px on phone).
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(FEEDBACK);
+    const heldItem = page.locator('section[id^="itm_"]').first();
+    const heldHeading = (await heldItem.locator("h2, h3").first().innerText()).trim();
+    const menuBtn = heldItem.getByRole("button", { name: /^More actions for / }).first();
+    await expect(menuBtn).toBeVisible();
+    expect((await menuBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await menuBtn.click();
+    const menuSpam = heldItem.locator(".menu-panel:popover-open").getByRole("button", { name: "Mark as spam" });
+    await expect(menuSpam).toBeVisible();
+    expect((await menuSpam.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await menuSpam.click();
+    await expect(page.locator('section[id^="itm_"]', { hasText: heldHeading })).toHaveCount(0);
+
+    // Settings Hidden spam drawer on phone: collapsed by default, >=44px Not spam button, zero overflow, light & dark axe.
+    await page.goto(FEEDBACK_SETTINGS);
+    const drawer = page.locator('details[data-section="spam-h"]');
+    await expect(drawer).not.toHaveAttribute("open", "");
+    await drawer.locator("summary").click();
+    const restoreBtn = drawer.getByRole("button", { name: /Not spam/ }).first();
+    await expect(restoreBtn).toBeVisible();
+    const restoreBox = await restoreBtn.boundingBox();
+    expect(restoreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await checkAxe(page, "main");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.reload();
+    await page.locator('details[data-section="spam-h"] > summary').click();
+    await checkAxe(page, "main");
+  });
 });
 
 test.describe("without JavaScript", () => {
