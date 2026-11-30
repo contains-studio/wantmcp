@@ -42,7 +42,7 @@ test("every app's section links to its own site and how it adds a server, with t
   for (const app of apps) {
     await page.goto(`/connect?app=${app}`);
     const line = page.locator("#steps .app-links");
-    await expect(line, app).toContainText("Links checked 27 Nov 2026");
+    await expect(line, app).toContainText(app === "wabi" ? "Links checked 30 Nov 2026" : "Links checked 27 Nov 2026");
     const hrefs = await line.locator("a").evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).href));
     expect(hrefs.length, app).toBeGreaterThanOrEqual(1);
     for (const h of hrefs) expect(h, app).toMatch(/^https:\/\//);

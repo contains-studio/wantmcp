@@ -97,6 +97,7 @@ type Client = {
   id: string;
   name: string;
   status: "confirmed" | "partial" | "unchecked" | "generic" | "soon";
+  checked?: string;
   sources: Array<[string, string]>;
   steps: (ctx: Ctx) => React.ReactNode;
   more?: (ctx: Ctx) => React.ReactNode;
@@ -321,6 +322,7 @@ const CLIENT_LIST: Client[] = [
     id: "wabi",
     name: "Wabi",
     status: "confirmed",
+    checked: "30 Nov 2026",
     remember: "memory",
     sources: [["Wabi", "https://wabi.ai"]],
     steps: (c) => (
@@ -829,8 +831,8 @@ function RemembersNextTime({ kind, app }: { kind: "command" | "zip" | "memory"; 
  * `none` says how it's done when the app has no such page.
  */
 const LINKS_CHECKED = "27 Nov 2026";
-const LINKS: Record<string, { links: Array<[string, string]>; none?: string }> = {
-  wabi: { links: [["Wabi", "https://wabi.ai"]] },
+const LINKS: Record<string, { links: Array<[string, string]>; none?: string; checked?: string }> = {
+  wabi: { links: [["Wabi", "https://wabi.ai"]], checked: "30 Nov 2026" },
   chatgpt: { links: [["ChatGPT download", "https://chatgpt.com/download/"], ["OpenAI: custom MCP servers in ChatGPT", "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"]] },
   codex: { links: [["Codex", "https://openai.com/codex/"], ["Codex: MCP", "https://learn.chatgpt.com/docs/extend/mcp"]] },
   claude: { links: [["Claude download", "https://claude.com/download"], ["Claude: custom connectors", "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"]] },
@@ -864,7 +866,7 @@ function AppLinks({ id }: { id: string }) {
         </span>
       ))}
       {l.none && <> · {l.none}</>}
-      <span className="block text-[0.78rem]">Links checked {LINKS_CHECKED}.</span>
+      <span className="block text-[0.78rem]">Links checked {l.checked ?? LINKS_CHECKED}.</span>
     </p>
   );
 }
@@ -1071,6 +1073,8 @@ function useChosenApp(fromQuery: string | null): string {
 function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: string | null }) {
   const c = CLIENTS.find((x) => x.id === app) ?? CLIENTS.find((x) => x.id === "wabi")!;
   const status = STATUS[c.status];
+  const checked = c.checked ?? CHECKED;
+  const statusLabel = c.status === "confirmed" ? `Checked ${checked}` : c.status === "partial" ? `Partly checked ${checked}` : status?.label;
   const brand = brandFor(c);
   // What to say next, in the chosen list's own terms (shopping until there is a list).
   const chosenFormat = ctx.lists.find((l) => l.id === ctx.selected)?.format ?? "shopping";
@@ -1108,7 +1112,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
             )}
             {c.name}
           </h2>
-          {status && <span className={`${status.cls} text-[0.75rem]`}>{status.label}</span>}
+          {status && <span className={`${status.cls} text-[0.75rem]`}>{statusLabel}</span>}
           {status?.note && <p className="text-[0.82rem] text-ink-3">{status.note}</p>}
         </div>
         <div className="grid min-w-0 max-w-3xl gap-4 text-[0.97rem] [&_code:not(.input)]:rounded-[3px] [&_code:not(.input)]:bg-sunk [&_code:not(.input)]:px-1 [&_code:not(.input)]:text-[0.85em]">
