@@ -151,7 +151,10 @@ export function RoutineMemoryPanel({
           {state.skill && (
             <p className="text-ink-2">
               <span className="text-ink-3">Preference:</span>{" "}
-              <Link to={state.skill.uri} className="link">
+              <Link
+                to={state.skill.id ? `/app/preferences?edit=${encodeURIComponent(state.skill.id)}` : state.skill.uri.startsWith("/") ? state.skill.uri : "/app/preferences"}
+                className="link"
+              >
                 {state.skill.title}
               </Link>
             </p>

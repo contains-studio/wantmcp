@@ -1187,7 +1187,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       updated_by: row?.updated_by ?? null,
       updated_at: row?.updated_at ?? null,
       reset_at: row?.reset_at ?? null,
-      skill: sk ? { name: sk.name, title: sk.title, uri: `/app/preferences?edit=${encodeURIComponent(sk.id)}` } : null,
+      skill: sk ? { id: sk.id, name: sk.name, title: sk.title, uri: `skill://me/${sk.name}/SKILL.md` } : null,
       instruction: st.instruction ? { text: st.instruction, by: st.instruction_by ?? "person" } : null,
     };
   };

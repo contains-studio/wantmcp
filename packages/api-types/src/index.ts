@@ -1053,7 +1053,7 @@ export interface RoutineStateView {
   updated_by: ActorRef | null;
   updated_at: Timestamp | null;
   reset_at: Timestamp | null;
-  skill?: { name: string; title: string; uri: string } | null;
+  skill?: { id?: string; name: string; title: string; uri: string } | null;
   instruction?: { text: string; by: "person" | "agent" } | null;
 }
 
