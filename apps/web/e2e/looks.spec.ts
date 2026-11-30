@@ -27,7 +27,7 @@ async function useLook(page: Page, id: string, layout: string, cls: string, occa
   const look = await openLook(page, id);
   await option(look, layout).click();
   await expect(look.getByRole("radio", { name: new RegExp(`^${layout}\\b`) })).toBeChecked();
-  if (occasion) await look.getByLabel("Theme").selectOption({ label: occasion.name });
+  if (occasion) await look.getByLabel("Add a theme").selectOption({ label: occasion.name });
   await save(look).click();
   await expect(savedNote(look)).toBeVisible();
   await page.goto(`/l/${id}`);
@@ -60,13 +60,13 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   await expect(picture(look)).toHaveAttribute("data-list-theme", "sheet");
   await expect(look.locator(".look-cap")).toHaveText("SheetPrice table");
   // Every layout is one radio with its name and a swatch; the list's own is the checked one.
-  const radios = look.getByRole("group", { name: "Layout" }).getByRole("radio");
+  const radios = look.getByRole("group", { name: "Pick a layout" }).getByRole("radio");
   await expect(radios).toHaveCount(8);
   for (const name of ["Sheet", "Checklist", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
     await expect(option(look, name).locator("svg.look-glyph")).toHaveCount(1);
   }
   await expect(look.getByRole("radio", { name: /^Sheet\b/ })).toBeChecked();
-  await expect(look.getByLabel("Theme")).toHaveValue("");
+  await expect(look.getByLabel("Add a theme")).toHaveValue("");
   // The swatches differ in colour as the looks do (Board's band, Heat's bars), and an occasion re-colours every one.
   const paint = (name: string, part: string) => option(look, name).locator(`svg.look-glyph ${part}`).first().evaluate((el) => getComputedStyle(el).fill);
   const paper = (name: string) => option(look, name).locator("svg.look-glyph").evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -76,9 +76,9 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   expect(await stop(".g-hot")).not.toBe(await stop(".g-cool"));
   expect(await option(look, "Heat").locator("svg.look-glyph rect").first().getAttribute("fill")).toMatch(/^url\(#lg/);
   const plain = await paper("Checklist");
-  await look.getByLabel("Theme").selectOption({ label: "Christmas" });
+  await look.getByLabel("Add a theme").selectOption({ label: "Christmas" });
   await expect.poll(() => paper("Checklist")).not.toBe(plain);
-  await look.getByLabel("Theme").selectOption({ label: "None" });
+  await look.getByLabel("Add a theme").selectOption({ label: "None" });
   // Nothing to save yet, so no Save.
   await expect(save(look)).toHaveCount(0);
   // The picture is a picture: nothing in it can be reached or clicked.
@@ -113,7 +113,7 @@ test("a tap previews, Keep goes back, Save commits and the page says so", async 
 
   // A layout and an occasion together; the picture wears both.
   await option(look, "Board").click();
-  await look.getByLabel("Theme").selectOption({ label: "Christmas" });
+  await look.getByLabel("Add a theme").selectOption({ label: "Christmas" });
   await expect(picture(look)).toHaveAttribute("data-list-theme", "board--christmas");
   await save(look).click();
   await expect(savedNote(look)).toBeVisible();
@@ -129,9 +129,9 @@ test("a tap previews, Keep goes back, Save commits and the page says so", async 
   // And it is reversible: back to the default, which is stored as "no look of its own".
   const again = await openLook(page, id);
   await expect(again.getByRole("radio", { name: /^Board\b/ })).toBeChecked();
-  await expect(again.getByLabel("Theme")).toHaveValue("christmas");
+  await expect(again.getByLabel("Add a theme")).toHaveValue("christmas");
   await option(again, "Sheet").click();
-  await again.getByLabel("Theme").selectOption({ label: "None" });
+  await again.getByLabel("Add a theme").selectOption({ label: "None" });
   await save(again).click();
   await expect(savedNote(again)).toBeVisible();
   await page.goto(`/l/${id}`);
@@ -169,7 +169,7 @@ test("without JavaScript: the radios, the menu and Save still choose the look", 
   expect(await option(look, "Doc").evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
   // (Playwright turns scripts off without telling the parser, so the noscript note is checked as served, not as drawn.)
   expect(await look.locator("noscript").evaluate((n) => n.textContent)).toContain("The picture changes when you save.");
-  await look.getByLabel("Theme").selectOption({ label: "New Year" });
+  await look.getByLabel("Add a theme").selectOption({ label: "New Year" });
   await save(look).click();
   // Back on the Look row, which now names the new look.
   await expect(p).toHaveURL(new RegExp(`/app/lists/${id}/settings#theme-h$`));
@@ -203,7 +203,7 @@ test("on a phone the whole picker is one screen: no sideways scroll, full-size t
   const btn = (await save(look).boundingBox())!;
   expect(btn.y + btn.height - top).toBeLessThanOrEqual(844 - 64 - 120);
   // Every control is at least 44px, and the eight layouts sit in two rows of four.
-  for (const el of [...(await look.locator("label.look-opt").all()), look.getByLabel("Theme"), save(look), look.getByRole("button", { name: /^Keep / })]) {
+  for (const el of [...(await look.locator("label.look-opt").all()), look.getByLabel("Add a theme"), save(look), look.getByRole("button", { name: /^Keep / })]) {
     const box = (await el.boundingBox())!;
     expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
@@ -278,7 +278,7 @@ for (const [name, viewport, colorScheme] of [
     const look = await openLook(page, id);
     await audit("open");
     await option(look, "Heat").click();
-    await look.getByLabel("Theme").selectOption({ label: "Christmas" });
+    await look.getByLabel("Add a theme").selectOption({ label: "Christmas" });
     await expect(look.locator(".look-cap")).toContainText("Preview, not saved");
     await audit("a look being tried");
     await save(look).click();
