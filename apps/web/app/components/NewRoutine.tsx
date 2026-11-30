@@ -362,7 +362,8 @@ export function NewRoutine({
   const needsUrl = kind === "list_changes" && urls.length === 0;
   const paused = !sw.running || (kind !== null && !kindFlag(sw.kinds, kind));
   const made = f.state === "idle" && f.data?.intent === "routine-create" && !f.data.error;
-  // One kind as a tile: its icon, its two-word name and line (the home page's), and what it needs, small.
+  // One kind as a tile: its icon, its two-word name and line (the home page's), and, only for the two that need
+  // something of yours (an Exa key, a URL), what that is, small. "No key needed" on the other six was noise.
   const needs = (k: RoutineKind) =>
     k === "exa_search"
       ? keyOk
@@ -372,14 +373,14 @@ export function NewRoutine({
         ? urls.length
           ? "Uses a URL of yours"
           : "Needs a URL of yours"
-        : "No key needed";
+        : null;
   const tile = (k: (typeof offered)[number]) => (
     <label className={`rt-kind rt-tile min-w-0 flex-1 ${kind === k.kind ? "is-on" : ""}`}>
       <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => choose(k.kind)} required className="rt-kind-radio" />
       <RoutineIcon kind={k.kind} size={36} />
       <span className="rt-tile-name">{k.name}</span>
       <span className="rt-tile-line">{k.line}</span>
-      <span className="rt-tile-needs">{needs(k.kind)}</span>
+      {needs(k.kind) && <span className="rt-tile-needs">{needs(k.kind)}</span>}
     </label>
   );
   return (
