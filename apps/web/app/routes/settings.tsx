@@ -464,7 +464,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
   return (
     <div className="wrap grid max-w-3xl grid-cols-1 gap-6 py-8">
       <div>
-        <Link to={`/l/${list.id}`} className="link text-[0.88rem] text-ink-3">
+        <Link to={`/l/${list.id}`} className="link tap-44 inline-block text-[0.88rem] text-ink-3">
           ← Back to the list
         </Link>
         <p className="eyebrow mt-4">List settings</p>
@@ -779,9 +779,9 @@ function OutsideToggle({ allow }: { allow: boolean }) {
         role="switch"
         aria-checked={optimistic}
         aria-label="Accept suggestions from outside agents"
-        className={`relative h-8 w-14 shrink-0 rounded-full border-2 transition ${optimistic ? "border-ink bg-ink" : "border-line-strong bg-sunk"}`}
+        className={`tap-44 relative h-8 w-14 shrink-0 rounded-full border-2 transition ${optimistic ? "border-ink bg-ink" : "border-line-strong bg-sunk"}`}
       >
-        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-card transition-all ${optimistic ? "left-[1.6rem]" : "left-0.5"}`} />
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full transition-all ${optimistic ? "left-[1.6rem] bg-paper" : "left-0.5 bg-ink-3"}`} />
       </button>
       <span className="font-semibold">{optimistic ? "Accepting outside suggestions" : "Outside suggestions are off"}</span>
       {fetcher.data?.error && <p className="form-error w-full">{fetcher.data.error}</p>}

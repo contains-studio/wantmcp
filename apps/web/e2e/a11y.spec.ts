@@ -119,3 +119,103 @@ test("phone header and standalone links meet 44px touch targets @phone-only", as
   await signIn(page, DEMO);
   await checkHeaderLinks("/app");
 });
+
+test("signed-in switches have WCAG 1.4.11 contrast and standalone mobile links meet 44px touch targets @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, DEMO);
+
+  // /app/preferences: OFF switch thumb contrasts with track in both dark & light, and all switches have 44px tap target
+  await page.goto("/app/preferences");
+  const prefSwitches = page.locator('[role="switch"]');
+  const prefSwitchCount = await prefSwitches.count();
+  expect(prefSwitchCount, "/app/preferences: expected switches").toBeGreaterThan(0);
+
+  let toggledPref = false;
+  if ((await page.locator('[role="switch"][aria-checked="false"]').count()) === 0) {
+    await prefSwitches.first().click();
+    await expect(prefSwitches.first()).toHaveAttribute("aria-checked", "false");
+    toggledPref = true;
+  }
+
+  for (const [scheme, expectedThumb] of [
+    ["dark", "rgb(161, 161, 166)"],
+    ["light", "rgb(110, 110, 115)"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    const offSwitch = page.locator('[role="switch"][aria-checked="false"]').first();
+    await expect(offSwitch.locator("span"), `/app/preferences ${scheme} OFF thumb`).toHaveCSS("background-color", expectedThumb);
+    const { trackBg, thumbBg } = await offSwitch.evaluate((el) => ({
+      trackBg: getComputedStyle(el).backgroundColor,
+      thumbBg: getComputedStyle(el.querySelector("span")!).backgroundColor,
+    }));
+    expect(thumbBg, `/app/preferences ${scheme} OFF thumb vs track`).not.toBe(trackBg);
+
+    for (let i = 0; i < prefSwitchCount; i++) {
+      const afterH = await prefSwitches.nth(i).evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+      expect(afterH, `/app/preferences ${scheme} switch #${i} ::after height`).toBeGreaterThanOrEqual(44);
+    }
+  }
+
+  if (toggledPref) {
+    await prefSwitches.first().click();
+    await expect(prefSwitches.first()).toHaveAttribute("aria-checked", "true");
+  }
+
+  // /app/new: "← Your lists" carries .tap-44 with ::after height >= 44
+  await page.goto("/app/new");
+  const yourListsLink = page.locator("a.tap-44", { hasText: "← Your lists" });
+  await expect(yourListsLink).toHaveCount(1);
+  const yourListsAfterH = await yourListsLink.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+  expect(yourListsAfterH, "/app/new ← Your lists ::after height").toBeGreaterThanOrEqual(44);
+
+  // /app/lists/lst_desk2026/settings: "← Back to the list" and Sharing OutsideToggle
+  await page.goto("/app/lists/lst_desk2026/settings");
+  const backToListLink = page.locator("a.tap-44", { hasText: "← Back to the list" });
+  await expect(backToListLink).toHaveCount(1);
+  const backToListAfterH = await backToListLink.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+  expect(backToListAfterH, "/app/lists/lst_desk2026/settings ← Back to the list ::after height").toBeGreaterThanOrEqual(44);
+
+  const sharingSection = page.locator("#sharing-h").locator("xpath=ancestor-or-self::details[1]");
+  if ((await sharingSection.getAttribute("open")) === null) {
+    await sharingSection.locator("summary").first().click();
+  }
+  const outsideSwitch = page.locator('[role="switch"][aria-label="Accept suggestions from outside agents"]');
+  await expect(outsideSwitch).toBeVisible();
+  await expect(outsideSwitch).toHaveClass(/\btap-44\b/);
+  const outsideAfterH = await outsideSwitch.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+  expect(outsideAfterH, "OutsideToggle ::after height").toBeGreaterThanOrEqual(44);
+
+  const wasOutsideOn = (await outsideSwitch.getAttribute("aria-checked")) === "true";
+  if (wasOutsideOn) {
+    await outsideSwitch.click();
+    await expect(outsideSwitch).toHaveAttribute("aria-checked", "false");
+  }
+
+  for (const [scheme, expectedThumb] of [
+    ["dark", "rgb(161, 161, 166)"],
+    ["light", "rgb(110, 110, 115)"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await expect(outsideSwitch.locator("span"), `OutsideToggle ${scheme} OFF thumb`).toHaveCSS("background-color", expectedThumb);
+    const { trackBg, thumbBg } = await outsideSwitch.evaluate((el) => ({
+      trackBg: getComputedStyle(el).backgroundColor,
+      thumbBg: getComputedStyle(el.querySelector("span")!).backgroundColor,
+    }));
+    expect(thumbBg, `OutsideToggle ${scheme} OFF thumb vs track`).not.toBe(trackBg);
+  }
+
+  if (wasOutsideOn) {
+    await outsideSwitch.click();
+    await expect(outsideSwitch).toHaveAttribute("aria-checked", "true");
+  }
+
+  // /l/lst_desk2026: Sheet "Buy" link carries .tap-44 with ::after height >= 44
+  await page.goto("/l/lst_desk2026");
+  const buyLinks = page.locator("a.tap-44", { hasText: /^Buy\b/ });
+  const buyCount = await buyLinks.count();
+  expect(buyCount, "/l/lst_desk2026: expected Sheet Buy links").toBeGreaterThan(0);
+  for (let i = 0; i < buyCount; i++) {
+    const afterH = await buyLinks.nth(i).evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+    expect(afterH, `/l/lst_desk2026 Buy link #${i} ::after height`).toBeGreaterThanOrEqual(44);
+  }
+});

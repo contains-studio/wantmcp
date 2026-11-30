@@ -276,9 +276,9 @@ function SkillCard({ skill }: { skill: Skill }) {
             role="switch"
             aria-checked={on}
             aria-label={`${skill.title}: ${on ? "on" : "off"}`}
-            className={`relative h-8 w-14 rounded-full border-2 transition ${on ? "border-want bg-want" : "border-line-strong bg-sunk"}`}
+            className={`tap-44 relative h-8 w-14 rounded-full border-2 transition ${on ? "border-want bg-want" : "border-line-strong bg-sunk"}`}
           >
-            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-card shadow transition-all ${on ? "left-[1.6rem]" : "left-0.5"}`} />
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full shadow transition-all ${on ? "left-[1.6rem] bg-want-ink" : "left-0.5 bg-ink-3"}`} />
           </button>
         </fetcher.Form>
       </div>
