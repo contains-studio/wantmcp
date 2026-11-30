@@ -2102,6 +2102,7 @@ const routineApi = registerRoutineRoutes({
     lists: () => store.lists,
     items: () => store.items,
     entries: () => store.entries,
+    skills: () => store.skills,
     unclaimed: (listId: string) => store.claims.some((x) => x.list_id === listId && x.kind === "unclaimed" && !x.used_by),
     emit: emit as never,
     webUrl: WEB,

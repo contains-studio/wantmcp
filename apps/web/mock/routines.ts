@@ -8,8 +8,10 @@
  */
 import type {
   ActorRef,
+  AgentRoutineState,
   BlockReason,
   EmailPrefs,
+  RoutineAgentRun,
   RoutineNameBy,
   Routine,
   RoutineFollow,
@@ -22,6 +24,8 @@ import type {
   RoutineEndpoint,
   RoutineEmailStopView,
   RoutineRun,
+  RoutineStateView,
+  RoutineSystemState,
   Schedule,
   ScheduleInput,
   ServiceKey,
@@ -85,6 +89,16 @@ export interface KeyRow {
   used: number;
 }
 
+export interface RoutineStateRow {
+  routine_id: string;
+  rev: number;
+  agent_state?: AgentRoutineState | null;
+  system_state?: RoutineSystemState | null;
+  updated_by: ActorRef | null;
+  updated_at: Timestamp | null;
+  reset_at: Timestamp | null;
+}
+
 export interface RoutineStore {
   routines: RoutineRow[];
   runs: RunRow[];
@@ -106,6 +120,10 @@ export interface RoutineStore {
   emailStops: Map<string, { routine_id: string; user_id: string }>;
   /** SPEC 26.21.2: people's saved URLs. */
   endpoints: EndpointRow[];
+  /** Stateful routine memory by routine id. */
+  states: Map<string, RoutineStateRow>;
+  /** Structured agent run ledger rows. */
+  agentRuns: RoutineAgentRun[];
 }
 
 export interface EndpointRow {
@@ -150,6 +168,8 @@ export const emptyRoutineStore = (): RoutineStore => ({
   doNotAsk: new Set(),
   emailStops: new Map(),
   endpoints: [],
+  states: new Map(),
+  agentRuns: [],
 });
 
 // ---------- the launch switch (mock rule)
@@ -178,7 +198,16 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
   Object.assign(kinds_visible, { future_kind: true });
   // SPEC 26.21.3 and 26.21.7: both URL switches, on for preview accounts here (off on the server until switched on);
   // left out, as an API that doesn't send them, for an email with "nourl" in it.
-  return { visible: true, running, kinds, kinds_visible, ...(email.includes("nourl") ? {} : { url: { follow_calls: true, full: true } }), about: { exa_search: { cost_per_search_usd: { shopping: 0.017, tasks: 0.012, research: 0.012 }, key_check_usd: 0.007 }, target_price: { at_once_per_week: 5 } } };
+  // Stateful routines: on only for accounts whose email includes "stateful" (dark by default).
+  return {
+    visible: true,
+    running,
+    kinds,
+    kinds_visible,
+    ...(email.includes("nourl") ? {} : { url: { follow_calls: true, full: true } }),
+    ...(email.includes("stateful") ? { stateful: true } : {}),
+    about: { exa_search: { cost_per_search_usd: { shopping: 0.017, tasks: 0.012, research: 0.012 }, key_check_usd: 0.007 }, target_price: { at_once_per_week: 5 } },
+  };
 }
 
 // ---------- stand-in wording (the server's in real life)
@@ -306,6 +335,7 @@ export interface RoutineCtx {
     lists: () => any[];
     items: () => any[];
     entries: () => any[];
+    skills: () => any[];
     unclaimed: (listId: string) => boolean;
     emit: (type: any, listId: string, actor: ActorRef, url: string, extra?: any) => void;
     webUrl: string;
@@ -436,16 +466,71 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     // agent_check (26.20 item 5): what we can observe about reaching its agent. Mock rule: an account key (an agent that
     // runs on its own) listens; any other sees the note the next time it looks.
     if (r.kind === "agent_check") {
-      const a = h.agents().find((x: any) => x.id === (r.settings as any)?.agent_id);
-      if (a) {
-        const listening = a.kind === "account";
-        const hours = a.last_used_at ? Math.max(1, Math.round((Date.now() - Date.parse(a.last_used_at)) / 3_600_000)) : null;
-        const seen = hours === null ? "it hasn't been in touch yet" : `last seen ${hours} hour${hours === 1 ? "" : "s"} ago`;
-        const text = listening
-          ? `${a.name} is listening: it is told the moment this is due.`
-          : `${a.name} sees this the next time it looks (${seen}). To make it look on a schedule, set up a scheduled task in ${a.name} with the instruction on the Connect page.`;
-        routine.agent_reach = { agent: { id: a.id, name: a.name }, listening, last_seen_at: a.last_used_at ?? null, text };
+      const aid = (r.settings as any)?.agent_id;
+      if (aid === "any") {
+        const pool = h.agents().filter((x: any) => (!c || x.owner_id === c.user?.id) && (!r.list_id || x.list_ids.includes(r.list_id)));
+        const listener = pool.find((x: any) => x.kind === "account");
+        const latestSeen = pool.map((x: any) => x.last_used_at).filter(Boolean).sort().at(-1) ?? null;
+        if (listener) {
+          routine.agent_reach = {
+            agent: { id: "any", name: "Any of your agents" },
+            listening: true,
+            last_seen_at: latestSeen,
+            text: `${listener.name} is listening: any of your agents on this list can pick this up.`,
+          };
+        } else {
+          routine.agent_reach = {
+            agent: { id: "any", name: "Any of your agents" },
+            listening: false,
+            last_seen_at: latestSeen,
+            text: "Any of your agents on this list sees this the next time it looks.",
+          };
+        }
+      } else {
+        const a = h.agents().find((x: any) => x.id === aid);
+        if (a) {
+          const listening = a.kind === "account";
+          const hours = a.last_used_at ? Math.max(1, Math.round((Date.now() - Date.parse(a.last_used_at)) / 3_600_000)) : null;
+          const seen = hours === null ? "it hasn't been in touch yet" : `last seen ${hours} hour${hours === 1 ? "" : "s"} ago`;
+          const text = listening
+            ? `${a.name} is listening: it is told the moment this is due.`
+            : `${a.name} sees this the next time it looks (${seen}). To make it look on a schedule, set up a scheduled task in ${a.name} with the instruction on the Connect page.`;
+          routine.agent_reach = { agent: { id: a.id, name: a.name }, listening, last_seen_at: a.last_used_at ?? null, text };
+        }
       }
+    }
+    // Stateful routine summary: only when stateful is enabled for this reader.
+    if (c && routinesFor(userOf(c)?.email ?? "")?.stateful && (r.kind === "agent_check" || r.kind === "exa_search")) {
+      const st = rs().states.get(r.id);
+      const aState = st?.agent_state;
+      const lastAgent = rs()
+        .agentRuns.filter((x) => x.routine_id === r.id)
+        .sort((a, b) => (b.finished_at ?? b.started_at).localeCompare(a.finished_at ?? a.started_at))[0];
+      routine.state_summary = {
+        rev: st?.rev ?? 0,
+        updated_at: st?.updated_at ?? null,
+        updated_by: st?.updated_by ?? null,
+        counts: aState
+          ? {
+              slots: Object.keys(aState.slots).length,
+              ruled_out: aState.ruled_out.length,
+              queries: aState.queries_tried.length,
+              focus: aState.next_focus.item_ids.length + (aState.next_focus.note ? 1 : 0),
+            }
+          : { slots: 0, ruled_out: r.stopped_items.length, queries: 0, focus: 0 },
+        last_agent_run: lastAgent
+          ? {
+              agent_name: lastAgent.agent.kind === "agent" ? lastAgent.agent.name : "Agent",
+              finished_at: lastAgent.finished_at ?? lastAgent.started_at,
+              items_checked: lastAgent.items_checked,
+              fields_updated: lastAgent.fields_updated,
+              entries_posted: lastAgent.entries_posted,
+              prices_posted: lastAgent.prices_posted,
+              questions_asked: lastAgent.questions_asked,
+              outcome: lastAgent.state,
+            }
+          : null,
+      };
     }
     // SPEC 26.21.4: whose URL it calls, the same for every reader; the endpoint only to its holder.
     if (r.kind === "list_changes") {
@@ -497,8 +582,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       return "No calls yet: it calls when something changes";
     }
     if (r.kind === "agent_check") {
-      const a = h.agents().find((x: any) => x.id === st.agent_id);
-      return last?.finished_at ? `Waiting for ${a?.name ?? "your agent"} to look (asked ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })})` : "Nothing asked yet";
+      const a = st.agent_id === "any" ? null : h.agents().find((x: any) => x.id === st.agent_id);
+      const who = st.agent_id === "any" ? "any of your agents" : (a?.name ?? "your agent");
+      return last?.finished_at ? `Waiting for ${who} to look (asked ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })})` : "Nothing asked yet";
     }
     if (r.kind === "weekly_summary") return last?.finished_at ? `Last summary: ${last.note ?? "a quiet week"}` : "No summary yet";
     return told;
@@ -718,11 +804,24 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       name = `Tell me when “${item.text}” is at my price`;
       start = "event";
     } else if (kind === "agent_check") {
-      // SPEC 26.9: one of the person's own agents that writes this list; one routine per agent per list.
-      const a = h.agents().find((x: any) => x.id === st.agent_id && x.owner_id === c.user.id && x.list_ids.includes(listId));
-      if (!a) throw h.invalid("settings.agent_id must be one of your own agents that writes this list");
-      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at && (r.settings as any)?.agent_id === a.id);
-      if (dup) throw h.conflict(`This list already has a routine asking this agent to check: "${dup.name}". Change that one instead.`, { routine: { id: dup.id, name: dup.name } });
+      const stateful = !!routinesFor(userOf(c).email)?.stateful;
+      const myOnList = h.agents().filter((x: any) => x.owner_id === c.user.id && x.list_ids.includes(listId));
+      let agentLabel: string;
+      if (stateful && st.agent_id === "any") {
+        if (myOnList.length === 0) throw h.invalid("Connect one of your agents to this list first");
+        agentLabel = "any of my agents";
+      } else {
+        const a = myOnList.find((x: any) => x.id === st.agent_id);
+        if (!a) throw h.invalid("settings.agent_id must be one of your own agents that writes this list");
+        agentLabel = a.name;
+      }
+      const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
+      if (stateful) {
+        if (existing.length >= 5) throw h.conflict("This list already has 5 agent check routines.");
+      } else {
+        const dup = existing.find((r) => (r.settings as any)?.agent_id === st.agent_id);
+        if (dup) throw h.conflict(`This list already has a routine asking this agent to check: "${dup.name}". Change that one instead.`, { routine: { id: dup.id, name: dup.name } });
+      }
       const days = (k: string, max: number, dflt: number) => {
         if (st[k] === null) return null;
         const n = Number(st[k] ?? dflt);
@@ -731,7 +830,28 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       };
       st.prices_older_than_days = days("prices_older_than_days", 30, 3);
       st.stuck_after_days = days("stuck_after_days", 60, 7);
-      if (st.prices_older_than_days === null && st.stuck_after_days === null) throw h.invalid("Choose what to check: old prices, stuck wants, or both");
+      if (stateful) {
+        if (st.skill_id) {
+          const sk = h.skills().find((x: any) => x.id === st.skill_id && x.user_id === c.user.id);
+          if (!sk) throw h.invalid("settings.skill_id must be one of your own skills");
+        } else {
+          st.skill_id = null;
+        }
+        if (typeof st.instruction === "string" && st.instruction.trim()) {
+          const text = st.instruction.trim();
+          if (text.length > 600) throw h.invalid("instruction: at most 600 characters");
+          st.instruction = text;
+          st.instruction_by = "person";
+        } else {
+          st.instruction = null;
+          st.instruction_by = null;
+        }
+        st.stateful = true;
+      }
+      const hasGuidance = stateful && (!!st.skill_id || !!st.instruction);
+      if (st.prices_older_than_days === null && st.stuck_after_days === null && !hasGuidance) {
+        throw h.invalid("Choose what to check: old prices, stuck wants, or both");
+      }
       const user = h.userById(c.user.id);
       if (!user.time_zone && typeof body.schedule?.time_zone === "string") user.time_zone = body.schedule.time_zone;
       const sched = normaliseSchedule(body.schedule ?? { every: "week", days: ["fri"], time: "09:00" }, user.time_zone ?? "UTC");
@@ -740,7 +860,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       start = "schedule";
       // As the server names it: "Ask Claude to check" and its schedule's words without the time.
       const words = scheduleText(sched).replace(/ at \d.*$/, "");
-      name = `Ask ${a.name} to check ${words[0].toLowerCase()}${words.slice(1)}`.slice(0, 60);
+      name = `Ask ${agentLabel} to check ${words[0].toLowerCase()}${words.slice(1)}`.slice(0, 60);
     } else {
       const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
       if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
@@ -1037,6 +1157,127 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     return { data: page.map(strip), next_cursor: from + 10 < all.length ? String(from + 10) : null };
   });
 
+  const requireStateful = (c: any) => {
+    if (!routinesFor(userOf(c)?.email ?? "")?.stateful) throw h.notFound("Not found");
+  };
+
+  const stateViewFor = (r: RoutineRow, c: any): RoutineStateView => {
+    const row = rs().states.get(r.id);
+    const st = (r.settings ?? {}) as { skill_id?: string | null; instruction?: string | null; instruction_by?: "person" | "agent" | null };
+    const sk = st.skill_id ? h.skills().find((x: any) => x.id === st.skill_id && x.user_id === c.user.id) : null;
+    const systemState: RoutineSystemState | null =
+      r.kind === "exa_search"
+        ? {
+            ...(row?.system_state ?? {}),
+            stopped_items: [...r.stopped_items],
+          }
+        : (row?.system_state ?? null);
+    const agentState: AgentRoutineState | null =
+      r.kind === "agent_check"
+        ? (row?.agent_state ?? { slots: {}, ruled_out: [], queries_tried: [], next_focus: { item_ids: [], note: null }, watermarks: {} })
+        : null;
+    const bytes = JSON.stringify(agentState ?? systemState ?? {}).length;
+    return {
+      routine_id: r.id,
+      kind: r.kind,
+      rev: row?.rev ?? 0,
+      bytes,
+      agent_state: agentState,
+      system_state: systemState,
+      updated_by: row?.updated_by ?? null,
+      updated_at: row?.updated_at ?? null,
+      reset_at: row?.reset_at ?? null,
+      skill: sk ? { name: sk.name, title: sk.title, uri: `/app/preferences?edit=${encodeURIComponent(sk.id)}` } : null,
+      instruction: st.instruction ? { text: st.instruction, by: st.instruction_by ?? "person" } : null,
+    };
+  };
+
+  route("GET", "/routines/{id}/state", ({ caller, params }) => {
+    const r = live(params[0]);
+    const c = writerOf(caller, r);
+    requireStateful(c);
+    return stateViewFor(r, c);
+  });
+
+  route("PATCH", "/routines/{id}/state", ({ caller, params, body }) => {
+    const r = live(params[0]);
+    const c = writerOf(caller, r);
+    requireStateful(c);
+    const existing = rs().states.get(r.id) ?? {
+      routine_id: r.id,
+      rev: 0,
+      agent_state: { slots: {}, ruled_out: [], queries_tried: [], next_focus: { item_ids: [], note: null }, watermarks: {} },
+      system_state: null,
+      updated_by: null,
+      updated_at: null,
+      reset_at: null,
+    };
+    if (!existing.agent_state) existing.agent_state = { slots: {}, ruled_out: [], queries_tried: [], next_focus: { item_ids: [], note: null }, watermarks: {} };
+    const remove = Array.isArray(body?.ruled_out_remove) ? body.ruled_out_remove.map(String) : [];
+    const clearSlots = Array.isArray(body?.clear_slots) ? body.clear_slots.map(String) : [];
+    if (remove.length > 0) {
+      existing.agent_state.ruled_out = existing.agent_state.ruled_out.filter((x) => !remove.includes(x.key));
+    }
+    for (const k of clearSlots) delete existing.agent_state.slots[k];
+    existing.rev += 1;
+    existing.updated_by = h.actorRef(c);
+    existing.updated_at = h.nowIso();
+    rs().states.set(r.id, existing);
+    return stateViewFor(r, c);
+  });
+
+  route("DELETE", "/routines/{id}/state", ({ caller, params, body }) => {
+    const r = live(params[0]);
+    const c = writerOf(caller, r);
+    requireStateful(c);
+    const existing = rs().states.get(r.id) ?? {
+      routine_id: r.id,
+      rev: 0,
+      agent_state: null,
+      system_state: null,
+      updated_by: null,
+      updated_at: null,
+      reset_at: null,
+    };
+    const cleared: string[] = [];
+    if (r.kind === "agent_check") {
+      existing.agent_state = { slots: {}, ruled_out: [], queries_tried: [], next_focus: { item_ids: [], note: null }, watermarks: {} };
+      cleared.push("slots", "ruled_out", "queries_tried", "next_focus", "watermarks");
+    } else if (r.kind === "exa_search") {
+      const includeOffers = body?.include_offers === true;
+      r.stopped_items = [];
+      existing.system_state = {
+        stopped_items: [],
+        searched_count: 0,
+        last_searched_at: null,
+        unseen_rounds: 0,
+        offered_links_count: includeOffers ? 0 : (existing.system_state?.offered_links_count ?? 0),
+      };
+      cleared.push("stopped_items", "searched_count", "unseen_rounds");
+      if (includeOffers) cleared.push("offered_links");
+    }
+    const at = h.nowIso();
+    existing.rev += 1;
+    existing.updated_by = h.actorRef(c);
+    existing.updated_at = at;
+    existing.reset_at = at;
+    rs().states.set(r.id, existing);
+    record(c, r, "state_reset", snapshot(r), null, false);
+    return { reset: true, rev: existing.rev, cleared };
+  });
+
+  route("GET", "/routines/{id}/agent-runs", ({ caller, params, url }) => {
+    const r = live(params[0]);
+    const c = writerOf(caller, r);
+    requireStateful(c);
+    const all = rs()
+      .agentRuns.filter((x) => x.routine_id === r.id)
+      .sort((a, b) => (b.finished_at ?? b.started_at).localeCompare(a.finished_at ?? a.started_at));
+    const from = Number(url.searchParams.get("cursor") ?? 0) || 0;
+    const page = all.slice(from, from + 10);
+    return { data: page, next_cursor: from + 10 < all.length ? String(from + 10) : null };
+  });
+
   route("DELETE", "/routines/{id}/pending", ({ caller, params }) => {
     const r = live(params[0]);
     const c = writerOf(caller, r);
@@ -1051,6 +1292,13 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const c = writerOf(caller, r);
     if (c.kind !== "user") throw h.forbidden("Only a person can do that");
     r.stopped_items = r.stopped_items.filter((x) => x !== params[1]);
+    const st = rs().states.get(r.id);
+    if (st?.system_state?.stopped_items) {
+      st.system_state.stopped_items = st.system_state.stopped_items.filter((x) => x !== params[1]);
+      st.rev += 1;
+      st.updated_by = h.actorRef(c);
+      st.updated_at = h.nowIso();
+    }
     return out(r, c);
   });
 

@@ -20,6 +20,8 @@ export const ROUTINE_INTENTS = new Set([
   "routine-pending",
   "routine-undo",
   "routine-item-resume",
+  "routine-state-unrule",
+  "routine-state-reset",
   "routine-follow",
   "routine-unfollow",
   "recipient-add",
@@ -157,6 +159,17 @@ export async function routineAction(request: Request, form: FormData): Promise<R
       case "routine-item-resume":
         await api(request, `/routines/${r}/items/${encodeURIComponent(String(form.get("item_id") ?? ""))}/resume`, { method: "POST" });
         return done("It will look for this again on its next run.");
+      case "routine-state-unrule": {
+        const key = String(form.get("ruled_out_key") ?? "").trim();
+        if (!key) return data<RoutineResult>({ intent, routineId: id, error: "Nothing to remove." }, 400);
+        await api(request, `/routines/${r}/state`, { method: "PATCH", body: { ruled_out_remove: [key] } });
+        return done("Removed from ruled out.");
+      }
+      case "routine-state-reset": {
+        const includeOffers = form.get("include_offers") === "on";
+        await api(request, `/routines/${r}/state`, { method: "DELETE", body: includeOffers ? { include_offers: true } : {} });
+        return done("Memory reset. Schedule and settings stayed.");
+      }
       default:
         return data<RoutineResult>({ intent, error: "Unknown action" }, 400);
     }
@@ -323,7 +336,15 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
   if (kind === "agent_check") {
     // Each check is on only with its tick; its days otherwise null (SPEC 26.9).
     const days = (on: string, n: string) => (form.get(on) === "on" ? Number(form.get(n)) : null);
-    return { agent_id: String(form.get("agent_id") ?? ""), prices_older_than_days: days("check_prices", "prices_days"), stuck_after_days: days("check_stuck", "stuck_days") };
+    const skillId = String(form.get("skill_id") ?? "").trim();
+    const instruction = String(form.get("instruction") ?? "").trim();
+    return {
+      agent_id: String(form.get("agent_id") ?? ""),
+      prices_older_than_days: days("check_prices", "prices_days"),
+      stuck_after_days: days("check_stuck", "stuck_days"),
+      ...(skillId ? { skill_id: skillId } : {}),
+      ...(instruction ? { instruction } : {}),
+    };
   }
   if (kind === "weekly_summary") {
     const chosen = form.getAll("ws_lists").map(String).filter(Boolean);

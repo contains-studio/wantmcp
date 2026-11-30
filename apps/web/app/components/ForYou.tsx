@@ -30,6 +30,7 @@ const DID: Record<RoutineChangeKind, string> = {
   restored: "brought back",
   run_now: "ran",
   settings: "changed the settings of",
+  state_reset: "reset the memory of",
 };
 
 const KEY_WORDS: Partial<Record<BlockReason, string>> = {

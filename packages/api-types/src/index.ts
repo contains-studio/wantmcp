@@ -1004,6 +1004,91 @@ export interface Routine {
    * endpoint's name), ids only or in full, and which changes. Absent for every other kind.
    */
   calls_url?: { holder: { handle: string }; content: ListChangesContent; types: ListChangeType[] } | null;
+  /** Summary of learned state for stateful routines (only present when stateful routines are enabled). */
+  state_summary?: {
+    rev: number;
+    updated_at: Timestamp | null;
+    updated_by: ActorRef | null;
+    counts: { slots: number; ruled_out: number; queries: number; focus: number };
+    last_agent_run?: {
+      agent_name: string;
+      finished_at: Timestamp;
+      items_checked: number;
+      fields_updated: number;
+      entries_posted: number;
+      prices_posted: number;
+      questions_asked: number;
+      outcome: RoutineAgentRun["state"];
+    } | null;
+  } | null;
+}
+
+/** Learned memory kept between runs of a stateful agent_check routine. */
+export interface AgentRoutineState {
+  slots: Record<string, string | number | boolean | null>;
+  ruled_out: Array<{ key: string; reason: string; item_id: string | null; at: Timestamp; expires_at: Timestamp | null }>;
+  queries_tried: Array<{ query: string; outcome: "found" | "empty" | "blocked" | "stale"; at: Timestamp }>;
+  next_focus: { item_ids: string[]; note: string | null };
+  watermarks: Record<string, number>;
+}
+
+/** System-maintained memory for built-in routines such as exa_search. */
+export interface RoutineSystemState {
+  stopped_items?: string[];
+  searched_count?: number;
+  last_searched_at?: Timestamp | null;
+  unseen_rounds?: number;
+  offered_links_count?: number;
+  [key: string]: unknown;
+}
+
+/** GET /v1/routines/{id}/state and PATCH /v1/routines/{id}/state response. */
+export interface RoutineStateView {
+  routine_id: string;
+  kind: RoutineKind;
+  rev: number;
+  bytes?: number;
+  agent_state?: AgentRoutineState | null;
+  system_state?: RoutineSystemState | null;
+  updated_by: ActorRef | null;
+  updated_at: Timestamp | null;
+  reset_at: Timestamp | null;
+  skill?: { name: string; title: string; uri: string } | null;
+  instruction?: { text: string; by: "person" | "agent" } | null;
+}
+
+/** PATCH /v1/routines/{id}/state body. */
+export interface RoutineStatePatch {
+  ruled_out_remove?: string[];
+  clear_slots?: string[];
+}
+
+/** DELETE /v1/routines/{id}/state response. */
+export interface RoutineStateResetResult {
+  reset: true;
+  rev: number;
+  cleared: string[];
+}
+
+/** Structured run ledger entry for an agent_check routine (GET /v1/routines/{id}/agent-runs). */
+export interface RoutineAgentRun {
+  id: string;
+  routine_id: string;
+  list_id: string | null;
+  check_id: string;
+  idempotency_key: string;
+  agent: ActorRef;
+  state: "claimed" | "completed" | "partial" | "skipped" | "failed";
+  started_at: Timestamp;
+  finished_at: Timestamp | null;
+  items_checked: number;
+  fields_updated: number;
+  entries_posted: number;
+  questions_asked: number;
+  prices_posted: number;
+  state_rev_before: number;
+  state_rev_after: number;
+  summary: string | null;
 }
 
 // ---------- SPEC 26.21: routines that call a URL ----------
@@ -1182,14 +1267,22 @@ export interface CountdownSettings {
   occasion?: string;
 }
 
-/** SPEC 26.9: which agent an agent_check asks (one of the person's own agents on the list), and what to check. */
+/** SPEC 26.9: which agent an agent_check asks (one of the person's own agents on the list, or "any"), and what to check. */
 export interface AgentCheckSettings {
-  /** An agent id; "me" when an agent makes it for itself. */
-  agent_id: string;
+  /** An agent id, "any" for any of the person's own agents, or "me" when an agent makes it for itself. */
+  agent_id: string | "any";
   /** Re-check prices last checked longer ago than this (1-30 days, default 3), or null not to. */
   prices_older_than_days: number | null;
   /** Wants with nothing posted for this long (1-60 days, default 7), or null not to. */
   stuck_after_days: number | null;
+  /** Optional personal skill id to attach to this routine. */
+  skill_id?: string | null;
+  /** Optional standing instruction for this routine. */
+  instruction?: string | null;
+  /** Who wrote the instruction. */
+  instruction_by?: "person" | "agent" | null;
+  /** Whether this routine keeps learned state between runs. */
+  stateful?: boolean;
 }
 
 /** SPEC 26.12: which of the person's lists a weekly summary covers ("all" they write when it runs, or chosen ones). */
@@ -1227,7 +1320,7 @@ export interface RoutineFollow {
 }
 
 /** `url_failing` (SPEC 26.21.6): the person's own URL stopped answering; in the app only, to its owner. */
-export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "chase" | "url_failing" | "new_items";
+export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items";
 
 /**
  * SPEC 26.3: one thing a routine tells one person, in the app ("For you"). The text is ours, with only the list's own
@@ -1261,7 +1354,7 @@ export interface RoutineSummary {
 }
 
 /** "settings" (SPEC 26.15): a change to the kind's own choices, with an Undo like any other. */
-export type RoutineChangeKind = "created" | "renamed" | "rescheduled" | "paused" | "resumed" | "deleted" | "restored" | "run_now" | "settings";
+export type RoutineChangeKind = "created" | "renamed" | "rescheduled" | "paused" | "resumed" | "deleted" | "restored" | "run_now" | "settings" | "state_reset";
 
 /**
  * SPEC 20.14 item 2: one change a person's agent made, for "For you" (GET /me/routine-changes, the person's own web
@@ -1307,6 +1400,8 @@ export interface RoutineSwitches {
    * `routine.url.follow_calls.enabled` and `routine.url.full.enabled`. Absent: both off, and the web offers neither.
    */
   url?: { follow_calls: boolean; full: boolean };
+  /** Whether stateful routines (memory inspector, reset, structured agent runs, pool/skill/instruction setup) are enabled. */
+  stateful?: boolean;
 }
 
 /** SPEC 20.14 item 12: roughly what a routine kind costs on the person's own key, in US dollars. */
