@@ -192,9 +192,11 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
                       <span className="text-ink-2">: </span>
                       <span className="text-ink">“{cutAtWord(w.text, 90)}”</span>
                     </span>
-                    <span className="flex-none text-[0.82rem] text-ink-3">
-                      <Time ts={w.at} />
-                    </span>
+                    {w.timed && (
+                      <span className="flex-none text-[0.82rem] text-ink-3">
+                        <Time ts={w.at} />
+                      </span>
+                    )}
                   </p>
                 </li>
               ))}
