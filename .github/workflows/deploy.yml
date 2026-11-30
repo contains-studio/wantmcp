@@ -1,0 +1,59 @@
+name: Deploy
+
+# Deploys the web app (wantmcp.com) after CI passes on a push to main, then runs the production smoke check.
+# Needs the CLOUDFLARE_API_TOKEN secret in the production environment. Runs only in contains-studio/wantmcp, never
+# in forks.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'contains-studio/wantmcp' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 2a9010d673991d023bee785fda7e50fd
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      # CI runs can finish out of order; only the commit main points at now goes out (a newer run deploys the rest).
+      - name: Skip if main has moved on
+        id: current
+        run: |
+          tip="$(git rev-parse origin/main)"
+          if [ "$tip" != "$(git rev-parse HEAD)" ]; then echo "main is at $tip; skipping"; echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.current.outputs.skip != '1'
+      - uses: actions/setup-node@v4
+        if: steps.current.outputs.skip != '1'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.current.outputs.skip != '1'
+      - name: Build and deploy
+        if: steps.current.outputs.skip != '1'
+        working-directory: apps/web
+        run: pnpm run deploy
+      - name: Production smoke check
+        if: steps.current.outputs.skip != '1'
+        run: node .github/scripts/smoke.mjs
