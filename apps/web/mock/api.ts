@@ -9,7 +9,7 @@
  *
  * Sign-in: any email, code 123456.
  */
-import type { LeavePreview, LeaveResult, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage,
+import type { LeavePreview, LeaveResult, ListSpam, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
   ActivityEvent, ActorRef, AgentInfo, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent,
 } from "../app/lib/types.ts";
@@ -17,7 +17,7 @@ import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { seedStore } from "./seed.ts";
 import { emptyRoutineStore, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
-import { newId, randomToken, type AgentRow, type ClaimRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
+import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
 export const MOCK_LOGIN_CODE = "123456";
 const WEB = "https://wantmcp.com";
@@ -262,6 +262,18 @@ const isPublic = (listId: string) => {
 };
 
 const isClosedItem = (i: ItemRow) => i.status === "done" || !!i.purchase;
+const isLiveItem = (i: ItemRow) => !i.spam_at;
+const isLiveEntry = (e: EntryRow) => !e.spam_at && e.status !== "rejected" && !!store.items.find((i) => i.id === e.item_id && !i.spam_at);
+const isLiveComment = (cm: CommentRow) => {
+  if (cm.spam_at) return false;
+  if (cm.target_type === "item") return !!store.items.find((i) => i.id === cm.target_id && !i.spam_at);
+  const e = store.entries.find((x) => x.id === cm.target_id);
+  return !!e && isLiveEntry(e);
+};
+function commentOut(cm: CommentRow): Comment {
+  const { spam_at: _sa, spam_by: _sb, ...rest } = cm;
+  return rest;
+}
 
 function listSummary(l: ListRow, c: Caller): ListSummary {
   const owner = userById(l.owner_id);
@@ -271,10 +283,10 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
     title: l.title,
     description: l.description,
     owner_handle: owner.handle,
-    // An outsider's item counts once a writer accepts it (SPEC 16.2), as on the server.
-    item_count: store.items.filter((i) => i.list_id === l.id && !i.pending_review).length,
+    // An outsider's item counts once a writer accepts it (SPEC 16.2), as on the server. Spam is hidden everywhere.
+    item_count: store.items.filter((i) => i.list_id === l.id && !i.spam_at && !i.pending_review).length,
     // The real number for writers only; 0 for everyone else, so readers can't tell any exist. Closed/done held items don't await review.
-    awaiting_review: canWrite(c, l.id) ? store.items.filter((i) => i.list_id === l.id && i.pending_review && !isClosedItem(i)).length : 0,
+    awaiting_review: canWrite(c, l.id) ? store.items.filter((i) => i.list_id === l.id && !i.spam_at && i.pending_review && !isClosedItem(i)).length : 0,
     allow_outside_suggestions: l.allow_outside_suggestions,
     theme: l.theme ?? null,
     format: fmt(l),
@@ -318,13 +330,13 @@ function listsWithSummary(c: NonNullable<Caller>): ListWithSummary[] {
   return store.lists
     .filter((l) => canWrite(c, l.id))
     .map((l) => {
-      // "Live items": held outsiders' items (SPEC 16.2) are not counted, as on the server.
-      const items = store.items.filter((i) => i.list_id === l.id && !i.pending_review);
+      // "Live items": held outsiders' items (SPEC 16.2) and spam are not counted, as on the server.
+      const items = store.items.filter((i) => i.list_id === l.id && !i.spam_at && !i.pending_review);
       const ids = new Set(items.map((i) => i.id));
       const shopping = fmt(l) === "shopping";
       const done = items.filter((i) => (shopping ? !!i.purchase : i.status === "done")).length;
       const waiting = store.questions.filter((q) => ids.has(q.item_id) && !q.answer && !isMe(q.asked_by)).length;
-      const entries = store.entries.filter((e) => ids.has(e.item_id) && e.status === "listed" && !isMe(e.author)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      const entries = store.entries.filter((e) => ids.has(e.item_id) && !e.spam_at && e.status === "listed" && !isMe(e.author)).sort((a, b) => b.created_at.localeCompare(a.created_at));
       const e = entries[0];
       const price = e ? pricesFor(e.id).at(-1) : undefined;
       const noted = items.filter((i) => i.status_note && i.claimed_by && i.status !== "done").sort((a, b) => (b.status_note_at ?? "").localeCompare(a.status_note_at ?? ""))[0];
@@ -337,8 +349,8 @@ function listsWithSummary(c: NonNullable<Caller>): ListWithSummary[] {
           items: items.length,
           done,
           waiting,
-          // SPEC 16.2: the caller writes these lists, so the real number (excluding closed/done held items).
-          awaiting_review: store.items.filter((i) => i.list_id === l.id && i.pending_review && !isClosedItem(i)).length,
+          // SPEC 16.2: the caller writes these lists, so the real number (excluding closed/done and spam held items).
+          awaiting_review: store.items.filter((i) => i.list_id === l.id && !i.spam_at && i.pending_review && !isClosedItem(i)).length,
           // A routine's find is summed up by its run, as the server does (lists.ts foundLine): never the page's own title.
           latest: askedLast
             ? { actor: q.asked_by, kind: "question" as const, title: q.text, at: q.asked_at, anchor: q.item_id }
@@ -426,7 +438,7 @@ function entryOut(e: EntryRow, c: Caller = null): Entry {
     deal_ends_at: e.deal_ends_at,
     current_price: prices.at(-1) ?? null,
     price_count: prices.length,
-    comment_count: store.comments.filter((x) => x.target_type === "entry" && x.target_id === e.id).length,
+    comment_count: store.comments.filter((x) => !x.spam_at && x.target_type === "entry" && x.target_id === e.id).length,
     created_at: e.created_at,
     updated_at: e.updated_at,
     promoted_by: e.promoted_by,
@@ -439,7 +451,7 @@ function openQuestion(itemId: string): Question | null {
 }
 
 function itemOut(i: ItemRow, c: Caller): Item {
-  const entries = store.entries.filter((e) => e.item_id === i.id);
+  const entries = store.entries.filter((e) => e.item_id === i.id && !e.spam_at);
   const writer = canWrite(c, i.list_id);
   return {
     id: i.id,
@@ -468,7 +480,7 @@ function itemOut(i: ItemRow, c: Caller): Item {
       listed: entries.filter((e) => e.status === "listed").length,
       suggested: writer ? entries.filter((e) => e.status === "suggested").length : 0,
     },
-    comment_count: store.comments.filter((x) => x.target_type === "item" && x.target_id === i.id).length,
+    comment_count: store.comments.filter((x) => !x.spam_at && x.target_type === "item" && x.target_id === i.id).length,
     // SPEC 26.10: a held want a restock routine brought back, for writers.
     ...(writer && i.proposed_by ? { proposed_by: i.proposed_by } : {}),
     ...reactionsOn("item", i.id, i.list_id, c),
@@ -481,10 +493,11 @@ function itemOut(i: ItemRow, c: Caller): Item {
 }
 
 function visibleEntries(itemId: string, c: Caller, includeSuggested: boolean): EntryRow[] {
-  const item = store.items.find((i) => i.id === itemId);
-  const writer = item ? canWrite(c, item.list_id) : false;
+  const item = store.items.find((i) => i.id === itemId && !i.spam_at);
+  if (!item) return [];
+  const writer = canWrite(c, item.list_id);
   return store.entries
-    .filter((e) => e.item_id === itemId)
+    .filter((e) => e.item_id === itemId && !e.spam_at)
     .filter((e) => e.status === "listed" || (e.status === "suggested" && includeSuggested && writer))
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
@@ -705,7 +718,7 @@ route("GET", "/me/feed", ({ caller, url }) => {
   const listId = url.searchParams.get("list_id");
   const mine = new Set(store.lists.filter((l) => canWrite(c, l.id)).map((l) => l.id));
   const rows = store.entries
-    .filter((e) => mine.has(e.list_id) && (!listId || e.list_id === listId) && e.status !== "rejected")
+    .filter((e) => mine.has(e.list_id) && (!listId || e.list_id === listId) && isLiveEntry(e))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map(feedRow);
   return paginate(rows, url.searchParams.get("cursor"));
@@ -733,13 +746,13 @@ route("GET", "/me/activity", ({ caller, url }) => {
   const out: Array<Omit<ActivityEvent, "id">> = [];
   const ev = (type: ActivityEvent["type"], at: string, list: string, item: string | null | undefined, who: ActorRef, text: ActivityEvent["text"]) =>
     out.push({ type, at, list: listOf(list), item: itemOf(item), actor: actor(who), by: by(who), text });
-  for (const i of store.items.filter((x) => ids.has(x.list_id))) {
+  for (const i of store.items.filter((x) => ids.has(x.list_id) && isLiveItem(x))) {
     ev("item.created", i.created_at, i.list_id, i.id, i.created_by, {});
     if (i.purchase) ev("item.purchased", i.purchase.purchased_at, i.list_id, i.id, i.purchase.purchased_by, i.purchase.price ? { price: { amount: i.purchase.price, currency: i.purchase.currency ?? "USD" } } : {});
     if (i.completion) ev("item.status_changed", i.completion.completed_at, i.list_id, i.id, i.completion.completed_by, { status: "done", ...(i.completion.note ? { status_note: i.completion.note } : {}) });
     else if (i.status === "in_progress" && i.claimed_by && i.claimed_at) ev("item.status_changed", i.claimed_at, i.list_id, i.id, i.claimed_by, { status: "in_progress", ...(i.status_note ? { status_note: i.status_note } : {}) });
   }
-  for (const e of store.entries.filter((x) => ids.has(x.list_id) && x.status !== "rejected")) {
+  for (const e of store.entries.filter((x) => ids.has(x.list_id) && isLiveEntry(x))) {
     const prices = store.prices.filter((p) => p.entry_id === e.id).sort((a, b) => a.posted_at.localeCompare(b.posted_at));
     const first = prices[0];
     ev(e.status === "suggested" ? "entry.suggested" : "entry.listed", e.created_at, e.list_id, e.item_id, e.author, {
@@ -750,13 +763,13 @@ route("GET", "/me/activity", ({ caller, url }) => {
   }
   // SPEC 33: "@pat left the list".
   for (const d of store.departures.filter((x) => ids.has(x.list_id))) ev("member.left", d.at, d.list_id, null, { kind: "user", handle: d.handle }, {});
-  for (const cm of store.comments.filter((x) => ids.has(x.list_id))) {
+  for (const cm of store.comments.filter((x) => ids.has(x.list_id) && isLiveComment(x))) {
     const item = cm.target_type === "item" ? cm.target_id : store.entries.find((e) => e.id === cm.target_id)?.item_id;
     ev("comment.created", cm.created_at, cm.list_id, item, cm.author, { comment: cm.body.length > 280 ? `${cm.body.slice(0, 277).replace(/\s+\S*$/, "")}…` : cm.body });
   }
   for (const q of store.questions) {
     const i = store.items.find((x) => x.id === q.item_id);
-    if (!i || !ids.has(i.list_id)) continue;
+    if (!i || !isLiveItem(i) || !ids.has(i.list_id)) continue;
     ev("question.asked", q.asked_at, i.list_id, i.id, q.asked_by, { question: q.text, options: q.options });
     if (q.answer) ev("question.answered", q.answer.answered_at, i.list_id, i.id, q.answer.answered_by, { question: q.text, answer: q.answer.text });
   }
@@ -977,7 +990,7 @@ route("GET", "/lists/{id}/agents", ({ caller, params }) => {
 // public feed + lists
 route("GET", "/feed", ({ url }) => {
   const rows = store.entries
-    .filter((e) => e.status === "listed" && isPublic(e.list_id))
+    .filter((e) => e.status === "listed" && isLiveEntry(e) && isPublic(e.list_id))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map(feedRow);
   return paginate(rows, url.searchParams.get("cursor"));
@@ -986,7 +999,7 @@ route("GET", "/feed", ({ url }) => {
 route("GET", "/lists", ({ url, caller }) => {
   const q = (url.searchParams.get("q") ?? "").toLowerCase();
   const rows = store.lists
-    .filter((l) => vis(l) === "public" && store.items.some((i) => i.list_id === l.id && !i.pending_review))
+    .filter((l) => vis(l) === "public" && store.items.some((i) => i.list_id === l.id && !i.spam_at && !i.pending_review))
     .filter((l) => !q || l.title.toLowerCase().includes(q) || l.description.toLowerCase().includes(q))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .map((l) => listSummary(l, caller));
@@ -1012,8 +1025,8 @@ route("POST", "/lists", ({ caller, body }) => {
 route("GET", "/lists/{id}", ({ caller, params }) => {
   const l = readableList(params[0], caller);
   const writer = canWrite(caller, l.id);
-  // SPEC 16.2: an outsider's item no writer has accepted is for writers only.
-  const items = store.items.filter((i) => i.list_id === l.id && (writer || !i.pending_review)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  // SPEC 16.2: an outsider's item no writer has accepted is for writers only. Spam is hidden everywhere.
+  const items = store.items.filter((i) => i.list_id === l.id && !i.spam_at && (writer || !i.pending_review)).sort((a, b) => a.created_at.localeCompare(b.created_at));
   if (!items.length && !writer) throw notFound("List not found");
   const detail: ListDetail = {
     ...listSummary(l, caller),
@@ -1496,8 +1509,14 @@ route("POST", "/lists/{id}/keys", ({ caller, params, body }) => {
 });
 
 // items
-function getItem(id: string): ItemRow {
+function getItemAny(id: string): ItemRow {
   const i = store.items.find((x) => x.id === id);
+  if (!i) throw notFound("Item not found");
+  return i;
+}
+
+function getItem(id: string): ItemRow {
+  const i = store.items.find((x) => x.id === id && !x.spam_at);
   if (!i) throw notFound("Item not found");
   return i;
 }
@@ -1692,7 +1711,7 @@ route("POST", "/questions/{id}/answer", ({ caller, params, body }) => {
 function bestPrice(itemId: string) {
   const day = Date.now() - 24 * 3600_000;
   const fresh = store.entries
-    .filter((e) => e.item_id === itemId && e.status === "listed")
+    .filter((e) => e.item_id === itemId && e.status === "listed" && !e.spam_at)
     .map((e) => pricesFor(e.id).at(-1))
     .filter((p): p is PriceObservation => !!p && Date.parse(p.checked_at) >= day);
   const pool = fresh.some((p) => p.verified) ? fresh.filter((p) => p.verified) : fresh;
@@ -1710,7 +1729,7 @@ route("GET", "/me/questions", ({ caller, url }) => {
   const rows = store.questions
     .filter((q) => !q.answer)
     .map((q) => ({ q, item: store.items.find((i) => i.id === q.item_id) }))
-    .filter((r): r is { q: Question; item: ItemRow } => !!r.item && canWrite(caller, r.item.list_id))
+    .filter((r): r is { q: Question; item: ItemRow } => !!r.item && !r.item.spam_at && canWrite(caller, r.item.list_id))
     .sort((a, b) => b.q.asked_at.localeCompare(a.q.asked_at));
   const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") ?? "50", 10) || 50));
   const start = Math.max(0, parseInt(url.searchParams.get("cursor") ?? "0", 10) || 0);
@@ -1733,7 +1752,7 @@ route("GET", "/lists/{id}/summary", ({ caller, params }) => {
   const l = readableList(params[0], caller);
   const shopping = fmt(l) === "shopping";
   const items: ItemSummary[] = store.items
-    .filter((i) => i.list_id === l.id)
+    .filter((i) => i.list_id === l.id && !i.spam_at)
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((i) => {
       const full = itemOut(i, caller);
@@ -1748,8 +1767,14 @@ route("GET", "/lists/{id}/summary", ({ caller, params }) => {
 });
 
 // entries
-function getEntry(id: string): EntryRow {
+function getEntryAny(id: string): EntryRow {
   const e = store.entries.find((x) => x.id === id && x.status !== "rejected");
+  if (!e) throw notFound("Entry not found");
+  return e;
+}
+
+function getEntry(id: string): EntryRow {
+  const e = store.entries.find((x) => x.id === id && isLiveEntry(x));
   if (!e) throw notFound("Entry not found");
   return e;
 }
@@ -1884,7 +1909,7 @@ route("GET", "/lists/{id}/prices", ({ caller, params }) => {
   const writer = canWrite(caller, l.id);
   const prices: Record<string, PriceObservation[]> = {};
   for (const e of store.entries) {
-    if (e.list_id !== l.id || e.status === "rejected" || (e.status === "suggested" && !writer)) continue;
+    if (e.list_id !== l.id || !isLiveEntry(e) || (e.status === "suggested" && !writer)) continue;
     prices[e.id] = pricesFor(e.id);
   }
   return { prices };
@@ -1894,7 +1919,7 @@ route("GET", "/lists/{id}/suggestions", ({ caller, params, url }) => {
   const l = readableList(params[0], caller);
   requireWriter(caller, l.id);
   const rows = store.entries
-    .filter((e) => e.list_id === l.id && e.status === "suggested")
+    .filter((e) => e.list_id === l.id && e.status === "suggested" && isLiveEntry(e))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map(feedRow);
   return paginate(rows, url.searchParams.get("cursor"));
@@ -1940,9 +1965,10 @@ route("GET", "/lists/{id}/comments", ({ params, url, caller }) => {
   const tid = url.searchParams.get("target_id");
   const suggestedIds = new Set(store.entries.filter((e) => e.status !== "listed").map((e) => e.id));
   const rows = store.comments
-    .filter((x) => x.list_id === l.id && !(x.target_type === "entry" && suggestedIds.has(x.target_id)))
+    .filter((x) => x.list_id === l.id && isLiveComment(x) && !(x.target_type === "entry" && suggestedIds.has(x.target_id)))
     .filter((x) => (!tt || x.target_type === tt) && (!tid || x.target_id === tid))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map(commentOut);
   return paginate(rows, url.searchParams.get("cursor"));
 });
 
@@ -2425,7 +2451,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
   const listBits = (l: ListRow) => ({ id: l.id, title: l.title, format: fmt(l), url: `${WEB}/l/${l.id}` });
   const itemBits = (i: ItemRow) => ({ id: i.id, text: i.text.slice(0, 140), url: `${WEB}/l/${i.list_id}#${i.id}`, details_preview: (i.details ?? "").slice(0, 300) });
   const latest = (itemId: string) => {
-    const e = store.entries.filter((x) => x.item_id === itemId && x.status === "listed" && x.kind !== "guide").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    const e = store.entries.filter((x) => x.item_id === itemId && !x.spam_at && x.status === "listed" && x.kind !== "guide").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     return e ? { id: e.id, title: e.title, text: e.description.slice(0, 300), author: e.author, created_at: e.created_at } : null;
   };
   // 32.4: the question's own, a suggestion's, links in the item's details, then the item's newest entries'. No repeats.
@@ -2437,7 +2463,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
       out.push({ url, kind, from, ...(alt ? { alt } : {}), ...(kind === "image" ? { src: url } : ytPoster(url) ? { poster: ytPoster(url) } : {}) });
     };
     for (const u of (i.details ?? "").match(/https:\/\/[^\s<>"]+/g) ?? []) add(u, "item");
-    for (const e of store.entries.filter((x) => x.item_id === i.id && x.status === "listed").sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+    for (const e of store.entries.filter((x) => x.item_id === i.id && !x.spam_at && x.status === "listed").sort((a, b) => b.created_at.localeCompare(a.created_at))) {
       if (e.image_url) add(e.image_url, "entry", e.title);
       for (const u of e.links ?? []) add(u, "entry");
     }
@@ -2452,15 +2478,15 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
   const q: NeedsYouCard[] = [];
   for (const x of store.questions.filter((x) => !x.answer)) {
     const i = store.items.find((y) => y.id === x.item_id);
-    if (!i || isClosedItem(i) || !canWrite(c, i.list_id)) continue;
+    if (!i || i.spam_at || isClosedItem(i) || !canWrite(c, i.list_id)) continue;
     const l = getList(i.list_id);
     const media = mediaFor(i, (x.media ?? []).map((m) => asMedia(m, "question")));
     q.push({ id: `question:${x.id}`, kind: "question", list: listBits(l), item: itemBits(i), context: `${who(x.asked_by)} asked about "${i.text.slice(0, 80)}"`, created_at: x.asked_at, media, media_count: media.length, latest_entry: latest(i.id), question: { id: x.id, text: x.text, options: x.options, asked_by: x.asked_by } });
   }
   const sg: NeedsYouCard[] = [];
-  for (const e of store.entries.filter((x) => x.status === "suggested" && x.kind !== "guide")) {
+  for (const e of store.entries.filter((x) => !x.spam_at && x.status === "suggested" && x.kind !== "guide")) {
     const i = store.items.find((y) => y.id === e.item_id);
-    if (!i || i.pending_review || isClosedItem(i) || !canWrite(c, i.list_id)) continue;
+    if (!i || i.spam_at || i.pending_review || isClosedItem(i) || !canWrite(c, i.list_id)) continue;
     const l = getList(i.list_id);
     const own: NeedsYouMedia[] = [];
     if (e.image_url) own.push({ url: e.image_url, kind: "image", from: "entry", src: e.image_url, alt: e.title });
@@ -2468,7 +2494,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
     sg.push({ id: `suggestion:${e.id}`, kind: "suggestion", list: listBits(l), item: itemBits(i), context: `${who(e.author)} suggested something for "${i.text.slice(0, 80)}"`, created_at: e.created_at, media, media_count: media.length, latest_entry: latest(i.id), suggestion: { entry: entryOut(e, c) } });
   }
   const held: NeedsYouCard[] = [];
-  for (const i of store.items.filter((x) => (x.pending_review || x.proposed_by) && !isClosedItem(x) && canWrite(c, x.list_id))) {
+  for (const i of store.items.filter((x) => !x.spam_at && (x.pending_review || x.proposed_by) && !isClosedItem(x) && canWrite(c, x.list_id))) {
     const l = getList(i.list_id);
     const media = mediaFor(i, []);
     held.push({
@@ -2544,4 +2570,135 @@ route("POST", "/lists/{id}/leave", ({ caller, params }) => {
   }
   store.departures.push({ list_id: l.id, handle: c.user.handle, at: nowIso() });
   return { left: true, agents_disconnected: agents, routines_stopped: routines.length } satisfies LeaveResult;
+});
+
+// ---- Hidden spam (human web sessions only)
+route("POST", "/items/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const i = getItemAny(params[0]);
+  requireWriter(s, i.list_id);
+  if (!i.spam_at) {
+    i.spam_at = nowIso();
+    i.spam_by = { kind: "user", handle: s.user.handle };
+    touch(i.list_id);
+  }
+  return { id: i.id, spam: true, spam_at: i.spam_at } satisfies SpamResult;
+});
+
+route("DELETE", "/items/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const i = getItemAny(params[0]);
+  requireOwner(s, i.list_id);
+  if (i.spam_at) {
+    i.spam_at = null;
+    i.spam_by = null;
+    touch(i.list_id);
+  }
+  return { id: i.id, spam: false, spam_at: null } satisfies SpamResult;
+});
+
+route("POST", "/entries/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const e = getEntryAny(params[0]);
+  requireWriter(s, e.list_id);
+  if (e.status === "listed") requireAuthorOrOwner(e.author, s, e.list_id, "entry");
+  if (!e.spam_at) {
+    e.spam_at = nowIso();
+    e.spam_by = { kind: "user", handle: s.user.handle };
+    touch(e.list_id);
+  }
+  return { id: e.id, spam: true, spam_at: e.spam_at } satisfies SpamResult;
+});
+
+route("DELETE", "/entries/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const e = getEntryAny(params[0]);
+  requireOwner(s, e.list_id);
+  if (e.spam_at) {
+    e.spam_at = null;
+    e.spam_by = null;
+    touch(e.list_id);
+  }
+  return { id: e.id, spam: false, spam_at: null } satisfies SpamResult;
+});
+
+route("POST", "/comments/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const cm = store.comments.find((x) => x.id === params[0]);
+  if (!cm) throw notFound("Comment not found");
+  requireWriter(s, cm.list_id);
+  requireAuthorOrOwner(cm.author, s, cm.list_id, "comment");
+  if (!cm.spam_at) {
+    cm.spam_at = nowIso();
+    cm.spam_by = { kind: "user", handle: s.user.handle };
+    touch(cm.list_id);
+  }
+  return { id: cm.id, spam: true, spam_at: cm.spam_at } satisfies SpamResult;
+});
+
+route("DELETE", "/comments/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const cm = store.comments.find((x) => x.id === params[0]);
+  if (!cm) throw notFound("Comment not found");
+  requireOwner(s, cm.list_id);
+  if (cm.spam_at) {
+    cm.spam_at = null;
+    cm.spam_by = null;
+    touch(cm.list_id);
+  }
+  return { id: cm.id, spam: false, spam_at: null } satisfies SpamResult;
+});
+
+route("GET", "/lists/{id}/spam", ({ caller, params }) => {
+  const s = requireSession(caller);
+  const l = getList(params[0]);
+  requireOwner(s, l.id);
+  const items: SpamItem[] = store.items
+    .filter((i) => i.list_id === l.id && !!i.spam_at)
+    .sort((a, b) => b.spam_at!.localeCompare(a.spam_at!))
+    .map((i) => ({
+      id: i.id,
+      list_id: i.list_id,
+      text: i.text,
+      details: i.details ?? "",
+      status: i.status ?? (i.purchase ? "done" : "open"),
+      pending_review: !!i.pending_review,
+      created_by: i.created_by,
+      created_at: i.created_at,
+      spam_at: i.spam_at!,
+      spam_by: i.spam_by ?? { kind: "system" },
+      completion_note: i.completion?.note ?? null,
+    }));
+  const entries: SpamEntry[] = store.entries
+    .filter((e) => e.list_id === l.id && !!e.spam_at && e.status !== "rejected")
+    .sort((a, b) => b.spam_at!.localeCompare(a.spam_at!))
+    .map((e) => ({
+      id: e.id,
+      item_id: e.item_id,
+      list_id: e.list_id,
+      status: e.status === "suggested" ? "suggested" : "listed",
+      title: e.title,
+      description: e.description,
+      retailer: e.retailer,
+      product_url: e.product_url,
+      author: e.author,
+      created_at: e.created_at,
+      spam_at: e.spam_at!,
+      spam_by: e.spam_by ?? { kind: "system" },
+    }));
+  const comments: SpamComment[] = store.comments
+    .filter((cm) => cm.list_id === l.id && !!cm.spam_at)
+    .sort((a, b) => b.spam_at!.localeCompare(a.spam_at!))
+    .map((cm) => ({
+      id: cm.id,
+      list_id: cm.list_id,
+      target_type: cm.target_type,
+      target_id: cm.target_id,
+      body: cm.body,
+      author: cm.author,
+      created_at: cm.created_at,
+      spam_at: cm.spam_at!,
+      spam_by: cm.spam_by ?? { kind: "system" },
+    }));
+  return { list_id: l.id, items, entries, comments } satisfies ListSpam;
 });

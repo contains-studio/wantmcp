@@ -1,7 +1,7 @@
 /**
  * In-memory state for the mock API. Everything resets when the process restarts.
  */
-import type { ActorRef, Comment, Completion, EntryKind, EventType, ItemStatus, ListFormat, ListVisibility, PriceObservation, Purchase, Question, Timestamp, WantEvent } from "../app/lib/types.ts";
+import type { ActorRef, Comment, Completion, EntryKind, EventType, ItemStatus, ListFormat, ListVisibility, PriceObservation, Purchase, Question, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
 
 /** A stored price: older rows have no provenance yet (SPEC 12.5), the API fills it in. */
 export type PriceRow = Omit<PriceObservation, "source" | "source_url" | "checked_at" | "in_stock" | "verified"> &
@@ -121,6 +121,8 @@ export interface ItemRow {
   proposed_by?: { routine_id: string; routine_name: string; name_by: "person" | "agent" | "server"; note: string } | null;
   /** SPEC 30.4: values by field id, and who set each ("p" a person, "a" an agent). */
   fieldValues?: Record<string, { v: number | string; b: "p" | "a" }>;
+  spam_at?: Timestamp | null;
+  spam_by?: SpamBy | null;
 }
 
 export interface EntryRow {
@@ -144,6 +146,13 @@ export interface EntryRow {
   updated_at: Timestamp;
   promoted_by: ActorRef | null;
   promoted_at: Timestamp | null;
+  spam_at?: Timestamp | null;
+  spam_by?: SpamBy | null;
+}
+
+export interface CommentRow extends Comment {
+  spam_at?: Timestamp | null;
+  spam_by?: SpamBy | null;
 }
 
 /** SPEC 13: a claim link. Unclaimed lists are held by a hidden placeholder user until someone keeps them. */
@@ -185,7 +194,7 @@ export interface Store {
   questions: Question[];
   /** SPEC 33 (mock): who left which list, for Activity's member.left. */
   departures: Array<{ list_id: string; handle: string; at: string }>;
-  comments: Comment[];
+  comments: CommentRow[];
   events: WantEvent[];
   reports: Array<{ target_type: string; target_id: string; reason: string; created_at: Timestamp }>;
   /** SPEC 16.1: what POST /feedback received (mock only keeps it to test against). */

@@ -190,6 +190,29 @@ export function MenuRemove({ intent, fields, label, confirmText }: { intent: str
   );
 }
 
+/** Quiet "Mark as spam" inside a menu: reversible by the list owner, works without JavaScript. */
+export function MenuSpam({ intent, fields, label = "Mark as spam" }: { intent: string; fields: Record<string, string>; label?: string }) {
+  const fetcher = useFetcher<IntentResult>();
+  const ref = useCloseOnDone(fetcher);
+  const busy = fetcher.state !== "idle";
+  return (
+    <fetcher.Form method="post" ref={ref} className="grid">
+      <input type="hidden" name="intent" value={intent} />
+      {Object.entries(fields).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <button className="menu-item w-full text-left" disabled={busy}>
+        {busy ? "Marking as spam…" : label}
+      </button>
+      {fetcher.data?.error && (
+        <p className="form-error px-3 pb-2" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+    </fetcher.Form>
+  );
+}
+
 /** Closes the surrounding menu once a fetcher has finished successfully. */
 export function useCloseOnDone(fetcher: { state: string; data?: IntentResult | unknown }) {
   const ref = useRef<HTMLFormElement>(null);

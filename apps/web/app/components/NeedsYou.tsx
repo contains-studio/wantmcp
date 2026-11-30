@@ -257,6 +257,9 @@ function Actions({ card, onAct }: { card: NeedsYouCard; onAct: (a: CardAction) =
           Add to the list
         </Act>
         <Twice action={{ fields: { intent: "reject", entry_id: id }, done: "Rejected" }} label="Reject" confirm="Reject it" onAct={onAct} />
+        <Act action={{ fields: { intent: "mark-spam-entry", entry_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
+          Mark as spam
+        </Act>
       </div>
     );
   }
@@ -268,6 +271,11 @@ function Actions({ card, onAct }: { card: NeedsYouCard; onAct: (a: CardAction) =
           {card.held_item.proposed_by ? "Add it back" : "Accept"}
         </Act>
         <Twice action={{ fields: { intent: "delete-item", item_id: id }, done: "Removed" }} label="Not this time" confirm="Remove it" onAct={onAct} />
+        {!card.held_item.proposed_by && (
+          <Act action={{ fields: { intent: "mark-spam-item", item_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
+            Mark as spam
+          </Act>
+        )}
       </div>
     );
   }

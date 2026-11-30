@@ -3,6 +3,7 @@ import { data } from "react-router";
 import { api, formError } from "./api.server";
 import { detailsPatch } from "./details";
 import { assertSameOrigin } from "./session.server";
+import { markCommentSpam, markEntrySpam, markItemSpam } from "./spam.server";
 
 const str = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -244,6 +245,15 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         return { ok: true, intent };
       case "delete-item":
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "DELETE" });
+        return { ok: true, intent };
+      case "mark-spam-item":
+        await markItemSpam(request, str(form, "item_id"));
+        return { ok: true, intent };
+      case "mark-spam-entry":
+        await markEntrySpam(request, str(form, "entry_id"));
+        return { ok: true, intent };
+      case "mark-spam-comment":
+        await markCommentSpam(request, str(form, "comment_id"));
         return { ok: true, intent };
       default:
         return data({ error: "Unknown action" }, 400);
