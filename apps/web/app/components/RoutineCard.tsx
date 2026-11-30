@@ -46,7 +46,7 @@ const KEY_BLOCKS = new Set(["key_missing", "key_refused", "out_of_credit"]);
 const RECIPIENT_KINDS = new Set(["due_reminders", "countdown", "target_price", "weekly_summary"]);
 
 /** Kinds whose server-made name says which agent, want or price: kept under the kind's name. */
-const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown"]);
+export const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown"]);
 
 export function RoutineCard({
   routine: r,
