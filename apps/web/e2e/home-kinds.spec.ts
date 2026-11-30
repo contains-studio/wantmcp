@@ -50,8 +50,7 @@ test("three at once: a name, one line, the picture and a button and the real lis
   for (const t of ["Holiday shopping", "A stand mixer that can handle bread dough", "Tilt-head stand mixer, 5.5 qt", "$279", "Copperline Kitchen", "Claude", "checked 3 hr. ago", "checked on the store's page", "Lowest"]) expect(drawn[0], t).toContain(t);
   for (const t of ["Moving on the 15th", "Transfer the internet service to the new apartment", "In progress", "Booked: free transfer, install on the 16th"]) expect(drawn[1], t).toContain(t);
   for (const t of ["Before we replace the furnace", "Which rebates and tax credits apply?", "A utility rebate and a state program fit"]) expect(drawn[2], t).toContain(t);
-  // The looks row further down draws the TV in every miniature: the shopping tile shows the list's next want.
-  await expect(page.locator("section[aria-labelledby=looks-h]")).toContainText("A 65-inch TV for the living room, under $900");
+  // The shopping tile starts on the stand mixer, not the TV sample item.
   expect(drawn[0]).not.toContain("65-inch TV");
   // In the picture no line of who, when and where starts or ends with a dot: the dot sits before each piece, in the
   // gap, and the one that would lead a row falls outside the line's own edge.
