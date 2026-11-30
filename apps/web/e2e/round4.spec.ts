@@ -36,10 +36,10 @@ test("account: one Save; what agents should know lives in Skills; delete is a qu
 
 test("a look's preview offers to start a list in it", async ({ page }) => {
   await page.goto("/themes/board--christmas?format=shopping");
-  await expect(page.getByRole("link", { name: "Start a list with this look" })).toHaveAttribute("href", /\/login\?next=.*look%3Dboard--christmas/);
+  await expect(page.getByRole("link", { name: "Start a list like this" })).toHaveAttribute("href", /\/login\?next=.*look%3Dboard--christmas/);
   await signIn(page, freshEmail("look-start"));
   await page.goto("/themes/board--christmas?format=shopping");
-  await page.getByRole("link", { name: "Start a list with this look" }).click();
+  await page.getByRole("link", { name: "Start a list like this" }).click();
   await page.locator('input[name="title"]').fill("Christmas board");
   await page.getByRole("button", { name: /^Create .* list$/ }).click();
   await expect(page.locator(".themed").first()).toHaveClass(/\bocc-christmas\b/);

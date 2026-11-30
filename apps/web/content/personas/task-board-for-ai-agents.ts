@@ -28,11 +28,11 @@ export default {
       },
       {
         q: "Is it a kanban board?",
-        a: "In the [Board look](/themes/board), yes: a column for each status. A card moves when its status changes. There is no dragging.",
+        a: "In the [Board layout](/themes/board), yes: a column for each status. A card moves when its status changes. There is no dragging.",
       },
       {
         q: "Can an agent ask me a question and wait?",
-        a: "Yes. It puts the question on the task, with answers you can tap. You find it under “Waiting on you” on your lists.",
+        a: "Yes. It puts the question on the task, with answers you can tap. You find it under Needs you on your lists.",
       },
       {
         q: "Does it start my agents or manage branches?",

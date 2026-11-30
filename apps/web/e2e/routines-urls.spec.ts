@@ -89,7 +89,7 @@ test.describe.serial("URLs", () => {
     await signIn(page, RT);
     await page.goto("/app/lists/lst_rt_garden/settings#routines");
     await page.locator("summary", { hasText: "New routine" }).click();
-    await page.getByRole("radio", { name: /Send this list's changes to a URL/ }).check();
+    await page.getByRole("radio", { name: /^Send changes/ }).check();
     const to = page.getByLabel("Send to");
     // Only URLs that answered the handshake.
     const offered = await to.locator("option:not([disabled])").allInnerTexts();

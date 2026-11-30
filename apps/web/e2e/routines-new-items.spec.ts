@@ -24,8 +24,8 @@ async function newRoutine(page: Page, listId: string) {
 
 async function makeOne(page: Page, { email, atOnce }: { email: boolean; atOnce: boolean }) {
   await newRoutine(page, "lst_rt_kitchen");
-  await page.getByRole("radio", { name: /Tell me when something is added/ }).check();
-  await expect(page.getByText("Tells you when anyone, or any agent, adds something to this list.")).toBeVisible();
+  await page.getByRole("radio", { name: /^Get notifications/ }).check();
+  await expect(page.getByText("When someone adds to the list.")).toBeVisible();
   if (email) {
     await page.getByRole("radio", { name: /In the app and by email/ }).check();
     const at = page.getByRole("checkbox", { name: /Email me at once when something is added/ });
@@ -54,7 +54,7 @@ test("make one: its card says what it does, who follows, and nothing told yet; i
   // Made: the fold closes and nothing stays chosen.
   await expect(page.getByRole("group", { name: "What should it do?" })).toBeHidden();
   await newRoutine(page, "lst_rt_kitchen");
-  await expect(page.getByRole("radio", { name: /Tell me when something is added/ })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /^Get notifications/ })).toHaveCount(0);
 });
 
 test("another writer follows it from the card: app, then email, then at once; what they add in person tells only the others", async ({ page, browser }) => {
@@ -102,7 +102,7 @@ test("Notifications: one switch for everything asked to hear at once, and this r
 test("the form and the card pass axe", async ({ page }) => {
   await signIn(page, ME);
   await newRoutine(page, "lst_rt_kitchen");
-  await page.getByRole("radio", { name: /Tell me when something is added/ }).check();
+  await page.getByRole("radio", { name: /^Get notifications/ }).check();
   await page.getByRole("radio", { name: /In the app and by email/ }).check();
   const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
   const form = await new AxeBuilder({ page }).include("#routines").withTags(tags).analyze();
@@ -118,7 +118,7 @@ test.describe("without JavaScript", () => {
   test("made from the form as it is, with email at once", async ({ page }) => {
     await signIn(page, ME);
     await newRoutine(page, "lst_rt_garden");
-    await page.getByRole("radio", { name: /Tell me when something is added/ }).check();
+    await page.getByRole("radio", { name: /^Get notifications/ }).check();
     await page.getByRole("radio", { name: /In the app and by email/ }).check();
     // Without JavaScript the at-once tick says which kinds it is for.
     await page.getByRole("checkbox", { name: /A price reached, or something added: email me at once/ }).check();

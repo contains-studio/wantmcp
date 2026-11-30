@@ -44,14 +44,14 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://wantmcp.com";
   const description = "Layouts from Board to Sheet, and themes from Black Friday to birthdays.";
   return [
-    { title: "Looks · The Want MCP" },
+    { title: "Layouts and themes · The Want MCP" },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/themes` },
     ...(location.search ? [{ name: "robots", content: "noindex, follow" }] : []),
-    { property: "og:title", content: "Looks" },
+    { property: "og:title", content: "Layouts and themes" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/themes` },
-    { property: "og:image", content: `${origin}/og/home.png?v=13` },
+    { property: "og:image", content: `${origin}/og/home.png?v=14` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
@@ -89,13 +89,13 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
   return (
     <div className="wrap grid gap-10 py-10">
       <header className="max-w-3xl">
-        <h1 className="serif text-[2.2rem] sm:text-[2.6rem]">Looks</h1>
+        <h1 className="serif text-[2.2rem] sm:text-[2.6rem]">Layouts and themes</h1>
         <p className="mt-2 text-ink-2">A layout, and a theme if you like. Pick one when you start a list, or change it in the list's settings.</p>
       </header>
 
       <section aria-labelledby="tpl-h" className="grid gap-3">
         <h2 id="tpl-h" className="serif text-[1.6rem] leading-tight">
-          Layout
+          Choose a layout
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {templates.map((t) => (
@@ -115,7 +115,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="occ-h" className="grid gap-3">
         <h2 id="occ-h" className="serif text-[1.6rem] leading-tight">
-          Theme
+          Add a theme
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <li>
@@ -180,7 +180,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
       {/* How the layouts came to look as they do: an interactive essay with every one of them before and after. */}
       <p className="text-[0.92rem] text-ink-2">
         <Link to="/explorations/redesigning-the-looks" className="link">
-          How these looks were redrawn
+          How these layouts were redrawn
         </Link>
         , an interactive essay.
       </p>

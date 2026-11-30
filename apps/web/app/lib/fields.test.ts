@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldName, fieldParts, fitLine, linkHost } from "./fields.ts";
+import { fieldName, fieldParts, fieldsOn, fitLine, linkHost } from "./fields.ts";
 import type { Field } from "./types.ts";
 
 const F = (key: string, type: Field["type"], options: string[] = []): Field => ({ key, type, options, key_by: "agent" });
@@ -32,4 +32,12 @@ test("one line: what doesn't fit is counted for +N; a card takes two at most", (
   assert.equal(fitLine(parts, 44, 2).more, 3);
   // Always at least one, however long.
   assert.equal(fitLine([{ key: "x", text: "y".repeat(60) }]).shown.length, 1);
+});
+
+test("fieldsOn is true only when UserSelf.fields.visible is explicitly true", () => {
+  assert.equal(fieldsOn(null), false);
+  assert.equal(fieldsOn(undefined), false);
+  assert.equal(fieldsOn({}), false);
+  assert.equal(fieldsOn({ fields: { visible: false } }), false);
+  assert.equal(fieldsOn({ fields: { visible: true } }), true);
 });

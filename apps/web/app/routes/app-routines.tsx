@@ -4,6 +4,7 @@
  *
  * First, "Just for you": the person's own routines on no list (SPEC 26.12, the weekly summary), made here and only here.
  */
+import { ROUTINE_KINDS, RoutineIcon } from "~/lib/routine-icons";
 import { data, Link } from "react-router";
 import type { Route } from "./+types/app-routines";
 import { NewWeeklySummary } from "~/components/NewWeeklySummary";
@@ -92,9 +93,13 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
             ))}
             {weekly && (
               <div className="card grid gap-3 p-4 sm:p-5">
-                <div className="grid gap-1">
-                  <h3 className="text-[1.05rem] font-semibold">A weekly summary of my lists</h3>
-                  <p className="text-[0.92rem] text-ink-2">Once a week, what changed on your lists: new options, prices, what was bought or done, what's due soon and what's stuck. Only your own wants, never what strangers wrote, and never shared.</p>
+                <div className="flex items-start gap-3">
+                  <RoutineIcon kind="weekly_summary" size={36} className="mt-0.5" />
+                  <div className="grid gap-1">
+                    {/* The home page's words for a kind (lib/routine-icons). */}
+                    <h3 className="text-[1.05rem] font-semibold">{ROUTINE_KINDS.weekly_summary!.name}</h3>
+                    <p className="text-[0.92rem] text-ink-2">{ROUTINE_KINDS.weekly_summary!.line} Only your own wants, never what strangers wrote, and never shared.</p>
+                  </div>
                 </div>
                 <NewWeeklySummary lists={weekly.lists} emailHour={weekly.emailHour} paused={sw.running && !kindFlag(sw.kinds, "weekly_summary")} />
               </div>

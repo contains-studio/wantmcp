@@ -15,27 +15,12 @@ import { getThemeView } from "~/themes/catalogue.server";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeSample } from "~/components/ThemeThumb";
 import type { ThemeView } from "~/themes/view";
-import { OFFERED_OCCASIONS, occasionViews, templateViews } from "~/themes/catalogue.server";
+import { templateViews } from "~/themes/catalogue.server";
 import type { ListFormat } from "~/lib/types";
 import { PERSONAS } from "~/lib/personas.server";
 import { personaPath } from "~/lib/personas";
-import { occasionsByDate, passedOccasionsLast, SEASON } from "~/lib/season";
+import { passedOccasionsLast, SEASON } from "~/lib/season";
 import { requestNow } from "~/lib/clock.server";
-
-/**
- * The themes row: which layout each occasion is shown on. A different layout each time, so a theme reads as something
- * any look can wear. The loader shows them in the order the days come; this order, the one /themes starts from, settles
- * two that share a last day.
- */
-const THEME_ROW: Array<[occasion: string, layout: string]> = [
-  ["black-friday", "heat"],
-  ["cyber-monday", "tracker"],
-  ["chanukah", "sections"],
-  ["christmas", "board"],
-  ["kwanzaa", "doc"],
-  ["new-year", "today"],
-  ["birthday", "gallery"],
-];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const accountDeleted = new URL(request.url).searchParams.get("account") === "deleted";
@@ -50,31 +35,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     const picture = kindPicture(k.format, sample);
     return { ...k, sample, picture, label: kindPictureLabel(k.format, picture, now) };
   });
-  // Every look, rendered with the same sample list so the differences are the looks themselves.
+  // Every layout, rendered with the same sample list so the differences are the layouts themselves.
   const sample = sampleList(now, "shopping");
-  // Layouts only here; the occasions are the themes row after it.
   const looks = { sample, layouts: templateViews() };
-  // Themes: every offered occasion, each on a different layout with that layout's own kind of list, so the row shows
-  // what a theme is (how any list can be dressed).
-  const samples = Object.fromEntries(kinds.map((k) => [k.format, k.sample])) as Record<ListFormat, ThemeSample>;
-  // In the order the days come, as /themes lists them (the same clock and dates): what is next leads, one with no date
-  // (a birthday) follows the dated ones, and a day that is over goes last. The page's one seasonal signal (owner,
-  // 28 Nov 2026: the band of gift lists under the hero is gone).
-  const themes = occasionsByDate(
-    THEME_ROW.flatMap(([occasion, layout]) => {
-      const view = occasionViews(layout, [occasion])[0];
-      const on = looks.layouts.find((l) => l.template === layout);
-      return view && on && OFFERED_OCCASIONS.some((o) => o.slug === occasion) ? [{ occasion, view, sample: samples[on.natural] }] : [];
-    }),
-    (t) => t.occasion,
-    SEASON,
-    now,
-  );
   // Every /for page in the index, as a card in a moving row (owner, 29 Nov 2026: "make it a carousel that moves with
   // all the lists so we dont have to have a see all button"). One that is about an occasion that is over never leads
   // (the season's clock and dates, app/lib/season.ts).
   const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).map((p) => ({ slug: p.slug, href: personaPath(p), label: p.label, card: p.card ?? "" }));
-  return { accountDeleted, kinds, looks, themes, jobs, origin: siteOrigin(request) };
+  return { accountDeleted, kinds, looks, jobs, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -95,12 +63,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/` },
     // Bump v when the home card design changes.
-    { property: "og:image", content: `${origin}/og/home.png?v=13` },
+    { property: "og:image", content: `${origin}/og/home.png?v=14` },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: "The marks of ChatGPT, Claude, Grok Bot, Muse, OpenClaw, Hermes Agent, Instinct and Gemini. What do you want? Three stickers: To buy, To do, To find out. Tell your agent \u201cset up wantmcp.com for the things I want\u201d and it will take care of the rest.",
+      content: "The marks of ChatGPT, Claude, Grok Bot, Muse, OpenClaw, Hermes, Instinct and Gemini. What do you want? Three stickers: To buy, To get done, To research. Tell your agent \u201cset up wantmcp.com for the things I want\u201d and it will take care of the rest.",
     },
     { name: "twitter:card", content: "summary_large_image" },
     // Instructions for agents reading the site (SPEC 13.4).
@@ -119,7 +87,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { accountDeleted, kinds, looks, themes, jobs, origin } = loaderData;
+  const { accountDeleted, kinds, looks, jobs, origin } = loaderData;
   const { user } = useRootData();
 
   return (
@@ -156,8 +124,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <Routines signedIn={!!user} />
 
       <Looks looks={looks} origin={origin} />
-
-      <Themes themes={themes} origin={origin} />
 
       <section aria-labelledby="jobs-h" className="sec grid gap-6">
         <h2 id="jobs-h" className="wrap serif text-[2rem] sm:text-[2.4rem]">
@@ -366,11 +332,9 @@ function Sharing() {
 }
 
 /**
- * Routines (owner, 28 Nov 2026: "a section on the homepage about Routines that is consistent with the rest of our
- * style"): the "Share a list." pattern again, from the same parts. Each row is a routine as a list's settings name it,
- * with one sentence the server really writes about it (its notice or its status), on the wants this page's samples use.
- * A routine that tells you carries the site's own mark, because the message is the product's; the search carries the
- * letter the product sets for Exa, and the agent check the agent's mark.
+ * Routines (owner, 28 Nov 2026; approach A, 29 Nov 2026): a tile per kind of routine, its icon, its two-word name and
+ * one line. The names and lines are lib/routine-icons' ROUTINE_KINDS, the same the New routine chooser and the routine
+ * cards use, so the home page and a list's settings say the same thing.
  */
 function Routines({ signedIn }: { signedIn: boolean }) {
   return (
@@ -398,45 +362,6 @@ function Routines({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-/**
- * Themes, directly after the looks (owner, 28 Nov 2026). A look is how a list is laid out; a theme is how it is dressed
- * for an occasion, on any look. So each tile is an occasion on a different layout, with that layout's own kind of list,
- * and is named for the occasion alone: the picture shows the layout, and naming it too was "too much info" (owner,
- * 28 Nov 2026). Until 28 Nov 2026 a band of gift lists for the season sat under the hero;
- * the owner took it out, and this row is where the page shows the season. A gift list still starts from an occasion's
- * Sheet preview on /themes.
- */
-function Themes({ themes, origin }: { themes: Array<{ occasion: string; view: ThemeView; sample: ThemeSample }>; origin: string }) {
-  if (!themes.length) return null;
-  return (
-    <section aria-labelledby="themes-h">
-      <div className="wrap sec sec-head-row grid gap-5 sm:gap-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="themes-h" className="serif text-[2rem] sm:text-[2.4rem]">
-            Add a theme
-          </h2>
-          <Link to="/themes#occ-h" className="btn-quiet">
-            All themes
-          </Link>
-        </div>
-        {/* The looks row's own pattern: one row that scrolls sideways on a phone, a grid on wider screens. */}
-        <ul className="looks-row sec-tail-scroll -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {themes.map(({ view, sample }) => (
-            <li key={view.slug} className="w-40 flex-none snap-start sm:w-auto">
-              <div className="look-tile look-captioned relative grid gap-2.5">
-                <LookFrame view={view} sample={sample} origin={origin} className="h-28 sm:h-44" />
-                <Link to={`/themes/${view.slug}`} className="stretched-link grid gap-0.5 px-0.5">
-                  <span className="look-name">{view.name.split(" · ").pop()}</span>
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 /** Every layout as a real miniature of the same list, each linking to its preview. */
 function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: ThemeView[] }; origin: string }) {
   const tile = (v: ThemeView) => (
@@ -455,11 +380,12 @@ function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: Theme
     <section aria-labelledby="looks-h">
       <div className="wrap sec sec-head-row grid gap-5 sm:gap-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
+          {/* Layouts only on the home page; themes live on /themes. */}
           <h2 id="looks-h" className="serif text-[2rem] sm:text-[2.4rem]">
-            Pick a look
+            Choose a layout
           </h2>
           <Link to="/themes" className="btn-quiet">
-            All looks
+            All layouts
           </Link>
         </div>
         {/* Phones: one row that scrolls sideways; wider screens: a grid. */}

@@ -89,7 +89,7 @@ test.describe.serial("other addresses", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("No more emails about it");
     await signIn(page, RT);
     await page.goto("/app/account#notifications");
-    await expect(page.getByRole("group", { name: "Email me about these routines" }).getByRole("checkbox", { name: /^Remind me before things are due/ })).not.toBeChecked();
+    await expect(page.getByRole("group", { name: "Email me about these routines" }).getByRole("checkbox", { name: /^Get reminders/ })).not.toBeChecked();
   });
 });
 

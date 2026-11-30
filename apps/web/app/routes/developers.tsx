@@ -29,7 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: guide.title },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/developers` },
-    { property: "og:image", content: `${origin}/og/home.png?v=13` },
+    { property: "og:image", content: `${origin}/og/home.png?v=14` },
   ];
 }
 

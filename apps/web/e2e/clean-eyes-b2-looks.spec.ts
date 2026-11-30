@@ -17,7 +17,7 @@ test("a holiday's Sheet preview has one button, which starts that occasion's lis
   const box = await start.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
   // One primary button: the generic one gives way.
-  await expect(page.getByRole("link", { name: "Start a list with this look" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start a list like this" })).toHaveCount(0);
 });
 
 test("sign-in names the occasion being started; anything else keeps the generic title", async ({ page }) => {
@@ -33,14 +33,14 @@ test("a /for task page opens on its task list", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2, name: "Task list", exact: true })).toBeVisible();
 });
 
-test("look pages are called looks and carry share tags", async ({ page }) => {
+test("layout preview pages carry share tags", async ({ page }) => {
   await page.goto("/themes/sheet");
-  await expect(page).toHaveTitle("Sheet look · The Want MCP");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /look/);
+  await expect(page).toHaveTitle("Sheet · The Want MCP");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Sheet");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\/home\.png/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
   await page.goto("/themes");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Looks");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Layouts and themes");
 });
 
 test("Board: no colour-only bars; the opened item uses the sheet's full width @phone", async ({ page }) => {

@@ -9,7 +9,7 @@
  *
  * One form: without JavaScript every kind's settings show, each under its name, and the server uses the chosen kind's.
  */
-import { RoutineIcon } from "~/lib/routine-icons";
+import { ROUTINE_KINDS, RoutineIcon } from "~/lib/routine-icons";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ScheduleFields } from "./RoutineCard";
@@ -19,16 +19,22 @@ import type { ListFormat, Occasion, RoutineKind } from "~/lib/types";
 
 type Want = { id: string; text: string };
 
-const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: ListFormat[] }> = [
-  { kind: "exa_search", name: "Search the web for these wants", line: "Looks for each open want on its schedule and suggests what it finds. You decide what stays." },
-  { kind: "target_price", name: "Tell me when it's at my price", line: "Tells you when a price posted on a want is at or under your number.", lists: ["shopping"] },
-  { kind: "countdown", name: "Countdown and order-by dates", line: "Counts down to a date, and reminds you of the last day to order each thing so it arrives." },
-  { kind: "due_reminders", name: "Remind me before things are due", line: "Reminds you a few days before a want's due date, and when it's overdue." },
-  { kind: "restock", name: "Bring it back after I buy it", line: "When a want is bought, puts it back on the list after a while, for you to confirm.", lists: ["shopping", "tasks"] },
-  { kind: "agent_check", name: "Ask my agent to check", line: "On a schedule, leaves one of your agents a note to re-check old prices and wants that are stuck." },
-  { kind: "list_changes", name: "Send this list's changes to a URL", line: "As things change, tells a URL of yours which things changed. Only which, not their text." },
-  { kind: "new_items", name: "Tell me when something is added", line: "Tells you when anyone, or any agent, adds something to this list." },
-];
+/**
+ * The kinds a list can have, in the home page's order and words (owner, 29 Nov 2026: "update the routines section on a
+ * list to be more like the homepage now with language and icons"); names and lines come from lib/routine-icons.
+ */
+const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: ListFormat[] }> = (
+  [
+    ["exa_search"],
+    ["target_price", ["shopping"]],
+    ["countdown"],
+    ["due_reminders"],
+    ["restock", ["shopping", "tasks"]],
+    ["agent_check"],
+    ["new_items"],
+    ["list_changes"],
+  ] as Array<[RoutineKind, ListFormat[]?]>
+).map(([kind, lists]) => ({ kind, name: ROUTINE_KINDS[kind]!.name, line: ROUTINE_KINDS[kind]!.line, ...(lists ? { lists } : {}) }));
 
 /** SPEC 26.21.4: the changes it can send, in the server's words, and the ones ticked to start with. */
 const CHANGE_TYPES: Array<[type: string, words: string, on: boolean]> = [
@@ -356,6 +362,27 @@ export function NewRoutine({
   const needsUrl = kind === "list_changes" && urls.length === 0;
   const paused = !sw.running || (kind !== null && !kindFlag(sw.kinds, kind));
   const made = f.state === "idle" && f.data?.intent === "routine-create" && !f.data.error;
+  // One kind as a tile: its icon, its two-word name and line (the home page's), and, only for the two that need
+  // something of yours (an Exa key, a URL), what that is, small. "No key needed" on the other six was noise.
+  const needs = (k: RoutineKind) =>
+    k === "exa_search"
+      ? keyOk
+        ? exaCost(sw, format)
+        : exaCost(sw, format).replace("Uses your Exa key", "Needs an Exa key of your own")
+      : k === "list_changes"
+        ? urls.length
+          ? "Uses a URL of yours"
+          : "Needs a URL of yours"
+        : null;
+  const tile = (k: (typeof offered)[number]) => (
+    <label className={`rt-kind rt-tile min-w-0 flex-1 ${kind === k.kind ? "is-on" : ""}`}>
+      <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => choose(k.kind)} required className="rt-kind-radio" />
+      <RoutineIcon kind={k.kind} size={36} />
+      <span className="rt-tile-name">{k.name}</span>
+      <span className="rt-tile-line">{k.line}</span>
+      {needs(k.kind) && <span className="rt-tile-needs">{needs(k.kind)}</span>}
+    </label>
+  );
   return (
     // Made: the fold closes and starts again (the kind just made may not be offered any more: one per list).
     <details className="rt-fold" open={((!!preset.kind || !!preset.open) && !made) || (f.data?.intent === "routine-create" && !!f.data.error)} onToggle={(e) => e.currentTarget.open && toTop()}>
@@ -369,48 +396,30 @@ export function NewRoutine({
           </legend>
           {/* Once a kind is chosen, only it shows, with its settings right under it and "Change" to see the others.
               Without JavaScript every option shows, each with its own settings under it. */}
-          {offered
-            .filter((k) => !live || !kind || kind === k.kind)
-            .map((k) => (
-              <Fragment key={k.kind}>
-                <div className="flex items-start gap-2">
-                  <label className={`rt-kind min-w-0 flex-1 ${kind === k.kind ? "is-on" : ""}`}>
-                    <input
-                      type="radio"
-                      name="kind"
-                      value={k.kind}
-                      checked={kind === k.kind}
-                      onChange={() => choose(k.kind)}
-                      required
-                      className="rt-kind-radio"
-                    />
-                    {/* The kind's icon, as on the home page and on its card. */}
-                    <RoutineIcon kind={k.kind} size={32} className="mt-0.5" />
-                    <span className="grid gap-0.5">
-                      <span className="font-semibold">{k.name}</span>
-                      <span className="text-[0.88rem] text-ink-2">{k.line}</span>
-                      <span className="text-[0.82rem] text-ink-3">
-                        {k.kind === "exa_search"
-                          ? keyOk
-                            ? exaCost(sw, format)
-                            : exaCost(sw, format).replace("Uses your Exa key", "Needs an Exa key of your own")
-                          : k.kind === "list_changes"
-                            ? urls.length
-                              ? "Uses a URL of yours"
-                              : "Needs a URL of yours"
-                            : "No key needed"}
-                      </span>
-                    </span>
-                  </label>
-                  {live && kind === k.kind && offered.length > 1 && (
-                    <button type="button" className="textlink-btn flex-none text-[0.88rem]" onClick={() => setKind(null)}>
-                      Change<span className="sr-only"> what it should do</span>
-                    </button>
-                  )}
-                </div>
-                {(!live || kind === k.kind) && <div className="grid gap-3 pb-2">{parts[k.kind]}</div>}
-              </Fragment>
-            ))}
+          {live && !kind ? (
+            // Nothing chosen yet: the kinds as the home page shows them, a grid of tiles (two across on a phone).
+            <div className="rt-kinds">
+              {offered.map((k) => (
+                <Fragment key={k.kind}>{tile(k)}</Fragment>
+              ))}
+            </div>
+          ) : (
+            offered
+              .filter((k) => !live || kind === k.kind)
+              .map((k) => (
+                <Fragment key={k.kind}>
+                  <div className="flex items-start gap-2">
+                    {tile(k)}
+                    {live && kind === k.kind && offered.length > 1 && (
+                      <button type="button" className="textlink-btn min-h-11 flex-none text-[0.88rem]" onClick={() => setKind(null)}>
+                        Change<span className="sr-only"> what it should do</span>
+                      </button>
+                    )}
+                  </div>
+                  {(!live || kind === k.kind) && <div className="grid gap-3 pb-2">{parts[k.kind]}</div>}
+                </Fragment>
+              ))
+          )}
         </fieldset>
 
         {/* Where the maker sees it (26.4): required, nothing preselected. Restock tells nobody anything (it brings the

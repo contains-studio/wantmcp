@@ -113,13 +113,13 @@ test("Gallery is offered with the other layouts, and its preview carries share t
   await page.goto("/themes");
   await expect(page.getByText("Photo cards")).toBeVisible();
   await page.goto("/themes/gallery");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Gallery look/);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Gallery");
   await expect(page.locator(".gal-card").first()).toBeVisible();
 });
 
 test("every look preview ends in the same full-size start button: full width on a phone, on the tabs row on desktop", async ({ page }) => {
   for (const [slug, name] of [
-    ["gallery", "Start a list with this look"],
+    ["gallery", "Start a list like this"],
     ["sheet--black-friday", "Start a Black Friday list"],
   ]) {
     await page.setViewportSize({ width: 390, height: 844 });

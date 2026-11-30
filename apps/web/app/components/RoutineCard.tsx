@@ -7,7 +7,7 @@
  * A change that makes it run, or run more, moves it onto the viewer's key: the card says so before confirming, and
  * when the viewer has no working key it says that instead, with the way to add one.
  */
-import { RoutineIcon } from "~/lib/routine-icons";
+import { kindName, RoutineIcon } from "~/lib/routine-icons";
 import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
@@ -45,6 +45,9 @@ const KEY_BLOCKS = new Set(["key_missing", "key_refused", "out_of_credit"]);
 /** SPEC 26.20 item 4: the kinds whose email can also go to other addresses. */
 const RECIPIENT_KINDS = new Set(["due_reminders", "countdown", "target_price", "weekly_summary"]);
 
+/** Kinds whose server-made name says which agent, want or price: kept under the kind's name. */
+export const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown"]);
+
 export function RoutineCard({
   routine: r,
   sw,
@@ -63,6 +66,9 @@ export function RoutineCard({
   const result = f.data?.routineId === r.id ? f.data : undefined;
   // SPEC 26.2: kinds this page knows get their full card; any other shows its name and status, Pause and Delete only.
   const known = KNOWN_KINDS.has(r.kind);
+  // Owner, 29 Nov 2026: a new routine reads as the home page names it ("Find options"), not the server's sentence.
+  const serverNamed = r.name_by === "server" && !!kindName(r.kind);
+  const title = serverNamed ? kindName(r.kind)! : r.name;
   const exa = r.kind === "exa_search";
   // The run to follow (a search works through wants; other kinds answer at once): just started, or already running.
   const liveId = exa ? ((result?.intent === "routine-run" ? result.runId : undefined) ?? r.live_run?.id ?? null) : null;
@@ -85,23 +91,32 @@ export function RoutineCard({
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
     <article aria-labelledby={titleId} className={inSettings ? "grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" : "card grid gap-3 p-4 sm:p-5"} id={`routine-${r.id}`}>
       <div className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex items-start gap-3">
           {/* The kind's icon, as on the home page and in the chooser. */}
-          <RoutineIcon kind={r.kind} size={28} />
+          <RoutineIcon kind={r.kind} size={36} className="mt-0.5" />
+          <div className="grid min-w-0 flex-1 gap-0.5">
+          {/* A name the server made ("Search the web for these wants") gives way to the kind's two-word name, the home
+              page's; a name a person or an agent chose stays the title, with the kind's name as its label. */}
+          {!serverNamed && kindName(r.kind) && <p className="rt-kind-label">{kindName(r.kind)}</p>}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {/* An agent's name is shown as a name (in quotes), never as the site's own words. */}
           <h3 id={titleId} className="min-w-0 break-words text-[1.05rem] font-semibold">
             {known ? (
               // Owner, 29 Nov 2026: renamed where the name is (the API says who may); without JavaScript, "Rename" below.
-              <InlineEdit fields={{ intent: "routine-rename", routine_id: r.id }} name="name" value={r.name} label="Routine name" required maxLength={60}>
+              <InlineEdit fields={{ intent: "routine-rename", routine_id: r.id }} name="name" value={title} label="Routine name" required maxLength={60}>
                 {(v) => (agentWroteName(r) ? `“${v}”` : v)}
               </InlineEdit>
             ) : agentWroteName(r) ? (
               `“${r.name}”`
             ) : (
-              r.name
+              title
             )}
           </h3>
           {by && <span className="chip">named by {by}</span>}
+          </div>
+          {/* Where the server's name says which agent, which want or which price, it stays, small, under the kind's name. */}
+          {serverNamed && SAYS_MORE.has(r.kind) && <p className="text-[0.88rem] text-ink-2">{r.name}</p>}
+          </div>
         </div>
         <p className="text-[0.92rem] text-ink-2">
           {r.schedule_text}

@@ -434,7 +434,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         <a href="#sharing-h" className="link">Sharing</a>
         <a href="#keys-h" className="link">Agents</a>
         {loaderData.routines && <a href="#routines" className="link">Routines</a>}
-        {isOwner && <a href="#theme-h" className="link">Look</a>}
+        {isOwner && <a href="#theme-h" className="link">Layout and theme</a>}
         {isOwner && <a href="#reactions-h" className="link">Reactions</a>}
         {hasFields && <a href="#fields-h" className="link">Fields</a>}
         {isOwner && canChangeFormat && <a href="#format-h" className="link">Format</a>}
@@ -624,7 +624,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
 
       {isOwner && (
         <>
-          <Section id="theme-h" title="Look" desc={lookDesc} open={openFor(["theme"]) || browsingLooks}>
+          <Section id="theme-h" title="Layout and theme" desc={lookDesc} open={openFor(["theme"]) || browsingLooks}>
             <ThemePicker
               looks={loaderData.looks!}
               sample={loaderData.sample!}
@@ -848,7 +848,7 @@ function ThemePicker({
         </noscript>
       </figure>
       <fieldset className="grid min-w-0 gap-2">
-        <legend className="label mb-2">Layout</legend>
+        <legend className="label mb-2">Choose a layout</legend>
         <div className="look-opts" style={{ "--n": looks.templates.length } as React.CSSProperties}>
           {looks.templates.map((t) => (
             <label key={t.slug} className="look-opt">
@@ -860,7 +860,7 @@ function ThemePicker({
         </div>
       </fieldset>
       <label className="field">
-        <span className="label">Theme</span>
+        <span className="label">Add a theme</span>
         <select name="occasion" className="select" value={occasion ?? ""} onChange={(e) => setOccasion(e.target.value || null)}>
           <option value="">None</option>
           {looks.occasions.map((o) => (
@@ -880,7 +880,7 @@ function ThemePicker({
         )}
         {changed && !saving && (
           <button type="button" className="textlink-btn inline-flex min-h-11 items-center text-[0.9rem] text-ink-2" onClick={keep}>
-            Keep {looks.views[current]?.name ?? "the look it has"}
+            Keep {looks.views[current]?.name ?? "what it has"}
           </button>
         )}
         {saved && <span className="text-[0.9rem] text-deal">Saved.</span>}
