@@ -121,10 +121,10 @@ test("at 1280: three equal columns side by side, names left-aligned, the names, 
   expect((await title.boundingBox())!.height).toBeLessThan(60);
 });
 
-test("signed in: each action goes straight to a new list of its kind", async ({ page }) => {
+test("signed in: each action on /about goes straight to a new list of its kind", async ({ page }) => {
   await signIn(page, freshEmail("home-kinds"));
   for (const [i, name] of STARTS.entries()) {
-    await page.goto("/");
+    await page.goto("/about");
     const link = section(page).getByRole("link", { name });
     await expect(link).toHaveAttribute("href", `/app/new?format=${FORMATS[i]}`);
     await link.click();

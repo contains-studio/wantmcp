@@ -44,9 +44,9 @@ test("an old link into the feed's second page still lands on the home page, whic
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("An MCP server for getting what you want.");
 });
 
-test("signed in, the page ends on a new list", async ({ page }) => {
+test("signed in, /about ends on a new list", async ({ page }) => {
   await signIn(page, freshEmail("home-end"));
-  await page.goto("/");
+  await page.goto("/about");
   await expect(page.locator("section[aria-labelledby=end-h]").getByRole("link", { name: "Start a list" })).toHaveAttribute("href", "/app/new");
 });
 

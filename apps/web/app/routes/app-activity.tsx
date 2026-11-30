@@ -101,7 +101,7 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
   };
   return (
     <div className="bg-sunk">
-      <div className="mx-auto grid w-full max-w-[47.5rem] gap-6 px-4 pt-8 pb-16 sm:pt-10">
+      <div className="mx-auto grid w-full max-w-[47.5rem] grid-cols-[minmax(0,1fr)] gap-6 px-4 pt-8 pb-16 sm:pt-10">
         <header className="grid gap-5">
           <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Activity</h1>
           <ViewSwitch current="activity" />
@@ -111,7 +111,7 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
         <LiveUpdates query="scope=me" />
 
         {chips.length > 1 && (
-          <nav aria-label="Show activity for" className="flex flex-wrap gap-2">
+          <nav aria-label="Show activity for" className="activity-chips -mx-4 flex min-w-0 flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             <Link to={q(null)} aria-current={!listId ? "page" : undefined} className={`chip-link ${!listId ? "is-on" : ""}`}>
               All lists
             </Link>
@@ -161,10 +161,21 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
         ) : feed.data.length === 0 ? (
           <div className="card grid justify-items-start gap-3 p-6">
             <p className="font-semibold">Nothing has happened yet</p>
-            <p className="text-ink-2">When an agent finds something, asks you a question or posts an update, it shows here.</p>
-            <Link to={listId ? `/connect?list=${listId}` : "/connect"} className="btn btn-sm">
-              Connect an agent
-            </Link>
+            <p className="text-ink-2">
+              {chips.length === 0
+                ? "Make a list and connect an agent — everything your agents find, ask or update shows here."
+                : "When an agent finds something, asks you a question or posts an update, it shows here."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {chips.length === 0 && (
+                <Link to="/app/new" className="btn btn-want btn-sm">
+                  Make a list
+                </Link>
+              )}
+              <Link to={listId ? `/connect?list=${listId}` : "/connect"} className="btn btn-sm">
+                Connect an agent
+              </Link>
+            </div>
           </div>
         ) : (
           <ol className="card grid divide-y divide-line p-0">
