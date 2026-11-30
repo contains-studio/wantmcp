@@ -420,7 +420,7 @@ function ManageCustomTemplate({
         <div className="grid gap-2 rounded-md bg-sunk p-4">
           <p className="text-[0.86rem] font-semibold text-ink">Shareable link</p>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded border border-line bg-paper px-3 py-2 text-[0.84rem] text-ink">
+            <code className="input min-w-0 flex-1 truncate py-2 text-[0.84rem]">
               {shareUrl}
             </code>
             <CopyButton text={shareUrl} label="Copy link" className="btn btn-sm" />

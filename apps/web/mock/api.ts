@@ -1067,10 +1067,11 @@ function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null 
   const raw = (r.settings && typeof r.settings === "object" ? structuredClone(r.settings) : {}) as Record<string, unknown>;
   // Strip private/non-portable fields: webhooks, personal skills, recipients, instructions.
   delete raw.endpoint_id;
-  delete raw.skill_ids;
+  delete raw.skill_id;
   delete raw.recipients;
   delete raw.recipient_ids;
   delete raw.instruction;
+  delete raw.instruction_by;
   if (r.kind === "agent_check") {
     raw.agent_id = "any";
   }
