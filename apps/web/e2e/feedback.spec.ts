@@ -184,3 +184,38 @@ test("SPEC 16.6: on a report from outside, the completion note says the sender w
   await row.getByText("Done, with a note").click();
   await expect(row.getByText("The sender sees the status and this note.")).toBeVisible();
 });
+
+test("closing a held item drops it from Needs you, waiting-to-accept count, and Accept controls in Done", async ({ page }) => {
+  await resetMock();
+  await signIn(page, "team@example.com");
+  await page.goto("/l/lst_feedback");
+
+  const meta = page.locator(".list-meta");
+  await expect(meta).toContainText("1 open");
+  await expect(meta).toContainText("1 waiting for you to accept");
+  await expect(meta).toContainText("1 done");
+
+  // Mark the held feedback item done without accepting it first.
+  const heldRow = page.locator("section#itm_fb_held");
+  await heldRow.getByRole("button", { name: /More actions for/ }).click();
+  await heldRow.getByText("Status", { exact: true }).click();
+  await heldRow.getByRole("button", { name: "Done", exact: true }).click();
+
+  // Header counts update cleanly: no waiting-for-you-to-accept, open count stays 1 (not 0 or negative).
+  await expect(meta).toContainText("1 open");
+  await expect(meta).toContainText("2 done");
+  await expect(meta).not.toContainText("waiting for you to accept");
+
+  // Expanding the closed held item in the Done section shows From outside, without Accept / Not this time.
+  const doneRow = page.locator("details.done-row", { hasText: "Let me reorder wants by dragging them" });
+  await doneRow.locator(":scope > summary").click();
+  const doneItem = doneRow.locator("section#itm_fb_held");
+  await expect(doneItem.getByText("From outside")).toBeVisible();
+  await expect(doneItem.getByText("· not public yet")).toHaveCount(0);
+  await expect(doneItem.getByRole("button", { name: /^Accept/ })).toHaveCount(0);
+  await expect(doneItem.getByRole("button", { name: "Not this time" })).toHaveCount(0);
+
+  // Closed held item no longer appears in Needs you.
+  await page.goto("/app/needs-you");
+  await expect(page.getByText("Nothing needs you.")).toBeVisible();
+});
