@@ -100,4 +100,27 @@ test.describe("phone", () => {
     await link.click();
     await expect(page).toHaveURL(/#testing$/);
   });
+
+  test("@phone .dev-ways inline code stays inside its card at 390px", async ({ page }) => {
+    await page.goto("/developers");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const cards = page.locator(".dev-ways > li");
+    const cardCount = await cards.count();
+    expect(cardCount).toBe(3);
+    let checkedCodes = 0;
+    for (let i = 0; i < cardCount; i++) {
+      const card = cards.nth(i);
+      const cardBox = await card.boundingBox();
+      expect(cardBox).not.toBeNull();
+      const codes = card.locator("code.dev-ic");
+      const codeCount = await codes.count();
+      for (let j = 0; j < codeCount; j++) {
+        const codeBox = await codes.nth(j).boundingBox();
+        expect(codeBox).not.toBeNull();
+        expect(codeBox!.x + codeBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width - 16);
+        checkedCodes++;
+      }
+    }
+    expect(checkedCodes).toBeGreaterThan(0);
+  });
 });

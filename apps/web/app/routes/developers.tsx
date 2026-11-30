@@ -72,12 +72,12 @@ export default function Developers({ loaderData }: Route.ComponentProps) {
           </h2>
           <ol className="dev-ways">
             {guide.ways.map((w, i) => (
-              <li key={w.title} className="card grid content-start gap-2 p-5">
+              <li key={w.title} className="card grid min-w-0 content-start gap-2 p-5">
                 <span className="dev-way-n" aria-hidden="true">
                   {i + 1}
                 </span>
                 <h3 className="text-[1.05rem] font-semibold">{w.title}</h3>
-                <p className="text-[0.92rem] text-ink-2">
+                <p className="min-w-0 text-[0.92rem] text-ink-2 [overflow-wrap:anywhere]">
                   <Text s={w.text} />
                 </p>
                 {w.href && (

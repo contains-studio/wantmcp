@@ -26,6 +26,8 @@ test("/agents redirects to /connect with Wabi selected, showing Custom MCP steps
 
   const steps = page.locator("#steps");
   await expect(steps.getByRole("heading", { level: 2, name: "Wabi", exact: true })).toBeVisible();
+  await expect(steps).toContainText("Checked 30 Nov 2026");
+  await expect(steps).toContainText("Links checked 30 Nov 2026");
   await expect(steps).toContainText("Profile › Connectors › Custom MCP");
   await expect(steps.locator("code.input").first()).toContainText("/mcp");
   await expect(steps.getByRole("link", { name: "Sign in to create a Wabi key" })).toHaveAttribute(

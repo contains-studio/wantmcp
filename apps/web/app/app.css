@@ -1344,7 +1344,7 @@ button.check-toggle::before { content: ""; position: absolute; top: 50%; left: 5
 
 /* /developers (SPEC 24.3): the guide laid out. Cards for the three ways in, contents beside the text from 1024px (a
    fold above it on a phone), code that wraps rather than scrolls inside a frame, tables that stack on a phone. */
-.dev-ways { display: grid; gap: 0.75rem; }
+.dev-ways { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
 @media (min-width: 768px) { .dev-ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dev-way-n { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px; background: var(--sunk); color: var(--ink-2); font-size: 0.85rem; font-weight: 600; }
 .dev-layout { display: grid; gap: 1.5rem; }
