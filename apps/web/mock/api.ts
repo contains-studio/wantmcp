@@ -9,7 +9,7 @@
  *
  * Sign-in: any email, code 123456.
  */
-import type { LeavePreview, LeaveResult, ListSpam, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
+import type { LeavePreview, LeaveResult, ListSpam, MiniappBlueprint, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
   ActivityEvent, ActorRef, AgentInfo, BlueprintInstallOptions, BlueprintInstallResult, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent, FieldPredicate,
 } from "../app/lib/types.ts";
@@ -19,7 +19,7 @@ import { MOCK_BLUEPRINTS, blueprintNeedsFollow, blueprintSummary, findBlueprint 
 import { seedStore } from "./seed.ts";
 import { emptyRoutineStore, nextRun, normaliseSchedule, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineRow, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
-import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
+import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type CustomTemplateRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
 export const MOCK_LOGIN_CODE = "123456";
 const WEB = "https://wantmcp.com";
@@ -1009,19 +1009,214 @@ route("GET", "/lists", ({ url, caller }) => {
   return paginate(rows, url.searchParams.get("cursor"));
 });
 
-// ---- Miniapp blueprints (dark-gated behind user.routines?.blueprints === true)
-route("GET", "/blueprints", ({ caller }) => {
+// ---- Miniapp blueprints & custom templates (dark-gated behind user.routines?.blueprints === true)
+const MAX_CUSTOM_TEMPLATES = 20;
+const PORTABLE_TEMPLATE_ROUTINE_KINDS = new Set(["agent_check", "due_reminders", "weekly_summary", "field_watch", "exa_search"]);
+
+function customTemplateOut(row: CustomTemplateRow, viewerUserId: string | null): MiniappBlueprint {
+  const owner = store.users.find((u) => u.id === row.owner_id);
+  return {
+    slug: row.slug,
+    version: row.version,
+    name: row.name,
+    tagline: row.tagline,
+    format: row.format,
+    theme: row.theme,
+    group_by: row.group_by,
+    reactions: row.reactions ? [...row.reactions] : null,
+    fields: row.fields.map((f) => ({ ...f, ...(f.options ? { options: [...f.options] } : {}) })),
+    routines: row.routines.map((r) => structuredClone(r)),
+    ...(row.seed_items?.length ? { seed_items: structuredClone(row.seed_items) } : {}),
+    source: "custom",
+    visibility: row.visibility,
+    owner_handle: owner?.handle ?? null,
+    mine: viewerUserId === row.owner_id,
+    install_count: row.install_count,
+  };
+}
+
+function findAccessibleBlueprint(slug: string, viewerUserId: string | null): { bp: MiniappBlueprint; customRow?: CustomTemplateRow } | null {
+  const curated = findBlueprint(slug);
+  if (curated) return { bp: curated };
+  const row = store.customTemplates.find((t) => t.slug === slug);
+  if (!row) return null;
+  if (row.visibility !== "public" && row.owner_id !== viewerUserId) return null;
+  return { bp: customTemplateOut(row, viewerUserId), customRow: row };
+}
+
+function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null {
+  if (!PORTABLE_TEMPLATE_ROUTINE_KINDS.has(r.kind)) return null;
+  const schedule = r.schedule
+    ? {
+        every: r.schedule.every,
+        interval: r.schedule.interval,
+        ...(r.schedule.days ? { days: [...r.schedule.days] } : {}),
+        ...(r.schedule.day_of_month ? { day_of_month: r.schedule.day_of_month } : {}),
+        time: r.schedule.time,
+      }
+    : null;
+  if (r.kind === "exa_search") {
+    return {
+      kind: "exa_search",
+      name: r.name,
+      schedule,
+      settings: {},
+      default_paused: true,
+    };
+  }
+  const raw = (r.settings && typeof r.settings === "object" ? structuredClone(r.settings) : {}) as Record<string, unknown>;
+  // Strip private/non-portable fields: webhooks, personal skills, recipients, instructions.
+  delete raw.endpoint_id;
+  delete raw.skill_id;
+  delete raw.skill_ids;
+  delete raw.recipients;
+  delete raw.recipient_ids;
+  delete raw.instruction;
+  delete raw.instruction_by;
+  if (r.kind === "agent_check") {
+    raw.agent_id = "any";
+  }
+  return {
+    kind: r.kind,
+    name: r.name,
+    schedule,
+    settings: raw,
+  };
+}
+
+route("GET", "/blueprints", ({ caller, url }) => {
   const c = requireSession(caller);
   if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
-  return { data: MOCK_BLUEPRINTS.map(blueprintSummary) };
+  const formatParam = url.searchParams.get("format");
+  const scopeParam = url.searchParams.get("scope") ?? "all";
+  if (formatParam && !["shopping", "tasks", "research"].includes(formatParam)) {
+    throw invalid("format must be shopping, tasks, or research");
+  }
+  if (!["all", "curated", "mine"].includes(scopeParam)) {
+    throw invalid("scope must be all, curated, or mine");
+  }
+  const items: MiniappBlueprint[] = [];
+  if (scopeParam === "all" || scopeParam === "mine") {
+    const mine = store.customTemplates
+      .filter((t) => t.owner_id === c.user.id)
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      .map((t) => customTemplateOut(t, c.user.id));
+    items.push(...mine);
+  }
+  if (scopeParam === "all" || scopeParam === "curated") {
+    items.push(...MOCK_BLUEPRINTS);
+  }
+  const filtered = formatParam ? items.filter((bp) => bp.format === formatParam) : items;
+  return { data: filtered.map(blueprintSummary) };
 });
 
 route("GET", "/blueprints/{slug}", ({ caller, params }) => {
   const c = requireSession(caller);
   if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
-  const bp = findBlueprint(params[0]);
-  if (!bp) throw notFound("Template not found");
-  return bp;
+  const found = findAccessibleBlueprint(params[0], c.user.id);
+  if (!found) throw notFound("Template not found");
+  return found.bp;
+});
+
+route("POST", "/lists/{id}/template", ({ caller, params, body }) => {
+  const c = requireSession(caller);
+  if (c.kind !== "user") throw forbidden("Only a signed-in person can save a list as a template");
+  if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
+  const l = getList(params[0]);
+  if (roleOf(c, l.id) !== "owner") throw forbidden("Only a list owner can save a list as a template");
+  const existingCount = store.customTemplates.filter((t) => t.owner_id === c.user.id).length;
+  if (existingCount >= MAX_CUSTOM_TEMPLATES) {
+    throw conflict(`You can save up to ${MAX_CUSTOM_TEMPLATES} templates. Delete one first.`);
+  }
+  const name = text("name", body.name, 80, true);
+  const tagline = text("tagline", body.tagline, 200);
+  const visibility: ListVisibility = body.visibility === undefined || body.visibility === null ? "private" : listVisibility(body.visibility);
+  const includeRoutines = body.include_routines !== false;
+  const includeSeedItems = body.include_seed_items === true;
+
+  const live = liveFields(l);
+  const groupField = l.group_by ? live.find((f) => f.id === l.group_by) : undefined;
+  const fields = live.map((f) => ({
+    key: f.key,
+    type: f.type,
+    ...(f.type === "choice" ? { options: [...f.options] } : {}),
+  }));
+
+  const routines: MiniappBlueprintRoutine[] = includeRoutines
+    ? routineStore.routines
+        .filter((r) => r.list_id === l.id && !r.deleted_at)
+        .map(snapshotPortableRoutine)
+        .filter((r): r is MiniappBlueprintRoutine => r !== null)
+    : [];
+
+  let seed_items: MiniappBlueprintSeedItem[] | undefined;
+  if (includeSeedItems) {
+    const openItems = store.items
+      .filter((i) => i.list_id === l.id && !i.spam_at && !i.pending_review && !i.purchase && (i.status ?? "open") !== "done")
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .slice(0, 5);
+    const snap = openItems.map((i) => {
+      const fvals: Record<string, number | string> = {};
+      for (const f of live) {
+        const val = i.fieldValues?.[f.id];
+        if (val) fvals[f.key] = val.v;
+      }
+      return {
+        text: i.text,
+        ...(i.details ? { details: i.details } : {}),
+        ...(Object.keys(fvals).length ? { fields: fvals } : {}),
+      };
+    });
+    if (snap.length > 0) seed_items = snap;
+  }
+
+  const t = nowIso();
+  const row: CustomTemplateRow = {
+    slug: newId("tpl"),
+    version: 1,
+    owner_id: c.user.id,
+    name,
+    tagline,
+    visibility,
+    format: l.format ?? "shopping",
+    theme: l.theme ?? null,
+    group_by: groupField?.key ?? null,
+    reactions: l.reactions ? [...l.reactions] : null,
+    fields,
+    routines,
+    ...(seed_items ? { seed_items } : {}),
+    install_count: 0,
+    created_at: t,
+    updated_at: t,
+  };
+  store.customTemplates.push(row);
+  return created(customTemplateOut(row, c.user.id));
+});
+
+route("PATCH", "/blueprints/{slug}", ({ caller, params, body }) => {
+  const c = requireSession(caller);
+  if (c.kind !== "user") throw forbidden("Only a signed-in person can update a template");
+  if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
+  const row = store.customTemplates.find((t) => t.slug === params[0]);
+  if (!row) throw notFound("Template not found");
+  if (row.owner_id !== c.user.id) throw forbidden("Only the template owner can update it");
+  if (body.name !== undefined) row.name = text("name", body.name, 80, true);
+  if (body.tagline !== undefined) row.tagline = text("tagline", body.tagline, 200);
+  if (body.visibility !== undefined) row.visibility = listVisibility(body.visibility);
+  row.updated_at = nowIso();
+  return customTemplateOut(row, c.user.id);
+});
+
+route("DELETE", "/blueprints/{slug}", ({ caller, params }) => {
+  const c = requireSession(caller);
+  if (c.kind !== "user") throw forbidden("Only a signed-in person can delete a template");
+  if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Not found");
+  const idx = store.customTemplates.findIndex((t) => t.slug === params[0]);
+  if (idx === -1) throw notFound("Template not found");
+  const row = store.customTemplates[idx];
+  if (row.owner_id !== c.user.id) throw forbidden("Only the template owner can delete it");
+  store.customTemplates.splice(idx, 1);
+  return { deleted: true, slug: row.slug };
 });
 
 route("POST", "/lists", ({ caller, body }) => {
@@ -1033,8 +1228,9 @@ route("POST", "/lists", ({ caller, body }) => {
 
   if (blueprintSlug) {
     if (routinesFor(c.user.email)?.blueprints !== true) throw notFound("Template not found");
-    const bp = findBlueprint(blueprintSlug);
-    if (!bp) throw invalid(`Unknown blueprint: ${blueprintSlug}`);
+    const found = findAccessibleBlueprint(blueprintSlug, c.user.id);
+    if (!found) throw invalid(`Unknown blueprint: ${blueprintSlug}`);
+    const { bp, customRow } = found;
     const opts = (body.blueprint_options && typeof body.blueprint_options === "object" ? body.blueprint_options : {}) as BlueprintInstallOptions;
     if (blueprintNeedsFollow(bp) && (!opts.follow || typeof opts.follow.email !== "boolean")) {
       throw invalid("Choose where to see notices from this template's routines");
@@ -1162,6 +1358,10 @@ route("POST", "/lists", ({ caller, body }) => {
         routineStore.follows.set(rid, new Map([[c.user.id, { routine_id: rid, email, at_once: atOnce }]]));
       }
       routinesCreated.push({ id: rid, kind: rSpec.kind, name: row.name, paused });
+    }
+
+    if (customRow) {
+      customRow.install_count += 1;
     }
 
     const blueprint_installed: BlueprintInstallResult = {
@@ -2396,6 +2596,12 @@ function setFields(c: NonNullable<Caller>, i: ItemRow, input: unknown) {
       if (f) delete values[f.id];
       continue;
     }
+    if (f && f.type === "text" && typeof v === "string") {
+      const s = v.trim();
+      if (!s || s.length > 200) throw invalid(`${key} text must be 1 to 200 characters`);
+      values[f.id] = { v: s, b: c.kind === "agent" ? "a" : "p" };
+      continue;
+    }
     const kind = kindOf(v);
     if (!f) {
       const live = defs.filter((d) => !d.removed_at);
@@ -2517,7 +2723,7 @@ route("PUT", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
   const key = tidyKey(params[1]);
   const defs = (l.fieldDefs ??= []);
   const type = body.type as FieldDefRow["type"];
-  if (!["number", "date", "choice", "link"].includes(type)) throw invalid("type must be number, date, choice or link");
+  if (!["number", "date", "choice", "link", "text"].includes(type)) throw invalid("type must be number, date, choice, link or text");
   if (defs.some((d) => d.key === key && d.removed_at) && !liveFields(l).some((d) => d.key === key)) throw conflict(`"${key}" was removed from this list by its person. Ask them before using it again.`);
   const options = Array.isArray(body.options) ? body.options.map((o: unknown) => String(o).trim()).filter(Boolean) : [];
   const f = liveFields(l).find((d) => d.key === key);

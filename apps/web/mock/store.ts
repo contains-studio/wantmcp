@@ -1,7 +1,7 @@
 /**
  * In-memory state for the mock API. Everything resets when the process restarts.
  */
-import type { ActorRef, Comment, Completion, EntryKind, EventType, ItemStatus, ListFormat, ListVisibility, PriceObservation, Purchase, Question, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
+import type { ActorRef, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, PriceObservation, Purchase, Question, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
 
 /** A stored price: older rows have no provenance yet (SPEC 12.5), the API fills it in. */
 export type PriceRow = Omit<PriceObservation, "source" | "source_url" | "checked_at" | "in_stock" | "verified"> &
@@ -52,7 +52,7 @@ export interface ListRow {
 export interface FieldDefRow {
   id: string;
   key: string;
-  type: "number" | "date" | "choice" | "link";
+  type: FieldType;
   options: string[];
   key_by: "person" | "agent";
   created_by: ActorRef;
@@ -182,6 +182,26 @@ export interface SkillRow {
   updated_at: Timestamp;
 }
 
+/** User-saved custom list template (`tpl_...`). */
+export interface CustomTemplateRow {
+  slug: string;
+  version: number;
+  owner_id: string;
+  name: string;
+  tagline: string;
+  visibility: ListVisibility;
+  format: ListFormat;
+  theme: string | null;
+  group_by: string | null;
+  reactions: string[] | null;
+  fields: MiniappBlueprintField[];
+  routines: MiniappBlueprintRoutine[];
+  seed_items?: MiniappBlueprintSeedItem[];
+  install_count: number;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface Store {
   users: UserRow[];
   sessions: Map<string, string>; // token -> user id
@@ -215,6 +235,8 @@ export interface Store {
   relations: Array<{ list_id: string; a: string; b: string }>;
   /** SPEC 28.4: item.reacted and entry.reacted, as /me/activity reads them. */
   reactionLog: Array<{ type: "item.reacted" | "entry.reacted"; list_id: string; item_id: string; entry_title?: string; by: ActorRef; at: Timestamp; choice: string | null; previous: string | null }>;
+  /** User-saved custom templates (`tpl_...`). */
+  customTemplates: CustomTemplateRow[];
 }
 
 let counter = 0;
@@ -259,6 +281,7 @@ export function emptyStore(): Store {
     reactions: [],
     relations: [],
     reactionLog: [],
+    customTemplates: [],
   };
 }
 

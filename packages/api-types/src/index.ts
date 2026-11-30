@@ -1630,7 +1630,7 @@ export interface RoutineStop {
 }
 
 /** SPEC 30: custom fields. */
-export type FieldType = "number" | "date" | "choice" | "link";
+export type FieldType = "number" | "date" | "choice" | "link" | "text";
 /** A number; or a string: `YYYY-MM-DD` (date), a label (choice) or an https link (link). */
 export type FieldValue = number | string;
 export type FieldAuthor = "person" | "agent";
@@ -1865,6 +1865,11 @@ export interface MiniappBlueprintSummary {
   routine_count: number;
   has_skill_starter: boolean;
   seed_item_count: number;
+  source?: "curated" | "custom";
+  visibility?: ListVisibility;
+  owner_handle?: string | null;
+  mine?: boolean;
+  install_count?: number;
 }
 
 export interface MiniappBlueprint {
@@ -1880,6 +1885,25 @@ export interface MiniappBlueprint {
   routines: MiniappBlueprintRoutine[];
   skill_starter?: MiniappBlueprintSkillStarter;
   seed_items?: MiniappBlueprintSeedItem[];
+  source?: "curated" | "custom";
+  visibility?: ListVisibility;
+  owner_handle?: string | null;
+  mine?: boolean;
+  install_count?: number;
+}
+
+export interface SaveListTemplateInput {
+  name: string;
+  tagline?: string;
+  visibility?: ListVisibility;
+  include_routines?: boolean;
+  include_seed_items?: boolean;
+}
+
+export interface UpdateTemplateInput {
+  name?: string;
+  tagline?: string;
+  visibility?: ListVisibility;
 }
 
 export interface BlueprintInstallOptions {

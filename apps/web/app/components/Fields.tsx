@@ -252,7 +252,9 @@ export function FieldsForm({ item, onDone, where = "sheet" }: { item: Valued & {
                       ? { inputMode: "decimal" as const, type: "text" }
                       : f.type === "date"
                         ? { type: "date" }
-                        : { type: "url", inputMode: "url" as const, placeholder: "https://" })}
+                        : f.type === "link"
+                          ? { type: "url", inputMode: "url" as const, placeholder: "https://" }
+                          : { type: "text" })}
                   />
                   {f.type === "link" && had && (
                     <a href={String(values[f.key])} target="_blank" rel="noopener noreferrer nofollow ugc" className="link shrink-0 text-[0.9rem]">

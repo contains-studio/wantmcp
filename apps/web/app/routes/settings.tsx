@@ -9,11 +9,12 @@ import { Time } from "~/components/Time";
 import { fieldName } from "~/lib/fields";
 import { formatDate } from "~/lib/format";
 import { api, ApiError, apiOptional, formError, toRouteError } from "~/lib/api.server";
+import { siteOrigin } from "~/lib/config.server";
 import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from "~/lib/spam.server";
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, Field, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult, SpamBy } from "~/lib/types";
+import type { Occasion, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, Field, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, MiniappBlueprint, ShareListResult, SpamBy } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -140,6 +141,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       currentTheme: current.slug,
       currentTemplate: current.template.slug,
       currentOccasion: current.occasion?.slug ?? null,
+      canSaveTemplate: owner && me.routines?.blueprints === true,
+      origin: siteOrigin(request),
       routines: sw
         ? {
             sw,
@@ -184,6 +187,7 @@ type ActionData = {
   devInvite?: string;
   sent?: boolean;
   handover?: HandoverResult;
+  savedTemplate?: MiniappBlueprint;
 };
 
 async function act({ request, params }: Route.ActionArgs) {
@@ -352,6 +356,21 @@ async function act({ request, params }: Route.ActionArgs) {
       case "unmark-spam-comment":
         await unmarkCommentSpam(request, s("comment_id"));
         return { ok: true, intent } satisfies ActionData;
+      case "save-template": {
+        const name = s("name");
+        if (!name) return data({ error: "Give the template a name", intent } satisfies ActionData, 400);
+        const savedTemplate = await api<MiniappBlueprint>(request, `/lists/${id}/template`, {
+          method: "POST",
+          body: {
+            name,
+            tagline: s("tagline") || undefined,
+            visibility: s("visibility") === "public" ? "public" : "private",
+            include_routines: form.get("include_routines") === "on",
+            include_seed_items: form.get("include_seed_items") === "on",
+          },
+        });
+        return { ok: true, intent, savedTemplate } satisfies ActionData;
+      }
       case "delete-list": {
         const list = await api<ListDetail>(request, `/lists/${id}`);
         if (s("confirm") !== "yes") return data({ error: "Confirm to delete.", intent } satisfies ActionData, 400);
@@ -488,6 +507,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         {isOwner && <a href="#reactions-h" className="link">Reactions</a>}
         {hasFields && <a href="#fields-h" className="link">Fields</a>}
         {isOwner && canChangeFormat && <a href="#format-h" className="link">Format</a>}
+        {loaderData.canSaveTemplate && <a href="#save-template-h" className="link">Save as template</a>}
         {isOwner && <a href="#danger-h" className="link">Give away or delete</a>}
       </nav>
 
@@ -703,6 +723,24 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           {canChangeFormat && (
             <Section id="format-h" title="Format" desc="Shopping, tasks or research" open={openFor(["format"])}>
             <FormatControl list={list} />
+            </Section>
+          )}
+
+          {/* Owner-only, dark-gated: save this list's structure as a reusable template. */}
+          {loaderData.canSaveTemplate && (
+            <Section
+              id="save-template-h"
+              title="Save as template"
+              desc="Reuse this list's layout, fields, and routines"
+              open={openFor(["save-template"])}
+              defaultClosed
+            >
+              <SaveTemplateControl
+                defaultName={list.title}
+                origin={loaderData.origin}
+                result={result?.intent === "save-template" ? result : undefined}
+                busy={busy("save-template")}
+              />
             </Section>
           )}
 
@@ -1548,7 +1586,7 @@ function ReactionsControl({ current, format }: { current: string[] | null; forma
   );
 }
 
-const KIND_NAME: Record<FieldDetail["type"], string> = { number: "Number", date: "Date", choice: "Labels", link: "Link" };
+const KIND_NAME: Record<FieldDetail["type"], string> = { number: "Number", date: "Date", choice: "Labels", link: "Link", text: "Text" };
 
 /**
  * A name to change in place. With JavaScript, "Rename" shows only once the name is edited (Enter saves too), so a
@@ -1642,7 +1680,7 @@ function FieldsControl({ list, me, groupBy, canGroup, groupNoun }: { list: Field
           {list.fields.map((f, i) => (
             <li key={f.key} className="access-row field-row">
               <span className="access-mark" aria-hidden="true">
-                <span className="field-kind-mark">{f.type === "number" ? "#" : f.type === "date" ? "◷" : f.type === "link" ? "↗" : "≡"}</span>
+                <span className="field-kind-mark">{f.type === "number" ? "#" : f.type === "date" ? "◷" : f.type === "link" ? "↗" : f.type === "text" ? "T" : "≡"}</span>
               </span>
               <div className="min-w-0 flex-1">
                 <p className="access-name font-semibold">{fieldName(f.key)}</p>
@@ -1969,6 +2007,105 @@ function HiddenSpamList({ spam }: { spam: ListSpam }) {
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+function SaveTemplateControl({
+  defaultName,
+  origin,
+  result,
+  busy,
+}: {
+  defaultName: string;
+  origin: string;
+  result?: ActionData;
+  busy: boolean;
+}) {
+  const [vis, setVis] = useState<ListVisibility>("private");
+  const saved = result?.ok ? result.savedTemplate : undefined;
+  const shareUrl = saved ? `${origin}/templates/${encodeURIComponent(saved.slug)}` : "";
+
+  return (
+    <div className="grid gap-4">
+      {saved && (
+        <div role="status" className="grid gap-2 rounded-md border border-line bg-sunk p-4 text-[0.9rem]">
+          <p className="font-semibold text-deal">
+            Saved template “{saved.name}”.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to={`/templates/${encodeURIComponent(saved.slug)}`} className="link font-medium">
+              Open template preview →
+            </Link>
+            {saved.visibility === "public" && (
+              <CopyButton text={shareUrl} label="Copy share link" className="btn btn-sm" />
+            )}
+          </div>
+        </div>
+      )}
+
+      <Form method="post" className="grid gap-4">
+        <input type="hidden" name="intent" value="save-template" />
+        <label className="field">
+          <span className="label">Template name</span>
+          <input name="name" required maxLength={80} defaultValue={defaultName} className="input" />
+        </label>
+        <label className="field">
+          <span className="label">Tagline (optional)</span>
+          <input
+            name="tagline"
+            maxLength={200}
+            placeholder="Short description of what this template helps organize"
+            className="input"
+          />
+        </label>
+        <fieldset className="grid gap-1.5">
+          <legend className="label mb-1">Visibility</legend>
+          {(["private", "public"] as const).map((v) => (
+            <label key={v} className="flex min-h-11 cursor-pointer items-center gap-3 text-[0.88rem]">
+              <input
+                type="radio"
+                name="visibility"
+                value={v}
+                checked={vis === v}
+                onChange={() => setVis(v)}
+                className="h-5 w-5 flex-none accent-[var(--ink)]"
+              />
+              <span>
+                <span className="font-semibold">{v === "public" ? "Public" : "Private"}</span>
+                <span className="text-ink-3">
+                  {v === "public" ? ": anyone with the link can preview and use it." : ": only visible to you."}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="grid gap-1.5">
+          <legend className="label mb-1">What to include</legend>
+          <label className="check rt-check">
+            <input type="checkbox" name="include_routines" defaultChecked />
+            <span>
+              <span className="block">Include portable routines</span>
+              <span className="hint">Webhook URLs, personal skills, recipients, and custom instructions are never copied.</span>
+            </span>
+          </label>
+          <label className="check rt-check">
+            <input type="checkbox" name="include_seed_items" />
+            <span>
+              <span className="block">Include example items</span>
+              <span className="hint">Copies up to 5 open items as examples.</span>
+            </span>
+          </label>
+        </fieldset>
+        {result?.error && (
+          <p className="form-error" role="alert">
+            {result.error}
+          </p>
+        )}
+        <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
+          {busy ? "Saving…" : "Save as template"}
+        </button>
+      </Form>
     </div>
   );
 }

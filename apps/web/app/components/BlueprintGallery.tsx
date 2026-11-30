@@ -8,7 +8,7 @@ import { FORMATS } from "~/lib/formats";
 import { RefField } from "~/lib/ref";
 import { RoutineIcon, ROUTINE_KINDS } from "~/lib/routine-icons";
 import { AT_ONCE_KINDS } from "~/lib/routines";
-import type { ListVisibility, MiniappBlueprint, MiniappBlueprintSummary } from "~/lib/types";
+import type { ListFormat, ListVisibility, MiniappBlueprint, MiniappBlueprintSummary } from "~/lib/types";
 
 export interface BlueprintGalleryItem extends MiniappBlueprintSummary {
   layoutName: string;
@@ -19,55 +19,127 @@ export interface BlueprintInstallDetail extends MiniappBlueprint {
 }
 
 const NOTICE_EXEMPT_KINDS = new Set(["exa_search", "restock", "list_changes"]);
+const FORMAT_FILTERS: Array<{ value: ListFormat | "all"; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "shopping", label: "Shopping" },
+  { value: "tasks", label: "Tasks" },
+  { value: "research", label: "Research" },
+];
 
 export function blueprintRequiresFollow(bp: Pick<MiniappBlueprint, "routines">): boolean {
   return bp.routines.some((r) => !NOTICE_EXEMPT_KINDS.has(r.kind));
 }
 
-export function BlueprintGallery({ blueprints }: { blueprints: BlueprintGalleryItem[] }) {
-  if (blueprints.length === 0) return null;
+function BlueprintCard({ bp, custom = false }: { bp: BlueprintGalleryItem; custom?: boolean }) {
+  const fmtLabel = FORMATS[bp.format]?.label ?? bp.format;
   return (
-    <section aria-labelledby="templates-h" className="grid gap-3">
+    <li className="card relative flex h-full flex-col justify-between gap-3 border border-transparent p-4 transition hover:border-line-strong sm:p-5">
+      <div className="grid gap-1.5">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-[1.05rem] leading-snug font-semibold text-ink">
+            <Link
+              to={`/app/new?blueprint=${encodeURIComponent(bp.slug)}`}
+              className="stretched-link"
+            >
+              {bp.name}
+            </Link>
+          </h3>
+          <div className="flex flex-none items-center gap-1.5">
+            {custom && (
+              <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[0.74rem] font-medium text-ink-2">
+                {bp.visibility === "public" ? "Public" : "Private"}
+              </span>
+            )}
+            <span className="rounded-full bg-sunk px-2.5 py-0.5 text-[0.76rem] font-medium text-ink-2">
+              {fmtLabel}
+            </span>
+          </div>
+        </div>
+        {bp.tagline && <p className="text-[0.88rem] leading-snug text-ink-2">{bp.tagline}</p>}
+      </div>
+      <div className="grid gap-1.5 border-t border-line pt-2.5 text-[0.8rem] text-ink-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p>
+            {bp.layoutName} layout · {bp.field_count} {bp.field_count === 1 ? "field" : "fields"} · {bp.routine_count}{" "}
+            {bp.routine_count === 1 ? "routine" : "routines"}
+          </p>
+          <Link
+            to={`/templates/${encodeURIComponent(bp.slug)}`}
+            className="link relative z-[2] inline-flex min-h-8 items-center text-[0.8rem] font-medium text-ink-2"
+          >
+            Preview<span className="sr-only"> {bp.name}</span>
+          </Link>
+        </div>
+        {bp.reactions && bp.reactions.length > 0 && (
+          <p className="truncate text-ink-3">Reactions: {bp.reactions.join(" · ")}</p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function BlueprintGallery({ blueprints }: { blueprints: BlueprintGalleryItem[] }) {
+  const [format, setFormat] = useState<ListFormat | "all">("all");
+  if (blueprints.length === 0) return null;
+
+  const filtered = format === "all" ? blueprints : blueprints.filter((bp) => bp.format === format);
+  const mine = filtered.filter((bp) => bp.source === "custom" || bp.mine === true);
+  const curated = filtered.filter((bp) => bp.source !== "custom" && bp.mine !== true);
+
+  return (
+    <section aria-labelledby="templates-h" className="grid gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="templates-h" className="text-[1.25rem] leading-snug font-semibold tracking-[-0.01em]">
           Start from a template
         </h2>
-        <a href="#new-h" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-3">
-          Or start blank ↓
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/templates" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-2">
+            Browse templates
+          </Link>
+          <a href="#new-h" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-3">
+            Or start blank ↓
+          </a>
+        </div>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {blueprints.map((bp) => {
-          const fmtLabel = FORMATS[bp.format]?.label ?? bp.format;
+
+      <div role="group" aria-label="Filter templates by format" className="view-switch">
+        {FORMAT_FILTERS.map((f) => {
+          const active = format === f.value;
           return (
-            <li key={bp.slug}>
-              <Link
-                to={`/app/new?blueprint=${encodeURIComponent(bp.slug)}`}
-                className="card flex h-full flex-col justify-between gap-3 border border-transparent p-4 transition hover:border-line-strong sm:p-5"
-              >
-                <div className="grid gap-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[1.05rem] leading-snug font-semibold text-ink">{bp.name}</h3>
-                    <span className="flex-none rounded-full bg-sunk px-2.5 py-0.5 text-[0.76rem] font-medium text-ink-2">
-                      {fmtLabel}
-                    </span>
-                  </div>
-                  <p className="text-[0.88rem] leading-snug text-ink-2">{bp.tagline}</p>
-                </div>
-                <div className="grid gap-1 border-t border-line pt-2.5 text-[0.8rem] text-ink-3">
-                  <p>
-                    {bp.layoutName} layout · {bp.field_count} {bp.field_count === 1 ? "field" : "fields"} · {bp.routine_count}{" "}
-                    {bp.routine_count === 1 ? "routine" : "routines"}
-                  </p>
-                  {bp.reactions && bp.reactions.length > 0 && (
-                    <p className="truncate text-ink-3">Reactions: {bp.reactions.join(" · ")}</p>
-                  )}
-                </div>
-              </Link>
-            </li>
+            <button
+              key={f.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFormat(f.value)}
+              className={`view-tab ${active ? "is-on" : ""}`}
+            >
+              {f.label}
+            </button>
           );
         })}
-      </ul>
+      </div>
+
+      {mine.length > 0 && (
+        <div className="grid gap-2">
+          <h3 className="text-[0.95rem] font-semibold text-ink-2">Your templates</h3>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {mine.map((bp) => (
+              <BlueprintCard key={bp.slug} bp={bp} custom />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {curated.length > 0 && (
+        <div className="grid gap-2">
+          {mine.length > 0 && <h3 className="text-[0.95rem] font-semibold text-ink-2">Curated templates</h3>}
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {curated.map((bp) => (
+              <BlueprintCard key={bp.slug} bp={bp} />
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
