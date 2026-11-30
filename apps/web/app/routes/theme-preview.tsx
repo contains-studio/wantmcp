@@ -64,7 +64,7 @@ export default function ThemePreview({ loaderData }: Route.ComponentProps) {
   return (
     <div>
       <div className="wrap flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-[0.9rem]">
-        <Link to="/themes" className="link text-ink-3">
+        <Link to="/themes" className="link inline-flex min-h-11 items-center text-ink-3">
           ← Layouts and themes
         </Link>
         <span className="text-ink-2">
