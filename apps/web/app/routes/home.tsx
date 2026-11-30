@@ -95,12 +95,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/` },
     // Bump v when the home card design changes.
-    { property: "og:image", content: `${origin}/og/home.png?v=13` },
+    { property: "og:image", content: `${origin}/og/home.png?v=14` },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: "The marks of ChatGPT, Claude, Grok Bot, Muse, OpenClaw, Hermes Agent, Instinct and Gemini. What do you want? Three stickers: To buy, To do, To find out. Tell your agent \u201cset up wantmcp.com for the things I want\u201d and it will take care of the rest.",
+      content: "The marks of ChatGPT, Claude, Grok Bot, Muse, OpenClaw, Hermes, Instinct and Gemini. What do you want? Three stickers: To buy, To get done, To research. Tell your agent \u201cset up wantmcp.com for the things I want\u201d and it will take care of the rest.",
     },
     { name: "twitter:card", content: "summary_large_image" },
     // Instructions for agents reading the site (SPEC 13.4).
@@ -366,11 +366,9 @@ function Sharing() {
 }
 
 /**
- * Routines (owner, 28 Nov 2026: "a section on the homepage about Routines that is consistent with the rest of our
- * style"): the "Share a list." pattern again, from the same parts. Each row is a routine as a list's settings name it,
- * with one sentence the server really writes about it (its notice or its status), on the wants this page's samples use.
- * A routine that tells you carries the site's own mark, because the message is the product's; the search carries the
- * letter the product sets for Exa, and the agent check the agent's mark.
+ * Routines (owner, 28 Nov 2026; approach A, 29 Nov 2026): a tile per kind of routine, its icon, its two-word name and
+ * one line. The names and lines are lib/routine-icons' ROUTINE_KINDS, the same the New routine chooser and the routine
+ * cards use, so the home page and a list's settings say the same thing.
  */
 function Routines({ signedIn }: { signedIn: boolean }) {
   return (
@@ -455,11 +453,12 @@ function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: Theme
     <section aria-labelledby="looks-h">
       <div className="wrap sec sec-head-row grid gap-5 sm:gap-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
+          {/* Layouts only here; the themes come next ("Add a theme"). A look is a layout and a theme (audit, 29 Nov 2026). */}
           <h2 id="looks-h" className="serif text-[2rem] sm:text-[2.4rem]">
-            Pick a look
+            Pick a layout
           </h2>
           <Link to="/themes" className="btn-quiet">
-            All looks
+            All layouts
           </Link>
         </div>
         {/* Phones: one row that scrolls sideways; wider screens: a grid. */}

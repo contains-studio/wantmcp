@@ -117,7 +117,7 @@ export function RoutineIcon({ kind, size = 44, className = "" }: { kind: Routine
  * can't drift apart.
  */
 export const ROUTINE_KINDS: Partial<Record<RoutineKind, { name: string; line: string }>> = {
-  exa_search: { name: "Find options", line: "Searches the web for your wants overnight." },
+  exa_search: { name: "Find options", line: "Searches the web on a schedule you set." },
   target_price: { name: "Watch prices", line: "Alerts you when a price hits your number." },
   countdown: { name: "Count down", line: "Shows the last day to order each thing." },
   due_reminders: { name: "Get reminders", line: "A few days before something is due." },

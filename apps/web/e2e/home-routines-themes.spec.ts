@@ -12,7 +12,7 @@ test.beforeAll(resetMock);
 const sideways = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const TILES = [
-  ["Find options", "Searches the web for your wants overnight."],
+  ["Find options", "Searches the web on a schedule you set."],
   ["Watch prices", "Alerts you when a price hits your number."],
   ["Count down", "Shows the last day to order each thing."],
   ["Get reminders", "A few days before something is due."],

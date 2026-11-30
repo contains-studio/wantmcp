@@ -48,7 +48,7 @@ export default {
       },
       {
         q: "When is a price tracker the better choice?",
-        a: `When you want prices watched for you. [Honey's Droplist](${SRC.honeyDroplist}) and [Amazon's assistant](${SRC.amazonAssistant}) alert you by themselves. Here, your agent checks.`,
+        a: `When you want prices watched with no setup: [Honey's Droplist](${SRC.honeyDroplist}) and [Amazon's assistant](${SRC.amazonAssistant}) alert you. Here, a routine tells you when one hits your number.`,
       },
       {
         q: "Can I use them together?",

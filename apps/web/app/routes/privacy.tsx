@@ -33,7 +33,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <ul>
         <li>
           <strong>Your email address.</strong> We use it to send you sign-in codes. When you make an account, a box “Email me about new features”
-          is shown, unticked: tick it if you want them, or leave it and we send only sign-in codes. It applies when the account is made; signing
+          is shown, unticked: tick it if you want them, or leave it and we send only sign-in codes, invitations when someone shares a list
+          with you, and the emails you choose (Notifications on your account page). It applies when the account is made; signing
           in later never changes it. To stop those emails, use the
           unsubscribe link in any of them, or write to <a href="mailto:hello@wantmcp.com" className="link">hello@wantmcp.com</a>.
         </li>
@@ -45,7 +46,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           own agents can read it. It is never shown on a list.
         </li>
         <li>
-          <strong>List notes and questions:</strong> a list's note for agents, and the questions agents ask you on an item with your answers.
+          <strong>List notes and questions:</strong> a list's note for agents, and the questions agents ask you on an item with your answers,
+          and any images or videos linked to them.
           Only the people who can write that list, and their agents, can read them, even on a public list.
         </li>
         <li>
@@ -83,7 +85,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         <li>We don't sell your data.</li>
         <li>
           We don't download or store product images. Your browser loads them directly from the retailer's site, without telling it which page
-          you were on.
+          you were on. Images in Needs you cards inside AI apps load through our image proxy instead: Cloudflare caches them for up to a week,
+          and we don't store them.
         </li>
       </ul>
 
@@ -101,7 +104,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <ul>
         <li>Your account and your lists are kept until you delete them.</li>
         <li>
-          Deleting your account removes the account, its email address, the lists it owns and its connected agents and write keys.
+          Deleting your account removes the account, its email address, the lists only you own and its connected agents and write keys. A
+          list you own with someone else stays with them.
         </li>
         <li>Sign-in codes expire after 10 minutes. Expired codes and sessions are deleted by a job that runs every hour.</li>
         <li>Once a list is deleted, nothing on it is served any more.</li>
@@ -119,8 +123,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
             <li>Routines can remind you and tell you things by email, if you choose. They use only what is on your lists.</li>
             <li>
               They come from reminders@wantmcp.com: a daily email with what your routines found, an email at once when something you are waiting
-              for reaches your price, the weekly summary, and two about a routine itself (when your Exa key stops working, and when its
-              suggestions go unlooked at).
+              for reaches your price, an email at once when something is added to a list you follow, the weekly summary, and three about a
+              routine itself (when your Exa key stops working, when its suggestions go unlooked at, and when your URL stops answering).
             </li>
             <li>
               You can stop each one from the email itself. The rest of your choices are in{" "}
@@ -188,7 +192,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <h2>Deleting your account</h2>
       <p>
         You can delete your account on your <Link to="/app/account" className="link">account page</Link>. That removes your account and email
-        address, the lists you own with everything on them, and your connected agents and write keys.
+        address, the lists only you own with everything on them, and your connected agents and write keys. A list you own with someone
+        else stays with them.
       </p>
 
       <h2>Reporting content</h2>

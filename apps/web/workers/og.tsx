@@ -147,9 +147,10 @@ function Frame({ children, colors = C, motif = null, brand = true }: { children:
  * Nothing sits in the bottom fifth: X lays the link's title over it, and the line there was covered.
  */
 const STICKERS: Array<{ text: string; color: string; tilt: number }> = [
+  // The home page's three (owner, 29 Nov 2026): To buy, To get done, To research.
   { text: "TO BUY", color: "#0a6fe0", tilt: -3 },
-  { text: "TO DO", color: "#17a34a", tilt: 2 },
-  { text: "TO FIND OUT", color: "#f2600c", tilt: -2 },
+  { text: "TO GET DONE", color: "#17a34a", tilt: 2 },
+  { text: "TO RESEARCH", color: "#f2600c", tilt: -2 },
 ];
 
 function HomeCard() {
@@ -170,7 +171,7 @@ function HomeCard() {
                 display: "flex",
                 background: k.color,
                 color: "#ffffff",
-                fontSize: 46,
+                fontSize: 40,
                 whiteSpace: "nowrap",
                 fontWeight: 600,
                 letterSpacing: 0.5,
@@ -253,7 +254,7 @@ function ListCard({ list }: { list: ListDetail }) {
 }
 
 /** A /for page: its group and heading, in the home card's type. */
-function PersonaCard({ eyebrow, title, foot = "Sample lists to buy, to do and to find out" }: { eyebrow: string; title: string; foot?: string }) {
+function PersonaCard({ eyebrow, title, foot = "Sample lists to buy, to get done and to research" }: { eyebrow: string; title: string; foot?: string }) {
   const size = title.length > 44 ? 64 : 76;
   return (
     <Frame>

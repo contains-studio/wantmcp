@@ -26,7 +26,7 @@ export default {
       {
         q: "Use Todoist when",
         rows: [
-          ["You plan your own day", `It has [recurring dates](${SRC.todoistRecurring}), [sub-tasks](${SRC.todoistSubtasks}) and [apps](${SRC.todoistApps}) for phone, watch and desktop. The Want MCP has none of these.`],
+          ["You plan your own day", `It has [recurring dates](${SRC.todoistRecurring}), [sub-tasks](${SRC.todoistSubtasks}) and [apps](${SRC.todoistApps}). Here: no recurring tasks; due-date reminders and restock routines cover some of it.`],
           ["You need a reminder on your phone", `Its [reminders](${SRC.todoistReminders}) come as phone notifications, by time or by place. Ours come in the app or by email.`],
           ["Your assistant should manage those tasks", `Todoist has [its own MCP server](${SRC.todoistMcp}) on every plan, and [connectors](${SRC.todoistAi}) for Claude and ChatGPT.`],
         ],

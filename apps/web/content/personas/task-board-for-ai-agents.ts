@@ -32,7 +32,7 @@ export default {
       },
       {
         q: "Can an agent ask me a question and wait?",
-        a: "Yes. It puts the question on the task, with answers you can tap. You find it under “Waiting on you” on your lists.",
+        a: "Yes. It puts the question on the task, with answers you can tap. You find it under Needs you on your lists.",
       },
       {
         q: "Does it start my agents or manage branches?",
