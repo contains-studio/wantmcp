@@ -17,7 +17,7 @@ test("a 404 offers the next steps", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("link", { name: "Start a list" })).toHaveAttribute("href", "/login?next=/app/new");
   await signIn(page, freshEmail("lost"));
   await page.goto("/no/such/page");
-  await expect(page.getByRole("link", { name: "Your lists" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Your lists" })).toBeVisible();
 });
 
 test("sign-in is titled for what the person is doing, with nothing else on the page", async ({ page }) => {
