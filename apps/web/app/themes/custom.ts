@@ -1,12 +1,12 @@
 /**
- * MOCK (custom-themes, phase 1): a person's own colour theme, derived from a few choices so every pair passes AA in
+ * MOCK (custom-themes, phase 1): a person's own color theme, derived from a few choices so every pair passes AA in
  * light and dark by construction. One function, `derive`, serves all three proposals: presets are named seeds, the
  * accent picker is a seed, and "My theme" is a seed with more fields.
  */
 import type { Accents, FontKey, Palette } from "./types.ts";
 
 export interface Seed {
-  /** Any hex colour the person picked; the app moves its lightness, never its hue, until it passes. */
+  /** Any hex color the person picked; the app moves its lightness, never its hue, until it passes. */
   accent: string;
   /** How much of the accent's hue the page and cards take: none (neutral grey), soft, or rich. */
   tint: "none" | "soft" | "rich";
@@ -21,7 +21,7 @@ export const FONT_PAIRS: Record<NonNullable<Seed["font"]>, { name: string; displ
   editorial: { name: "Editorial", display: "didone", body: "serif" },
 };
 
-// ---- colour math (sRGB, HSL, WCAG 2.x) ----
+// ---- color math (sRGB, HSL, WCAG 2.x) ----
 const hex2rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.replace("#", "").slice(i, i + 2), 16) / 255);
 const rgb2hex = (c: number[]) => `#${c.map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, "0")).join("")}`;
 function toHsl(hex: string): [number, number, number] {
@@ -45,7 +45,7 @@ export const ratio = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-/** The colour of hue h and saturation s nearest to lightness `from` that reaches `need` against every background. */
+/** The color of hue h and saturation s nearest to lightness `from` that reaches `need` against every background. */
 function reach(h: number, s: number, from: number, against: string[], need: number, dir: -1 | 1): string {
   for (let l = from; l >= 0 && l <= 1; l += dir * 0.005) {
     const c = hsl(h, s, l);
@@ -116,7 +116,7 @@ export const PRESETS: Array<{ slug: string; name: string; seed: Seed }> = [
   { slug: "lagoon", name: "Lagoon", seed: { accent: "#00a6c7", tint: "rich", card: "flat" } },
 ];
 
-/** Approach B: the swatches offered before the colour wheel. */
+/** Approach B: the swatches offered before the color wheel. */
 export const SWATCHES = ["#0a6fe0", "#00a6c7", "#12a594", "#2d6a4f", "#e0a100", "#c0582b", "#e5383b", "#d6336c", "#7b2cbf", "#3a3a3c"];
 
 import { FONTS } from "./types.ts";
@@ -127,7 +127,7 @@ const CSS_KEYS: Record<keyof Palette, string> = {
   want: "want", wantInk: "want-ink", wantSoft: "want-soft", deal: "deal", dealSoft: "deal-soft", warn: "warn", warnSoft: "warn-soft", danger: "danger", shadow: "shadow",
 };
 
-/** A layout's view, re-coloured (and for "My theme", re-typed and re-carded) by a seed. */
+/** A layout's view, re-colored (and for "My theme", re-typed and re-carded) by a seed. */
 export function customView(base: ThemeView, seed: Seed, name: string): ThemeView {
   const d = derive(seed);
   const style = { ...base.style };

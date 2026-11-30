@@ -1,5 +1,5 @@
 /**
- * MOCK (custom-themes, phase 1, not linked from anywhere): three ways a person could make their own colour theme, on a
+ * MOCK (custom-themes, phase 1, not linked from anywhere): three ways a person could make their own color theme, on a
  * real list in two layouts. /mock/custom-themes?a=a|b|c&layout=sheet|board&preset=…&accent=…&tint=…&card=…&font=…
  * Every choice is a GET form, so it works before JavaScript too; with JavaScript a tap applies at once.
  */
@@ -24,7 +24,7 @@ export function loader({ request }: Route.LoaderArgs) {
   const card = (["raised", "flat", "outline"].includes(q.get("card") ?? "") ? q.get("card") : "flat") as NonNullable<Seed["card"]>;
   const font = (q.get("font") ?? "") in FONT_PAIRS ? (q.get("font") as NonNullable<Seed["font"]>) : "classic";
   const seed: Seed = a === "a" ? preset.seed : a === "b" ? { accent, tint } : { accent, tint, card, font };
-  const name = a === "a" ? preset.name : a === "b" ? "Your colour" : "My theme";
+  const name = a === "a" ? preset.name : a === "b" ? "Your color" : "My theme";
   const theme = customView(getThemeView(layout, format), seed, name);
   const d = derive(seed);
   const sample = sampleList(Date.now(), format);
@@ -54,7 +54,7 @@ export default function MockCustomThemes({ loaderData: L }: Route.ComponentProps
       <div className="wrap flex flex-wrap items-center gap-2 py-3 text-[0.9rem]">
         <nav aria-label="Proposal" className="flex gap-1">
           {tab("a", "A · Presets")}
-          {tab("b", "B · Your colour")}
+          {tab("b", "B · Your color")}
           {tab("c", "C · My theme")}
         </nav>
       </div>
@@ -130,25 +130,25 @@ function Presets({ L }: { L: Data }) {
   );
 }
 
-/** B. One colour; the app makes the rest. */
+/** B. One color; the app makes the rest. */
 function AccentPicker({ L }: { L: Data }) {
   return (
     <>
       <fieldset>
-        <legend className="mb-2 text-[0.95rem] font-semibold">Pick a colour</legend>
+        <legend className="mb-2 text-[0.95rem] font-semibold">Pick a color</legend>
         <div className="flex flex-wrap gap-2">
           {SWATCHES.map((c) => (
             <label key={c} className="mock-dot" data-on={L.accent === c || undefined} style={{ background: c }}>
               <input className="swatch-input" type="radio" name="accent" value={c} defaultChecked={L.accent === c} aria-label={c} />
             </label>
           ))}
-          <label className="mock-dot mock-wheel" data-on={!SWATCHES.includes(L.accent) || undefined} title="Any colour">
+          <label className="mock-dot mock-wheel" data-on={!SWATCHES.includes(L.accent) || undefined} title="Any color">
             <input
               className="swatch-input"
               type="color"
               name="accent"
               defaultValue={L.accent}
-              aria-label="Any colour"
+              aria-label="Any color"
               onChange={(e) => e.currentTarget.form?.querySelectorAll<HTMLInputElement>('input[type="radio"][name="accent"]').forEach((r) => (r.checked = false))}
             />
           </label>
@@ -160,7 +160,7 @@ function AccentPicker({ L }: { L: Data }) {
   );
 }
 
-/** C. Colour, background, cards and type, saved as "My theme" for every list. */
+/** C. Color, background, cards and type, saved as "My theme" for every list. */
 function MyTheme({ L }: { L: Data }) {
   return (
     <>
@@ -195,7 +195,7 @@ function Segments({ name, legend, value, options, font }: { name: string; legend
   );
 }
 
-/** What the app used, when it had to move the colour to pass contrast. */
+/** What the app used, when it had to move the color to pass contrast. */
 function Adjusted({ L }: { L: Data }) {
   const moved = L.used.dark !== L.accent || L.used.light !== L.accent;
   if (!moved) return null;
