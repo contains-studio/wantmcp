@@ -71,6 +71,8 @@ export function NewRoutine({
   occasions,
   taken,
   myAgents,
+  agentCheckCount = 0,
+  skills = [],
   urls,
   listPrivate,
   anyDue = true,
@@ -90,8 +92,12 @@ export function NewRoutine({
   occasions: Occasion[];
   /** Kinds already on this list that allow only one per list. */
   taken: RoutineKind[];
-  /** The person's own agents that write this list and have no "Ask my agent to check" here yet (one per agent). */
+  /** The person's own agents that write this list (all of them when stateful is on; else those without an agent_check here). */
   myAgents: Array<{ id: string; name: string }>;
+  /** How many agent_check routines are already on this list (stateful allows up to 5). */
+  agentCheckCount?: number;
+  /** The person's enabled personal skills (only populated when stateful is on). */
+  skills?: Array<{ id: string; title: string; description?: string }>;
   /** The person's own URLs that answered the handshake (SPEC 26.21.4). */
   urls: Array<{ id: string; name: string; host: string }>;
   listPrivate: boolean;
@@ -101,6 +107,7 @@ export function NewRoutine({
   preset: { kind: RoutineKind | null; item: string | null; /** ?new=…: open the chooser, with or without a kind. */ open?: boolean };
 }) {
   const f = useFetcher<RoutineResult>({ key: `routine-new-${listId}` });
+  const stateful = sw.stateful === true;
   const offered = KINDS.filter(
     (k) =>
       kindFlag(sw.kinds_visible, k.kind) &&
@@ -110,7 +117,9 @@ export function NewRoutine({
         : k.kind === "restock"
           ? restockWants.length === 0
           : k.kind === "agent_check"
-            ? myAgents.length === 0
+            ? stateful
+              ? myAgents.length === 0 || agentCheckCount >= 5
+              : myAgents.length === 0
             : taken.includes(k.kind)),
   );
   const [kind, setKind] = useState<RoutineKind | null>(preset.kind && offered.some((k) => k.kind === preset.kind) ? preset.kind : offered.length === 1 ? offered[0].kind : null);
@@ -330,10 +339,14 @@ export function NewRoutine({
       <KindPart>
         <label className="field">
           <span className="label">Which agent</span>
-          <select name="agent_id" className="input" defaultValue={myAgents.length === 1 ? myAgents[0].id : ""} required={kind === "agent_check"}>
-            <option value="" disabled>
-              Choose one of your agents
-            </option>
+          <select name="agent_id" className="input" defaultValue={stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : ""} required={kind === "agent_check"}>
+            {stateful ? (
+              <option value="any">Any of my agents</option>
+            ) : (
+              <option value="" disabled>
+                Choose one of your agents
+              </option>
+            )}
             {myAgents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -346,6 +359,38 @@ export function NewRoutine({
           <DaysCheck on="check_prices" days="prices_days" label="Prices last checked more than" initial={3} max={30} />
           <DaysCheck on="check_stuck" days="stuck_days" label="Wants with nothing new for" initial={7} max={60} />
         </fieldset>
+        {stateful && (
+          <>
+            <label className="field">
+              <span className="label">Personal preference (optional)</span>
+              <select name="skill_id" className="input" defaultValue="">
+                <option value="">None</option>
+                {skills.map((sk) => (
+                  <option key={sk.id} value={sk.id}>
+                    {sk.title}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">
+                Personal preferences stay private to your own agents.{" "}
+                <Link to="/app/preferences" className="link">
+                  Manage preferences
+                </Link>
+              </span>
+            </label>
+            <label className="field">
+              <span className="label">Standing instruction (optional)</span>
+              <textarea
+                name="instruction"
+                className="input min-h-20"
+                maxLength={600}
+                rows={3}
+                placeholder="What should your agent pay special attention to on each check?"
+              />
+              <span className="hint">Up to 600 characters. You can leave the checks above unticked if you give a preference or instruction.</span>
+            </label>
+          </>
+        )}
         {live ? (
           <>
             <input type="hidden" name="ac_schedule" value="1" />

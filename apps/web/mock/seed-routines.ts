@@ -459,4 +459,158 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
   fyNotice("ntc_fy_price", "at_price", 0, `At your price: $18 at Example Store for "${fyItems[0]}"`, null, 4 * HOUR);
   rs.notices.at(-1)!.routine = { id: "rtn_rt_fy_price", name: 'Tell me when "Wool socks for Dad" is at my price', name_by: "server", kind: "target_price" };
   rs.notices.push({ id: "ntc_fy_added", user_id: "usr_rt_fy", routine: { id: "rtn_rt_fy_added", name: 'Tell me when something is added to "Christmas presents"', name_by: "server", kind: "new_items" }, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: { id: "itm_rt_fy3", text: fyItems[3] }, what: "new_items", text: `Added to "Christmas presents": "${fyItems[3]}" by Claude for @kind-finch-5150`, link: "https://wantmcp.com/l/lst_rt_fy#itm_rt_fy3", due_on: null, created_at: at(5 * HOUR), seen: false });
+
+  // Stateful routines preview persona (routines-stateful@example.com): stateful switch on, rich agent_check state,
+  // 12 structured agent runs (for pagination), personal skills, and an exa_search with system_state.
+  const sfMe: ActorRef = { kind: "user", handle: "steady-lark-3401" };
+  const sfClaude: ActorRef = { kind: "agent", agent_id: "agt_rt_sf_claude", name: "Claude", owner_handle: sfMe.handle };
+  const sfHermes: ActorRef = { kind: "agent", agent_id: "agt_rt_sf_hermes", name: "Hermes", owner_handle: sfMe.handle };
+  s.users.push({ id: "usr_rt_sf", email: "routines-stateful@example.com", handle: sfMe.handle, updates_opt_in: false, country: "US", time_zone: "America/New_York", created_at: at(30 * DAY) });
+  s.lists.push({ id: "lst_rt_sf_gear", title: "Hiking gear", description: "Spring backpacking kit", owner_id: "usr_rt_sf", allow_outside_suggestions: false, format: "shopping", visibility: "private", created_at: at(14 * DAY), updated_at: at(HOUR) });
+  s.members.push({ id: "mem_rt_sf_me", list_id: "lst_rt_sf_gear", user_id: "usr_rt_sf", invited_email: null, role: "owner", status: "active", token: null, created_at: at(14 * DAY) });
+  s.agents.push(
+    { id: "agt_rt_sf_claude", name: "Claude", kind: "oauth", key: null, list_ids: ["lst_rt_sf_gear"], owner_id: "usr_rt_sf", created_at: at(10 * DAY), last_used_at: at(HOUR) },
+    { id: "agt_rt_sf_hermes", name: "Hermes", kind: "account", key: "ak_mock_rt_sf_hermes", list_ids: ["lst_rt_sf_gear"], owner_id: "usr_rt_sf", created_at: at(8 * DAY), last_used_at: at(2 * HOUR) },
+  );
+  s.skills.push(
+    { id: "skl_rt_sf_gear", user_id: "usr_rt_sf", name: "outdoor-gear-rules", title: "Outdoor gear rules", description: "How I pick lightweight hiking gear", body: "Prefer sub-1.5kg tents and reputable outdoor retailers.", enabled: true, created_at: at(12 * DAY), updated_at: at(3 * DAY) },
+    { id: "skl_rt_sf_deals", user_id: "usr_rt_sf", name: "deal-hunting", title: "Deal hunting", description: "Where to check seasonal sales", body: "Check REI Outlet and brand clearance before full price.", enabled: true, created_at: at(10 * DAY), updated_at: at(2 * DAY) },
+  );
+  s.items.push(
+    { id: "itm_rt_sf_tent", list_id: "lst_rt_sf_gear", text: "Ultralight 2-person tent", created_by: sfMe, created_at: at(12 * DAY), purchase: null },
+    { id: "itm_rt_sf_stove", list_id: "lst_rt_sf_gear", text: "Titanium camp stove", created_by: sfMe, created_at: at(10 * DAY), purchase: null },
+    { id: "itm_rt_sf_jacket", list_id: "lst_rt_sf_gear", text: "Waterproof rain shell, size M", created_by: sfMe, created_at: at(8 * DAY), purchase: null },
+    { id: "itm_rt_sf_filter", list_id: "lst_rt_sf_gear", text: "Squeeze water filter", created_by: sfMe, created_at: at(6 * DAY), purchase: null },
+  );
+  rs.keys.push({ user_id: "usr_rt_sf", last4: "9042", status: "ok", status_at: at(10 * DAY), monthly_cap: 100, used: 14 });
+  rs.routines.push(
+    {
+      id: "rtn_sf_check",
+      list_id: "lst_rt_sf_gear",
+      kind: "agent_check",
+      item_id: null,
+      settings: {
+        agent_id: "any",
+        prices_older_than_days: 3,
+        stuck_after_days: 7,
+        skill_id: "skl_rt_sf_gear",
+        instruction: "Compare weight and packed size, skip marketplace resellers.",
+        instruction_by: "person",
+        stateful: true,
+      },
+      start: "schedule",
+      name: "Ask any of my agents to check every Friday",
+      name_by: "server",
+      schedule: weekly,
+      paused: null,
+      blocked: null,
+      key_user_id: null,
+      next_run_at: nextRun(weekly, new Date(now)),
+      created: { by: sfMe, at: at(10 * DAY) },
+      changed: { by: sfMe, at: at(10 * DAY) },
+      run_now_day: "",
+      run_now_count: 0,
+      deleted_at: null,
+      stopped_items: [],
+    },
+    {
+      id: "rtn_sf_exa",
+      list_id: "lst_rt_sf_gear",
+      kind: "exa_search",
+      item_id: null,
+      settings: {},
+      start: "schedule",
+      name: "Search the web for these wants",
+      name_by: "server",
+      schedule: weekly,
+      paused: null,
+      blocked: null,
+      key_user_id: "usr_rt_sf",
+      next_run_at: nextRun(weekly, new Date(now)),
+      created: { by: sfMe, at: at(10 * DAY) },
+      changed: { by: sfMe, at: at(10 * DAY) },
+      run_now_day: "",
+      run_now_count: 0,
+      deleted_at: null,
+      stopped_items: ["itm_rt_sf_filter"],
+    },
+  );
+  rs.follows.set("rtn_sf_check", new Map([["usr_rt_sf", { routine_id: "rtn_sf_check", email: false, at_once: false }]]));
+  rs.states.set("rtn_sf_check", {
+    routine_id: "rtn_sf_check",
+    rev: 4,
+    agent_state: {
+      slots: { budget_max_usd: 350, preferred_store: "REI", ultralight_only: true },
+      ruled_out: [
+        { key: "amazon-3p-tent", reason: "Third-party seller with no warranty", item_id: "itm_rt_sf_tent", at: at(3 * HOUR), expires_at: null },
+        { key: "heavy-dome-tent", reason: "Over 2.2 kg packed weight", item_id: "itm_rt_sf_tent", at: at(DAY), expires_at: at(-14 * DAY) },
+      ],
+      queries_tried: [
+        { query: "ultralight 2 person tent under 1.5kg REI", outcome: "found", at: at(3 * HOUR) },
+        { query: "titanium stove clearance backcountry", outcome: "empty", at: at(DAY) },
+        { query: "rain shell sale gearshop", outcome: "blocked", at: at(2 * DAY) },
+      ],
+      next_focus: { item_ids: ["itm_rt_sf_tent", "itm_rt_sf_jacket"], note: "Re-check REI Outlet for the rain shell on Friday" },
+      watermarks: { prices_checked_epoch: 1732800000 },
+    },
+    system_state: null,
+    updated_by: sfClaude,
+    updated_at: at(3 * HOUR),
+    reset_at: null,
+  });
+  rs.states.set("rtn_sf_exa", {
+    routine_id: "rtn_sf_exa",
+    rev: 3,
+    agent_state: null,
+    system_state: {
+      stopped_items: ["itm_rt_sf_filter"],
+      searched_count: 14,
+      last_searched_at: at(6 * HOUR),
+      unseen_rounds: 2,
+      offered_links_count: 9,
+    },
+    updated_by: null,
+    updated_at: at(6 * HOUR),
+    reset_at: null,
+  });
+  // 12 structured agent runs so pagination ("Show older") can be exercised.
+  const sfRunTemplates: Array<{
+    state: "completed" | "partial" | "skipped" | "failed";
+    agent: ActorRef;
+    items_checked: number;
+    fields_updated: number;
+    entries_posted: number;
+    prices_posted: number;
+    questions_asked: number;
+    summary: string;
+  }> = [
+    { state: "completed", agent: sfClaude, items_checked: 4, fields_updated: 2, entries_posted: 1, prices_posted: 2, questions_asked: 1, summary: "Checked REI and Backcountry; posted updated tent prices and ruled out a third-party listing." },
+    { state: "partial", agent: sfHermes, items_checked: 2, fields_updated: 1, entries_posted: 0, prices_posted: 1, questions_asked: 0, summary: "Checked tent and stove; rain shell retailer timed out so left it for next run." },
+    { state: "skipped", agent: sfClaude, items_checked: 0, fields_updated: 0, entries_posted: 0, prices_posted: 0, questions_asked: 0, summary: "All prices were refreshed within the last 3 days." },
+    { state: "failed", agent: sfHermes, items_checked: 1, fields_updated: 0, entries_posted: 0, prices_posted: 0, questions_asked: 0, summary: "Store search rate-limited before checks finished." },
+  ];
+  for (let i = 0; i < 12; i++) {
+    const tpl = sfRunTemplates[i % sfRunTemplates.length]!;
+    const revAfter = Math.max(1, 12 - i);
+    const revBefore = Math.max(0, revAfter - (tpl.state === "skipped" ? 0 : 1));
+    rs.agentRuns.push({
+      id: `arun_sf_${String(i + 1).padStart(2, "0")}`,
+      routine_id: "rtn_sf_check",
+      list_id: "lst_rt_sf_gear",
+      check_id: `chk_sf_${i + 1}`,
+      idempotency_key: `idem_sf_${i + 1}`,
+      agent: tpl.agent,
+      state: tpl.state,
+      started_at: at((i + 1) * 4 * HOUR + 120_000),
+      finished_at: at((i + 1) * 4 * HOUR),
+      items_checked: tpl.items_checked,
+      fields_updated: tpl.fields_updated,
+      entries_posted: tpl.entries_posted,
+      questions_asked: tpl.questions_asked,
+      prices_posted: tpl.prices_posted,
+      state_rev_before: revBefore,
+      state_rev_after: revAfter,
+      summary: i === 11 ? "Initial baseline pass across all four hiking gear wants." : tpl.summary,
+    });
+  }
 }

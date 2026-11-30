@@ -80,6 +80,7 @@ const DID: Record<RoutineChangeKind, string> = {
   restored: "brought back a routine",
   run_now: "ran a routine now",
   settings: "changed a routine's settings",
+  state_reset: "reset a routine's memory",
 };
 
 /**

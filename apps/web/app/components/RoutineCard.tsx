@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
 import { RoutineHistory } from "./RoutineHistory";
+import { RoutineMemory } from "./RoutineMemory";
 import { LiveRunLine } from "./LiveRunLine";
 import { CopyButton } from "./CopyButton";
 import { Time } from "./Time";
@@ -134,6 +135,12 @@ export function RoutineCard({
           </p>
         )}
         {stopped && <p className="text-[0.88rem] font-medium text-warn">{PAUSED_FOR_EVERYONE}</p>}
+        {sw.stateful && r.kind === "agent_check" && r.state_summary?.last_agent_run && (
+          <p className="text-[0.84rem] text-ink-3">
+            Last run by {r.state_summary.last_agent_run.agent_name} (<Time ts={r.state_summary.last_agent_run.finished_at} />) · {r.state_summary.last_agent_run.items_checked}{" "}
+            {r.state_summary.last_agent_run.items_checked === 1 ? "item" : "items"} checked
+          </p>
+        )}
       </div>
 
       {r.kind === "agent_check" && r.agent_reach && <AgentReach reach={r.agent_reach} />}
@@ -210,7 +217,8 @@ export function RoutineCard({
 
       {known && (
       <div className="flex flex-wrap gap-x-4 gap-y-1">
-        <RoutineHistory routineId={r.id} name={r.name} kind={r.kind} latest={r.last_run?.id ?? null} />
+        <RoutineHistory routineId={r.id} name={r.name} kind={r.kind} latest={r.last_run?.id ?? null} stateful={sw.stateful === true} />
+        {sw.stateful === true && r.state_summary && <RoutineMemory routineId={r.id} name={r.name} rev={r.state_summary.rev} />}
         {!live && <Rename f={f} routine={r} />}
         {r.schedule && <ChangeSchedule f={f} routine={r} keyOk={keyOk} schedule={r.schedule} />}
         {inSettings && exa && (

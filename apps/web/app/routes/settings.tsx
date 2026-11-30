@@ -13,7 +13,7 @@ import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from 
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult, SpamBy } from "~/lib/types";
+import type { Occasion, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, ShareListResult, SpamBy } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -72,7 +72,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const leave = await apiOptional<LeavePreview>(request, `/lists/${id}/leave`).catch(() => null);
   // SPEC 20.3: the list's routines and the viewer's key, once routines are launched for this person (20.14).
   const sw = routinesOn(me);
-  const [routines, exaKey, occasions, urls] = sw
+  const [routines, exaKey, occasions, urls, skills] = sw
     ? await Promise.all([
         api<{ data: Routine[] }>(request, `/lists/${id}/routines`).then((r) => r.data).catch(() => [] as Routine[]),
         myExaKey(request, me),
@@ -80,8 +80,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         kindFlag(sw.kinds_visible, "countdown") ? api<{ data: Occasion[] }>(request, "/routine-occasions").then((r) => r.data).catch(() => [] as Occasion[]) : Promise.resolve([] as Occasion[]),
         // SPEC 26.21.4: the person's own URLs, for "Send this list's changes to a URL" (only while it is launched for them).
         kindFlag(sw.kinds_visible, "list_changes") ? myEndpoints(request) : Promise.resolve([] as RoutineEndpoint[]),
+        // Personal skills for stateful agent_check routines (only fetched when stateful is enabled).
+        sw.stateful === true
+          ? apiOptional<SkillList>(request, "/me/skills")
+              .then((res) => (res?.data ?? []).filter((s) => s.enabled).map((s) => ({ id: s.id, title: s.title, description: s.description })))
+              .catch(() => [] as Array<{ id: string; title: string; description: string }>)
+          : Promise.resolve([] as Array<{ id: string; title: string; description: string }>),
       ])
-    : [null, null, [] as Occasion[], [] as RoutineEndpoint[]];
+    : [null, null, [] as Occasion[], [] as RoutineEndpoint[], [] as Array<{ id: string; title: string; description: string }>];
   const { items: _items, ...summary } = list;
   // The owner's look gallery: every layout this format offers, each drawn in every offered occasion (plus the list's
   // own occasion if it is no longer offered), so tapping an occasion re-dresses all of them at once. Views are custom
@@ -147,6 +153,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             anyDue: list.items.some((i) => !i.pending_review && !!i.due_at),
             // Only URLs that answered the handshake can be sent to.
             urls: urls.filter((u) => u.state === "ok").map((u) => ({ id: u.id, name: u.name, host: u.host })),
+            skills,
             // Open wants without a target price yet (one per want, SPEC 26.2 item 13).
             wants: list.items
               .filter((i) => !i.pending_review && !i.purchase && (i.status ?? "open") !== "done" && !routines!.some((r) => r.kind === "target_price" && r.item_id === i.id))
@@ -655,7 +662,11 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           format={formatOf(list)}
           {...loaderData.routines}
           myAgents={listAgents
-            .filter((a) => a.owner_handle === user?.handle && !loaderData.routines!.list.some((r) => r.kind === "agent_check" && r.settings.agent_id === a.id))
+            .filter(
+              (a) =>
+                a.owner_handle === user?.handle &&
+                (loaderData.routines!.sw.stateful === true || !loaderData.routines!.list.some((r) => r.kind === "agent_check" && r.settings.agent_id === a.id)),
+            )
             .map((a) => ({ id: a.id, name: a.name }))}
           listPrivate={list.visibility === "private"}
           preset={{ kind: (searchParams.get("new") as RoutineKind | null) ?? null, item: searchParams.get("item"), open: !!searchParams.get("new") }}
@@ -1406,6 +1417,7 @@ function RoutinesSection({
   myAgents,
   listPrivate,
   urls,
+  skills,
   anyDue,
   preset,
   open,
@@ -1424,6 +1436,7 @@ function RoutinesSection({
   myAgents: Array<{ id: string; name: string }>;
   listPrivate: boolean;
   urls: Array<{ id: string; name: string; host: string }>;
+  skills: Array<{ id: string; title: string; description?: string }>;
   anyDue: boolean;
   preset: { kind: RoutineKind | null; item: string | null; open?: boolean };
   open: boolean;
@@ -1431,6 +1444,7 @@ function RoutinesSection({
   // One of these per list (SPEC 26.2 item 13); target_price is one per want, handled by `wants`.
   // new_items: one per list too (others follow it from its card); a guess ahead of the server's shapes (SPEC 29).
   const taken = routines.map((r) => r.kind).filter((k) => k === "exa_search" || k === "countdown" || k === "due_reminders" || k === "new_items");
+  const agentCheckCount = routines.filter((r) => r.kind === "agent_check").length;
   const desc = routines.length ? `${routines.length} routine${routines.length === 1 ? "" : "s"}` : "Things this list does for you";
   return (
     <Section id="routines" title="Routines" desc={desc} open={open}>
@@ -1450,6 +1464,8 @@ function RoutinesSection({
         occasions={occasions}
         taken={taken}
         myAgents={myAgents}
+        agentCheckCount={agentCheckCount}
+        skills={skills}
         urls={urls}
         anyDue={anyDue}
         listPrivate={listPrivate}
