@@ -33,7 +33,8 @@ test("member: only their own agents, the count says how many are theirs, and the
   await expect(sec.getByText(/belong to other people on the list/)).toBeVisible();
   // A member can add an agent (the API allows keys for members).
   await sec.locator("summary", { hasText: "Add another agent" }).click();
-  await expect(sec.getByRole("button", { name: "Create key and copy prompt" })).toBeVisible();
+  await expect(sec.getByRole("radio", { name: "Wabi" })).toBeChecked();
+  await expect(sec.getByRole("button", { name: "Create key and copy it" })).toBeVisible();
 });
 
 test("empty: one line and the step, then the agent appears and the same name says it already has a key", async ({ page }) => {
@@ -64,7 +65,7 @@ test("without JavaScript the step still makes a key, and the page shows the prom
   const sec = section(p);
   if (!(await sec.evaluate((d) => (d as HTMLDetailsElement).open))) await sec.locator("> summary").click();
   await sec.locator("label", { hasText: /^Muse$/ }).click();
-  await sec.getByRole("button", { name: "Create key and copy prompt" }).click();
+  await sec.getByRole("button", { name: "Create key and copy it" }).click();
   await expect(p.getByText("Copy this, then paste it to Muse.")).toBeVisible();
   await expect(p.locator(".prompt-facts")).toContainText(/Bearer wk_/);
   await ctx.close();

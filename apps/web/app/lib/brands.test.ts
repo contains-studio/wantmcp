@@ -19,6 +19,7 @@ test("today the switch is off", () => {
 });
 
 test("an app takes a plain key; a chat agent, the prompt; a typed name, the key", () => {
+  assert.deepEqual(clientKind("Wabi"), { kind: "app", pasteInto: "Wabi › Profile › Connectors › Custom MCP" });
   assert.deepEqual(clientKind("msgblast"), { kind: "app", pasteInto: "msgblast › Wants › Connect list" });
   assert.equal(clientKind("Claude").kind, "chat");
   assert.equal(clientKind("claude code").kind, "chat");

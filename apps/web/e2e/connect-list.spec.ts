@@ -38,13 +38,14 @@ test("signed out: the link field stays", async ({ page }) => {
   await expect(page.getByLabel("Your list's link")).toBeVisible();
 });
 
-test("/connect shows one app at a time: Claude by default, the one picked, or the one a link names", async ({ page }) => {
+test("/connect shows one app at a time: Wabi by default, the one picked, or the one a link names", async ({ page }) => {
   await page.goto("/connect");
-  await expect(page.getByRole("heading", { level: 2, name: "Claude", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Wabi", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "ChatGPT" })).toHaveCount(0);
+  await expect(page.locator("#steps ol > li")).toHaveCount(3);
   await page.getByRole("navigation", { name: "Pick your app" }).getByRole("link", { name: "ChatGPT" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "ChatGPT" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Claude", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "Wabi", exact: true })).toHaveCount(0);
   // At most three steps, the rest behind one disclosure, and the next thing to say.
   await expect(page.locator("#steps ol > li")).toHaveCount(3);
   await expect(page.getByText("Details and troubleshooting")).toBeVisible();

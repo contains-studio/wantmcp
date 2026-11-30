@@ -33,7 +33,8 @@ test("home, signed out: the hero has one action, and the words to give an agent 
   await page.goto("/");
   const hero = page.locator("section", { has: page.getByRole("heading", { level: 1 }) }).first();
   await expect(hero.getByRole("link", { name: "Start a list" })).toBeVisible();
-  await expect(hero.getByRole("link")).toHaveCount(1);
+  await expect(hero.getByRole("link", { name: /New: Wabi supports custom MCP/ })).toBeVisible();
+  await expect(hero.getByRole("link")).toHaveCount(2);
   await expect(page.getByRole("main").getByRole("link", { name: "Connect an agent" })).toHaveCount(0);
 
   // The other way in, in the owner's words, right under the button.

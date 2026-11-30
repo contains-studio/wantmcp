@@ -77,7 +77,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://wantmcp.com";
-  const description = "Add The Want MCP to ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
+  const description = "Add The Want MCP to Wabi, ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
   return [
     { title: "Connect an agent · The Want MCP" },
     { name: "description", content: description },
@@ -248,7 +248,107 @@ const b64 = (s: string) => (typeof btoa === "function" ? btoa(s) : Buffer.from(s
 type Ctx = { mcp: string; origin: string; signedIn: boolean; lists: MyList[]; selected: string | null };
 type MyList = { id: string; title: string; url: string; shared: boolean; format?: string };
 
+/** Inline key generator for Wabi's Custom MCP API key field. */
+function WabiKeyBox({ ctx }: { ctx: Ctx }) {
+  const fetcher = useFetcher<{ ok?: boolean; key?: string; listUrl?: string; error?: string }>();
+  const [listId, setListId] = useState(ctx.selected ?? ctx.lists[0]?.id ?? "");
+  const made = fetcher.data?.ok && fetcher.data.key ? fetcher.data : null;
+  if (made && made.key) {
+    return (
+      <div className="mt-2 grid gap-2">
+        <span className="flex items-stretch gap-2">
+          <code className="input flex min-w-0 flex-1 items-center break-all py-2 font-mono text-[0.8rem]" aria-label="Wabi key">
+            {made.key}
+          </code>
+          <CopyButton text={made.key} label="Copy key" ariaLabel="Copy Wabi key" className="btn btn-want btn-sm" />
+        </span>
+        <span className="text-[0.85rem] text-ink-3">Shown once. The key works on this list only; revoke it in list settings.</span>
+      </div>
+    );
+  }
+  if (!ctx.signedIn) {
+    return (
+      <p className="mt-2 text-[0.92rem] text-ink-2">
+        <Link to={`/login?next=${encodeURIComponent("/connect?app=wabi")}`} className="link">
+          Sign in to create a Wabi key
+        </Link>
+        , or leave <strong>API key</strong> blank and Wabi will ask you to sign in on the next page.
+      </p>
+    );
+  }
+  if (!ctx.lists.length) {
+    return (
+      <p className="mt-2 text-[0.92rem] text-ink-2">
+        <Link to="/app/new" className="link">
+          Make a list
+        </Link>{" "}
+        first, then come back to create a Wabi key.
+      </p>
+    );
+  }
+  return (
+    <fetcher.Form method="post" className="mt-2 grid gap-2">
+      <input type="hidden" name="intent" value="create-key" />
+      <input type="hidden" name="agent_name" value="Wabi" />
+      {ctx.lists.length > 1 ? (
+        <label className="field max-w-md">
+          <span className="label">List</span>
+          <select name="list_id" value={listId} onChange={(e) => setListId(e.target.value)} className="select">
+            {ctx.lists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <input type="hidden" name="list_id" value={listId} />
+      )}
+      <button className="btn btn-want btn-sm w-fit" disabled={fetcher.state !== "idle"}>
+        {fetcher.state !== "idle" ? "Creating…" : "Create a Wabi key"}
+      </button>
+      {fetcher.data?.error && (
+        <p className="form-error" role="alert">
+          {fetcher.data.error}
+        </p>
+      )}
+    </fetcher.Form>
+  );
+}
+
 const CLIENT_LIST: Client[] = [
+  {
+    id: "wabi",
+    name: "Wabi",
+    status: "confirmed",
+    remember: "memory",
+    sources: [["Wabi", "https://wabi.ai"]],
+    steps: (c) => (
+      <Steps>
+        <li>
+          In <strong>Wabi</strong>, go to <strong>Profile › Connectors › Custom MCP</strong> and tap <strong>Connect</strong>.
+        </li>
+        <li>
+          Paste our <strong>Server URL</strong> into <strong>Server URL</strong>:
+          <UrlCopy mcp={c.mcp} />
+        </li>
+        <li>
+          Paste your <strong>Wabi key</strong> into <strong>API key (optional)</strong> and tap <strong>Continue</strong>.
+          <WabiKeyBox ctx={c} />
+        </li>
+      </Steps>
+    ),
+    more: () => (
+      <p>
+        A Wabi key (<code>wk_…</code>) connects one list in one step. Leave <strong>API key (optional)</strong> blank to sign in through Wabi and tick any lists
+        you want it to work on. You can revoke keys anytime in <strong>List Settings › Agents</strong>, or{" "}
+        <Link to="/connect/key?app=Wabi" className="link">
+          make a key for Wabi
+        </Link>{" "}
+        directly.
+      </p>
+    ),
+  },
   {
     id: "grok-bot",
     name: "Grok Bot",
@@ -730,6 +830,7 @@ function RemembersNextTime({ kind, app }: { kind: "command" | "zip" | "memory"; 
  */
 const LINKS_CHECKED = "27 Nov 2026";
 const LINKS: Record<string, { links: Array<[string, string]>; none?: string }> = {
+  wabi: { links: [["Wabi", "https://wabi.ai"]] },
   chatgpt: { links: [["ChatGPT download", "https://chatgpt.com/download/"], ["OpenAI: custom MCP servers in ChatGPT", "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"]] },
   codex: { links: [["Codex", "https://openai.com/codex/"], ["Codex: MCP", "https://learn.chatgpt.com/docs/extend/mcp"]] },
   claude: { links: [["Claude download", "https://claude.com/download"], ["Claude: custom connectors", "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"]] },
@@ -768,8 +869,8 @@ function AppLinks({ id }: { id: string }) {
   );
 }
 
-/** The order the owner uses: ChatGPT, Codex, Claude, Grok Bot, Muse, OpenClaw, then the rest. */
-const ORDER = ["chatgpt", "codex", "claude", "claude-code", "grok-bot", "muse", "openclaw", "cursor", "grok", "gemini", "hermes", "hark", "instinct", "msgblast", "other"];
+/** The order the owner uses: Wabi, ChatGPT, Codex, Claude, Grok Bot, Muse, OpenClaw, then the rest. */
+const ORDER = ["wabi", "chatgpt", "codex", "claude", "claude-code", "grok-bot", "muse", "openclaw", "cursor", "grok", "gemini", "hermes", "hark", "instinct", "msgblast", "other"];
 const CLIENTS = [...CLIENT_LIST].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 /** `note`: what "partly" leaves out (docs/marketing-plan.md: sign-in and posting end to end are untested for these). */
@@ -938,9 +1039,9 @@ export const handle = { analytics: true };
 
 const LAST_APP = "wm_last_app";
 
-/** The app to show: ?app= (works without JavaScript), else #app (links from a list), else the last one used here, else Claude. */
+/** The app to show: ?app= (works without JavaScript), else #app (links from a list), else the last one used here, else Wabi. */
 function useChosenApp(fromQuery: string | null): string {
-  const [app, setApp] = useState(fromQuery ?? "claude");
+  const [app, setApp] = useState(fromQuery ?? "wabi");
   useEffect(() => {
     if (fromQuery) {
       setApp(fromQuery);
@@ -968,7 +1069,7 @@ function useChosenApp(fromQuery: string | null): string {
 
 /** The logo row picks an app; only that app's steps are on the page. */
 function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: string | null }) {
-  const c = CLIENTS.find((x) => x.id === app) ?? CLIENTS.find((x) => x.id === "claude")!;
+  const c = CLIENTS.find((x) => x.id === app) ?? CLIENTS.find((x) => x.id === "wabi")!;
   const status = STATUS[c.status];
   const brand = brandFor(c);
   // What to say next, in the chosen list's own terms (shopping until there is a list).
