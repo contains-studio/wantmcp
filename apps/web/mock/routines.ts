@@ -11,6 +11,8 @@ import type {
   AgentRoutineState,
   BlockReason,
   EmailPrefs,
+  FieldPredicate,
+  FieldType,
   RoutineAgentRun,
   RoutineNameBy,
   Routine,
@@ -33,6 +35,7 @@ import type {
   UserSelf,
   Weekday,
 } from "../app/lib/types.ts";
+import { predicateProblem } from "../app/lib/field-triggers.ts";
 
 export interface RoutineRow {
   id: string;
@@ -859,11 +862,12 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       const hasGuidance = stateful && (!!st.skill_id || !!st.instruction);
       const fwOn = !!routinesFor(userOf(c).email)?.field_watch;
       if (fwOn && st.field_trigger) {
-        const ft = st.field_trigger as { all?: Array<{ field?: string; op?: string }> };
+        const ft = st.field_trigger as { all?: FieldPredicate[] };
         if (!Array.isArray(ft.all) || ft.all.length < 1 || ft.all.length > 2) throw h.invalid("field_trigger.all must have 1 or 2 conditions");
-        const liveFieldKeys = new Set(((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; removed_at?: string | null }>).filter((f) => !f.removed_at).map((f) => f.key));
+        const liveFieldsList = ((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; type: FieldType; options: string[]; removed_at?: string | null }>).filter((f) => !f.removed_at);
         for (const p of ft.all) {
-          if (!p.field || !liveFieldKeys.has(p.field)) throw h.invalid(`Unknown field "${p.field ?? ""}" on this list`);
+          const problem = predicateProblem(p, liveFieldsList.find((f) => f.key === p.field));
+          if (problem) throw h.invalid(problem);
         }
         st.wake_on = st.wake_on === "field_trigger" || st.wake_on === "schedule" || st.wake_on === "both" ? st.wake_on : "both";
       } else {
@@ -884,17 +888,12 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       name = `Ask ${agentLabel} to check ${words[0].toLowerCase()}${words.slice(1)}`.slice(0, 60);
     } else if (kind === "field_watch") {
       if (!routinesFor(userOf(c).email)?.field_watch) throw h.invalid("field_watch is not enabled");
-      const trig = st.trigger as { all?: Array<{ field?: string; op?: string; value?: unknown; values?: string[]; days?: number }>; cooldown_hours?: number } | undefined;
+      const trig = st.trigger as { all?: FieldPredicate[]; cooldown_hours?: number } | undefined;
       if (!trig || !Array.isArray(trig.all) || trig.all.length < 1 || trig.all.length > 2) throw h.invalid("trigger.all must have 1 or 2 conditions");
-      const liveFieldsList = ((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; type: string; options: string[]; removed_at?: string | null }>).filter((f) => !f.removed_at);
-      const byKey = new Map(liveFieldsList.map((f) => [f.key, f]));
+      const liveFieldsList = ((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; type: FieldType; options: string[]; removed_at?: string | null }>).filter((f) => !f.removed_at);
       for (const p of trig.all) {
-        const def = p.field ? byKey.get(p.field) : undefined;
-        if (!def) throw h.invalid(`Unknown field "${p.field ?? ""}" on this list`);
-        if (!p.op) throw h.invalid("Each condition needs an operator");
-        if (p.op === "in" && (!Array.isArray(p.values) || p.values.length === 0 || p.values.length > 6)) {
-          throw h.invalid("Pick 1 to 6 labels for 'is one of'");
-        }
+        const problem = predicateProblem(p, liveFieldsList.find((f) => f.key === p.field));
+        if (problem) throw h.invalid(problem);
       }
       st.asking = st.asking !== false;
       st.urgency_hint = st.urgency_hint === "at_once" ? "at_once" : "daily";

@@ -83,6 +83,32 @@ export function opInputKind(op: FieldTriggerOp): OpInputKind {
   }
 }
 
+/** Why a predicate can never match its field (unknown field, wrong operator, bad value or label), or null when it can. */
+export function predicateProblem(p: FieldPredicate, field: { type: FieldType; options: string[] } | undefined): string | null {
+  if (!field) return `Unknown field "${p.field ?? ""}" on this list`;
+  if (!opsForFieldType(field.type).some((o) => o.op === p.op)) return `"${p.op}" doesn't work on ${p.field}, a ${field.type}`;
+  const hasLabel = (v: unknown) => field.options.length === 0 || field.options.includes(String(v));
+  switch (opInputKind(p.op)) {
+    case "number":
+      return typeof p.value === "number" && Number.isFinite(p.value) ? null : `${p.field} needs a number`;
+    case "choice":
+      return typeof p.value === "string" && p.value && hasLabel(p.value) ? null : `${p.field} has no label "${p.value ?? ""}"`;
+    case "choices": {
+      if (!Array.isArray(p.values) || p.values.length < 1 || p.values.length > MAX_IN_VALUES) return `Pick 1 to ${MAX_IN_VALUES} labels for 'is one of'`;
+      const bad = p.values.find((v) => !hasLabel(v));
+      return bad === undefined ? null : `${p.field} has no label "${bad}"`;
+    }
+    case "date":
+      return typeof p.value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.value) ? null : `${p.field} needs a date`;
+    case "days": {
+      const min = p.op === "stale_days" ? 1 : 0;
+      return Number.isInteger(p.days) && p.days! >= min && p.days! <= 90 ? null : `days: ${min} to 90`;
+    }
+    case "none":
+      return null;
+  }
+}
+
 export function formatPredicate(p: FieldPredicate): string {
   switch (p.op) {
     case "lte":
@@ -158,7 +184,7 @@ function parsePredicate(form: FormData, prefix: string, index: 0 | 1): FieldPred
   }
   if (kind === "number") {
     const raw = String(form.get(`${prefix}value_${index}`) ?? "").trim();
-    const num = Number(raw);
+    const num = Number(raw.replace(/[,\s]/g, ""));
     return { field, op, value: raw !== "" && Number.isFinite(num) ? num : raw };
   }
   const value = String(form.get(`${prefix}value_${index}`) ?? "").trim();

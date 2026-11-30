@@ -11,9 +11,10 @@
  */
 import type { LeavePreview, LeaveResult, ListSpam, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
   ActivityEvent, ActorRef, AgentInfo, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
-  ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent,
+  ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent, FieldPredicate,
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
+import { predicateProblem } from "../app/lib/field-triggers.ts";
 import { seedStore } from "./seed.ts";
 import { emptyRoutineStore, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
@@ -2308,6 +2309,8 @@ route("GET", "/lists/{id}/fields", ({ caller, params }) => {
     ...(writer ? { removed: removed.map((f) => ({ key: f.key, type: f.type, removed_at: f.removed_at!, restore_until: new Date(Date.parse(f.removed_at!) + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z"), items_with_value: withValue(f) })) } : {}),
   };
 });
+const fieldTriggerOf = (r: { kind: string; settings?: unknown }) =>
+  (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: FieldPredicate[] } | null;
 route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
   requireFieldsVisible(caller);
   const c = requireWriter(caller, getList(params[0]).id);
@@ -2319,8 +2322,7 @@ route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
   if (owning.group_by === f.id) owning.group_by = null;
   for (const r of routineStore.routines) {
     if (r.list_id !== owning.id || r.deleted_at) continue;
-    const trig = (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: Array<{ field?: string }> } | null;
-    if (trig?.all?.some((p) => p.field === f.key)) {
+    if (fieldTriggerOf(r)?.all?.some((p) => p.field === f.key || f.former_keys?.includes(p.field))) {
       r.blocked = { reason: "field_removed", at: nowIso() };
     }
   }
@@ -2336,11 +2338,10 @@ route("POST", "/lists/{id}/fields/{key}/restore", ({ caller, params }) => {
   if (!f) throw notFound("No removed field of that name");
   if (liveFields(l).some((d) => d.key === f.key)) throw conflict(`This list has a field called ${f.key} again.`);
   f.removed_at = null;
-  const liveKeys = new Set(liveFields(l).map((d) => d.key));
+  const live = liveFields(l);
   for (const r of routineStore.routines) {
     if (r.list_id !== l.id || r.deleted_at || r.blocked?.reason !== "field_removed") continue;
-    const trig = (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: Array<{ field?: string }> } | null;
-    if (trig?.all?.every((p) => p.field && liveKeys.has(p.field))) {
+    if (fieldTriggerOf(r)?.all?.every((p) => !predicateProblem(p, live.find((d) => d.key === p.field)))) {
       r.blocked = null;
     }
   }
@@ -2428,6 +2429,7 @@ route("PATCH", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
   }
   if (body.groups !== undefined && f.type !== "choice") throw invalid(`groups is only for a choice; ${key} is a ${f.type}`);
   // All good: keep it.
+  const oldKey = f.key;
   f.key = key;
   f.former_keys = former;
   f.options = options;
@@ -2444,6 +2446,19 @@ route("PATCH", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
       delete i.fieldValues![f.id];
       cleared++;
     }
+  }
+  // Watch rules follow the field's new name and labels; a rule on a removed label stops.
+  for (const r of routineStore.routines) {
+    if (r.list_id !== l.id || r.deleted_at) continue;
+    let broken = false;
+    for (const p of fieldTriggerOf(r)?.all ?? []) {
+      if (p.field !== oldKey && !former.includes(p.field)) continue;
+      p.field = key;
+      if (typeof p.value === "string" && relabel[p.value]) p.value = relabel[p.value];
+      if (p.values) p.values = p.values.map((v) => relabel[v] ?? v);
+      if ([p.value, ...(p.values ?? [])].some((v) => removedLabels.includes(String(v)))) broken = true;
+    }
+    if (broken && !r.blocked) r.blocked = { reason: "field_removed", at: nowIso() };
   }
   if (order) l.fieldDefs = [...order, ...(l.fieldDefs ?? []).filter((d) => d.removed_at)];
   if (body.groups === true) l.group_by = f.id;
