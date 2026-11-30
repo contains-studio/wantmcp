@@ -125,6 +125,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
       <Looks looks={looks} origin={origin} />
 
+      <Skills signedIn={!!user} />
+
       <section aria-labelledby="jobs-h" className="sec grid gap-6">
         <h2 id="jobs-h" className="wrap serif text-[2rem] sm:text-[2.4rem]">
           Lists for every kind of job
@@ -392,6 +394,84 @@ function Looks({ looks, origin }: { looks: { sample: ThemeSample; layouts: Theme
         <ul className="looks-row sec-tail-scroll -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-4">
           {looks.layouts.map(tile)}
         </ul>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Skills: standing instructions a person writes once (sizes, trusted stores, gift tastes, when to ask first) that
+ * every agent they connect follows on every list (/app/skills). The cards are static previews modeled on SkillCard
+ * and the real starters in app-skills.tsx; nothing inside them is a control.
+ */
+const SKILL_PREVIEWS = [
+  {
+    title: "How I shop",
+    when: "Whenever you shop for me",
+    rules: [
+      "Sizes: women's M tops, 8 in jeans, 7.5 in shoes.",
+      "Stores I trust: Target, Costco, REI and the brand's own site.",
+      "Never refurbished or open-box. Ask me before anything over $200.",
+    ],
+    on: true,
+  },
+  {
+    title: "How to ask me things",
+    when: "Before you ask me anything",
+    rules: [
+      "Ask one question at a time, with two or three answers I can tap.",
+      "Don't ask about anything under $25: pick the best reviewed.",
+      "If I haven't answered in a day, take the cheaper option.",
+    ],
+    on: true,
+  },
+  {
+    title: "Gifts for my family",
+    when: "When a list is for gifts",
+    rules: [
+      "Mom: gardening and mystery novels. No more mugs.",
+      "Dad: cooks and grills, likes good knives.",
+      "About $50 each. Add a gift receipt when the store offers one.",
+    ],
+    on: false,
+  },
+] as const;
+
+function Skills({ signedIn }: { signedIn: boolean }) {
+  return (
+    <section aria-labelledby="skills-h">
+      <div className="wrap sec grid gap-10 sm:gap-14">
+        <BigHead
+          id="skills-h"
+          heading="Teach your agents once."
+          line="Your sizes, stores you trust, and when to ask first. Only agents you connect read them, on every list."
+        />
+
+        <ul className="skill-previews">
+          {SKILL_PREVIEWS.map((s) => (
+            <li key={s.title} className={`skill-preview ${s.on ? "" : "is-off"}`}>
+              <div className="skill-preview-head">
+                <div className="min-w-0 flex-1">
+                  <h3 className="skill-preview-title">{s.title}</h3>
+                  <p className="skill-preview-when">{s.when}</p>
+                </div>
+                <span className={`skill-preview-switch ${s.on ? "is-on" : ""}`} aria-hidden="true">
+                  <span className="skill-preview-thumb" />
+                </span>
+              </div>
+              <ul className="skill-preview-rules">
+                {s.rules.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+              {!s.on && <p className="skill-preview-off">Off: agents don't get it</p>}
+            </li>
+          ))}
+        </ul>
+
+        <Link to={signedIn ? "/app/skills" : "/login?next=/app/skills"} className="link-more sec-tail sec-tail-close justify-self-center">
+          Write a skill<span aria-hidden="true">&nbsp;›</span>
+        </Link>
       </div>
     </section>
   );
