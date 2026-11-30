@@ -46,7 +46,7 @@ const KEY_BLOCKS = new Set(["key_missing", "key_refused", "out_of_credit"]);
 const RECIPIENT_KINDS = new Set(["due_reminders", "countdown", "target_price", "weekly_summary"]);
 
 /** Kinds whose server-made name says which agent, want or price: kept under the kind's name. */
-const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown"]);
+export const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown"]);
 
 export function RoutineCard({
   routine: r,
@@ -103,8 +103,8 @@ export function RoutineCard({
           <h3 id={titleId} className="min-w-0 break-words text-[1.05rem] font-semibold">
             {known ? (
               // Owner, 29 Nov 2026: renamed where the name is (the API says who may); without JavaScript, "Rename" below.
-              <InlineEdit fields={{ intent: "routine-rename", routine_id: r.id }} name="name" value={title} label="Routine name" required maxLength={60}>
-                {(v) => (agentWroteName(r) ? `“${v}”` : v)}
+              <InlineEdit fields={{ intent: "routine-rename", routine_id: r.id }} name="name" value={r.name} label="Routine name" required maxLength={60}>
+                {(v) => (serverNamed && v === r.name ? title : agentWroteName(r) ? `“${v}”` : v)}
               </InlineEdit>
             ) : agentWroteName(r) ? (
               `“${r.name}”`

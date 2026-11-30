@@ -21,6 +21,7 @@ import { tracker } from "./defs/tracker.ts";
 import { valentines } from "./defs/valentines.ts";
 import type { Theme } from "./types.ts";
 import type { ListFormat } from "../lib/types.ts";
+import { decodeSeed, encodeSeed, PRESETS, seedToTheme } from "./custom.ts";
 import { lookView, type ThemeView } from "./view.ts";
 
 /** Templates: how a list is laid out. (The old Cards look, slug `default`, is retired: see resolveLook.) */
@@ -28,6 +29,9 @@ export const TEMPLATES: Theme[] = [sheet, today, doc, board, sections, heat, tra
 
 /** Occasions: how a list is dressed, on any template. In calendar order from the end of November. */
 export const OCCASIONS: Theme[] = [blackFriday, cyberMonday, chanukah, christmas, kwanzaa, newYear, valentines, halloween, birthday];
+
+/** Named everyday color presets, each derived via derive(seed) for AA contrast in light and dark. */
+export const PRESET_THEMES: Theme[] = PRESETS.map((p) => seedToTheme(p.slug, p.name, p.seed, "preset", p.caption));
 
 /** The occasions offered in the picker, the gallery and on the home page. */
 export const OFFERED_OCCASIONS: Theme[] = OCCASIONS.filter((o) => o.offered !== false);
@@ -38,11 +42,21 @@ export function isOffered(look: Look): boolean {
 }
 
 /** Every look. */
-export const THEMES: Theme[] = [...TEMPLATES, ...OCCASIONS];
+export const THEMES: Theme[] = [...TEMPLATES, ...OCCASIONS, ...PRESET_THEMES];
 
 const index = (list: Theme[]) => new Map(list.flatMap((t) => [[t.slug, t] as const, ...(t.aliases ?? []).map((a) => [a, t] as const)]));
 const TEMPLATE_BY_SLUG = index(TEMPLATES);
 const OCCASION_BY_SLUG = index(OCCASIONS);
+const PRESET_BY_SLUG = index(PRESET_THEMES);
+
+function resolveDressing(part: string): Theme | null {
+  const raw = part.toLowerCase();
+  const occ = OCCASION_BY_SLUG.get(raw) ?? PRESET_BY_SLUG.get(raw);
+  if (occ) return occ;
+  const seed = decodeSeed(raw);
+  if (seed) return seedToTheme(encodeSeed(seed), "Custom", seed, "custom");
+  return null;
+}
 
 /** The layout a list uses when it has none of its own (or a retired one): by format. */
 export const FORMAT_TEMPLATE: Record<ListFormat, Theme> = { shopping: sheet, tasks: today, research: doc };
@@ -50,21 +64,22 @@ export const FORMAT_TEMPLATE: Record<ListFormat, Theme> = { shopping: sheet, tas
 export interface Look {
   template: Theme;
   occasion: Theme | null;
-  /** Canonical slug: `board` or `board--christmas`. */
+  /** Canonical slug: `board`, `board--christmas`, `sheet--ocean`, or `sheet--c-12a594-s`. */
   slug: string;
 }
 
-/** The slug a list stores for a template and an occasion. */
+/** The slug a list stores for a template and an occasion, preset, or custom seed. */
 export function lookSlug(template: string, occasion: string | null, format: ListFormat = "shopping"): string {
   const t = TEMPLATE_BY_SLUG.get(template)?.slug ?? FORMAT_TEMPLATE[format].slug;
-  const o = occasion ? (OCCASION_BY_SLUG.get(occasion)?.slug ?? null) : null;
+  const o = occasion ? (resolveDressing(occasion)?.slug ?? null) : null;
   return o ? `${t}--${o}` : t;
 }
 
 /**
- * Reads a stored look. `board`, `board--christmas`, old names (`hanukkah`, `checklist`), an occasion
- * alone (`christmas`), the retired Cards (`default`, `default--christmas`), null and anything unknown:
- * an unknown or retired layout falls back to the format's default layout, keeping the occasion.
+ * Reads a stored look. `board`, `board--christmas`, `sheet--ocean`, `sheet--c-12a594-s`, old names
+ * (`hanukkah`, `checklist`), a dressing alone (`christmas`, `ocean`), the retired Cards (`default`,
+ * `default--christmas`), null and anything unknown: an unknown or retired layout falls back to the
+ * format's default layout, keeping the dressing.
  */
 export function resolveLook(slug: string | null | undefined, format: ListFormat = "shopping"): Look {
   const raw = (slug ?? "").toLowerCase();
@@ -73,10 +88,10 @@ export function resolveLook(slug: string | null | undefined, format: ListFormat 
   if (raw.includes("--")) {
     const [t, o] = raw.split("--", 2);
     template = TEMPLATE_BY_SLUG.get(t);
-    occasion = OCCASION_BY_SLUG.get(o) ?? null;
+    occasion = resolveDressing(o);
   } else {
     template = TEMPLATE_BY_SLUG.get(raw);
-    if (!template) occasion = OCCASION_BY_SLUG.get(raw) ?? null;
+    if (!template) occasion = resolveDressing(raw);
   }
   const tpl = template ?? FORMAT_TEMPLATE[format];
   return { template: tpl, occasion, slug: lookSlug(tpl.slug, occasion?.slug ?? null, format) };
@@ -87,8 +102,8 @@ export function parseLook(slug: string): Look | null {
   const raw = slug.toLowerCase();
   if (raw.includes("--")) {
     const [t, o] = raw.split("--", 2);
-    if (!TEMPLATE_BY_SLUG.has(t) || !OCCASION_BY_SLUG.has(o)) return null;
-  } else if (!TEMPLATE_BY_SLUG.has(raw) && !OCCASION_BY_SLUG.has(raw)) return null;
+    if (!TEMPLATE_BY_SLUG.has(t) || !resolveDressing(o)) return null;
+  } else if (!TEMPLATE_BY_SLUG.has(raw) && !resolveDressing(raw)) return null;
   return resolveLook(raw);
 }
 
@@ -108,6 +123,12 @@ export function occasionViews(template = "sheet", only?: readonly string[]): The
   return list.map((o) => lookView(tpl, o, lookSlug(tpl.slug, o.slug)));
 }
 
+/** Every everyday color preset on one layout (Sheet unless another is given). */
+export function presetViews(template = "sheet"): ThemeView[] {
+  const tpl = TEMPLATE_BY_SLUG.get(template) ?? sheet;
+  return PRESET_THEMES.map((p) => lookView(tpl, p, lookSlug(tpl.slug, p.slug)));
+}
+
 export function allThemeViews(): ThemeView[] {
-  return [...templateViews(), ...occasionViews()];
+  return [...templateViews(), ...occasionViews(), ...presetViews()];
 }

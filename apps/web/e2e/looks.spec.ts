@@ -22,12 +22,18 @@ const picture = (look: Locator) => look.locator(".look-stage [data-list-theme]")
 const save = (look: Locator) => look.getByRole("button", { name: "Save", exact: true });
 const savedNote = (look: Locator) => look.getByText("Saved.", { exact: true });
 
+const themeMode = (look: Locator, label: "Default" | "Presets" | "Custom" | "Occasions") =>
+  look.getByRole("group", { name: "Add a theme" }).locator("label.swatch-option", { hasText: label });
+
 /** Picks a layout (and optionally an occasion) in settings, saves, and checks the list page. */
 async function useLook(page: Page, id: string, layout: string, cls: string, occasion?: { name: string; cls: string }) {
   const look = await openLook(page, id);
   await option(look, layout).click();
   await expect(look.getByRole("radio", { name: new RegExp(`^${layout}\\b`) })).toBeChecked();
-  if (occasion) await look.getByLabel("Add a theme").selectOption({ label: occasion.name });
+  if (occasion) {
+    await themeMode(look, "Occasions").click();
+    await look.getByRole("combobox", { name: "Occasion" }).selectOption({ label: occasion.name });
+  }
   await save(look).click();
   await expect(savedNote(look)).toBeVisible();
   await page.goto(`/l/${id}`);
@@ -60,13 +66,13 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   await expect(picture(look)).toHaveAttribute("data-list-theme", "sheet");
   await expect(look.locator(".look-cap")).toHaveText("SheetPrice table");
   // Every layout is one radio with its name and a swatch; the list's own is the checked one.
-  const radios = look.getByRole("group", { name: "Pick a layout" }).getByRole("radio");
+  const radios = look.getByRole("group", { name: "Choose a layout" }).getByRole("radio");
   await expect(radios).toHaveCount(8);
   for (const name of ["Sheet", "Checklist", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
     await expect(option(look, name).locator("svg.look-glyph")).toHaveCount(1);
   }
   await expect(look.getByRole("radio", { name: /^Sheet\b/ })).toBeChecked();
-  await expect(look.getByLabel("Add a theme")).toHaveValue("");
+  await expect(look.getByRole("group", { name: "Add a theme" }).getByRole("radio", { name: "Default" })).toBeChecked();
   // The swatches differ in colour as the looks do (Board's band, Heat's bars), and an occasion re-colours every one.
   const paint = (name: string, part: string) => option(look, name).locator(`svg.look-glyph ${part}`).first().evaluate((el) => getComputedStyle(el).fill);
   const paper = (name: string) => option(look, name).locator("svg.look-glyph").evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -76,9 +82,10 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   expect(await stop(".g-hot")).not.toBe(await stop(".g-cool"));
   expect(await option(look, "Heat").locator("svg.look-glyph rect").first().getAttribute("fill")).toMatch(/^url\(#lg/);
   const plain = await paper("Checklist");
-  await look.getByLabel("Add a theme").selectOption({ label: "Christmas" });
+  await themeMode(look, "Occasions").click();
+  await look.getByRole("combobox", { name: "Occasion" }).selectOption({ label: "Christmas" });
   await expect.poll(() => paper("Checklist")).not.toBe(plain);
-  await look.getByLabel("Add a theme").selectOption({ label: "None" });
+  await themeMode(look, "Default").click();
   // Nothing to save yet, so no Save.
   await expect(save(look)).toHaveCount(0);
   // The picture is a picture: nothing in it can be reached or clicked.
@@ -89,7 +96,7 @@ test("structure: one picture of the list's own look, eight named layouts in thei
 
 test("a tap previews, Keep goes back, Save commits and the page says so", async ({ page }) => {
   await signIn(page, freshEmail("look-pick"));
-  const id = await createList(page, { format: "Shopping", title: "Pick a look" });
+  const id = await createList(page, { format: "Shopping", title: "Choose a layout" });
   for (const t of ["A lamp", "A chair"]) await addItem(page, t);
   const look = await openLook(page, id);
   // With two wants of its own, the picture is this list, not the sample.
@@ -113,7 +120,8 @@ test("a tap previews, Keep goes back, Save commits and the page says so", async 
 
   // A layout and an occasion together; the picture wears both.
   await option(look, "Board").click();
-  await look.getByLabel("Add a theme").selectOption({ label: "Christmas" });
+  await themeMode(look, "Occasions").click();
+  await look.getByRole("combobox", { name: "Occasion" }).selectOption({ label: "Christmas" });
   await expect(picture(look)).toHaveAttribute("data-list-theme", "board--christmas");
   await save(look).click();
   await expect(savedNote(look)).toBeVisible();
@@ -129,9 +137,9 @@ test("a tap previews, Keep goes back, Save commits and the page says so", async 
   // And it is reversible: back to the default, which is stored as "no look of its own".
   const again = await openLook(page, id);
   await expect(again.getByRole("radio", { name: /^Board\b/ })).toBeChecked();
-  await expect(again.getByLabel("Add a theme")).toHaveValue("christmas");
+  await expect(again.getByRole("combobox", { name: "Occasion" })).toHaveValue("christmas");
   await option(again, "Sheet").click();
-  await again.getByLabel("Add a theme").selectOption({ label: "None" });
+  await themeMode(again, "Default").click();
   await save(again).click();
   await expect(savedNote(again)).toBeVisible();
   await page.goto(`/l/${id}`);
@@ -169,7 +177,7 @@ test("without JavaScript: the radios, the menu and Save still choose the look", 
   expect(await option(look, "Doc").evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
   // (Playwright turns scripts off without telling the parser, so the noscript note is checked as served, not as drawn.)
   expect(await look.locator("noscript").evaluate((n) => n.textContent)).toContain("The picture changes when you save.");
-  await look.getByLabel("Add a theme").selectOption({ label: "New Year" });
+  await look.getByRole("combobox", { name: "Occasion" }).selectOption({ label: "New Year" });
   await save(look).click();
   // Back on the Look row, which now names the new look.
   await expect(p).toHaveURL(new RegExp(`/app/lists/${id}/settings#theme-h$`));
@@ -203,7 +211,7 @@ test("on a phone the whole picker is one screen: no sideways scroll, full-size t
   const btn = (await save(look).boundingBox())!;
   expect(btn.y + btn.height - top).toBeLessThanOrEqual(844 - 64 - 120);
   // Every control is at least 44px, and the eight layouts sit in two rows of four.
-  for (const el of [...(await look.locator("label.look-opt").all()), look.getByLabel("Add a theme"), save(look), look.getByRole("button", { name: /^Keep / })]) {
+  for (const el of [...(await look.locator("label.look-opt").all()), ...(await look.getByRole("group", { name: "Add a theme" }).locator("label.swatch-option").all()), save(look), look.getByRole("button", { name: /^Keep / })]) {
     const box = (await el.boundingBox())!;
     expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
@@ -278,7 +286,8 @@ for (const [name, viewport, colorScheme] of [
     const look = await openLook(page, id);
     await audit("open");
     await option(look, "Heat").click();
-    await look.getByLabel("Add a theme").selectOption({ label: "Christmas" });
+    await themeMode(look, "Occasions").click();
+    await look.getByRole("combobox", { name: "Occasion" }).selectOption({ label: "Christmas" });
     await expect(look.locator(".look-cap")).toContainText("Preview, not saved");
     await audit("a look being tried");
     await save(look).click();
@@ -289,3 +298,64 @@ for (const [name, viewport, colorScheme] of [
     await ctx.close();
   });
 }
+
+test("color preset and custom hex + tint + style persist across reload and render on /themes/:slug", async ({ page }) => {
+  await signIn(page, freshEmail("custom-theme"));
+  const id = await createList(page, { format: "Shopping", title: "Custom colors" });
+  const look = await openLook(page, id);
+
+  // 1. Pick a named color preset (Ocean), preview, save, reload.
+  await themeMode(look, "Presets").click();
+  await look.locator("label.theme-tile", { hasText: "Ocean" }).click();
+  await expect(picture(look)).toHaveAttribute("data-list-theme", "sheet--ocean");
+  await expect(look.locator(".look-cap")).toContainText("Sheet · Ocean");
+  await save(look).click();
+  await expect(savedNote(look)).toBeVisible();
+  await page.reload();
+  const reloaded = page.locator("[data-section='theme-h']");
+  await expect(reloaded.locator("> summary")).toContainText("Sheet · Ocean");
+  await expect(picture(reloaded)).toHaveAttribute("data-list-theme", "sheet--ocean");
+
+  // 2. Pick a custom hex (#f5e642 — bright yellow triggers contrast adjustment), Rich background, Flat cards, Classic type.
+  await themeMode(reloaded, "Custom").click();
+  await reloaded.getByLabel("Any color").fill("#f5e642");
+  await expect(reloaded.getByText("Adjusted so text on it stays readable.")).toBeVisible();
+  await reloaded.getByRole("group", { name: "Background" }).locator("label.swatch-option", { hasText: "Rich" }).click();
+  await reloaded.locator("details.theme-style-fold > summary").click();
+  await reloaded.getByRole("group", { name: "Cards" }).locator("label.swatch-option", { hasText: "Flat" }).click();
+  await reloaded.getByRole("group", { name: "Type" }).locator("label.swatch-option", { hasText: "Classic" }).click();
+  await expect(picture(reloaded)).toHaveAttribute("data-list-theme", "sheet--c-f5e642-r-fc");
+  await save(reloaded).click();
+  await expect(savedNote(reloaded)).toBeVisible();
+
+  // Persists on reload and renders on the list page and /themes/:slug preview.
+  await page.goto(`/l/${id}`);
+  await expect(page.locator(".themed").first()).toHaveAttribute("data-list-theme", "sheet--c-f5e642-r-fc");
+  await page.goto("/themes/sheet--c-f5e642-r-fc");
+  await expect(page.locator(".themed").first()).toHaveAttribute("data-list-theme", "sheet--c-f5e642-r-fc");
+  await page.goto("/themes?layout=sheet&theme=ocean");
+  await expect(page.getByRole("link", { name: "Full preview" })).toHaveAttribute("href", "/themes/sheet--ocean");
+});
+
+test("without JavaScript: custom color wheel overrides checked swatch and persists", async ({ browser }) => {
+  const js = await browser.newContext();
+  const page = await js.newPage();
+  await signIn(page, freshEmail("custom-nojs"));
+  const id = await createList(page, { format: "Shopping", title: "Custom no JS" });
+  const state = await js.storageState();
+  const ctx = await browser.newContext({ javaScriptEnabled: false, storageState: state });
+  const p = await ctx.newPage();
+  await p.goto(`/app/lists/${id}/settings`);
+  const look = p.locator("[data-section='theme-h']");
+  if (!(await look.evaluate((d) => (d as HTMLDetailsElement).open))) await look.locator("> summary").click();
+  await themeMode(look, "Custom").click();
+  // Even though a swatch radio (#12a594) starts checked, picking a new hex on the color wheel wins.
+  await look.getByLabel("Any color").fill("#7b2cbf");
+  await look.getByRole("group", { name: "Background" }).locator("label.swatch-option", { hasText: "Rich" }).click();
+  await save(look).click();
+  await expect(p).toHaveURL(new RegExp(`/app/lists/${id}/settings#theme-h$`));
+  await p.goto(`/l/${id}`);
+  await expect(p.locator(".themed").first()).toHaveAttribute("data-list-theme", "sheet--c-7b2cbf-r");
+  await ctx.close();
+  await js.close();
+});

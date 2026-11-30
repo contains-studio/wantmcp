@@ -1028,8 +1028,8 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 }
 .swatch-option { position: relative; }
 .swatch-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.swatch-option.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
-.swatch-option:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.swatch-option.is-on, .swatch-option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+.swatch-option:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .brand-tile.is-on { background: var(--sunk); box-shadow: inset 0 0 0 2px var(--ink); }
 
 /* Claim page: "Keep this list" stays in reach on a phone however long the list is; after the list on wider screens.
@@ -1693,4 +1693,66 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .rt-tile-name { font-weight: 650; font-size: 0.9375rem; line-height: 1.25; }
 .rt-tile-line { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
 .rt-tile-needs { font-size: 0.75rem; line-height: 1.35; color: var(--ink-3); }
+/* Home › Skills: non-interactive preview cards modeled on /app/skills's SkillCard. */
+.skill-previews { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 768px) { .skill-previews { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; } }
+.skill-preview {
+  display: grid; align-content: start; gap: 0.75rem; padding: 1.25rem; border-radius: 20px; background: var(--sunk);
+}
+.skill-preview.is-off { background: var(--paper); border: 1px dashed var(--line-strong); }
+.skill-preview-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.skill-preview-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; color: var(--ink); }
+.skill-preview-when { margin-top: 0.15rem; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-3); }
+.skill-preview-rules { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; line-height: 1.45; color: var(--ink-2); }
+.skill-preview-off { font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); }
+/* Visual-only on/off switch matching /app/skills's toggle. */
+.skill-preview-switch {
+  position: relative; flex: none; width: 2.75rem; height: 1.625rem; margin-top: 0.05rem;
+  border-radius: 999px; border: 2px solid var(--line-strong); background: var(--sunk);
+}
+.skill-preview-switch.is-on { border-color: var(--want); background: var(--want); }
+.skill-preview-thumb {
+  position: absolute; top: 0.125rem; left: 0.125rem; width: 1.125rem; height: 1.125rem;
+  border-radius: 999px; background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.24);
+}
+.skill-preview-switch.is-on .skill-preview-thumb { left: auto; right: 0.125rem; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .skill-preview-switch:not(.is-on) .skill-preview-thumb { background: var(--ink-3); }
+}
+:root[data-theme="dark"] .skill-preview-switch:not(.is-on) .skill-preview-thumb { background: var(--ink-3); }
+@media (min-width: 640px) { .skill-preview { padding: 1.5rem; } }
+
 .rt-kind-label { font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; color: var(--ink-3); }
+
+/* Custom themes picker (list settings › Layout and theme, and /themes gallery). */
+:root { --theme-font-modern: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif; --theme-font-classic: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, ui-serif, serif; --theme-font-rounded: ui-rounded, "SF Pro Rounded", "Inter Variable", system-ui, sans-serif; --theme-font-editorial: Didot, "Bodoni 72", "Iowan Old Style", Georgia, ui-serif, serif; }
+.theme-mode-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; }
+.theme-mode-row .swatch-option { justify-content: center; min-height: var(--ctl); padding: 0.25rem 0.35rem; font-size: 0.84rem; white-space: nowrap; }
+@media (max-width: 349px) { .theme-mode-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .theme-mode-row { display: flex; flex-wrap: wrap; gap: 0.5rem; } .theme-mode-row .swatch-option { padding: 0.25rem 0.9rem; font-size: 0.9rem; } }
+.theme-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 640px) { .theme-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.theme-tile { --tp: var(--p); --tc: var(--c); --tw: var(--w); position: relative; display: grid; gap: 0.35rem; min-height: 2.75rem; padding: 0.35rem; border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; background: var(--card); color: var(--ink); transition: border-color 120ms ease; }
+.theme-tile[data-on], .theme-tile:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.theme-tile:has(:focus-visible), .theme-dot:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+@supports (font: -apple-system-body) and (-webkit-appearance: none) { .theme-tile:has(input:focus), .theme-dot:has(input:focus), .swatch-option:has(input:focus) { outline: 3px solid var(--focus); outline-offset: 2px; } }
+.theme-tile-pic { position: relative; display: block; height: 2.75rem; border-radius: 8px; background: var(--tp); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; }
+.theme-tile-card { position: absolute; inset: 0.45rem; border-radius: 5px; background: var(--tc); }
+.theme-tile-dot { position: absolute; right: 0.75rem; bottom: 0.75rem; width: 0.95rem; height: 0.95rem; border-radius: 99px; background: var(--tw); }
+.theme-tile-name { font-size: 0.85rem; font-weight: 600; text-align: center; padding-bottom: 0.1rem; line-height: 1.2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-tile { --tp: var(--dp); --tc: var(--dc); --tw: var(--dw); } }
+:root[data-theme="dark"] .theme-tile { --tp: var(--dp); --tc: var(--dc); --tw: var(--dw); }
+.theme-dot { position: relative; display: inline-block; width: 2.75rem; height: 2.75rem; border-radius: 99px; cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+.theme-dot[data-on], .theme-dot:has(input[type="radio"]:checked) { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.theme-wheel { background: conic-gradient(#e5383b, #e0a100, #12a594, #0a6fe0, #7b2cbf, #d6336c, #e5383b); }
+.theme-adjusted-dot { background: var(--adj-l); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-adjusted-dot { background: var(--adj-d); } }
+:root[data-theme="dark"] .theme-adjusted-dot { background: var(--adj-d); }
+.theme-adjusted-note { display: flex; }
+.theme-adjusted-dark-only { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .theme-adjusted-light-only { display: none; } :root:not([data-theme="light"]) .theme-adjusted-dark-only { display: flex; } }
+:root[data-theme="dark"] .theme-adjusted-light-only { display: none; }
+:root[data-theme="dark"] .theme-adjusted-dark-only { display: flex; }
+.theme-style-fold { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.theme-style-fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; cursor: pointer; list-style: none; font-size: 0.9rem; font-weight: 600; color: var(--ink-2); }
+.theme-style-fold > summary::-webkit-details-marker { display: none; }

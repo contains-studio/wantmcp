@@ -99,8 +99,8 @@ export interface Theme {
    * already use it keep rendering with it. Flip it back to offer it again.
    */
   offered?: boolean;
-  /** Templates are "workspace" ("default" was the retired Cards); occasions dress any template. */
-  group: "default" | "occasion" | "workspace";
+  /** Templates are "workspace" ("default" was the retired Cards); occasions, presets and custom seeds dress any template. */
+  group: "default" | "occasion" | "workspace" | "preset" | "custom";
   /** Accents per mode (missing ones fall back to the template's, then to the palette). */
   accents?: { light?: Partial<Accents>; dark?: Partial<Accents> };
   /** Occasions: the drawn art as SVG markup, for the share image (the stylesheet carries its own copy). */

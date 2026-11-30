@@ -5,14 +5,15 @@ import { ThemeThumb, type ThemeSample } from "~/components/ThemeThumb";
 import { requestNow } from "~/lib/clock.server";
 import { siteOrigin } from "~/lib/config.server";
 import { occasionsByDate, SEASON } from "~/lib/season";
-import { getThemeView, lookSlug, occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
+import { getThemeView, lookSlug, occasionViews, presetViews, resolveLook, templateViews } from "~/themes/catalogue.server";
+import { PRESETS } from "~/themes/custom";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
 
 /**
- * The look gallery: pick a layout (code: template) and an occasion, see the result, and link to
- * it. ?layout=board&occasion=christmas (?template= also works); every combination also has
- * its own full preview at /themes/{slug}.
+ * The look gallery: pick a layout (code: template) and a theme (color preset, custom seed, or
+ * occasion), see the result, and link to it. ?layout=board&occasion=christmas or
+ * ?layout=sheet&theme=ocean; every combination also has its own full preview at /themes/{slug}.
  */
 export function loader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
@@ -20,10 +21,14 @@ export function loader({ request }: Route.LoaderArgs) {
   const asked = q.get("layout") ?? q.get("template");
   if (asked === "default") {
     const occ = q.get("occasion");
-    throw redirect(occ ? `/themes?layout=sheet&occasion=${encodeURIComponent(occ)}` : "/themes", 301);
+    const theme = q.get("theme");
+    if (occ) throw redirect(`/themes?layout=sheet&occasion=${encodeURIComponent(occ)}`, 301);
+    if (theme) throw redirect(`/themes?layout=sheet&theme=${encodeURIComponent(theme)}`, 301);
+    throw redirect("/themes", 301);
   }
   const template = resolveLook(asked ?? "sheet").template.slug;
-  const occ = q.get("occasion") ? resolveLook(q.get("occasion")).occasion : null;
+  const themeParam = q.get("theme") ?? q.get("occasion");
+  const occ = themeParam ? resolveLook(themeParam).occasion : null;
   // An occasion out of season is not shown: back to the layout alone.
   if (occ && occ.offered === false) throw redirect(`/themes?layout=${encodeURIComponent(template)}`, 302);
   const occasion = occ?.slug ?? null;
@@ -32,8 +37,18 @@ export function loader({ request }: Route.LoaderArgs) {
   const now = requestNow(request);
   // Coming occasions first, by the home page's dates: the day after Black Friday it no longer leads the row.
   const occasions = occasionsByDate(occasionViews(template), (o) => o.occasion ?? "", SEASON, now);
+  const presets = presetViews(template).map((v) => {
+    const p = PRESETS.find((x) => x.slug === v.occasion);
+    return {
+      slug: v.occasion!,
+      name: p?.name ?? v.name.split(" · ").pop()!,
+      font: p?.seed.font ?? "modern",
+      light: { paper: v.swatch.paper, card: v.swatch.card, want: v.swatch.want },
+      dark: { paper: v.swatch.darkPaper, card: v.style["--td-card"] ?? v.swatch.darkPaper, want: v.swatch.darkWant },
+    };
+  });
   const samples = { shopping: sampleList(now, "shopping"), tasks: sampleList(now, "tasks"), research: sampleList(now, "research") };
-  return { templates: templateViews(), occasions, chosen, template, occasion, samples, origin: siteOrigin(request) };
+  return { templates: templateViews(), presets, occasions, chosen, template, occasion, samples, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -83,25 +98,25 @@ function Choice({ to, current, view, sample, origin, label, note }: { to: string
 }
 
 export default function Themes({ loaderData }: Route.ComponentProps) {
-  const { templates, occasions, chosen, template, occasion, samples, origin } = loaderData;
+  const { templates, presets, occasions, chosen, template, occasion, samples, origin } = loaderData;
   const sample = samples[chosen.natural];
-  const q = (t: string, o: string | null) => `?layout=${t}${o ? `&occasion=${o}` : ""}`;
+  const q = (t: string, o: string | null, param: "occasion" | "theme" = "occasion") => `?layout=${t}${o ? `&${param}=${o}` : ""}`;
   return (
     <div className="wrap grid gap-10 py-10">
       <header className="max-w-3xl">
         <h1 className="serif text-[2.2rem] sm:text-[2.6rem]">Layouts and themes</h1>
-        <p className="mt-2 text-ink-2">A layout, and a theme if you like. Pick one when you start a list, or change it in the list's settings.</p>
+        <p className="mt-2 text-ink-2">A layout, and a theme if you like. Pick one when you start a list, or customize colors in the list's settings.</p>
       </header>
 
       <section aria-labelledby="tpl-h" className="grid gap-3">
         <h2 id="tpl-h" className="serif text-[1.6rem] leading-tight">
-          Pick a layout
+          Choose a layout
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {templates.map((t) => (
             <Choice
               key={t.slug}
-              to={q(t.template, occasion)}
+              to={q(t.template, occasion, chosen.group === "preset" || chosen.group === "custom" ? "theme" : "occasion")}
               current={t.template === template}
               view={t}
               sample={samples[t.natural]}
@@ -109,6 +124,44 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               label={t.name}
               note={t.caption}
             />
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="colors-h" className="grid gap-3">
+        <h2 id="colors-h" className="serif text-[1.6rem] leading-tight">
+          Color presets
+        </h2>
+        <ul className="theme-tiles sm:!grid-cols-6">
+          {presets.map((p) => (
+            <li key={p.slug}>
+              <Link
+                to={q(template, p.slug, "theme")}
+                preventScrollReset
+                replace
+                aria-current={occasion === p.slug ? "true" : undefined}
+                className="theme-tile"
+                data-on={occasion === p.slug || undefined}
+                style={
+                  {
+                    "--p": p.light.paper,
+                    "--c": p.light.card,
+                    "--w": p.light.want,
+                    "--dp": p.dark.paper,
+                    "--dc": p.dark.card,
+                    "--dw": p.dark.want,
+                  } as React.CSSProperties
+                }
+              >
+                <span className="theme-tile-pic" aria-hidden="true">
+                  <span className="theme-tile-card" />
+                  <span className="theme-tile-dot" />
+                </span>
+                <span className="theme-tile-name" style={{ fontFamily: `var(--theme-font-${p.font})` }}>
+                  {p.name}
+                </span>
+              </Link>
+            </li>
           ))}
         </ul>
       </section>

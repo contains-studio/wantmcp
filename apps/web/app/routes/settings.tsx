@@ -24,10 +24,11 @@ import { NewRoutine } from "~/components/NewRoutine";
 import { kindFlag, routinesOn, type RoutinesSwitch } from "~/lib/routines";
 import { myEndpoints, myExaKey, routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt } from "~/lib/agent-prompt";
-import { occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
+import { getThemeView, occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
+import { accentAdjusted, customView, decodeSeed, derive, encodeSeed, FONT_PAIRS, isHex, PRESET_BY_SLUG, PRESETS, SWATCHES, type CardStyle, type FontPair, type Seed, type Tint } from "~/themes/custom";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PrivateBadge } from "~/components/ListView";
 import { FORMATS, formatInfo, formatOf, visibilityOf, type FormatInfo } from "~/lib/formats";
 
@@ -88,16 +89,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const owner = list.my_role === "owner";
   const format = formatOf(summary);
   const current = resolveLook(summary.theme ?? formatInfo(summary).defaultTheme, format);
+  const currentView = owner ? getThemeView(current.slug, format) : null;
   const looks = owner
     ? (() => {
         // The Sheet compares prices: shopping lists only.
         const templates = templateViews().filter((t) => format === "shopping" || t.layout !== "sheet");
-        const keep = current.occasion && current.occasion.offered === false ? [current.occasion.slug] : [];
+        const keep = current.occasion && current.occasion.group === "occasion" && current.occasion.offered === false ? [current.occasion.slug] : [];
         const views: Record<string, ThemeView> = {};
         for (const t of templates) {
           views[t.slug] = t;
           for (const o of [...occasionViews(t.template), ...(keep.length ? occasionViews(t.template, keep) : [])]) views[o.slug] = o;
         }
+        if (currentView && !views[current.slug]) views[current.slug] = currentView;
         const occasions = [...occasionViews("sheet"), ...(keep.length ? occasionViews("sheet", keep) : [])].map((o) => ({
           slug: o.occasion!,
           name: o.name.split(" · ").pop()!,
@@ -199,9 +202,36 @@ async function act({ request, params }: Route.ActionArgs) {
       case "theme": {
         const current = await api<ListDetail>(request, `/lists/${id}`);
         const format = formatOf(current);
-        // With JavaScript the page sends the look; without it, the two radio groups (layout and occasion).
-        const occ = s("occasion");
-        const picked = resolveLook(s("theme") || (occ ? `${s("template")}--${occ}` : s("template")), format).slug;
+        // With JavaScript the page sends the canonical slug (`theme`); without it, reconstruct from native inputs.
+        const explicit = s("theme");
+        let rawSlug = explicit;
+        if (!rawSlug) {
+          const tpl = s("template") || formatInfo(current).defaultTheme;
+          const mode = s("theme_mode");
+          const preset = s("preset");
+          const wasPreset = s("was_preset");
+          const occ = s("occasion");
+          const wasOcc = s("was_occasion");
+          // A checked swatch and the color wheel both send "accent"; whichever moved from "was_accent" wins.
+          const picks = form.getAll("accent").map(String).filter(isHex).map((c) => c.toLowerCase());
+          const wasAccent = s("was_accent").toLowerCase();
+          const pickedAccent = picks.find((c) => c !== wasAccent) ?? picks[0] ?? "#12a594";
+          const tintRaw = s("tint");
+          const tint: Tint = tintRaw === "none" || tintRaw === "soft" || tintRaw === "rich" ? tintRaw : "soft";
+          const cardRaw = s("card");
+          const card: CardStyle | undefined = cardRaw === "raised" || cardRaw === "flat" || cardRaw === "outline" ? cardRaw : undefined;
+          const fontRaw = s("font");
+          const font: FontPair | undefined = fontRaw in FONT_PAIRS ? (fontRaw as FontPair) : undefined;
+          let dressing: string | null = null;
+          if (mode === "preset") dressing = preset || null;
+          else if (mode === "custom") dressing = encodeSeed({ accent: pickedAccent, tint, card, font });
+          else if (mode === "occasion") dressing = occ || null;
+          else if (occ && occ !== wasOcc) dressing = occ;
+          else if (preset && preset !== wasPreset) dressing = preset;
+          else if (wasAccent && pickedAccent !== wasAccent) dressing = encodeSeed({ accent: pickedAccent, tint, card, font });
+          rawSlug = dressing ? `${tpl}--${dressing}` : tpl;
+        }
+        const picked = resolveLook(rawSlug, format).slug;
         // The format's own default is stored as "no theme" so it follows the format; anything
         // else is stored explicitly.
         await api(request, `/lists/${id}`, { method: "PATCH", body: { theme: picked === resolveLook(formatInfo(current).defaultTheme, format).slug ? null : picked } });
@@ -813,6 +843,40 @@ type LookGallery = NonNullable<Route.ComponentProps["loaderData"]["looks"]>;
  * "Keep …" goes back. Save shows only while there is something to save. Radios and a select underneath: without
  * JavaScript the picture stays on the list's own look, Save is always there, and choosing and saving still work.
  */
+type ThemeMode = "default" | "preset" | "custom" | "occasion";
+
+const SWATCH_NAMES: Record<string, string> = {
+  "#0a6fe0": "Blue",
+  "#00a6c7": "Cyan",
+  "#12a594": "Teal",
+  "#2d6a4f": "Forest",
+  "#e0a100": "Amber",
+  "#c0582b": "Terracotta",
+  "#e5383b": "Crimson",
+  "#d6336c": "Rose",
+  "#7b2cbf": "Violet",
+  "#3a3a3c": "Graphite",
+};
+
+const PRESET_TILES = PRESETS.map((p) => {
+  const d = derive(p.seed);
+  return {
+    slug: p.slug,
+    name: p.name,
+    font: p.seed.font ?? "modern",
+    light: { paper: d.light.paper, card: d.light.card, want: d.light.want },
+    dark: { paper: d.dark.paper, card: d.dark.card, want: d.dark.want },
+  };
+});
+
+function initialThemeState(dressing: string | null) {
+  if (!dressing) return { mode: "default" as ThemeMode, preset: PRESETS[0].slug, occasion: null as string | null, seed: { accent: "#12a594", tint: "soft" as Tint } as Seed };
+  if (PRESET_BY_SLUG.has(dressing)) return { mode: "preset" as ThemeMode, preset: dressing, occasion: null as string | null, seed: { accent: "#12a594", tint: "soft" as Tint } as Seed };
+  const decoded = decodeSeed(dressing);
+  if (decoded) return { mode: "custom" as ThemeMode, preset: PRESETS[0].slug, occasion: null as string | null, seed: decoded };
+  return { mode: "occasion" as ThemeMode, preset: PRESETS[0].slug, occasion: dressing, seed: { accent: "#12a594", tint: "soft" as Tint } as Seed };
+}
+
 function ThemePicker({
   looks,
   sample,
@@ -833,30 +897,86 @@ function ThemePicker({
   const fi = FORMATS[format];
   const fetcher = useFetcher<ActionData>();
   const { origin } = useRootData();
+  const init = useMemo(() => initialThemeState(currentOccasion), [currentOccasion]);
   const [template, setTemplate] = useState(currentTemplate);
-  const [occasion, setOccasion] = useState<string | null>(currentOccasion);
+  const [mode, setMode] = useState<ThemeMode>(init.mode);
+  const [presetSlug, setPresetSlug] = useState(init.preset);
+  const [occasion, setOccasion] = useState<string | null>(init.occasion);
+  const [accent, setAccent] = useState(init.seed.accent);
+  const [tint, setTint] = useState<Tint>(init.seed.tint);
+  const [card, setCard] = useState<CardStyle | "">(init.seed.card ?? "");
+  const [font, setFont] = useState<FontPair | "">(init.seed.font ?? "");
+  const [styleOpen, setStyleOpen] = useState(Boolean(init.seed.card || init.seed.font));
   // Before JavaScript runs, Save has to be on the page: it is how the choices are saved without it.
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
-  const slugFor = (t: string, o: string | null) => (o ? `${t}--${o}` : t);
-  const slug = slugFor(template, occasion);
+
+  const customSeed = useMemo<Seed>(
+    () => ({ accent, tint, ...(card ? { card } : {}), ...(font ? { font } : {}) }),
+    [accent, tint, card, font],
+  );
+  const derivedCustom = useMemo(() => derive(customSeed), [customSeed]);
+  const adj = useMemo(() => accentAdjusted(customSeed, derivedCustom), [customSeed, derivedCustom]);
+
+  const dressing: string | null =
+    mode === "default"
+      ? null
+      : mode === "preset"
+        ? presetSlug
+        : mode === "custom"
+          ? encodeSeed(customSeed)
+          : occasion;
+
+  const slug = dressing ? `${template}--${dressing}` : template;
   // The control answers the tap at once; the picture follows as deferred work.
   const shownSlug = useDeferredValue(slug);
-  // A stored look this format isn't offered (a Sheet on a tasks list) has no view here: show the first layout offered
-  // rather than fail the whole settings page.
-  const shown = looks.views[shownSlug] ?? looks.views[current] ?? looks.templates[0];
+
+  const activePreset = mode === "preset" ? PRESET_BY_SLUG.get(presetSlug) : undefined;
+  const derivedPreset = useMemo(() => (activePreset ? derive(activePreset.seed) : undefined), [activePreset]);
+
+  const viewFor = (tplSlug: string, dress: string | null): ThemeView => {
+    const full = dress ? `${tplSlug}--${dress}` : tplSlug;
+    if (looks.views[full]) return looks.views[full];
+    const base = looks.views[tplSlug] ?? looks.templates[0];
+    if (!dress) return base;
+    const p = PRESET_BY_SLUG.get(dress);
+    if (p) return customView(base, p.seed, p.name, full, p.slug === activePreset?.slug ? derivedPreset : undefined);
+    const s = decodeSeed(dress);
+    if (s) {
+      const sameAsCurrentCustom = dress === encodeSeed(customSeed);
+      return customView(base, s, "Custom", full, sameAsCurrentCustom ? derivedCustom : undefined);
+    }
+    return base;
+  };
+
+  const [shownTpl, shownDress] = shownSlug.includes("--") ? (shownSlug.split("--", 2) as [string, string]) : [shownSlug, null];
+  const shown = viewFor(shownTpl, shownDress);
   const layout = looks.templates.find((t) => t.template === shown.template);
   const saving = fetcher.state !== "idle";
-  const changed = currentTemplate !== template || currentOccasion !== occasion;
+  const changed = slug !== current;
   const saved = fetcher.state === "idle" && fetcher.data?.ok && !changed;
+
   const keep = () => {
     setTemplate(currentTemplate);
-    setOccasion(currentOccasion);
+    setMode(init.mode);
+    setPresetSlug(init.preset);
+    setOccasion(init.occasion);
+    setAccent(init.seed.accent);
+    setTint(init.seed.tint);
+    setCard(init.seed.card ?? "");
+    setFont(init.seed.font ?? "");
+    setStyleOpen(Boolean(init.seed.card || init.seed.font));
   };
+
+  const styleSummary = [card ? card[0].toUpperCase() + card.slice(1) : null, font ? FONT_PAIRS[font].name : null].filter(Boolean).join(" · ") || "Layout default";
 
   return (
     <fetcher.Form method="post" className="look-picker grid gap-4">
       <input type="hidden" name="intent" value="theme" />
+      {live && <input type="hidden" name="theme" value={slug} />}
+      <input type="hidden" name="was_preset" value={init.mode === "preset" ? init.preset : ""} />
+      <input type="hidden" name="was_occasion" value={init.mode === "occasion" ? (init.occasion ?? "") : ""} />
+      <input type="hidden" name="was_accent" value={init.seed.accent} />
       {/* Every layout's stylesheet is ready before its first tap (each is small, and loaded once). Each once here too:
           the six adopted layouts all bring common.css. */}
       {[...new Set(looks.templates.flatMap((t) => t.stylesheets))].map((href) => (
@@ -876,51 +996,286 @@ function ThemePicker({
           <p className="hint">The picture changes when you save.</p>
         </noscript>
       </figure>
+
       <fieldset className="grid min-w-0 gap-2">
-        <legend className="label mb-2">Pick a layout</legend>
+        <legend className="label mb-2">Choose a layout</legend>
         <div className="look-opts" style={{ "--n": looks.templates.length } as React.CSSProperties}>
           {looks.templates.map((t) => (
             <label key={t.slug} className="look-opt">
               <input type="radio" name="template" value={t.template} checked={template === t.template} onChange={() => setTemplate(t.template)} className="sr-only" />
-              <LookGlyph view={looks.views[slugFor(t.template, occasion)] ?? t} />
+              <LookGlyph view={viewFor(t.template, dressing)} />
               <span>{t.name}</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <label className="field">
-        <span className="label">Add a theme</span>
-        <select name="occasion" className="select" value={occasion ?? ""} onChange={(e) => setOccasion(e.target.value || null)}>
-          <option value="">None</option>
-          {looks.occasions.map((o) => (
-            <option key={o.slug} value={o.slug}>
-              {o.offered ? o.name : `${o.name} (not offered right now)`}
-            </option>
+      <fieldset className="grid min-w-0 gap-2">
+        <legend className="label mb-2">Add a theme</legend>
+        <div className="theme-mode-row">
+          {(
+            [
+              ["default", "Default"],
+              ["preset", "Presets"],
+              ["custom", "Custom"],
+              ["occasion", "Occasions"],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v} className={`swatch-option ${mode === v ? "is-on" : ""}`}>
+              <input className="swatch-input" type="radio" name="theme_mode" value={v} checked={mode === v} onChange={() => setMode(v)} />
+              {label}
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
+
+      <fieldset className="grid min-w-0 gap-2" hidden={live && mode !== "preset"}>
+        <legend className="label mb-1">Color presets</legend>
+        <div className="theme-tiles">
+          {PRESET_TILES.map((p) => (
+            <label
+              key={p.slug}
+              className="theme-tile"
+              data-on={(mode === "preset" && presetSlug === p.slug) || undefined}
+              style={
+                {
+                  "--p": p.light.paper,
+                  "--c": p.light.card,
+                  "--w": p.light.want,
+                  "--dp": p.dark.paper,
+                  "--dc": p.dark.card,
+                  "--dw": p.dark.want,
+                } as React.CSSProperties
+              }
+            >
+              <input
+                className="swatch-input"
+                type="radio"
+                name="preset"
+                value={p.slug}
+                checked={mode === "preset" && presetSlug === p.slug}
+                onChange={() => {
+                  setMode("preset");
+                  setPresetSlug(p.slug);
+                }}
+              />
+              <span className="theme-tile-pic" aria-hidden="true">
+                <span className="theme-tile-card" />
+                <span className="theme-tile-dot" />
+              </span>
+              <span className="theme-tile-name" style={{ fontFamily: `var(--theme-font-${p.font})` }}>
+                {p.name}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid min-w-0 gap-4" hidden={live && mode !== "custom"}>
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className="label mb-1">Color</legend>
+          <div className="flex flex-wrap gap-2">
+            {SWATCHES.map((c) => (
+              <label key={c} className="theme-dot" data-on={(mode === "custom" && accent === c) || undefined} style={{ background: c }}>
+                <input
+                  className="swatch-input"
+                  type="radio"
+                  name="accent"
+                  value={c}
+                  checked={accent === c}
+                  aria-label={SWATCH_NAMES[c] ?? c}
+                  onChange={() => {
+                    setMode("custom");
+                    setAccent(c);
+                  }}
+                />
+              </label>
+            ))}
+            <label className="theme-dot theme-wheel" data-on={(mode === "custom" && !SWATCHES.includes(accent)) || undefined} title="Any color">
+              <input
+                className="swatch-input"
+                type="color"
+                name="accent"
+                value={accent}
+                aria-label="Any color"
+                onChange={(e) => {
+                  setMode("custom");
+                  setAccent(e.target.value.toLowerCase());
+                }}
+              />
+            </label>
+          </div>
+          {(shown.scheme === "dark" ? adj.dark : adj.light || adj.dark) && (
+            <p
+              className={[
+                "theme-adjusted-note mt-1 items-center gap-2 text-[0.85rem] text-ink-3",
+                shown.scheme !== "dark" && adj.light && !adj.dark ? "theme-adjusted-light-only" : "",
+                shown.scheme !== "dark" && !adj.light && adj.dark ? "theme-adjusted-dark-only" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <span className="h-4 w-4 shrink-0 rounded-full" style={{ background: accent, boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent)" }} aria-hidden="true" />
+              <span aria-hidden="true">→</span>
+              <span
+                className="theme-adjusted-dot h-4 w-4 shrink-0 rounded-full"
+                style={
+                  {
+                    "--adj-l": shown.scheme === "dark" ? derivedCustom.dark.want : derivedCustom.light.want,
+                    "--adj-d": derivedCustom.dark.want,
+                  } as React.CSSProperties
+                }
+                aria-hidden="true"
+              />
+              <span>Adjusted so text on it stays readable.</span>
+            </p>
+          )}
+        </fieldset>
+
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className="label mb-1">Background</legend>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["none", "Plain"],
+                ["soft", "Soft"],
+                ["rich", "Rich"],
+              ] as const
+            ).map(([v, label]) => (
+              <label key={v} className={`swatch-option ${tint === v ? "is-on" : ""}`} style={{ paddingLeft: "0.85rem" }}>
+                <input
+                  className="swatch-input"
+                  type="radio"
+                  name="tint"
+                  value={v}
+                  checked={tint === v}
+                  onChange={() => {
+                    setMode("custom");
+                    setTint(v);
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <details className="theme-style-fold group" open={styleOpen} onToggle={(e) => setStyleOpen(e.currentTarget.open)}>
+          <summary>
+            <span>
+              Style <span className="ml-1.5 font-normal text-ink-3">{styleSummary}</span>
+            </span>
+            <span aria-hidden="true" className="text-ink-3 transition group-open:rotate-90">
+              ›
+            </span>
+          </summary>
+          <div className="mt-3 grid gap-3">
+            <fieldset className="grid min-w-0 gap-2">
+              <legend className="label mb-1">Cards</legend>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["", "Default"],
+                    ["raised", "Raised"],
+                    ["flat", "Flat"],
+                    ["outline", "Outline"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <label key={v || "default"} className={`swatch-option ${card === v ? "is-on" : ""}`} style={{ paddingLeft: "0.85rem" }}>
+                    <input
+                      className="swatch-input"
+                      type="radio"
+                      name="card"
+                      value={v}
+                      checked={card === v}
+                      onChange={() => {
+                        setMode("custom");
+                        setCard(v);
+                      }}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="grid min-w-0 gap-2">
+              <legend className="label mb-1">Type</legend>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["", "Default"],
+                    ...Object.entries(FONT_PAIRS).map(([k, f]) => [k, f.name] as [FontPair, string]),
+                  ] as Array<[FontPair | "", string]>
+                ).map(([v, label]) => (
+                  <label
+                    key={v || "default"}
+                    className={`swatch-option ${font === v ? "is-on" : ""}`}
+                    style={{ paddingLeft: "0.85rem", fontFamily: v ? `var(--theme-font-${v})` : undefined }}
+                  >
+                    <input
+                      className="swatch-input"
+                      type="radio"
+                      name="font"
+                      value={v}
+                      checked={font === v}
+                      onChange={() => {
+                        setMode("custom");
+                        setFont(v);
+                      }}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        </details>
+      </div>
+
+      <div hidden={live && mode !== "occasion"}>
+        <label className="field">
+          <span className="label">Occasion</span>
+          <select
+            name="occasion"
+            className="select"
+            value={occasion ?? ""}
+            onChange={(e) => {
+              const v = e.target.value || null;
+              setOccasion(v);
+              setMode(v ? "occasion" : "default");
+            }}
+          >
+            <option value="">None</option>
+            {looks.occasions.map((o) => (
+              <option key={o.slug} value={o.slug}>
+                {o.offered ? o.name : `${o.name} (not offered right now)`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       {/* Empty while there is nothing to save or say, and then it takes no room (the live region itself stays). */}
       <div className="contents" aria-live="polite">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
-        {(!live || changed || saving) && (
-          <button className="btn btn-want" disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </button>
-        )}
-        {changed && !saving && (
-          <button type="button" className="textlink-btn inline-flex min-h-11 items-center text-[0.9rem] text-ink-2" onClick={keep}>
-            Keep {looks.views[current]?.name ?? "what it has"}
-          </button>
-        )}
-        {saved && <span className="text-[0.9rem] text-deal">Saved.</span>}
-        {/* Once saved, the next step is the list itself, not a demo of the look (review I5). */}
-        {saved && (
-          <Link to={`/l/${listId}`} className="link inline-flex min-h-11 items-center text-[0.9rem] font-medium text-ink">
-            View your list
-          </Link>
-        )}
-        {fetcher.data?.error && <span className="form-error">{fetcher.data.error}</span>}
-      </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+          {(!live || changed || saving) && (
+            <button className="btn btn-want" disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          )}
+          {changed && !saving && (
+            <button type="button" className="textlink-btn inline-flex min-h-11 items-center text-[0.9rem] text-ink-2" onClick={keep}>
+              Keep {looks.views[current]?.name ?? "what it has"}
+            </button>
+          )}
+          {saved && <span className="text-[0.9rem] text-deal">Saved.</span>}
+          {/* Once saved, the next step is the list itself, not a demo of the look (review I5). */}
+          {saved && (
+            <Link to={`/l/${listId}`} className="link inline-flex min-h-11 items-center text-[0.9rem] font-medium text-ink">
+              View your list
+            </Link>
+          )}
+          {fetcher.data?.error && <span className="form-error">{fetcher.data.error}</span>}
+        </div>
       </div>
     </fetcher.Form>
   );
