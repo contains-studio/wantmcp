@@ -174,13 +174,14 @@ export const ROUTINES_INTRO = "Things your lists do by themselves: search the we
 export const generatedHandle = (h: string) => /^[a-z]+-[a-z]+-\d{4}$/.test(h);
 
 /**
- * The kinds whose followers can be emailed at once (SPEC 26.4, 29): a price reached, and something added. Their
- * at-once emails share one allowance and one switch in Notifications.
+ * The kinds whose followers can be emailed at once (SPEC 26.4, 29): a price reached, something added, and field watch.
+ * Their at-once emails share one allowance and one switch in Notifications.
  */
-export const AT_ONCE_KINDS: ReadonlySet<string> = new Set(["target_price", "new_items"]);
+export const AT_ONCE_KINDS: ReadonlySet<string> = new Set(["target_price", "new_items", "field_watch"]);
 
 /** The at-once choice in each kind's own words. */
 export const AT_ONCE_WORDS: Record<string, string> = {
   target_price: "Email me at once when it reaches my price",
   new_items: "Email me at once when something is added",
+  field_watch: "Email me at once when a field matches",
 };

@@ -53,6 +53,31 @@ export function fieldParts(fields: Field[] | undefined, values: Record<string, F
 }
 
 /**
+ * Format raw item field values when field definitions are not carried alongside the item (e.g. Needs you cards).
+ * Mirrors fieldPart(): numbers and ISO dates carry their field name; links show their host; labels speak for themselves.
+ */
+export function rawFieldParts(values: Record<string, FieldValue> | undefined): FieldPart[] {
+  if (!values) return [];
+  const out: FieldPart[] = [];
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined || value === null || value === "") continue;
+    const name = fieldName(key);
+    if (typeof value === "number") {
+      out.push({ key, text: `${name} ${value.toLocaleString("en-US")}` });
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const d = new Date(`${value}T12:00:00Z`);
+      const day = Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+      out.push({ key, text: `${name} ${day}` });
+    } else if (value.startsWith("https://")) {
+      out.push({ key, text: linkHost(value), href: value });
+    } else {
+      out.push({ key, text: value });
+    }
+  }
+  return out;
+}
+
+/**
  * What fits on one line: the first values up to `budget` characters (at least one), at most `max` of them; the rest
  * are counted for "+N". A phone line (390 wide) holds about 46 characters of the small type.
  */

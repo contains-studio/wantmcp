@@ -8,6 +8,7 @@ import { api, ApiError, apiOptional, formError } from "./api.server";
 import { apiBaseUrl } from "./config.server";
 import type { EmailPrefs, Routine, RoutineEndpoint, RoutineEndpointCreated, ScheduleInput, ServiceKey, UserSelf, Weekday } from "./types";
 import { AT_ONCE_KINDS, routinesOn } from "./routines";
+import { triggerFromForm } from "./field-triggers";
 
 export const ROUTINE_INTENTS = new Set([
   "routine-create",
@@ -333,17 +334,32 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
     // "in full" only when chosen (offered while routine.url.full is on, 26.21.7); ids otherwise.
     return { endpoint_id: String(form.get("endpoint_id") ?? ""), types: form.getAll("change_types").map(String), content: form.get("content") === "full" ? "full" : "ids" };
   }
+  if (kind === "field_watch") {
+    const trigger = triggerFromForm(form, "fw_");
+    const asking = form.get("fw_asking") === "on";
+    const urgency_hint = form.get("follow") === "email" && form.get("at_once") === "on" ? "at_once" : "daily";
+    return {
+      ...(trigger ? { trigger } : {}),
+      asking,
+      urgency_hint,
+    };
+  }
   if (kind === "agent_check") {
     // Each check is on only with its tick; its days otherwise null (SPEC 26.9).
     const days = (on: string, n: string) => (form.get(on) === "on" ? Number(form.get(n)) : null);
     const skillId = String(form.get("skill_id") ?? "").trim();
     const instruction = String(form.get("instruction") ?? "").trim();
+    const useFieldTrigger = form.get("ac_use_field_trigger") === "on";
+    const fieldTrigger = useFieldTrigger ? triggerFromForm(form, "ac_ft_") : null;
+    const wakeRaw = String(form.get("ac_wake_on") ?? "both");
+    const wakeOn = wakeRaw === "field_trigger" || wakeRaw === "schedule" || wakeRaw === "both" ? wakeRaw : "both";
     return {
       agent_id: String(form.get("agent_id") ?? ""),
       prices_older_than_days: days("check_prices", "prices_days"),
       stuck_after_days: days("check_stuck", "stuck_days"),
       ...(skillId ? { skill_id: skillId } : {}),
       ...(instruction ? { instruction } : {}),
+      ...(fieldTrigger ? { field_trigger: fieldTrigger, wake_on: wakeOn } : {}),
     };
   }
   if (kind === "weekly_summary") {

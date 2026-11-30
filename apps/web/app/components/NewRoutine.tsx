@@ -13,9 +13,10 @@ import { ROUTINE_KINDS, RoutineIcon } from "~/lib/routine-icons";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ScheduleFields } from "./RoutineCard";
+import { FieldTriggerBuilder } from "./FieldTriggerBuilder";
 import type { RoutineResult } from "~/lib/routines.server";
 import { AT_ONCE_KINDS, AT_ONCE_WORDS, atOnceHint, browserTimeZone, EXA_NOTICE, EXA_NOTICE_COUNTRY, kindFlag, PAUSED_FOR_EVERYONE, type RoutinesSwitch } from "~/lib/routines";
-import type { ListFormat, Occasion, RoutineKind } from "~/lib/types";
+import type { Field, ListFormat, Occasion, RoutineKind } from "~/lib/types";
 
 type Want = { id: string; text: string };
 
@@ -31,6 +32,7 @@ const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: List
     ["due_reminders"],
     ["restock", ["shopping", "tasks"]],
     ["agent_check"],
+    ["field_watch"],
     ["new_items"],
     ["list_changes"],
   ] as Array<[RoutineKind, ListFormat[]?]>
@@ -73,6 +75,7 @@ export function NewRoutine({
   myAgents,
   agentCheckCount = 0,
   skills = [],
+  fields = [],
   urls,
   listPrivate,
   anyDue = true,
@@ -98,6 +101,8 @@ export function NewRoutine({
   agentCheckCount?: number;
   /** The person's enabled personal skills (only populated when stateful is on). */
   skills?: Array<{ id: string; title: string; description?: string }>;
+  /** The list's live custom fields (used when field_watch is enabled). */
+  fields?: Field[];
   /** The person's own URLs that answered the handshake (SPEC 26.21.4). */
   urls: Array<{ id: string; name: string; host: string }>;
   listPrivate: boolean;
@@ -108,9 +113,10 @@ export function NewRoutine({
 }) {
   const f = useFetcher<RoutineResult>({ key: `routine-new-${listId}` });
   const stateful = sw.stateful === true;
+  const fieldWatch = sw.field_watch === true && fields.length > 0;
   const offered = KINDS.filter(
     (k) =>
-      kindFlag(sw.kinds_visible, k.kind) &&
+      (k.kind === "field_watch" ? fieldWatch && sw.kinds_visible?.field_watch !== false : kindFlag(sw.kinds_visible, k.kind)) &&
       (!k.lists || k.lists.includes(format)) &&
       !(k.kind === "target_price"
         ? wants.length === 0
@@ -120,13 +126,16 @@ export function NewRoutine({
             ? stateful
               ? myAgents.length === 0 || agentCheckCount >= 5
               : myAgents.length === 0
-            : taken.includes(k.kind)),
+            : k.kind === "field_watch"
+              ? false
+              : taken.includes(k.kind)),
   );
   const [kind, setKind] = useState<RoutineKind | null>(preset.kind && offered.some((k) => k.kind === preset.kind) ? preset.kind : offered.length === 1 ? offered[0].kind : null);
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
   const [byEmail, setByEmail] = useState(false);
   const [content, setContent] = useState<"ids" | "full">("ids");
+  const [useFieldTrigger, setUseFieldTrigger] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   // After a routine is made, nothing of it stays chosen: the next one starts from the choice of kinds.
   useEffect(() => {
@@ -134,6 +143,7 @@ export function NewRoutine({
     setKind(offered.length === 1 ? offered[0].kind : null);
     setByEmail(false);
     setContent("ids");
+    setUseFieldTrigger(false);
     form.current?.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f.state, f.data]);
@@ -391,6 +401,41 @@ export function NewRoutine({
             </label>
           </>
         )}
+        {fieldWatch && (
+          <details className="rounded-[10px] border border-line p-3">
+            <summary className="textlink-btn w-fit text-[0.9rem]">Also wake on a field rule</summary>
+            <div className="mt-3 grid gap-3">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  name="ac_use_field_trigger"
+                  checked={useFieldTrigger}
+                  onChange={(e) => setUseFieldTrigger(e.target.checked)}
+                />
+                <span>Wake when an item's field matches</span>
+              </label>
+              {(!live || useFieldTrigger) && (
+                <>
+                  <label className="field">
+                    <span className="label">When to wake</span>
+                    <select name="ac_wake_on" className="input" defaultValue="both">
+                      <option value="both">On schedule and on field match</option>
+                      <option value="field_trigger">Only on field match</option>
+                      <option value="schedule">On schedule only</option>
+                    </select>
+                  </label>
+                  <FieldTriggerBuilder
+                    fields={fields}
+                    prefix="ac_ft_"
+                    required={live && kind === "agent_check" && useFieldTrigger}
+                    showCooldown
+                    idPrefix={`ac-ft-${listId}`}
+                  />
+                </>
+              )}
+            </div>
+          </details>
+        )}
         {live ? (
           <>
             <input type="hidden" name="ac_schedule" value="1" />
@@ -402,6 +447,26 @@ export function NewRoutine({
         <p className="hint">It never buys or changes anything. It leaves your agent a note, and its card shows whether your agent is listening.</p>
       </KindPart>
     ),
+    ...(fieldWatch
+      ? {
+          field_watch: (
+            <KindPart>
+              <FieldTriggerBuilder
+                fields={fields}
+                prefix="fw_"
+                required={kind === "field_watch"}
+                showCooldown
+                idPrefix={`fw-${listId}`}
+              />
+              <label className="check">
+                <input type="checkbox" name="fw_asking" defaultChecked />
+                <span>Ask me in Needs you when it matches</span>
+              </label>
+              <p className="hint">Runs whenever an item's fields are updated. It never changes your list.</p>
+            </KindPart>
+          ),
+        }
+      : {}),
   };
   const needsKey = kind === "exa_search" && !keyOk;
   const needsUrl = kind === "list_changes" && urls.length === 0;

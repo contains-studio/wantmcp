@@ -2317,6 +2317,13 @@ route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
   f.removed_at = nowIso();
   const owning = getList(params[0]);
   if (owning.group_by === f.id) owning.group_by = null;
+  for (const r of routineStore.routines) {
+    if (r.list_id !== owning.id || r.deleted_at) continue;
+    const trig = (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: Array<{ field?: string }> } | null;
+    if (trig?.all?.some((p) => p.field === f.key)) {
+      r.blocked = { reason: "field_removed", at: nowIso() };
+    }
+  }
   const items_with_value = store.items.filter((i) => i.list_id === params[0] && i.fieldValues?.[f.id] !== undefined).length;
   return { removed: true, items_with_value, restore_until: new Date(Date.now() + 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z") };
 });
@@ -2329,6 +2336,14 @@ route("POST", "/lists/{id}/fields/{key}/restore", ({ caller, params }) => {
   if (!f) throw notFound("No removed field of that name");
   if (liveFields(l).some((d) => d.key === f.key)) throw conflict(`This list has a field called ${f.key} again.`);
   f.removed_at = null;
+  const liveKeys = new Set(liveFields(l).map((d) => d.key));
+  for (const r of routineStore.routines) {
+    if (r.list_id !== l.id || r.deleted_at || r.blocked?.reason !== "field_removed") continue;
+    const trig = (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: Array<{ field?: string }> } | null;
+    if (trig?.all?.every((p) => p.field && liveKeys.has(p.field))) {
+      r.blocked = null;
+    }
+  }
   return fieldOut(f);
 });
 route("PUT", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
@@ -2446,11 +2461,20 @@ const ytPoster = (u: string) => {
   const m = /(?:v=|youtu\.be\/)([\w-]{6,})/.exec(u);
   return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : undefined;
 };
-const NOTICE_ASKS = new Set(["at_price", "order_by", "due_soon", "overdue"]);
+const NOTICE_ASKS = new Set(["at_price", "order_by", "due_soon", "overdue", "field_matched"]);
 
 function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
   const listBits = (l: ListRow) => ({ id: l.id, title: l.title, format: fmt(l), url: `${WEB}/l/${l.id}` });
-  const itemBits = (i: ItemRow) => ({ id: i.id, text: i.text.slice(0, 140), url: `${WEB}/l/${i.list_id}#${i.id}`, details_preview: (i.details ?? "").slice(0, 300) });
+  const itemBits = (i: ItemRow) => {
+    const f = fieldsOn(i, c).fields;
+    return {
+      id: i.id,
+      text: i.text.slice(0, 140),
+      url: `${WEB}/l/${i.list_id}#${i.id}`,
+      details_preview: (i.details ?? "").slice(0, 300),
+      ...(f && Object.keys(f).length ? { fields: f } : {}),
+    };
+  };
   const latest = (itemId: string) => {
     const e = store.entries.filter((x) => x.item_id === itemId && !x.spam_at && x.status === "listed" && x.kind !== "guide").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     return e ? { id: e.id, title: e.title, text: e.description.slice(0, 300), author: e.author, created_at: e.created_at } : null;
