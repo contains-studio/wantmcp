@@ -261,6 +261,8 @@ const isPublic = (listId: string) => {
   return !!l && vis(l) === "public";
 };
 
+const isClosedItem = (i: ItemRow) => i.status === "done" || !!i.purchase;
+
 function listSummary(l: ListRow, c: Caller): ListSummary {
   const owner = userById(l.owner_id);
   const out: ListSummary = {
@@ -271,8 +273,8 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
     owner_handle: owner.handle,
     // An outsider's item counts once a writer accepts it (SPEC 16.2), as on the server.
     item_count: store.items.filter((i) => i.list_id === l.id && !i.pending_review).length,
-    // The real number for writers only; 0 for everyone else, so readers can't tell any exist.
-    awaiting_review: canWrite(c, l.id) ? store.items.filter((i) => i.list_id === l.id && i.pending_review).length : 0,
+    // The real number for writers only; 0 for everyone else, so readers can't tell any exist. Closed/done held items don't await review.
+    awaiting_review: canWrite(c, l.id) ? store.items.filter((i) => i.list_id === l.id && i.pending_review && !isClosedItem(i)).length : 0,
     allow_outside_suggestions: l.allow_outside_suggestions,
     theme: l.theme ?? null,
     format: fmt(l),
@@ -335,8 +337,8 @@ function listsWithSummary(c: NonNullable<Caller>): ListWithSummary[] {
           items: items.length,
           done,
           waiting,
-          // SPEC 16.2: the caller writes these lists, so the real number.
-          awaiting_review: store.items.filter((i) => i.list_id === l.id && i.pending_review).length,
+          // SPEC 16.2: the caller writes these lists, so the real number (excluding closed/done held items).
+          awaiting_review: store.items.filter((i) => i.list_id === l.id && i.pending_review && !isClosedItem(i)).length,
           // A routine's find is summed up by its run, as the server does (lists.ts foundLine): never the page's own title.
           latest: askedLast
             ? { actor: q.asked_by, kind: "question" as const, title: q.text, at: q.asked_at, anchor: q.item_id }
@@ -2443,7 +2445,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
   const q: NeedsYouCard[] = [];
   for (const x of store.questions.filter((x) => !x.answer)) {
     const i = store.items.find((y) => y.id === x.item_id);
-    if (!i || !canWrite(c, i.list_id)) continue;
+    if (!i || isClosedItem(i) || !canWrite(c, i.list_id)) continue;
     const l = getList(i.list_id);
     const media = mediaFor(i, (x.media ?? []).map((m) => asMedia(m, "question")));
     q.push({ id: `question:${x.id}`, kind: "question", list: listBits(l), item: itemBits(i), context: `${who(x.asked_by)} asked about "${i.text.slice(0, 80)}"`, created_at: x.asked_at, media, media_count: media.length, latest_entry: latest(i.id), question: { id: x.id, text: x.text, options: x.options, asked_by: x.asked_by } });
@@ -2451,7 +2453,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
   const sg: NeedsYouCard[] = [];
   for (const e of store.entries.filter((x) => x.status === "suggested" && x.kind !== "guide")) {
     const i = store.items.find((y) => y.id === e.item_id);
-    if (!i || i.pending_review || !canWrite(c, i.list_id)) continue;
+    if (!i || i.pending_review || isClosedItem(i) || !canWrite(c, i.list_id)) continue;
     const l = getList(i.list_id);
     const own: NeedsYouMedia[] = [];
     if (e.image_url) own.push({ url: e.image_url, kind: "image", from: "entry", src: e.image_url, alt: e.title });
@@ -2459,7 +2461,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
     sg.push({ id: `suggestion:${e.id}`, kind: "suggestion", list: listBits(l), item: itemBits(i), context: `${who(e.author)} suggested something for "${i.text.slice(0, 80)}"`, created_at: e.created_at, media, media_count: media.length, latest_entry: latest(i.id), suggestion: { entry: entryOut(e, c) } });
   }
   const held: NeedsYouCard[] = [];
-  for (const i of store.items.filter((x) => (x.pending_review || x.proposed_by) && canWrite(c, x.list_id))) {
+  for (const i of store.items.filter((x) => (x.pending_review || x.proposed_by) && !isClosedItem(x) && canWrite(c, x.list_id))) {
     const l = getList(i.list_id);
     const media = mediaFor(i, []);
     held.push({
