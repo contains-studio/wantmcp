@@ -73,7 +73,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     user.routines?.blueprints === true && starter?.startsWith("blueprint:")
       ? starter.slice("blueprint:".length).trim()
       : "";
-  const validBpSlug = /^[a-z0-9-]{1,64}$/.test(bpSlug) ? bpSlug : null;
+  const validBpSlug = /^[a-z0-9_-]{1,64}$/.test(bpSlug) ? bpSlug : null;
 
   const [skills, agents, blueprint] = await Promise.all([
     orUnavailable(api<SkillList>(request, "/me/skills"), "/app/preferences"),

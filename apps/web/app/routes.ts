@@ -39,6 +39,8 @@ export default [
   route("developers", "routes/developers.tsx"),
   route("developers.md", "routes/developers-md.ts"),
   route("themes", "routes/themes.tsx"),
+  route("templates", "routes/templates.tsx"),
+  route("templates/:slug", "routes/template-preview.tsx"),
   // Explorations: interactive essays about how the product is made. An essay's exhibits are pages of their own, framed.
   route("explorations", "routes/explorations.tsx"),
   route("explorations/redesigning-the-looks", "routes/explorations-looks.tsx"),

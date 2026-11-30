@@ -51,6 +51,7 @@ export function opsForFieldType(type: FieldType): OpOption[] {
     case "date":
       return DATE_OPS;
     case "link":
+    case "text":
       return LINK_OPS;
   }
 }

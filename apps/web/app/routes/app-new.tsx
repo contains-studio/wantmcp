@@ -33,7 +33,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const url = new URL(request.url);
   const rawSlug = url.searchParams.get("blueprint")?.trim() ?? "";
-  const slug = /^[a-z0-9-]{1,64}$/.test(rawSlug) ? rawSlug : null;
+  const slug = /^[a-z0-9_-]{1,64}$/.test(rawSlug) ? rawSlug : null;
 
   const [lists, bpRes, selected] = await Promise.all([
     api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
@@ -79,7 +79,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (intent === "create-blueprint") {
     const slug = String(form.get("blueprint") ?? "").trim();
-    if (!/^[a-z0-9-]{1,64}$/.test(slug)) return data({ error: "Choose a valid template", intent }, 400);
+    if (!/^[a-z0-9_-]{1,64}$/.test(slug)) return data({ error: "Choose a valid template", intent }, 400);
     const needsFollow = form.get("needs_follow") === "1";
     const followRaw = String(form.get("follow") ?? "");
     if (needsFollow && followRaw !== "app" && followRaw !== "email") {

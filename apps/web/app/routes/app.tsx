@@ -87,6 +87,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       ),
       listsError,
       flash,
+      blueprintsEnabled: user.routines?.blueprints === true,
     },
     { headers: { "Cache-Control": "private, no-store", ...(flash ? { "Set-Cookie": clearFlashCookie(request) } : {}) } },
   );
@@ -139,10 +140,17 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         <header className="grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Your lists</h1>
-            <Link to="/app/new" className="btn btn-want">
-              <Icon name="plus" />
-              New list
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {loaderData.blueprintsEnabled && (
+                <Link to="/templates" className="btn btn-ghost">
+                  Templates
+                </Link>
+              )}
+              <Link to="/app/new" className="btn btn-want">
+                <Icon name="plus" />
+                New list
+              </Link>
+            </div>
           </div>
           <ViewSwitch current="lists" needsCount={needsTotal ?? undefined} />
         </header>
