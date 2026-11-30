@@ -14,14 +14,15 @@ const NEEDS = "/app/needs-you";
 const card = (page: Page) => page.locator(".ny-card");
 const title = (page: Page) => card(page).locator(".ny-title");
 
-test("the tab comes first with its count; an empty queue says so", async ({ page }) => {
+test("the tab carries its count without a duplicate banner; an empty queue says so", async ({ page }) => {
   await signIn(page, DEMO);
   await page.goto("/app");
   const tabs = page.getByRole("navigation", { name: "View" }).getByRole("link");
-  await expect(tabs.first()).toHaveText(/^Needs you\s*4/);
-  // Waiting on you folded in: one line here points there.
+  await expect(tabs).toHaveText(["Lists", /^Needs you\s*4/, "Activity"]);
+  // Waiting on you folded into Needs you: no inline section or duplicate banner on /app.
   await expect(page.getByRole("heading", { name: /^Waiting on you/ })).toHaveCount(0);
-  await page.getByRole("link", { name: /4 things need you/ }).click();
+  await expect(page.getByRole("link", { name: /4 things need you/ })).toHaveCount(0);
+  await tabs.nth(1).click();
   await expect(page).toHaveURL(/\/app\/needs-you$/);
   const other = await page.context().browser()!.newContext();
   const fresh = await other.newPage();

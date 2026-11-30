@@ -10,16 +10,21 @@ import { orFallback, orUnavailable } from "~/lib/degrade.server";
 import { data, Link } from "react-router";
 import type { Route } from "./+types/app-activity";
 import { ActorTag } from "~/components/ActorTag";
+import { ForYou, hasForYou, type ForYouData } from "~/components/ForYou";
 import { LiveUpdates } from "~/components/LiveUpdates";
 import { Time } from "~/components/Time";
-import { api } from "~/lib/api.server";
+import { api, apiOptional } from "~/lib/api.server";
 import { loadCards } from "~/lib/app-home.server";
 import { requireUser } from "~/lib/auth.server";
 import { formatMoney } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { FORMATS } from "~/lib/formats";
+import { routinesOn } from "~/lib/routines";
+import { routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
+import { assertSameOrigin } from "~/lib/session.server";
+import { waitingQuestions, type WaitingQuestion } from "~/lib/waiting.server";
 import { type Activity, claimWords, groupEvents, reactionWords, routineBurst, routineChange } from "~/lib/activity";
-import type { ListFormat, ListSummary, Page } from "~/lib/types";
+import type { ListFormat, ListSummary, Page, RoutineChangeRecord, RoutineNotice } from "~/lib/types";
 import { ViewSwitch } from "./app";
 
 export function meta() {
@@ -27,13 +32,28 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireUser(request);
+  const user = await requireUser(request);
   const url = new URL(request.url);
   const listId = url.searchParams.get("list") || null;
   const cursor = url.searchParams.get("cursor");
-  const [lists, feedResult] = await Promise.all([
+  const [lists, feedResult, forYouData] = await Promise.all([
     api<ListSummary[]>(request, "/me/lists"),
     orUnavailable(api<Page<Activity>>(request, "/me/activity", { query: { list_id: listId, cursor, limit: 60 } }), "/app/activity"),
+    !cursor && routinesOn(user)
+      ? Promise.all([
+          api<{ data: RoutineChangeRecord[] }>(request, "/me/routine-changes").then((r) => r.data).catch(() => [] as RoutineChangeRecord[]),
+          apiOptional<Page<RoutineNotice>>(request, "/me/notices").then((r) => (r?.data ?? []).filter((n) => !n.seen)).catch(() => [] as RoutineNotice[]),
+          waitingQuestions(request).catch(() => ({ questions: [] as WaitingQuestion[], count: 0 })),
+        ]).then(([changes, notices, waiting]) => ({
+          forYou: {
+            changes: listId ? changes.filter((c) => c.routine.list.id === listId) : changes,
+            blocked: [],
+            keyOk: true,
+            notices: listId ? notices.filter((n) => n.list?.id === listId) : notices,
+          } satisfies ForYouData,
+          waitingItems: waiting.questions.map((q) => q.item.id),
+        }))
+      : null,
   ]);
   const feed: Page<Activity> = feedResult.value ?? { data: [], next_cursor: null };
   const feedUnavailable = feedResult.unavailable;
@@ -47,15 +67,31 @@ export async function loader({ request }: Route.LoaderArgs) {
         .filter((c) => c.note && (!listId || c.id === listId))
         .map((c) => ({ listId: c.id, listTitle: c.title, ...c.note! }))
         .sort((a, b) => b.at.localeCompare(a.at));
-  return data({ chips, formats, listId, cursor, feed, working, feedUnavailable }, { headers: { "Cache-Control": "private, no-store" } });
+  return data(
+    {
+      chips,
+      formats,
+      listId,
+      cursor,
+      feed,
+      working,
+      feedUnavailable,
+      forYou: forYouData?.forYou ?? null,
+      waitingItems: forYouData?.waitingItems ?? [],
+    },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 async function act({ request }: Route.ActionArgs) {
-  return handleWriterIntent(request, await request.formData());
+  assertSameOrigin(request);
+  const form = await request.formData();
+  if (ROUTINE_INTENTS.has(String(form.get("intent")))) return routineAction(request, form);
+  return handleWriterIntent(request, form);
 }
 
 export default function Activity({ loaderData }: Route.ComponentProps) {
-  const { chips, formats, listId, cursor, feed, working, feedUnavailable } = loaderData;
+  const { chips, formats, listId, cursor, feed, working, feedUnavailable, forYou, waitingItems } = loaderData;
   const q = (id: string | null, c?: string | null) => {
     const p = new URLSearchParams();
     if (id) p.set("list", id);
@@ -86,6 +122,8 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
             ))}
           </nav>
         )}
+
+        {hasForYou(forYou) && <ForYou data={forYou} waitingItems={waitingItems} />}
 
         {working.length > 0 && (
           <section aria-labelledby="working-h" className="grid gap-2">

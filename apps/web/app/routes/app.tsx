@@ -23,13 +23,10 @@ import { formatMoney, plural } from "~/lib/format";
 import { FORMATS } from "~/lib/formats";
 import { moneyPlaceholder, useCurrency, useRootData } from "~/lib/hooks";
 import { routinesOn } from "~/lib/routines";
-import { myExaKey, routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
-import { ForYou, hasForYou, type ForYouData } from "~/components/ForYou";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { assertSameOrigin, clearFlashCookie, readFlash } from "~/lib/session.server";
-import type { AgentInfo, ListSummary, Page, PendingInvite, RoutineChangeRecord, RoutineNotice } from "~/lib/types";
+import type { AgentInfo, ListSummary, NeedsYouCounts, PendingInvite } from "~/lib/types";
 import { waitingQuestions, type WaitingQuestion } from "~/lib/waiting.server";
-import type { NeedsYouCounts } from "~/lib/types";
 
 export function meta() {
   return [{ title: "Your lists · The Want MCP" }, { name: "robots", content: "noindex" }];
@@ -63,21 +60,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   const q = (url.searchParams.get("q") ?? "").trim();
   const flash = readFlash(request);
-  // SPEC 20.3 "For you", once routines are launched for this person.
-  const forYou = routinesOn(user)
-    ? await Promise.all([
-        api<{ data: RoutineChangeRecord[] }>(request, "/me/routine-changes").then((r) => r.data).catch(() => [] as RoutineChangeRecord[]),
-        api<{ data: ForYouData["blocked"] }>(request, "/me/routines").then((r) => r.data).catch(() => [] as ForYouData["blocked"]),
-        myExaKey(request, user),
-        // SPEC 26.3: what routines told this person, unseen ones only.
-        apiOptional<Page<RoutineNotice>>(request, "/me/notices").then((r) => (r?.data ?? []).filter((n) => !n.seen)).catch(() => [] as RoutineNotice[]),
-      ]).then(([changes, mine, key, notices]) => ({
-        changes,
-        blocked: mine.filter((r) => r.blocked && ["key_refused", "out_of_credit", "key_missing", "unattended"].includes(r.blocked.reason)),
-        keyOk: key?.status === "ok",
-        notices,
-      }))
-    : null;
   return data(
     {
       bio: user.bio ?? null,
@@ -99,7 +81,6 @@ export async function loader({ request }: Route.LoaderArgs) {
       ),
       listsError,
       flash,
-      forYou,
     },
     { headers: { "Cache-Control": "private, no-store", ...(flash ? { "Set-Cookie": clearFlashCookie(request) } : {}) } },
   );
@@ -108,8 +89,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 async function act({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
   const form = await request.formData();
-  // SPEC 20.3: "For you" (Undo, Resume).
-  if (ROUTINE_INTENTS.has(String(form.get("intent")))) return routineAction(request, form);
   if (form.get("intent") === "accept-invite") {
     const id = String(form.get("list_id") ?? "");
     try {
@@ -167,27 +146,11 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
           {announce}
         </p>
         {invites.length > 0 && <PendingInvites invites={invites} />}
-        {/* The person's open questions first: For you (routines' notices) came above and pushed them two screens down. */}
-        {/* Waiting on you lives in Needs you now (owner, 29 Nov 2026): one line here points there. An API without
-            Needs you yet keeps the old section. */}
-        {needsTotal === null
-          ? waiting.length > 0 && (
-              <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} onSending={onSending} />
-            )
-          : needsTotal > 0 && (
-              <Link to="/app/needs-you" className="needs-link card">
-                <span className="needs-link-count">{needsTotal}</span>
-                <span className="min-w-0">
-                  <span className="block font-semibold text-ink">{needsTotal === 1 ? "1 thing needs you" : `${needsTotal} things need you`}</span>
-                  {/* The card Needs you opens on: its oldest question (questions come first, oldest first). */}
-                  {waiting.length > 0 && <span className="block truncate text-[0.875rem] text-ink-2">{waiting[waiting.length - 1]!.text}</span>}
-                </span>
-                <span aria-hidden="true" className="ml-auto text-ink-3">
-                  ›
-                </span>
-              </Link>
-            )}
-        {hasForYou(loaderData.forYou) && <ForYou data={loaderData.forYou} waitingItems={waiting.map((q) => q.item.id)} />}
+        {/* Waiting on you lives in Needs you (the tab badge carries the count so lists stay above the fold).
+            An API without Needs you yet keeps the inline section. */}
+        {needsTotal === null && waiting.length > 0 && (
+          <WaitingOnYou waiting={showAllQuestions ? waiting : waiting.slice(0, FIRST_QUESTIONS)} total={waitingTotal} onAnswered={setAnnounce} onSending={onSending} />
+        )}
         {loaderData.listsError && (
           <p role="alert" className="card px-5 py-4 text-[0.95rem]">
             We couldn't load your lists just now.{" "}
@@ -233,11 +196,9 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** Lists | Activity: two real links, the current one marked. */
-export function ViewSwitch({ current, needsCount }: { current: "needs" | "lists" | "activity" | "skills" | "routines"; needsCount?: number }) {
-  // SPEC 20.3: Routines joins the row once routines are launched for this person (20.14); until then, today's row.
-  const routines = !!routinesOn(useRootData().user);
-  // The count, read here on pages whose loader doesn't have it (Activity, Skills, Routines).
+/** Lists | Needs you | Activity: three real links in the Lists pillar, fitting one row on a phone. */
+export function ViewSwitch({ current, needsCount }: { current: "needs" | "lists" | "activity"; needsCount?: number }) {
+  // The count, read here on pages whose loader doesn't have it (Activity).
   const count = useFetcher<{ total: number }>();
   useEffect(() => {
     if (needsCount === undefined && count.state === "idle" && !count.data) count.load("/app/needs-you/count");
@@ -250,7 +211,7 @@ export function ViewSwitch({ current, needsCount }: { current: "needs" | "lists"
   );
   return (
     <nav aria-label="View" className="view-switch">
-      {/* Needs you first (owner, 29 Nov 2026), with how many when known. */}
+      {tab("/app", "Lists", current === "lists")}
       <Link to="/app/needs-you" aria-current={current === "needs" ? "page" : undefined} className={`view-tab ${current === "needs" ? "is-on" : ""}`}>
         Needs you
         {!!needsCount && (
@@ -260,8 +221,23 @@ export function ViewSwitch({ current, needsCount }: { current: "needs" | "lists"
           </span>
         )}
       </Link>
-      {tab("/app", "Lists", current === "lists")}
       {tab("/app/activity", "Activity", current === "activity")}
+    </nav>
+  );
+}
+
+/** Connect | Skills | Routines: the Agents pillar, fitting one row on a phone. */
+export function AgentsSwitch({ current }: { current: "connect" | "skills" | "routines" }) {
+  // SPEC 20.3: Routines joins the row once routines are launched for this person (20.14).
+  const routines = !!routinesOn(useRootData().user);
+  const tab = (to: string, label: string, on: boolean) => (
+    <Link to={to} aria-current={on ? "page" : undefined} className={`view-tab ${on ? "is-on" : ""}`}>
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="View" className="view-switch">
+      {tab("/connect", "Connect", current === "connect")}
       {tab("/app/skills", "Skills", current === "skills")}
       {routines && tab("/app/routines", "Routines", current === "routines")}
     </nav>

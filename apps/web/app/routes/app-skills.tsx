@@ -13,7 +13,7 @@ import { requireUser } from "~/lib/auth.server";
 import { orFallback, orUnavailable } from "~/lib/degrade.server";
 import { assertSameOrigin } from "~/lib/session.server";
 import type { AgentInfo, Skill, SkillList } from "~/lib/types";
-import { ViewSwitch } from "./app";
+import { AgentsSwitch } from "./app";
 
 export function meta() {
   return [{ title: "Skills · The Want MCP" }, { name: "robots", content: "noindex" }];
@@ -146,7 +146,7 @@ export default function Skills({ loaderData, actionData }: Route.ComponentProps)
               </Link>
             )}
           </div>
-          <ViewSwitch current="skills" />
+          <AgentsSwitch current="skills" />
           {/* What it's for, in one line; who reads it, once on the page. Not while writing one: the person has decided,
               and the form starts higher on a phone. */}
           {!editor && (

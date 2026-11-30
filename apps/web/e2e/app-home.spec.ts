@@ -4,16 +4,16 @@ import { acceptDialogs, createList, DEMO, freshEmail, resetMock, signIn } from "
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
 
-test("/app: questions first, then list cards with their counts and latest note", async ({ page }) => {
+test("/app: clean lists home with Needs you count in the tab, list cards with counts and latest note", async ({ page }) => {
   await signIn(page, DEMO);
   await page.goto("/app");
   await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "page");
+  const viewNav = page.getByRole("navigation", { name: "View" });
+  await expect(viewNav.getByRole("link")).toHaveText(["Lists", /^Needs you\s*4/, "Activity"]);
+  await expect(viewNav.getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Lists" })).toHaveAttribute("aria-current", "page");
-  // What waits on the person lives in Needs you (owner, 29 Nov 2026): one line here, with the first question.
-  const needs = page.getByRole("link", { name: /4 things need you/ });
-  await expect(needs).toBeVisible();
-  await expect(needs).toContainText("4K panel or 90W charging");
+  // No duplicate "4 things need you" banner under the Needs you tab, and no inline Waiting on you section.
+  await expect(page.getByRole("link", { name: /4 things need you/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 2, name: /Waiting on you/ })).toHaveCount(0);
   // The task list's card shows what Claude is doing now (status_note).
   const tasks = page.locator("li.card", { has: page.getByRole("link", { name: "Moving day: things to sort" }) });

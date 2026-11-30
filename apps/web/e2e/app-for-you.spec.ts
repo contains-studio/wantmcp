@@ -11,12 +11,12 @@ test.beforeEach(resetMock);
  */
 const FY = "routines-foryou@example.com";
 
-test("Needs you comes first; For you folds one kind on one list into one row and says it once", async ({ page }) => {
+test("For you lives at the top of Activity and folds one kind on one list into one row", async ({ page }) => {
   await signIn(page, FY);
   await page.goto("/app");
-  const waiting = page.getByRole("link", { name: /needs? you/ });
-  const forYou = page.getByRole("heading", { name: "For you" });
-  expect((await waiting.boundingBox())!.y).toBeLessThan((await forYou.boundingBox())!.y);
+  // Lists stay above the fold on /app: For you is on Activity, not /app.
+  await expect(page.getByRole("heading", { name: "For you" })).toHaveCount(0);
+  await page.goto("/app/activity");
   const section = page.locator("section[aria-labelledby=for-you-h]");
   const rows = section.locator("li.card");
   // Four order-by notices: one row.
@@ -34,7 +34,7 @@ test("Needs you comes first; For you folds one kind on one list into one row and
 
 test("the whole notice is its tap target; the ✕ is its own and dismisses the folded row's every notice", async ({ page }) => {
   await signIn(page, FY);
-  await page.goto("/app");
+  await page.goto("/app/activity");
   const row = page.locator("section[aria-labelledby=for-you-h] li.card").first();
   const card = (await row.boundingBox())!;
   const link = row.locator("a.stretched-link");

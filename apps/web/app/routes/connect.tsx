@@ -1,25 +1,33 @@
 import { useEffect, useState } from "react";
 import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
-import { data, Link, useFetcher } from "react-router";
+import { data, Form, Link, useFetcher } from "react-router";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt, promptFacts } from "~/lib/agent-prompt";
 import { agentsText } from "~/lib/agents-text";
 import { AgentPromptBuilder } from "~/components/AgentPrompt";
-import { api, formError } from "~/lib/api.server";
+import { api, apiOptional, formError } from "~/lib/api.server";
+import { afterChange } from "~/lib/prg.server";
 import { assertSameOrigin, getSessionToken } from "~/lib/session.server";
-import type { ListSummary } from "~/lib/types";
+import type { AgentInfo, ListSummary } from "~/lib/types";
 import type { Route } from "./+types/connect";
 import { CopyButton } from "~/components/CopyButton";
+import { Time } from "~/components/Time";
 import { apiBaseUrl, mcpUrl, siteOrigin } from "~/lib/config.server";
 import { signinUrl, useRootData } from "~/lib/hooks";
 import { BRANDS, MSGBLAST_WANTS_RELEASED, msgblastNote, type Brand } from "~/lib/brands";
 import { BrandLogo } from "~/components/BrandLogo";
 import { AgentLine } from "~/components/AgentLine";
 import { SKILL_CLAUDE_CODE_DIR, SKILL_INSTALL, SKILL_MEMORY_LINE, SKILL_NAME } from "~/lib/skill";
+import { AgentsSwitch } from "./app";
 
 export async function loader({ request }: Route.LoaderArgs) {
   // Signed in: offer the person's own lists in the agent prompt (so the page is private then).
   const signedIn = Boolean(getSessionToken(request));
-  const lists = signedIn ? await api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]) : [];
+  const [lists, agentKeys] = signedIn
+    ? await Promise.all([
+        api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
+        apiOptional<AgentInfo[]>(request, "/me/agent-keys").then((r) => r ?? []).catch(() => [] as AgentInfo[]),
+      ])
+    : [[] as ListSummary[], [] as AgentInfo[]];
   // Most recently active first; ?list=<id> (from a list page or its settings) preselects that list.
   const mine = [...lists]
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
@@ -31,16 +39,25 @@ export async function loader({ request }: Route.LoaderArgs) {
   const asked_app = new URL(request.url).searchParams.get("app");
   const app = CLIENTS.some((c) => c.id === asked_app) ? asked_app : null;
   return data(
-    { origin: siteOrigin(request), signedIn, lists: mine, selected, forAgents, app },
+    { origin: siteOrigin(request), signedIn, lists: mine, agentKeys, selected, forAgents, app },
     { headers: { "Cache-Control": signedIn ? "private, no-store" : "public, max-age=300, s-maxage=3600", Vary: "Cookie" } },
   );
 }
 
-/** "Create a key for <app>": a write key for one list, made with the person's session. */
+/** "Create a key for <app>": a write key for one list, made with the person's session; or remove an account agent key. */
 export async function action({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
   const form = await request.formData();
-  if (form.get("intent") !== "create-key") return data({ error: "Unknown action" }, 400);
+  const intent = String(form.get("intent") ?? "");
+  if (intent === "remove-agent-key") {
+    try {
+      await api(request, `/me/agent-keys/${encodeURIComponent(String(form.get("agent_id") ?? ""))}`, { method: "DELETE" });
+      return afterChange(request, { ok: true, intent });
+    } catch (err) {
+      return data(formError(err), 400);
+    }
+  }
+  if (intent !== "create-key") return data({ error: "Unknown action" }, 400);
   const listId = String(form.get("list_id") ?? "");
   try {
     const res = await api<{ key: string }>(request, `/lists/${encodeURIComponent(listId)}/keys`, {
@@ -777,13 +794,16 @@ const ASKS: Array<[string, string]> = [
   ["Research", "Answer the open questions on my Want MCP list, with sources."],
 ];
 
-export default function Connect({ loaderData }: Route.ComponentProps) {
-  const { mcpUrl } = useRootData();
+export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
+  const { mcpUrl, user } = useRootData();
+  const showSignedIn = loaderData.signedIn && Boolean(user);
+  const removeError = actionData && "error" in actionData ? actionData.error : undefined;
   const app = useChosenApp(loaderData.app);
   return (
     <div className="wrap grid gap-12 pt-10 sm:pt-14">
       <header className="grid max-w-3xl gap-5">
         <h1 className="display text-[2.25rem] sm:text-[2.75rem]">Connect an agent</h1>
+        {showSignedIn && <AgentsSwitch current="connect" />}
         <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add The Want MCP to your AI app, sign in, and pick the lists it can work on.</p>
         {/* The home page's words for an agent, with its copy button. */}
         {!loaderData.signedIn && <AgentLine lead="No account yet? Tell your agent:" className="grid max-w-full justify-items-start gap-1.5" />}
@@ -799,6 +819,8 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </header>
+
+      {showSignedIn && loaderData.agentKeys.length > 0 && <ConnectedAgentKeys keys={loaderData.agentKeys} error={removeError} />}
 
       <AppPicker
         app={app}
@@ -833,6 +855,49 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
         : three ways in, the endpoints and code.
       </p>
     </div>
+  );
+}
+
+function ConnectedAgentKeys({ keys, error }: { keys: AgentInfo[]; error?: string }) {
+  return (
+    <section aria-labelledby="connected-agents-h" className="card grid max-w-3xl gap-4 p-5 sm:p-6">
+      <div>
+        <h2 id="connected-agents-h" className="text-xl font-semibold">
+          Connected agents
+        </h2>
+        <p className="hint mt-1">They can work on every list you own. Remove one to cut it off at once.</p>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <ul className="grid gap-2">
+        {keys.map((k) => (
+          <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line p-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{k.name}</p>
+              <p className="text-[0.8rem] text-ink-3">
+                Added <Time ts={k.created_at} />
+                {k.last_used_at && (
+                  <>
+                    {" "}
+                    · last used <Time ts={k.last_used_at} />
+                  </>
+                )}
+              </p>
+            </div>
+            <Form method="post" onSubmit={(e) => !confirm(`Remove ${k.name}? It loses access to your account and every list right away.`) && e.preventDefault()}>
+              <input type="hidden" name="intent" value="remove-agent-key" />
+              <input type="hidden" name="agent_id" value={k.id} />
+              <button className="btn btn-danger btn-xs">
+                Remove<span className="sr-only"> {k.name}</span>
+              </button>
+            </Form>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

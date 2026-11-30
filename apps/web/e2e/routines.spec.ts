@@ -15,7 +15,9 @@ const RT = "routines@example.com";
 test.describe("dark: routines not launched", () => {
   test("no Routines tab, page, section or line anywhere; the site is today's", async ({ page }) => {
     await signIn(page, DEMO);
-    await expect(page.getByRole("navigation", { name: "View" }).getByRole("link")).toHaveText([/^Needs you/, "Lists", "Activity", "Skills"]);
+    await expect(page.getByRole("navigation", { name: "View" }).getByRole("link")).toHaveText(["Lists", /^Needs you/, "Activity"]);
+    await page.goto("/app/skills");
+    await expect(page.getByRole("navigation", { name: "View" }).getByRole("link")).toHaveText(["Connect", "Skills"]);
     const res = await page.goto("/app/routines");
     expect(res?.status()).toBe(404);
     await page.goto("/app/lists/lst_desk2026/settings");
@@ -35,6 +37,7 @@ test.describe("dark: routines not launched", () => {
 test.describe.serial("on: the Routines tab and cards", () => {
   test("every routine, grouped by list: schedule, whose key, the server's status line", async ({ page }) => {
     await signIn(page, RT);
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agents" }).click();
     await page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Routines" }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Just for you", "Kitchen", "Garden jobs", "Ana's birthday"]);
@@ -132,6 +135,7 @@ test.describe.serial("on: the Routines tab and cards", () => {
 
   test("For you: what your agent changed, in its words, with Undo", async ({ page }) => {
     await signIn(page, RT);
+    await page.goto("/app/activity");
     const forYou = page.getByRole("region", { name: "For you" });
     const line = forYou.getByRole("listitem").filter({ hasText: "Claude made “Look for hedge trimming help nearby” on Garden jobs" });
     await expect(line).toContainText("Claude reported you said: “look for someone to trim the hedge every other Monday”");

@@ -8,6 +8,7 @@ test.beforeAll(resetMock);
 
 test("notices: each names its list (they are about two), above the agents' changes; the notice opens it and marks it seen; ✕ dismisses", async ({ page }) => {
   await signIn(page, "routines@example.com");
+  await page.goto("/app/activity");
   const forYou = page.getByRole("region", { name: "For you" });
   const price = forYou.getByRole("listitem").filter({ hasText: "At your price: $39.99 at Target" });
   await expect(price).toBeVisible();
@@ -20,7 +21,7 @@ test("notices: each names its list (they are about two), above the agents' chang
   // The whole card is the notice's link (hourly review, 29 Nov 2026: "Open" was 35×22px).
   await price.getByRole("link", { name: /^At your price: \$39\.99/ }).click();
   await expect(page).toHaveURL(/\/l\/lst_rt_kitchen#itm_rt_pan$/);
-  await page.goto("/app");
+  await page.goto("/app/activity");
   await expect(page.getByRole("region", { name: "For you" })).not.toContainText("At your price: $39.99");
   const countdown = page.getByRole("region", { name: "For you" }).getByRole("listitem").filter({ hasText: "28 days to Christmas" });
   await countdown.getByRole("button", { name: /^Dismiss/ }).click();
