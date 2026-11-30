@@ -113,7 +113,7 @@ test("Gallery is offered with the other layouts, and its preview carries share t
   await page.goto("/themes");
   await expect(page.getByText("Photo cards")).toBeVisible();
   await page.goto("/themes/gallery");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Gallery look/);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Gallery");
   await expect(page.locator(".gal-card").first()).toBeVisible();
 });
 

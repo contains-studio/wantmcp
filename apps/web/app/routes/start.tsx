@@ -48,7 +48,7 @@ export default function Start({ loaderData, actionData }: Route.ComponentProps) 
   return (
     <div className="wrap grid max-w-xl justify-items-start gap-4 py-16">
       <h1 className="display text-[2rem] sm:text-[2.4rem]">{loaderData.title}</h1>
-      <p className="text-ink-2">A private shopping list in the {loaderData.look} look: only you and people you invite can see it. You can rename it and change the look later.</p>
+      <p className="text-ink-2">A private shopping list in {loaderData.look}: only you and people you invite can see it. You can rename it and change the layout or theme later.</p>
       <Form method="post">
         <input type="hidden" name="occasion" value={loaderData.occasion} />
         <RefField />
