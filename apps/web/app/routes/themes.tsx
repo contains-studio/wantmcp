@@ -4,6 +4,7 @@ import { ListView } from "~/components/ListView";
 import { ThemeThumb, type ThemeSample } from "~/components/ThemeThumb";
 import { requestNow } from "~/lib/clock.server";
 import { siteOrigin } from "~/lib/config.server";
+import { useRootData } from "~/lib/hooks";
 import { occasionsByDate, SEASON } from "~/lib/season";
 import { getThemeView, lookSlug, occasionViews, presetViews, resolveLook, templateViews } from "~/themes/catalogue.server";
 import { PRESETS } from "~/themes/custom";
@@ -47,8 +48,9 @@ export function loader({ request }: Route.LoaderArgs) {
       dark: { paper: v.swatch.darkPaper, card: v.style["--td-card"] ?? v.swatch.darkPaper, want: v.swatch.darkWant },
     };
   });
+  const season = occ && template === "sheet" && chosen.natural === "shopping" && SEASON.occasions.includes(occ.slug) ? { slug: occ.slug, name: occ.name } : null;
   const samples = { shopping: sampleList(now, "shopping"), tasks: sampleList(now, "tasks"), research: sampleList(now, "research") };
-  return { templates: templateViews(), presets, occasions, chosen, template, occasion, samples, origin: siteOrigin(request) };
+  return { templates: templateViews(), presets, occasions, chosen, template, occasion, season, samples, origin: siteOrigin(request) };
 }
 
 export function headers() {
@@ -98,8 +100,10 @@ function Choice({ to, current, view, sample, origin, label, note }: { to: string
 }
 
 export default function Themes({ loaderData }: Route.ComponentProps) {
-  const { templates, presets, occasions, chosen, template, occasion, samples, origin } = loaderData;
+  const { templates, presets, occasions, chosen, template, occasion, season, samples, origin } = loaderData;
+  const { user } = useRootData();
   const sample = samples[chosen.natural];
+  const startHref = season ? `/start?occasion=${season.slug}` : `/app/new?${new URLSearchParams({ format: chosen.natural, look: chosen.slug })}`;
   const q = (t: string, o: string | null, param: "occasion" | "theme" = "occasion") => `?layout=${t}${o ? `&${param}=${o}` : ""}`;
   return (
     <div className="wrap grid gap-10 py-10">
@@ -199,19 +203,24 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="preview-h" className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="preview-h" className="serif text-[1.6rem] leading-tight">
-            {chosen.name}
-          </h2>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="preview-h" className="serif text-[1.6rem] leading-tight">
+              {chosen.name}
+            </h2>
             <Swatch theme={chosen} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Link to={`/themes/${chosen.slug}`} className="btn btn-ghost">
               Full preview
+            </Link>
+            <Link to={user ? startHref : `/login?next=${encodeURIComponent(startHref)}`} className="btn btn-want">
+              {season ? `Start a ${season.name} list` : "Start a list like this"}
             </Link>
           </div>
         </div>
         <p className="text-[0.92rem] text-ink-3">{chosen.scheme === "dark" ? "Always dark" : "Light and dark"}</p>
         <div className="overflow-hidden rounded-md border border-line" aria-hidden="true" inert>
-          <div className="max-h-[34rem] overflow-hidden">
+          <div className="max-h-[44rem] overflow-hidden">
             <ListView
               list={sample.list}
               items={sample.items}

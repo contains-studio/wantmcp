@@ -110,7 +110,7 @@ type Client = {
 function UrlCopy({ mcp }: { mcp: string }) {
   return (
     <span className="mt-2 flex items-stretch gap-2">
-      <code className="input flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem]">{mcp}</code>
+      <code className="input flex min-w-0 flex-1 items-center break-all py-2 font-mono text-[0.8rem]">{mcp}</code>
       <CopyButton text={mcp} label="Copy" ariaLabel="Copy server URL" className="btn btn-sm" />
     </span>
   );
@@ -181,7 +181,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
       {ctx.lists.length > 1 ? (
         <label className="field max-w-md">
           <span className="label">List</span>
-          <select name="list_id" value={listId} onChange={(e) => setListId(e.target.value)} className="input">
+          <select name="list_id" value={listId} onChange={(e) => setListId(e.target.value)} className="select">
             {ctx.lists.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.title}
@@ -696,7 +696,7 @@ function RemembersNextTime({ kind, app }: { kind: "command" | "zip" | "memory"; 
         <>
           <p>{lead} install our skill, so {app} knows to use your lists in a new session.</p>
           <span className="flex items-stretch gap-2">
-            <code className="input flex min-w-0 flex-1 items-center break-words font-mono text-[0.8rem]">{SKILL_INSTALL}</code>
+            <code className="input flex min-w-0 flex-1 items-center break-words py-2 font-mono text-[0.8rem]">{SKILL_INSTALL}</code>
             <CopyButton text={SKILL_INSTALL} label="Copy" ariaLabel="Copy the skill install command" className="btn btn-ghost btn-sm" />
           </span>
         </>
@@ -815,7 +815,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             <code aria-labelledby="url-l" className="input flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem] sm:text-[0.95rem]">
               {mcpUrl}
             </code>
-            <CopyButton text={mcpUrl} label="Copy" ariaLabel="Copy server URL" className="btn btn-primary" />
+            <CopyButton text={mcpUrl} label="Copy" ariaLabel="Copy server URL" className="btn" />
           </div>
         </div>
       </header>
@@ -1010,7 +1010,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
           {status && <span className={`${status.cls} text-[0.75rem]`}>{status.label}</span>}
           {status?.note && <p className="text-[0.82rem] text-ink-3">{status.note}</p>}
         </div>
-        <div className="grid min-w-0 max-w-3xl gap-4 text-[0.97rem] [&_code]:rounded-[3px] [&_code]:bg-sunk [&_code]:px-1 [&_code]:text-[0.85em]">
+        <div className="grid min-w-0 max-w-3xl gap-4 text-[0.97rem] [&_code:not(.input)]:rounded-[3px] [&_code:not(.input)]:bg-sunk [&_code:not(.input)]:px-1 [&_code:not(.input)]:text-[0.85em]">
           {c.steps(ctx)}
           {c.status !== "soon" && !c.ownThen && (
             // The text, and its Copy to the right of it as the server URL's (under it only on the narrowest screens).
