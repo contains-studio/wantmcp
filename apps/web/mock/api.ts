@@ -2067,7 +2067,7 @@ route("GET", "/feedback/{id}", ({ params }) => {
 });
 
 route("GET", "/sitemap", () => ({
-  lists: store.lists.filter((l) => vis(l) === "public" && store.items.some((i) => i.list_id === l.id && !i.pending_review)).map((l) => ({ id: l.id, updated_at: l.updated_at })),
+  lists: store.lists.filter((l) => vis(l) === "public" && store.items.some((i) => i.list_id === l.id && !i.spam_at && !i.pending_review)).map((l) => ({ id: l.id, updated_at: l.updated_at })),
 }));
 
 // SPEC 20.14 & 30.14: anyone may read whether routines or fields are launched, following the launch switches only.
@@ -2510,6 +2510,7 @@ function needsYouCards(c: NonNullable<Caller>): NeedsYouCard[] {
       const l = n.list ? store.lists.find((x) => x.id === n.list!.id) : undefined;
       if (!l || !canWrite(c, l.id)) continue;
       const i = n.item ? store.items.find((x) => x.id === n.item!.id) : undefined;
+      if (i?.spam_at) continue;
       const { user_id: _u, ...notice } = n;
       const media = i ? mediaFor(i, []) : [];
       nt.push({ id: `notice:${n.id}`, kind: "notice", list: listBits(l), item: i ? itemBits(i) : null, context: n.routine.name, created_at: n.created_at, media, media_count: media.length, latest_entry: i ? latest(i.id) : null, notice });
