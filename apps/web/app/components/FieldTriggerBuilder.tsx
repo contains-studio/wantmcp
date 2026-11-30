@@ -330,8 +330,8 @@ function PredicateRow({
               id={`${idPrefix}-days-${index}`}
               name={`${prefix}days_${index}`}
               type="number"
-              min={1}
-              max={365}
+              min={op === "stale_days" ? 1 : 0}
+              max={90}
               inputMode="numeric"
               className="input w-24"
               value={state.days}

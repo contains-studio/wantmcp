@@ -143,8 +143,10 @@ function parsePredicate(form: FormData, prefix: string, index: 0 | 1): FieldPred
     return { field, op };
   }
   if (kind === "days") {
-    const days = Number(form.get(`${prefix}days_${index}`));
-    return { field, op, days: Number.isFinite(days) && days > 0 ? Math.round(days) : 1 };
+    const raw = String(form.get(`${prefix}days_${index}`) ?? "").trim();
+    const days = raw === "" ? NaN : Number(raw);
+    const min = op === "stale_days" ? 1 : 0;
+    return { field, op, days: Number.isFinite(days) && days >= min ? Math.min(90, Math.round(days)) : min };
   }
   if (kind === "choices") {
     const values = form

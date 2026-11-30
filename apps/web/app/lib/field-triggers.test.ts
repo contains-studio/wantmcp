@@ -74,6 +74,40 @@ describe("field-triggers helpers", () => {
     });
   });
 
+  it("enforces days bounds: 0..90 for within_days/overdue_days and 1..90 for stale_days", () => {
+    const fd0 = new FormData();
+    fd0.set("fw_field_0", "move_in");
+    fd0.set("fw_op_0", "within_days");
+    fd0.set("fw_days_0", "0");
+    assert.deepEqual(triggerFromForm(fd0, "fw_"), {
+      all: [{ field: "move_in", op: "within_days", days: 0 }],
+    });
+
+    const fdOverdue = new FormData();
+    fdOverdue.set("fw_field_0", "move_in");
+    fdOverdue.set("fw_op_0", "overdue_days");
+    fdOverdue.set("fw_days_0", "0");
+    assert.deepEqual(triggerFromForm(fdOverdue, "fw_"), {
+      all: [{ field: "move_in", op: "overdue_days", days: 0 }],
+    });
+
+    const fdStale = new FormData();
+    fdStale.set("fw_field_0", "stage");
+    fdStale.set("fw_op_0", "stale_days");
+    fdStale.set("fw_days_0", "0");
+    assert.deepEqual(triggerFromForm(fdStale, "fw_"), {
+      all: [{ field: "stage", op: "stale_days", days: 1 }],
+    });
+
+    const fdHigh = new FormData();
+    fdHigh.set("fw_field_0", "move_in");
+    fdHigh.set("fw_op_0", "within_days");
+    fdHigh.set("fw_days_0", "120");
+    assert.deepEqual(triggerFromForm(fdHigh, "fw_"), {
+      all: [{ field: "move_in", op: "within_days", days: 90 }],
+    });
+  });
+
   it("formats rawFieldParts for Needs you cards", () => {
     const parts = rawFieldParts({
       rent: 2750,
