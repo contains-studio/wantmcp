@@ -218,7 +218,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
           </button>
           <p className="text-[0.85rem] text-ink-3">
             Wrong address or no email?{" "}
-            <Link to="/feedback" reloadDocument className="link">
+            <Link to={about ? `/feedback?from=${encodeURIComponent(about)}` : "/feedback"} reloadDocument className="link">
               Start again
             </Link>
           </p>
@@ -341,8 +341,8 @@ function CodeField({ result, busy }: { result: { error?: string }; busy: boolean
         autoFocus
         inputMode="numeric"
         autoComplete="one-time-code"
-        pattern="[0-9]*"
-        maxLength={6}
+        pattern="\s*(\d\s*){6}"
+        maxLength={9}
         placeholder="123456"
         readOnly={busy}
         aria-invalid={result.error ? true : undefined}
