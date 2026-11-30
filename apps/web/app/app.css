@@ -1691,3 +1691,18 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .rt-tile-line { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
 .rt-tile-needs { font-size: 0.75rem; line-height: 1.35; color: var(--ink-3); }
 .rt-kind-label { font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; color: var(--ink-3); }
+
+/* MOCK (custom-themes, phase 1): the three proposals' pickers at /mock/custom-themes. */
+:root { --mock-font-modern: "Inter Variable", system-ui, sans-serif; --mock-font-classic: "Iowan Old Style", Palatino, Georgia, serif; --mock-font-rounded: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; --mock-font-editorial: Didot, "Bodoni 72", Georgia, serif; }
+.mock-tile { --tp: var(--p); --tc: var(--c); --tw: var(--w); position: relative; display: grid; gap: 0.35rem; padding: 0.35rem; border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; background: var(--card); }
+.mock-tile[data-on] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.mock-tile:has(:focus-visible), .mock-dot:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.mock-tile-pic { position: relative; display: block; height: 3.25rem; border-radius: 8px; background: var(--tp); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; }
+.mock-tile-card { position: absolute; inset: 0.55rem 0.55rem 0.55rem 0.55rem; border-radius: 5px; background: var(--tc); }
+.mock-tile-dot { position: absolute; right: 0.9rem; bottom: 0.9rem; width: 1.1rem; height: 1.1rem; border-radius: 99px; background: var(--tw); }
+.mock-tile-name { font-size: 0.875rem; font-weight: 600; text-align: center; padding-bottom: 0.15rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mock-tile { --tp: var(--dp); --tc: var(--dc); --tw: var(--dw); } }
+:root[data-theme="dark"] .mock-tile { --tp: var(--dp); --tc: var(--dc); --tw: var(--dw); }
+.mock-dot { position: relative; width: 2.75rem; height: 2.75rem; border-radius: 99px; cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent); }
+.mock-dot[data-on] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.mock-wheel { background: conic-gradient(#e5383b, #e0a100, #12a594, #0a6fe0, #7b2cbf, #d6336c, #e5383b); }

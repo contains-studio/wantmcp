@@ -34,6 +34,8 @@ export default [
   route("developers", "routes/developers.tsx"),
   route("developers.md", "routes/developers-md.ts"),
   route("themes", "routes/themes.tsx"),
+  // MOCK (custom-themes, phase 1): three proposals for a person's own colour theme. Not linked.
+  route("mock/custom-themes", "routes/mock-custom-themes.tsx"),
   // Explorations: interactive essays about how the product is made. An essay's exhibits are pages of their own, framed.
   route("explorations", "routes/explorations.tsx"),
   route("explorations/redesigning-the-looks", "routes/explorations-looks.tsx"),
