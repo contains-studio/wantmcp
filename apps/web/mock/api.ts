@@ -1068,6 +1068,7 @@ function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null 
   // Strip private/non-portable fields: webhooks, personal skills, recipients, instructions.
   delete raw.endpoint_id;
   delete raw.skill_id;
+  delete raw.skill_ids;
   delete raw.recipients;
   delete raw.recipient_ids;
   delete raw.instruction;

@@ -419,11 +419,11 @@ function ManageCustomTemplate({
       {blueprint.visibility === "public" && (
         <div className="grid gap-2 rounded-md bg-sunk p-4">
           <p className="text-[0.86rem] font-semibold text-ink">Shareable link</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="input min-w-0 flex-1 truncate py-2 text-[0.84rem]">
-              {shareUrl}
+          <div className="flex items-center gap-2">
+            <code className="input flex min-w-0 flex-1 items-center py-2 font-mono text-[0.8rem]">
+              <span className="truncate">{shareUrl}</span>
             </code>
-            <CopyButton text={shareUrl} label="Copy link" className="btn btn-sm" />
+            <CopyButton text={shareUrl} label="Copy link" className="btn flex-none" />
           </div>
         </div>
       )}
