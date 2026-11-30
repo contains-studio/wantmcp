@@ -48,7 +48,7 @@ export default function Explorations() {
             {ESSAY.kicker} · {ESSAY.published}
           </p>
           <h2 className="expl-title">
-            <Link to={ESSAY_PATH} className="link">
+            <Link to={ESSAY_PATH} className="link tap-44">
               {ESSAY.title}
             </Link>
           </h2>

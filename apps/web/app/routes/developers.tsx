@@ -81,7 +81,7 @@ export default function Developers({ loaderData }: Route.ComponentProps) {
                   <Text s={w.text} />
                 </p>
                 {w.href && (
-                  <a href={w.href} className="link mt-auto w-fit text-[0.9rem]">
+                  <a href={w.href} className="link tap-44 mt-auto w-fit text-[0.9rem]">
                     How it works<span className="sr-only">: {w.title}</span>
                   </a>
                 )}
