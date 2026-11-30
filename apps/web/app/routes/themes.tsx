@@ -95,7 +95,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="tpl-h" className="grid gap-3">
         <h2 id="tpl-h" className="serif text-[1.6rem] leading-tight">
-          Pick a layout
+          Choose a layout
         </h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {templates.map((t) => (

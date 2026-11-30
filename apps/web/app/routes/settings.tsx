@@ -848,7 +848,7 @@ function ThemePicker({
         </noscript>
       </figure>
       <fieldset className="grid min-w-0 gap-2">
-        <legend className="label mb-2">Pick a layout</legend>
+        <legend className="label mb-2">Choose a layout</legend>
         <div className="look-opts" style={{ "--n": looks.templates.length } as React.CSSProperties}>
           {looks.templates.map((t) => (
             <label key={t.slug} className="look-opt">
