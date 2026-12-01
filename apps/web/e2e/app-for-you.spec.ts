@@ -56,6 +56,19 @@ test("the whole notice is its tap target; the ✕ is its own and dismisses the f
   await expect(page).toHaveURL(/\/l\/lst_rt_fy/);
 });
 
+test("opening a folded notice row marks every notice in the row seen and renders no empty list", async ({ page }) => {
+  await signIn(page, FY);
+  await page.goto("/app/activity");
+  const section = page.locator("section[aria-labelledby=for-you-h]");
+  await expect(section.locator("ul:not(:has(li))")).toHaveCount(0);
+  const foldedRow = section.locator("li.card").filter({ hasText: "4 things to order by Mon 30 Nov" });
+  await expect(foldedRow).toHaveCount(1);
+  await foldedRow.locator("a.stretched-link").click();
+  await expect(page).toHaveURL(/\/l\/lst_rt_fy/);
+  await page.goto("/app/activity");
+  await expect(page.locator("section[aria-labelledby=for-you-h]")).not.toContainText("order by");
+});
+
 test("a list card says which question was answered", async ({ page }) => {
   await signIn(page, FY);
   // Answered in Needs you (sent after its 5 seconds of Undo).

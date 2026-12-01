@@ -66,7 +66,7 @@ export default function RecipientAsk({ loaderData, params }: Route.ComponentProp
       <TokenShell title="You said yes">
         {intro}
         <p role="status">They'll come once a day at most, and only when there's something to tell. Every one has a link to stop them.</p>
-        <Link to={`/recipient-stops/${params.token}`} className="link w-fit">
+        <Link to={`/recipient-stops/${params.token}`} className="link tap-44 w-fit">
           Stop these
         </Link>
       </TokenShell>

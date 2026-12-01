@@ -133,24 +133,26 @@ export function ForYou({ data: d, waitingItems = [] }: { data: ForYouData; waiti
           </ul>
         </details>
       )}
-      <ul className="grid gap-2">
-        {[...byKey].map(([reason, rs]) => (
-          <li key={reason} className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-            <p className="min-w-0 text-[0.95rem]">
-              {KEY_WORDS[reason]} on <Time ts={rs[0].blocked!.at} />; {rs.length === 1 ? "1 routine is" : `${rs.length} routines are`} stopped
-            </p>
-            <Link to="/app/account#keys" className="btn btn-sm btn-want">
-              Change key
-            </Link>
-          </li>
-        ))}
-        {unattended.map((r) => (
-          <Unattended key={r.id} routine={r} keyOk={d.keyOk} />
-        ))}
-        {d.changes.map((c) => (
-          <AgentChange key={c.id} change={c} />
-        ))}
-      </ul>
+      {(byKey.size > 0 || unattended.length > 0 || d.changes.length > 0) && (
+        <ul className="grid gap-2">
+          {[...byKey].map(([reason, rs]) => (
+            <li key={reason} className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+              <p className="min-w-0 text-[0.95rem]">
+                {KEY_WORDS[reason]} on <Time ts={rs[0].blocked!.at} />; {rs.length === 1 ? "1 routine is" : `${rs.length} routines are`} stopped
+              </p>
+              <Link to="/app/account#keys" className="btn btn-sm btn-want">
+                Change key
+              </Link>
+            </li>
+          ))}
+          {unattended.map((r) => (
+            <Unattended key={r.id} routine={r} keyOk={d.keyOk} />
+          ))}
+          {d.changes.map((c) => (
+            <AgentChange key={c.id} change={c} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -248,10 +250,14 @@ function Notice({ notices, showList = true }: { notices: RoutineNotice[]; showLi
   const items = folded ? foldedItems(notices) : "";
   // A folded row opens the list; one notice opens what it is about.
   const to = folded && n.list ? `/l/${n.list.id}` : openPath(n.link);
+  const extraIds = notices
+    .slice(1)
+    .map((x) => `&id=${encodeURIComponent(x.id)}`)
+    .join("");
   return (
     <li className="card relative flex items-start gap-3 px-4 py-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <a href={`/app/notices/${encodeURIComponent(n.id)}/open?to=${encodeURIComponent(to)}`} className="stretched-link text-[0.95rem]">
+        <a href={`/app/notices/${encodeURIComponent(n.id)}/open?to=${encodeURIComponent(to)}${extraIds}`} className="stretched-link text-[0.95rem]">
           {text}
           {items && <span className="text-ink-2">: {items}</span>}
         </a>
