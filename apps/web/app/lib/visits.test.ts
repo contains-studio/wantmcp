@@ -14,6 +14,15 @@ test("pages are counted as their route pattern, never a real id", () => {
   assert.equal(visitPath("/connect/key"), "/connect/key");
   assert.equal(visitPath("/developers"), "/developers");
   assert.equal(visitPath("/developers.md"), "/developers.md");
+  // Additional site & app routes.
+  assert.equal(visitPath("/about"), "/about");
+  assert.equal(visitPath("/app/needs-you"), "/app/needs-you");
+  assert.equal(visitPath("/app/preferences"), "/app/preferences");
+  assert.equal(visitPath("/app/routines"), "/app/routines");
+  assert.equal(visitPath("/compare"), "/compare");
+  assert.equal(visitPath("/compare/notion"), "/compare/:slug");
+  assert.equal(visitPath("/templates"), "/templates");
+  assert.equal(visitPath("/templates/home-renovation"), "/templates/:slug");
   assert.equal(visitPath("/l/lst_x.data"), "/l/:id"); // never reached: data requests aren't HTML
   assert.equal(visitPath("/assets/app.js"), null);
   assert.equal(visitPath("/og/l/lst_x.png"), null);

@@ -11,7 +11,7 @@
  */
 import type { LeavePreview, LeaveResult, ListSpam, MiniappBlueprint, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
   ActivityEvent, ActorRef, AgentInfo, BlueprintInstallOptions, BlueprintInstallResult, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
-  ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, UserSelf, WantEvent, FieldPredicate,
+  ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, TrafficReport, TrafficUsage, UserSelf, WantEvent, FieldPredicate,
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
 import { predicateProblem } from "../app/lib/field-triggers.ts";
@@ -799,7 +799,15 @@ route("GET", "/me/activity", ({ caller, url }) => {
 });
 
 // SPEC 23: page views from the web Worker (with the proxy secret on the real server), and the owner's traffic report.
-const VISIT_PATHS = new Set(["/", "/connect", "/login", "/for", "/for/:slug", "/themes", "/themes/:slug", "/start", "/l/:id", "/l/:id/settings", "/claim", "/claim/:token", "/invite/:token", "/feedback", "/feedback/:id", "/unsubscribe/:token", "/report", "/privacy", "/terms", "/skills", "/search", "/authorize", "/app", "/app/new", "/app/activity", "/app/skills", "/app/account", "/app/traffic", "/app/lists/:id/settings", "/llms.txt", "/agents.txt", "/skill.md", "/developers", "/developers.md", "/connect/key"]);
+const VISIT_PATHS = new Set([
+  "/", "/about", "/connect", "/connect/key", "/developers", "/developers.md", "/login",
+  "/for", "/for/:slug", "/compare", "/compare/:slug", "/themes", "/themes/:slug", "/templates", "/templates/:slug",
+  "/start", "/l/:id", "/l/:id/settings", "/claim", "/claim/:token", "/invite/:token",
+  "/feedback", "/feedback/:id", "/unsubscribe/:token", "/report", "/privacy", "/terms",
+  "/skills", "/search", "/authorize",
+  "/app", "/app/new", "/app/activity", "/app/needs-you", "/app/preferences", "/app/routines", "/app/skills", "/app/account", "/app/traffic", "/app/lists/:id/settings",
+  "/llms.txt", "/agents.txt", "/skill.md",
+]);
 route("POST", "/internal/visit", ({ body }) => {
   const path = String(body.path ?? "");
   if (!VISIT_PATHS.has(path)) throw invalid("path is not a known page");
@@ -812,21 +820,441 @@ route("POST", "/internal/visit", ({ body }) => {
 });
 /** Who may read the traffic report (on the server, a configured list; here the demo owner). */
 const TRAFFIC_READERS = new Set(["usr_demo"]);
-route("GET", "/me/traffic", ({ caller, url }) => {
+const BARE_LAYOUTS = new Set(["sheet", "today", "checklist", "doc", "board", "sections", "heat", "tracker", "gallery"]);
+function layoutOfList(l: ListRow): string {
+  const raw = l.theme ? l.theme.split("--")[0] : "";
+  if (raw && BARE_LAYOUTS.has(raw)) return raw === "today" ? "checklist" : raw;
+  const f = fmt(l);
+  return f === "tasks" ? "checklist" : f === "research" ? "doc" : "sheet";
+}
+function isThemedList(l: ListRow): boolean {
+  if (!l.theme) return false;
+  return l.theme.includes("--") || !BARE_LAYOUTS.has(l.theme);
+}
+function normalizeAgentClient(name: string): string {
+  const s = name.trim();
+  if (/claude/i.test(s)) return "Claude";
+  if (/chatgpt|openai/i.test(s)) return "ChatGPT";
+  if (/codex/i.test(s)) return "Codex";
+  if (/cursor/i.test(s)) return "Cursor";
+  if (/gemini/i.test(s)) return "Gemini";
+  if (/openclaw/i.test(s)) return "OpenClaw";
+  return s || "Other";
+}
+route("GET", "/me/traffic", ({ caller, url }): TrafficReport => {
   const c = requireSession(caller);
   if (!TRAFFIC_READERS.has(c.user.id)) throw notFound("Not found");
   const days = Math.min(30, Math.max(1, parseInt(url.searchParams.get("days") ?? "30", 10) || 30));
-  const since = new Date(Date.now() - (days - 1) * 86_400_000);
+  const nowMs = Date.now();
+  const since = new Date(nowMs - (days - 1) * 86_400_000);
   since.setUTCHours(0, 0, 0, 0);
-  const visits = store.visits.filter((v) => Date.parse(v.at) >= since.getTime());
-  const signUps = store.users.filter((u) => u.signup_src !== undefined && Date.parse(u.created_at) >= since.getTime());
+  const sinceMs = since.getTime();
   const day = (iso: string) => iso.slice(0, 10);
+
+  const visits = store.visits.filter((v) => Date.parse(v.at) >= sinceMs);
+  const realUsers = store.users.filter((u) => !u.placeholder);
+  const realUserIds = new Set(realUsers.map((u) => u.id));
+  const userByHandle = new Map(realUsers.map((u) => [u.handle, u.id]));
+  const agentById = new Map(store.agents.map((a) => [a.id, a]));
+  const signUps = realUsers.filter((u) => u.signup_src !== undefined && Date.parse(u.created_at) >= sinceMs);
+
+  type ActionSample = {
+    at: string;
+    actor: "people" | "agents" | "outside";
+    personId: string | null;
+    agentId: string | null;
+    listId: string | null;
+  };
+  const samples: ActionSample[] = [];
+  const pushActor = (at: string, actor: ActorRef | null | undefined, listId: string | null, fallbackUserId: string | null = null) => {
+    if (!at) return;
+    if (actor?.kind === "user") {
+      const uid = userByHandle.get(actor.handle) ?? fallbackUserId;
+      samples.push({ at, actor: "people", personId: uid && realUserIds.has(uid) ? uid : null, agentId: null, listId });
+    } else if (actor?.kind === "agent") {
+      const ag = agentById.get(actor.agent_id);
+      const uid = ag?.owner_id ?? userByHandle.get(actor.owner_handle) ?? fallbackUserId;
+      samples.push({ at, actor: "agents", personId: uid && realUserIds.has(uid) ? uid : null, agentId: actor.agent_id, listId });
+    } else if (actor?.kind === "outside") {
+      samples.push({ at, actor: "outside", personId: null, agentId: null, listId });
+    } else if (fallbackUserId && realUserIds.has(fallbackUserId)) {
+      samples.push({ at, actor: "people", personId: fallbackUserId, agentId: null, listId });
+    }
+  };
+
+  let lists_created = 0;
+  let items_added = 0;
+  let products_posted = 0;
+  let updates_posted = 0;
+  let answers_posted = 0;
+  let prices_posted = 0;
+  let items_completed = 0;
+  let comments_posted = 0;
+  let questions_asked = 0;
+  let questions_answered = 0;
+  let reactions_set = 0;
+  let routines_run = 0;
+  let invites_accepted = 0;
+  let suggestions_promoted = 0;
+  let unclaimed_started = 0;
+  let unclaimed_claimed = 0;
+
+  const inPeriod = (iso: string) => Date.parse(iso) >= sinceMs;
+  const activeListIds = new Set<string>();
+
+  for (const l of store.lists) {
+    if (realUserIds.has(l.owner_id)) pushActor(l.created_at, null, l.id, l.owner_id);
+    if (inPeriod(l.created_at)) {
+      lists_created += 1;
+      activeListIds.add(l.id);
+    }
+  }
+  for (const it of store.items) {
+    if (it.spam_at) continue;
+    pushActor(it.created_at, it.created_by, it.list_id);
+    if (inPeriod(it.created_at)) {
+      items_added += 1;
+      activeListIds.add(it.list_id);
+    }
+    const doneAt = it.completion?.completed_at ?? it.purchase?.purchased_at ?? null;
+    const doneBy = it.completion?.completed_by ?? it.purchase?.purchased_by ?? null;
+    if (doneAt) {
+      pushActor(doneAt, doneBy, it.list_id);
+      if (inPeriod(doneAt)) {
+        items_completed += 1;
+        activeListIds.add(it.list_id);
+      }
+    }
+  }
+  for (const e of store.entries) {
+    if (e.spam_at) continue;
+    pushActor(e.created_at, e.author, e.list_id);
+    if (inPeriod(e.created_at)) {
+      const k = e.kind ?? "product";
+      if (k === "update") updates_posted += 1;
+      else if (k === "answer") answers_posted += 1;
+      else products_posted += 1;
+      activeListIds.add(e.list_id);
+    }
+    if (e.promoted_at) {
+      pushActor(e.promoted_at, e.promoted_by, e.list_id);
+      if (inPeriod(e.promoted_at)) {
+        suggestions_promoted += 1;
+        activeListIds.add(e.list_id);
+      }
+    }
+  }
+  const entryListById = new Map(store.entries.map((e) => [e.id, e.list_id]));
+  for (const p of store.prices) {
+    const listId = entryListById.get(p.entry_id) ?? null;
+    pushActor(p.posted_at, p.posted_by, listId);
+    if (inPeriod(p.posted_at)) {
+      prices_posted += 1;
+      if (listId) activeListIds.add(listId);
+    }
+  }
+  for (const cm of store.comments) {
+    if (cm.spam_at) continue;
+    pushActor(cm.created_at, cm.author, cm.list_id);
+    if (inPeriod(cm.created_at)) {
+      comments_posted += 1;
+      activeListIds.add(cm.list_id);
+    }
+  }
+  const itemListById = new Map(store.items.map((it) => [it.id, it.list_id]));
+  for (const q of store.questions) {
+    const listId = itemListById.get(q.item_id) ?? null;
+    pushActor(q.asked_at, q.asked_by, listId);
+    if (inPeriod(q.asked_at)) {
+      questions_asked += 1;
+      if (listId) activeListIds.add(listId);
+    }
+    if (q.answer) {
+      pushActor(q.answer.answered_at, q.answer.answered_by, listId);
+      if (inPeriod(q.answer.answered_at)) {
+        questions_answered += 1;
+        if (listId) activeListIds.add(listId);
+      }
+    }
+  }
+  for (const r of store.reactions) {
+    pushActor(r.at, null, r.list_id, r.user_id);
+    if (inPeriod(r.at)) {
+      reactions_set += 1;
+      activeListIds.add(r.list_id);
+    }
+  }
+  for (const run of routineStore.runs) {
+    const rt = routineStore.routines.find((x) => x.id === run.routine_id);
+    const listId = rt?.list_id ?? null;
+    const ownerId = rt?.user_id ?? (listId ? store.lists.find((l) => l.id === listId)?.owner_id ?? null : null);
+    if (run.started_at) {
+      samples.push({ at: run.started_at, actor: "agents", personId: ownerId && realUserIds.has(ownerId) ? ownerId : null, agentId: `routine_${run.routine_id}`, listId });
+      if (inPeriod(run.started_at)) {
+        routines_run += 1;
+        if (listId) activeListIds.add(listId);
+      }
+    }
+  }
+  for (const m of store.members) {
+    if (m.role === "member" && m.status === "active" && m.user_id && realUserIds.has(m.user_id)) {
+      pushActor(m.created_at, null, m.list_id, m.user_id);
+      if (inPeriod(m.created_at)) {
+        invites_accepted += 1;
+        activeListIds.add(m.list_id);
+      }
+    }
+  }
+  for (const cl of store.claims) {
+    if (cl.kind !== "unclaimed") continue;
+    const l = store.lists.find((x) => x.id === cl.list_id);
+    if (l && inPeriod(l.created_at)) unclaimed_started += 1;
+    if (cl.used_by && realUserIds.has(cl.used_by)) {
+      unclaimed_claimed += 1;
+    }
+  }
+
+  const periodSamples = samples.filter((s) => inPeriod(s.at));
+  const byActor = { people: 0, agents: 0, outside: 0 };
+  const personDays = new Map<string, Set<string>>();
+  const humanActive = new Set<string>();
+  const agentActivePeople = new Set<string>();
+  const activeAgentIds = new Set<string>();
+  for (const s of periodSamples) {
+    byActor[s.actor] += 1;
+    if (s.personId) {
+      let set = personDays.get(s.personId);
+      if (!set) personDays.set(s.personId, (set = new Set()));
+      set.add(day(s.at));
+      if (s.actor === "people") humanActive.add(s.personId);
+      if (s.actor === "agents") agentActivePeople.add(s.personId);
+    }
+    if (s.agentId && agentById.has(s.agentId)) activeAgentIds.add(s.agentId);
+  }
+  const agentUses = store.agents
+    .filter((a) => a.last_used_at)
+    .map((a) => ({ at: a.last_used_at!, agentId: a.id, personId: realUserIds.has(a.owner_id) ? a.owner_id : null }));
+  for (const a of store.agents) {
+    if (a.last_used_at && inPeriod(a.last_used_at)) {
+      activeAgentIds.add(a.id);
+      if (realUserIds.has(a.owner_id)) {
+        agentActivePeople.add(a.owner_id);
+        let set = personDays.get(a.owner_id);
+        if (!set) personDays.set(a.owner_id, (set = new Set()));
+        set.add(day(a.last_used_at));
+      }
+    }
+  }
+
+  const windowPeople = (windowDays: number, humanOnly: boolean) => {
+    const cut = Date.parse(day(new Date(nowMs).toISOString())) - (windowDays - 1) * 86_400_000;
+    const set = new Set<string>();
+    for (const s of samples) {
+      if (Date.parse(s.at) < cut || !s.personId) continue;
+      if (humanOnly && s.actor !== "people") continue;
+      set.add(s.personId);
+    }
+    if (!humanOnly) {
+      for (const u of agentUses) if (u.personId && Date.parse(u.at) >= cut) set.add(u.personId);
+    }
+    return set.size;
+  };
+
+  const frequency = { days_1: 0, days_2_3: 0, days_4_7: 0, days_8_plus: 0 };
+  let totalActiveDays = 0;
+  let returningPeople = 0;
+  for (const ds of personDays.values()) {
+    const n = ds.size;
+    totalActiveDays += n;
+    if (n >= 2) returningPeople += 1;
+    if (n === 1) frequency.days_1 += 1;
+    else if (n <= 3) frequency.days_2_3 += 1;
+    else if (n <= 7) frequency.days_4_7 += 1;
+    else frequency.days_8_plus += 1;
+  }
+
   const per_day = Array.from({ length: days }, (_, i) => {
-    const date = new Date(since.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+    const date = new Date(sinceMs + i * 86_400_000).toISOString().slice(0, 10);
     const vs = visits.filter((v) => day(v.at) === date);
     const si = vs.filter((v) => v.signed_in).length;
-    return { date, visits: vs.length, signed_in: si, signed_out: vs.length - si, sign_ups: signUps.filter((u) => day(u.created_at) === date).length };
+    const daySamples = periodSamples.filter((s) => day(s.at) === date);
+    const dayPeople = new Set<string>();
+    const dayAgents = new Set<string>();
+    for (const s of daySamples) {
+      if (s.personId) dayPeople.add(s.personId);
+      if (s.agentId && agentById.has(s.agentId)) dayAgents.add(s.agentId);
+    }
+    for (const u of agentUses) {
+      if (day(u.at) !== date) continue;
+      if (u.personId) dayPeople.add(u.personId);
+      dayAgents.add(u.agentId);
+    }
+    return {
+      date,
+      visits: vs.length,
+      signed_in: si,
+      signed_out: vs.length - si,
+      sign_ups: signUps.filter((u) => day(u.created_at) === date).length,
+      active_people: dayPeople.size,
+      active_agents: dayAgents.size,
+      actions: daySamples.length,
+    };
   });
+
+  const formats: Array<"shopping" | "tasks" | "research"> = ["shopping", "tasks", "research"];
+  const by_format = formats.map((f) => {
+    const matching = store.lists.filter((l) => fmt(l) === f);
+    return {
+      format: f,
+      created: matching.filter((l) => inPeriod(l.created_at)).length,
+      active: matching.filter((l) => activeListIds.has(l.id)).length,
+      total: matching.length,
+    };
+  });
+  const visibility = {
+    public_created: store.lists.filter((l) => vis(l) === "public" && inPeriod(l.created_at)).length,
+    private_created: store.lists.filter((l) => vis(l) === "private" && inPeriod(l.created_at)).length,
+    public_total: store.lists.filter((l) => vis(l) === "public").length,
+    private_total: store.lists.filter((l) => vis(l) === "private").length,
+  };
+  const layoutMap = new Map<string, { active: number; total: number }>();
+  let themed_total = 0;
+  for (const l of store.lists) {
+    const name = layoutOfList(l);
+    const cur = layoutMap.get(name) ?? { active: 0, total: 0 };
+    cur.total += 1;
+    if (activeListIds.has(l.id)) cur.active += 1;
+    layoutMap.set(name, cur);
+    if (isThemedList(l)) themed_total += 1;
+  }
+  const layouts = [...layoutMap.entries()]
+    .map(([name, counts]) => ({ name, active: counts.active, total: counts.total }))
+    .sort((a, b) => b.active - a.active || b.total - a.total);
+
+  const clientMap = new Map<string, { active: number; total: number; oauth: number; keys: number }>();
+  for (const a of store.agents) {
+    const name = normalizeAgentClient(a.name);
+    const cur = clientMap.get(name) ?? { active: 0, total: 0, oauth: 0, keys: 0 };
+    cur.total += 1;
+    if (activeAgentIds.has(a.id)) cur.active += 1;
+    if (a.kind === "oauth") cur.oauth += 1;
+    else cur.keys += 1;
+    clientMap.set(name, cur);
+  }
+  const clients = [...clientMap.entries()]
+    .map(([name, counts]) => ({ name, ...counts }))
+    .sort((a, b) => b.active - a.active || b.total - a.total);
+
+  const scale = days <= 7 ? 0.35 : 1;
+  const scaled = (n: number) => Math.max(1, Math.round(n * scale));
+  const mcp_tools = [
+    { name: "get_list", calls: scaled(148), errors: 0 },
+    { name: "add_entry", calls: scaled(84), errors: scaled(2) },
+    { name: "get_updates", calls: scaled(71), errors: 0 },
+    { name: "needs_you", calls: scaled(53), errors: 0 },
+    { name: "post_price", calls: scaled(39), errors: 1 },
+    { name: "ask_owner", calls: scaled(22), errors: 0 },
+  ];
+  const mcp_clients = [
+    { name: "claude", calls: scaled(236) },
+    { name: "chatgpt", calls: scaled(112) },
+    { name: "codex", calls: scaled(69) },
+  ];
+
+  // Funnel across all live accounts (calm, non-zero steps in the mock).
+  const ownersWithList = new Set(store.lists.filter((l) => realUserIds.has(l.owner_id)).map((l) => l.owner_id));
+  const usersWithItem = new Set(
+    store.items
+      .map((it) => (it.created_by.kind === "user" ? userByHandle.get(it.created_by.handle) : null))
+      .filter((id): id is string => Boolean(id && ownersWithList.has(id))),
+  );
+  const usersWithAgent = new Set(store.agents.map((a) => a.owner_id).filter((id) => usersWithItem.has(id)));
+  const usersWithAgentWork = new Set(
+    samples
+      .filter((s) => s.actor === "agents" && s.personId && usersWithAgent.has(s.personId))
+      .map((s) => s.personId!),
+  );
+  const usersDecided = new Set(
+    [
+      ...store.items
+        .filter((it) => it.completion || it.purchase)
+        .map((it) => {
+          const by = it.completion?.completed_by ?? it.purchase?.purchased_by;
+          return by?.kind === "user" ? userByHandle.get(by.handle) : null;
+        }),
+      ...store.questions
+        .filter((q) => q.answer?.answered_by.kind === "user")
+        .map((q) => (q.answer?.answered_by.kind === "user" ? userByHandle.get(q.answer.answered_by.handle) : null)),
+      ...store.reactions.map((r) => r.user_id),
+    ].filter((id): id is string => Boolean(id && usersWithAgentWork.has(id))),
+  );
+
+  const skillsUsers = new Set(store.skills.filter((sk) => realUserIds.has(sk.user_id)).map((sk) => sk.user_id)).size;
+
+  const usage: TrafficUsage = {
+    people: {
+      total_accounts: realUsers.length,
+      active_in_period: personDays.size,
+      human_active_in_period: humanActive.size,
+      agent_active_in_period: agentActivePeople.size,
+      dau: windowPeople(1, false),
+      wau: windowPeople(7, false),
+      mau: windowPeople(30, false),
+      human_dau: windowPeople(1, true),
+      human_wau: windowPeople(7, true),
+      human_mau: windowPeople(30, true),
+      returning_people: returningPeople,
+      avg_active_days: personDays.size ? Number((totalActiveDays / personDays.size).toFixed(1)) : 0,
+      frequency,
+    },
+    lists: {
+      total: store.lists.length,
+      active: activeListIds.size,
+      created: lists_created,
+      by_format,
+      visibility,
+      layouts,
+      themed_total,
+    },
+    actions: {
+      total: periodSamples.length,
+      by_actor: byActor,
+      lists_created,
+      items_added,
+      products_posted,
+      updates_posted,
+      answers_posted,
+      prices_posted,
+      items_completed,
+      comments_posted,
+      questions_asked,
+      questions_answered,
+      reactions_set,
+      routines_run,
+      invites_accepted,
+      suggestions_promoted,
+      unclaimed_started,
+      unclaimed_claimed,
+      skills_users: skillsUsers,
+    },
+    agents: {
+      connected_total: store.agents.length,
+      active_in_period: activeAgentIds.size,
+      clients,
+      mcp_tools,
+      mcp_clients,
+    },
+    funnel: {
+      scope: "all_time",
+      signed_up: realUsers.length,
+      made_list: ownersWithList.size,
+      added_item: usersWithItem.size,
+      connected_agent: usersWithAgent.size,
+      agent_worked: usersWithAgentWork.size,
+      person_decided: usersDecided.size,
+    },
+  };
+
   const top = (key: (v: (typeof visits)[number]) => string | null) => {
     const m = new Map<string, number>();
     for (const v of visits) {
@@ -847,6 +1275,7 @@ route("GET", "/me/traffic", ({ caller, url }) => {
     tags: top((v) => v.tag),
     paths: top((v) => v.path),
     sign_ups_by_source: [...bySrc].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, n]) => ({ name, sign_ups: n })),
+    usage,
   };
 });
 
