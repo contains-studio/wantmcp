@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { addItem, createList, freshEmail, resetMock, signIn } from "./helpers";
+import { addItem, createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
@@ -358,4 +358,57 @@ test("without JavaScript: custom color wheel overrides checked swatch and persis
   await expect(p.locator(".themed").first()).toHaveAttribute("data-list-theme", "sheet--c-7b2cbf-r");
   await ctx.close();
   await js.close();
+});
+
+test("layout preview hides unreviewed outside-agent suggestions", async ({ page }) => {
+  await signIn(page, DEMO);
+  const look = await openLook(page, "lst_desk2026");
+  await expect(look.locator(".look-stage")).toContainText("Budget mesh chair with lumbar");
+  await expect(look.locator(".look-stage")).not.toContainText("BEST CHAIR");
+  await expect(look.locator(".look-stage")).not.toContainText("dealhound-bot");
+});
+
+test("on a phone Add a theme pills stay on one row with clean horizontal clearance @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, freshEmail("look-theme-pills"));
+  const id = await createList(page, { format: "Shopping", title: "Theme pills" });
+  const look = await openLook(page, id);
+  await themeMode(look, "Occasions").click();
+  await expect(look.getByRole("group", { name: "Add a theme" }).getByRole("radio", { name: "Occasions" })).toBeChecked();
+
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 844 });
+    const metrics = await look.locator(".theme-mode-row .swatch-option").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        let textRect: DOMRect | null = null;
+        while ((node = walker.nextNode())) {
+          if (node.textContent?.trim()) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            textRect = range.getBoundingClientRect();
+            break;
+          }
+        }
+        return {
+          text: el.textContent?.trim() ?? "",
+          top: Math.round(r.top),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          leftGap: textRect ? textRect.left - r.left : -1,
+          rightGap: textRect ? r.right - textRect.right : -1,
+        };
+      }),
+    );
+    expect(metrics).toHaveLength(4);
+    const rows = new Set(metrics.map((m) => m.top));
+    expect(rows.size, `width=${width} rows`).toBe(1);
+    for (const m of metrics) {
+      expect(m.scrollWidth, `width=${width} ${m.text} scrollWidth`).toBeLessThanOrEqual(m.clientWidth);
+      expect(m.leftGap, `width=${width} ${m.text} leftGap`).toBeGreaterThanOrEqual(6);
+      expect(m.rightGap, `width=${width} ${m.text} rightGap`).toBeGreaterThanOrEqual(6);
+    }
+  }
 });
