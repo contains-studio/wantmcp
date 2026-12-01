@@ -5,10 +5,10 @@ import { agentMark, clientKind, markStyle } from "~/lib/brands";
 import { useRootData } from "~/lib/hooks";
 import { CopyButton } from "./CopyButton";
 
-/** The owner's choice: Wabi first, then these four, then "Other". */
-const FIRST = ["Wabi", "ChatGPT", "Claude", "Muse", "Grok Bot"];
+/** The owner's choice (25 Nov 2026): these four first, then "Other" (with Wabi after Instinct). */
+const FIRST = ["ChatGPT", "Claude", "Muse", "Grok Bot"];
 // msgblast is an app (SPEC 24.2): it takes the plain key, so it is named here with its mark.
-const OTHER = ["msgblast", "Codex", "Gemini", "OpenClaw", "Cursor", "Grok", "Hermes", "Hark", "Instinct"];
+const OTHER = ["msgblast", "Codex", "Gemini", "OpenClaw", "Cursor", "Grok", "Hermes", "Hark", "Instinct", "Wabi"];
 
 type KeyResult = { ok?: boolean; error?: string; intent?: string; key?: string; agent?: { id: string; name: string } };
 
@@ -234,7 +234,7 @@ function Step({ round, listId, listUrl, existing, onList }: { round: number; lis
   const kinds = [...new Set(onList.map((n) => n.trim().toLowerCase()).filter(Boolean))];
   // Only a name with a chip, so what is picked can be seen (an agent named by hand is typed again under "Other").
   const known = kinds.length === 1 ? [...FIRST, ...OTHER].find((n) => n.toLowerCase() === kinds[0].toLowerCase()) : undefined;
-  const [name, setName] = useState<string>(known ?? "Wabi");
+  const [name, setName] = useState<string>(known ?? "");
   const [typed, setTyped] = useState("");
   const [again, setAgain] = useState(false);
 

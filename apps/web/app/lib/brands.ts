@@ -45,9 +45,8 @@ export const MSGBLAST_WANTS_RELEASED = false;
 /** The line first in msgblast's steps until then; null once released. */
 export const msgblastNote = (released: boolean) => (released ? null : "Wants arrives in msgblast 0.12.0. The download today (0.11.1) doesn't have it yet.");
 
-/** In the order the owner chose: Wabi, ChatGPT, Claude, Grok Bot, Muse, OpenClaw, the rest (Hermes, Hark and Instinct added 25 Nov 2026), and Codex last. */
+/** In the order the owner chose: ChatGPT, Claude, Grok Bot, Muse, OpenClaw, the rest (Hermes, Hark, Instinct, Wabi), and Codex last. */
 export const BRANDS: Brand[] = [
-  { id: "wabi", name: "Wabi", kind: "app", pasteInto: "Wabi › Profile › Connectors › Custom MCP", logo: { light: "/brands/wabi-on-light.svg", dark: "/brands/wabi-on-dark.svg", width: 611, height: 142, optical: 1.25 } },
   // OpenAI publishes only its company mark (the Blossom), so the product name goes beside it (Codex too).
   { id: "chatgpt", name: "ChatGPT", logo: { light: "/brands/openai-blossom-on-light.svg", dark: "/brands/openai-blossom-on-dark.svg", width: 716, height: 716, nameBeside: true, optical: 1.6 } },
   { id: "claude", name: "Claude", logo: { light: "/brands/claude-on-light.svg", dark: "/brands/claude-on-dark.svg", width: 9156, height: 2000, optical: 1.2 } },
@@ -63,6 +62,7 @@ export const BRANDS: Brand[] = [
   { id: "hermes", name: "Hermes", logo: { light: "/brands/hermes-agent-on-light.webp", dark: "/brands/hermes-agent-on-dark.webp", width: 160, height: 160, nameBeside: true, optical: 1.5, tile: true } },
   { id: "hark", name: "Hark", logo: { light: "/brands/hark-on-light.svg", dark: "/brands/hark-on-dark.svg", width: 811, height: 718, nameBeside: true, optical: 1.2 } },
   { id: "instinct", name: "Instinct", logo: { light: "/brands/instinct-icon.svg", width: 100, height: 100, nameBeside: true, optical: 1.5, tile: true } },
+  { id: "wabi", name: "Wabi", kind: "app", pasteInto: "Wabi › Profile › Connectors › Custom MCP", logo: { light: "/brands/wabi-on-light.svg", dark: "/brands/wabi-on-dark.svg", width: 611, height: 142, optical: 1.25 } },
   // Codex goes last (owner, 25 Nov 2026): two OpenAI products side by side read as a repeat.
   { id: "codex", name: "Codex", logo: { light: "/brands/openai-blossom-on-light.svg", dark: "/brands/openai-blossom-on-dark.svg", width: 716, height: 716, nameBeside: true, optical: 1.6 } },
   // Left out of the home page's row until its Wants release is out (MSGBLAST_WANTS_RELEASED).

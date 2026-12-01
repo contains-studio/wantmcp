@@ -91,13 +91,14 @@ test.describe("with reduced motion", () => {
   });
 });
 
-test("the row starts with Wabi and ends with Codex, keeping ChatGPT and Codex apart", async ({ page }) => {
+test("the row starts with ChatGPT, puts Wabi after Instinct, and ends with Codex", async ({ page }) => {
   await page.goto("/");
   const names = await row(page)
     .locator(".marquee-list:not([aria-hidden]) a")
     .evaluateAll((links) => links.map((a) => (a.getAttribute("aria-label")?.replace(/^Connect /, "") ?? a.textContent!).trim()));
-  expect(names[0]).toBe("Wabi");
-  expect(names[1]).toBe("ChatGPT");
+  expect(names[0]).toBe("ChatGPT");
+  expect(names.indexOf("Instinct")).toBeGreaterThan(-1);
+  expect(names.indexOf("Wabi")).toBe(names.indexOf("Instinct") + 1);
   expect(names.at(-2)).toBe("Codex");
   expect(names.at(-1)).toBe("Other apps");
 });
