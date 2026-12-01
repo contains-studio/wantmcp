@@ -1630,7 +1630,7 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .view-tab { white-space: nowrap; flex: none; }
 .needs-page { grid-template-columns: minmax(0, 1fr); }
 /* Needs you, the rest. "Skip" sits at the end of the top line; "From outside" marks words that are someone else's. */
-.ny-list { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.ny-list { display: inline-flex; align-items: center; min-width: 0; max-width: 60%; min-height: 2.75rem; margin-block: -0.75rem; }
 .ny-skip { margin-left: auto; display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.75rem; padding-inline: 0.5rem; margin-right: -0.5rem; color: var(--ink-2); font-weight: 550; text-decoration: none; }
 .ny-skip:hover { color: var(--ink); text-decoration: underline; }
 .ny-from { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--warn); }

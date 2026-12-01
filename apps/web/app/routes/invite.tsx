@@ -86,17 +86,17 @@ export default function Invite({ loaderData, params }: Route.ComponentProps) {
             Start a list
           </Link>
           {user ? (
-            <p className="hint">
+            <p className="hint pt-2">
               Accepted it already? It's in{" "}
-              <Link to="/app" className="link">
+              <Link to="/app" className="link tap-44">
                 your lists
               </Link>
               .
             </p>
           ) : (
-            <p className="hint">
+            <p className="hint pt-2">
               Accepted it already?{" "}
-              <Link to="/login?next=/app" className="link">
+              <Link to="/login?next=/app" className="link tap-44">
                 Sign in
               </Link>{" "}
               to find the list.
@@ -143,8 +143,8 @@ export default function Invite({ loaderData, params }: Route.ComponentProps) {
               <button className="btn btn-want" disabled={nav.state !== "idle"}>
                 {nav.state !== "idle" ? "Joining…" : `Accept as ${user.handle}`}
               </button>
-              <p className="hint">
-                Not you? <Link to="/app/account" className="link">Switch account</Link>
+              <p className="hint pt-2">
+                Not you? <Link to="/app/account" className="link tap-44">Switch account</Link>
               </p>
             </Form>
           ) : (

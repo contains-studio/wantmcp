@@ -241,7 +241,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
 
       {/* How the layouts came to look as they do: an interactive essay with every one of them before and after. */}
       <p className="text-[0.92rem] text-ink-2">
-        <Link to="/explorations/redesigning-the-looks" className="link">
+        <Link to="/explorations/redesigning-the-looks" className="link tap-44">
           How these layouts were redrawn
         </Link>
         , an interactive essay.

@@ -290,3 +290,87 @@ test.describe("routines launched accessibility and mobile touch targets", () => 
     expect(allListsAfterH, "/app/routines All your lists ::after height").toBeGreaterThanOrEqual(44);
   });
 });
+
+test("needs-you, themes, claim, and invite mobile touch targets have 44px hit boxes without overlap @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const checkTap44BelowPrimary = async (
+    path: string,
+    primary: import("@playwright/test").Locator,
+    link: import("@playwright/test").Locator,
+    label: string,
+  ) => {
+    await page.goto(path);
+    await expect(primary).toBeVisible();
+    await expect(link).toBeVisible();
+    await expect(link).toHaveClass(/\btap-44\b/);
+    const primaryBottom = await primary.evaluate((el) => el.getBoundingClientRect().bottom);
+    const metrics = await link.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const afterH = parseFloat(getComputedStyle(el, "::after").height);
+      const centerY = rect.top + rect.height / 2;
+      return { afterH, afterTop: centerY - afterH / 2, afterBottom: centerY + afterH / 2 };
+    });
+    expect(metrics.afterH, `${label} ::after height`).toBeGreaterThanOrEqual(44);
+    expect(metrics.afterTop, `${label} ::after top must not overlap primary button above it`).toBeGreaterThanOrEqual(primaryBottom);
+  };
+
+  // /themes: "How these layouts were redrawn" ::after height >= 44
+  await page.goto("/themes");
+  const redrawnLink = page.locator("a.tap-44", { hasText: "How these layouts were redrawn" });
+  await expect(redrawnLink).toHaveCount(1);
+  const redrawnAfterH = await redrawnLink.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+  expect(redrawnAfterH, "/themes How these layouts were redrawn ::after height").toBeGreaterThanOrEqual(44);
+
+  // Signed-out /claim/clm_seed_expired: "Sign in" links to /login?next=/app, ::after >= 44, no overlap with "Start a list"
+  await checkTap44BelowPrimary(
+    "/claim/clm_seed_expired",
+    page.getByRole("main").getByRole("link", { name: "Start a list" }),
+    page.getByRole("main").getByRole("link", { name: "Sign in" }),
+    "/claim/clm_seed_expired Sign in",
+  );
+  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=/app");
+
+  // Signed-out /invite/bad-token-123: "Sign in" ::after >= 44, no overlap with "Start a list"
+  await checkTap44BelowPrimary(
+    "/invite/bad-token-123",
+    page.getByRole("main").getByRole("link", { name: "Start a list" }),
+    page.getByRole("main").getByRole("link", { name: "Sign in" }),
+    "/invite/bad-token-123 Sign in",
+  );
+
+  // Signed-in checks
+  await signIn(page, DEMO);
+
+  // /app/needs-you: .ny-list height >= 44, zero horizontal overflow, zero overlap with .ny-skip, light & dark WCAG 2.2 AA axe clean
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await audit(page, "/app/needs-you");
+  }
+  const nyList = page.locator(".ny-list").first();
+  const nySkip = page.locator(".ny-skip").first();
+  await expect(nyList).toBeVisible();
+  await expect(nySkip).toBeVisible();
+  const nyListBox = (await nyList.boundingBox())!;
+  const nySkipBox = (await nySkip.boundingBox())!;
+  expect(nyListBox.height, "/app/needs-you .ny-list height").toBeGreaterThanOrEqual(44);
+  expect(nyListBox.x + nyListBox.width, "/app/needs-you .ny-list must not overlap .ny-skip").toBeLessThanOrEqual(nySkipBox.x + 0.5);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "/app/needs-you horizontal overflow").toBeLessThanOrEqual(0);
+
+  // Signed-in /claim/clm_seed_unclaimed: "not you?" ::after >= 44, no overlap with "Keep this list"
+  await checkTap44BelowPrimary(
+    "/claim/clm_seed_unclaimed",
+    page.getByRole("button", { name: "Keep this list" }),
+    page.getByRole("link", { name: "not you?" }),
+    "/claim/clm_seed_unclaimed not you?",
+  );
+
+  // Signed-in /invite/inv_seed_surprise: "Switch account" ::after >= 44, no overlap with "Accept as ..."
+  await checkTap44BelowPrimary(
+    "/invite/inv_seed_surprise",
+    page.getByRole("button", { name: /^Accept as / }),
+    page.getByRole("link", { name: "Switch account" }),
+    "/invite/inv_seed_surprise Switch account",
+  );
+});
