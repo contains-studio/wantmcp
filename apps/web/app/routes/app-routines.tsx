@@ -153,7 +153,7 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
             <section key={g.list.id} aria-labelledby={`rl-${g.list.id}`} className="grid gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id={`rl-${g.list.id}`} className="text-[1.15rem] font-semibold">
-                  <Link to={`/l/${g.list.id}`} className="hover:underline">
+                  <Link to={`/l/${g.list.id}`} className="tap-44 inline-block hover:underline">
                     {g.list.title}
                   </Link>
                 </h2>

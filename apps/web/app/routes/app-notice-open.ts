@@ -10,6 +10,8 @@ import { noticePath } from "~/lib/routines";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   await requireUser(request);
-  await api(request, `/me/notices/${encodeURIComponent(params.id)}/seen`, { method: "POST" }).catch(() => null);
-  throw redirect(noticePath(new URL(request.url).searchParams.get("to")));
+  const url = new URL(request.url);
+  const ids = [...new Set([params.id, ...url.searchParams.getAll("id")].filter((id): id is string => id.length > 0))].slice(0, 50);
+  await Promise.all(ids.map((id) => api(request, `/me/notices/${encodeURIComponent(id)}/seen`, { method: "POST" }).catch(() => null)));
+  throw redirect(noticePath(url.searchParams.get("to")));
 }
