@@ -149,21 +149,42 @@ for (const [specPath, mockPath, paged] of ROUTES) {
     return { status: res.status, body: await res.json() };
   };
   const okSchema = (op) => ref(op?.responses?.["201"]?.content?.["application/json"]?.schema ?? op?.responses?.["200"]?.content?.["application/json"]?.schema);
+  await mockPost("/auth/code", { email: "team@example.com" });
+  const team = (await mockPost("/auth/verify", { email: "team@example.com", code: "123456" })).body.token;
   const fb = spec.paths["/feedback"]?.post;
   if (!fb) console.log("note POST /feedback: not in the API's document yet");
   else {
-    const got = await mockPost("/feedback", { kind: "bug", text: "contract check" });
+    const got = await mockPost("/feedback", { kind: "bug", text: "contract check" }, team);
     const missing = (okSchema(fb)?.required ?? []).filter((k) => !(k in got.body));
     const status = fb.responses?.["201"] ? 201 : 200;
     const ok = !missing.length && got.status === status;
     console.log(`${ok ? "ok  " : "FAIL"} POST /feedback: FeedbackResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${got.status !== status ? ` (mock answers ${got.status}, API ${status})` : ""}`);
     if (!ok) failures++;
   }
+  const fbStart = spec.paths["/feedback/start"]?.post;
+  const fbVerify = spec.paths["/feedback/verify"]?.post;
+  if (!fbStart) console.log("note POST /feedback/start: not in the API's document yet");
+  if (!fbVerify) console.log("note POST /feedback/verify: not in the API's document yet");
+  if (fbStart) {
+    const startSchema = ref(fbStart.responses?.["202"]?.content?.["application/json"]?.schema ?? fbStart.responses?.["200"]?.content?.["application/json"]?.schema);
+    const got = await mockPost("/feedback/start", { kind: "bug", text: "contract start check", email: "contract-fb@example.com" });
+    const missing = (startSchema?.required ?? []).filter((k) => !(k in got.body));
+    const status = fbStart.responses?.["202"] ? 202 : 200;
+    const ok = !missing.length && got.status === status;
+    console.log(`${ok ? "ok  " : "FAIL"} POST /feedback/start: FeedbackStartResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${got.status !== status ? ` (mock answers ${got.status}, API ${status})` : ""}`);
+    if (!ok) failures++;
+    if (fbVerify) {
+      const verified = await mockPost("/feedback/verify", { email: "contract-fb@example.com", code: "123456", attempt_id: got.body.attempt_id });
+      const vMissing = (okSchema(fbVerify)?.required ?? []).filter((k) => !(k in verified.body));
+      const vStatus = fbVerify.responses?.["201"] ? 201 : 200;
+      const vOk = !vMissing.length && verified.status === vStatus;
+      console.log(`${vOk ? "ok  " : "FAIL"} POST /feedback/verify: FeedbackResult${vMissing.length ? `: mock lacks ${vMissing.join(", ")}` : ""}${verified.status !== vStatus ? ` (mock answers ${verified.status}, API ${vStatus})` : ""}`);
+      if (!vOk) failures++;
+    }
+  }
   const acc = spec.paths["/items/{id}/accept"]?.post;
   if (!acc) console.log("note POST /items/{id}/accept: not in the API's document yet");
   else {
-    await mockPost("/auth/code", { email: "team@example.com" });
-    const team = (await mockPost("/auth/verify", { email: "team@example.com", code: "123456" })).body.token;
     const got = await mockPost("/items/itm_fb_held/accept", {}, team);
     const missing = (okSchema(acc)?.required ?? []).filter((k) => !(k in got.body));
     console.log(`${missing.length ? "FAIL" : "ok  "} POST /items/{id}/accept: Item${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);

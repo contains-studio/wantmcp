@@ -744,6 +744,19 @@ export interface FeedbackInput {
   /** A list id; kept only if the caller can read that list. */
   list?: string;
 }
+export interface FeedbackStartInput extends FeedbackInput {
+  /** Verified via a one-time 6-digit code before the feedback is stored. */
+  email: string;
+}
+export interface FeedbackStartResult {
+  attempt_id: string;
+  expires_in_minutes: number;
+}
+export interface FeedbackVerifyInput {
+  email: string;
+  code: string;
+  attempt_id?: string;
+}
 export interface FeedbackResult {
   id: string;
   received: true;

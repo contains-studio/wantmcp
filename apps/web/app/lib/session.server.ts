@@ -80,6 +80,25 @@ export function readFeedbackSent(request: Request): string | null {
   return readCookie(request, FEEDBACK_SENT_COOKIE);
 }
 
+/**
+ * The signed-out feedback verification attempt (POST /feedback/start returns { attempt_id }, sent back with the code).
+ * Kept in an httpOnly cookie for the ten minutes a code lives, so it never appears in the page or a URL.
+ */
+const FEEDBACK_ATTEMPT_COOKIE = "wm_fb_attempt";
+
+export function feedbackAttemptCookie(request: Request, attemptId: string): string {
+  return `${FEEDBACK_ATTEMPT_COOKIE}=${encodeURIComponent(attemptId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag(request)}`;
+}
+
+export function clearFeedbackAttemptCookie(request: Request): string {
+  return `${FEEDBACK_ATTEMPT_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
+}
+
+export function getFeedbackAttemptId(request: Request): string | null {
+  const t = readCookie(request, FEEDBACK_ATTEMPT_COOKIE);
+  return t && /^[A-Za-z0-9_-]{1,200}$/.test(t) ? t : null;
+}
+
 export function clearFlashCookie(request: Request): string {
   return `${FLASH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
 }

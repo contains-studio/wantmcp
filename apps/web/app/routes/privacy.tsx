@@ -37,7 +37,8 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Your email address.</strong> We use it to send you sign-in codes. When you make an account, a box “Email me about new features”
+          <strong>Your email address.</strong> We use it to send you sign-in codes, and one-time verification codes when you send feedback while
+          signed out (kept only long enough to check the code, never stored with your feedback). When you make an account, a box “Email me about new features”
           is shown, unticked: tick it if you want them, or leave it and we send only sign-in codes, invitations when someone shares a list
           with you, and the emails you choose (Notifications on your account page). It applies when the account is made; signing
           in later never changes it. To stop those emails, use the

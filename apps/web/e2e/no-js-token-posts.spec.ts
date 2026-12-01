@@ -49,10 +49,16 @@ test("sending feedback, before JavaScript", async ({ page, baseURL }) => {
   await page.getByRole("radio", { name: "I wish it could…" }).check();
   // Without JavaScript the field keeps its first label whichever kind is ticked.
   await page.getByLabel(/^What (should it do|happened)\?/).fill("Testing the form before its script has loaded.");
-  const sent = await post(page, () => page.getByRole("button", { name: "Send" }).click());
-  expect(sent.origin).toBe(new URL(baseURL!).origin);
-  expect(sent.status).toBeLessThan(400);
-  await expect(page).toHaveURL(/\/feedback\?sent=/);
+  await page.getByLabel("Email", { exact: true }).fill("nojs-feedback@example.com");
+  const started = await post(page, () => page.getByRole("button", { name: "Send code" }).click());
+  expect(started.origin).toBe(new URL(baseURL!).origin);
+  expect(started.status).toBeLessThan(400);
+  await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+  await page.getByLabel("Code").fill("123456");
+  const verified = await post(page, () => page.getByRole("button", { name: "Verify and send" }).click());
+  expect(verified.origin).toBe(new URL(baseURL!).origin);
+  expect(verified.status).toBeLessThan(400);
+  await expect(page).toHaveURL(/\/feedback\?sent=fbk_/);
 });
 
 test("no page with a form sends its address as a referrer to another site, and none says no-referrer", async ({ request }) => {
