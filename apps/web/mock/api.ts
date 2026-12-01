@@ -1031,6 +1031,9 @@ route("GET", "/me/traffic", ({ caller, url }): TrafficReport => {
     }
     if (s.agentId && agentById.has(s.agentId)) activeAgentIds.add(s.agentId);
   }
+  const agentUses = store.agents
+    .filter((a) => a.last_used_at)
+    .map((a) => ({ at: a.last_used_at!, agentId: a.id, personId: realUserIds.has(a.owner_id) ? a.owner_id : null }));
   for (const a of store.agents) {
     if (a.last_used_at && inPeriod(a.last_used_at)) {
       activeAgentIds.add(a.id);
@@ -1044,12 +1047,15 @@ route("GET", "/me/traffic", ({ caller, url }): TrafficReport => {
   }
 
   const windowPeople = (windowDays: number, humanOnly: boolean) => {
-    const cut = nowMs - windowDays * 86_400_000;
+    const cut = Date.parse(day(new Date(nowMs).toISOString())) - (windowDays - 1) * 86_400_000;
     const set = new Set<string>();
     for (const s of samples) {
       if (Date.parse(s.at) < cut || !s.personId) continue;
       if (humanOnly && s.actor !== "people") continue;
       set.add(s.personId);
+    }
+    if (!humanOnly) {
+      for (const u of agentUses) if (u.personId && Date.parse(u.at) >= cut) set.add(u.personId);
     }
     return set.size;
   };
@@ -1077,6 +1083,11 @@ route("GET", "/me/traffic", ({ caller, url }): TrafficReport => {
     for (const s of daySamples) {
       if (s.personId) dayPeople.add(s.personId);
       if (s.agentId && agentById.has(s.agentId)) dayAgents.add(s.agentId);
+    }
+    for (const u of agentUses) {
+      if (day(u.at) !== date) continue;
+      if (u.personId) dayPeople.add(u.personId);
+      dayAgents.add(u.agentId);
     }
     return {
       date,

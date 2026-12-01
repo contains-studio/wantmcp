@@ -388,7 +388,7 @@ function TheLoop({ funnel, days }: { funnel: TrafficUsage["funnel"]; days: numbe
 }
 
 function ListKinds({ lists }: { lists: TrafficUsage["lists"] }) {
-  const top = Math.max(1, ...lists.by_format.map((f) => Math.max(f.active, f.total)));
+  const top = Math.max(1, ...lists.by_format.map((f) => f.active));
   const v = lists.visibility;
   return (
     <section aria-label="List kinds" className="card grid content-start gap-3 p-4 sm:p-5">
@@ -423,7 +423,7 @@ function ListKinds({ lists }: { lists: TrafficUsage["lists"] }) {
 
 function LayoutsChosen({ lists }: { lists: TrafficUsage["lists"] }) {
   const shown = lists.layouts.slice(0, 8);
-  const top = Math.max(1, ...shown.map((l) => Math.max(l.active, l.total)));
+  const top = Math.max(1, ...shown.map((l) => l.active));
   return (
     <section aria-label="Layouts chosen" className="card grid content-start gap-3 p-4 sm:p-5">
       <div>
@@ -444,7 +444,7 @@ function LayoutsChosen({ lists }: { lists: TrafficUsage["lists"] }) {
                 </span>
               </div>
               <div className="traffic-rank" aria-hidden="true">
-                <div style={{ width: `${(l.total / top) * 100}%` }} />
+                <div style={{ width: `${(l.active / top) * 100}%` }} />
               </div>
             </li>
           ))}
@@ -506,7 +506,7 @@ function WhatsHappening({ actions }: { actions: TrafficUsage["actions"] }) {
 
 function ConnectedAgents({ agents }: { agents: TrafficUsage["agents"] }) {
   const shown = agents.clients.slice(0, 8);
-  const top = Math.max(1, ...shown.map((c) => Math.max(c.active, c.total)));
+  const top = Math.max(1, ...shown.map((c) => c.active));
   return (
     <section aria-label="Connected agents" className="card grid content-start gap-3 p-4 sm:p-5">
       <div>
@@ -532,7 +532,7 @@ function ConnectedAgents({ agents }: { agents: TrafficUsage["agents"] }) {
                 </span>
               </div>
               <div className="traffic-rank" aria-hidden="true">
-                <div style={{ width: `${(c.total / top) * 100}%` }} />
+                <div style={{ width: `${(c.active / top) * 100}%` }} />
               </div>
             </li>
           ))}
