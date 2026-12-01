@@ -412,3 +412,53 @@ test("on a phone Add a theme pills stay on one row with clean horizontal clearan
     }
   }
 });
+
+test("selected look-opt checkmark does not overlap look-glyph at phone and desktop widths", async ({ page }) => {
+  await signIn(page, DEMO);
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const look = await openLook(page, "lst_desk2026");
+    const checked = look.locator("label.look-opt:has(input:checked)");
+    await expect(checked).toHaveCount(1);
+
+    const geom = await checked.evaluate((el) => {
+      const labelRect = el.getBoundingClientRect();
+      const labelStyle = getComputedStyle(el);
+      const afterStyle = getComputedStyle(el, "::after");
+      const glyph = el.querySelector(".look-glyph")!;
+      const glyphRect = glyph.getBoundingClientRect();
+
+      const borderTop = parseFloat(labelStyle.borderTopWidth) || 0;
+      const borderRight = parseFloat(labelStyle.borderRightWidth) || 0;
+      const top = parseFloat(afterStyle.top) || 0;
+      const right = parseFloat(afterStyle.right) || 0;
+      const width = parseFloat(afterStyle.width) || 0;
+      const height = parseFloat(afterStyle.height) || 0;
+
+      // ::after is rotated 45deg around its center inside the label's padding box.
+      const cx = labelRect.right - borderRight - right - width / 2;
+      const cy = labelRect.top + borderTop + top + height / 2;
+      const halfExtent = ((width + height) * Math.SQRT1_2) / 2;
+
+      return {
+        after: { left: cx - halfExtent, right: cx + halfExtent, top: cy - halfExtent, bottom: cy + halfExtent },
+        glyph: { left: glyphRect.left, right: glyphRect.right, top: glyphRect.top, bottom: glyphRect.bottom },
+      };
+    });
+
+    const overlaps =
+      geom.after.left < geom.glyph.right &&
+      geom.after.right > geom.glyph.left &&
+      geom.after.top < geom.glyph.bottom &&
+      geom.after.bottom > geom.glyph.top;
+
+    expect(
+      overlaps,
+      `${viewport.width}×${viewport.height}: checkmark ${JSON.stringify(geom.after)} overlaps glyph ${JSON.stringify(geom.glyph)}`,
+    ).toBe(false);
+  }
+});

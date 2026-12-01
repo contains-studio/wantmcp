@@ -415,9 +415,13 @@ export function TextEntryCard({
       </div>
       {comments.length > 0 && (
         <details className="group border-t border-line pt-2">
-          <summary className="textlink-btn text-[0.8rem]">
-            {comments.length === 1 ? "1 comment" : `${comments.length} comments`}{" "}
-            <span aria-hidden="true" className="inline-block transition group-open:rotate-90">›</span>
+          <summary className="textlink-btn gap-1.5 text-[0.8rem] no-underline">
+            <span className="underline decoration-line-strong underline-offset-[3px]">
+              {comments.length === 1 ? "1 comment" : `${comments.length} comments`}
+            </span>
+            <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
+              ›
+            </span>
           </summary>
           <div className="mt-2 grid gap-3">
             <CommentList comments={comments} canDelete={canDeleteComment} />
@@ -580,16 +584,18 @@ export function OwnerQuestion({ question, history = [], compact = false }: { que
       {!compact && answered.length > 0 && (
         <details className="group">
           {/* The answer just shown above isn't said again inside (review F7): that question shows alone. */}
-          <summary className="textlink-btn text-[0.85rem]">
-            {!question && lastAnswer
-              ? answered.length === 1
-                ? "Show the question"
-                : "Show the questions"
-              : answered.length === 1
-                ? "1 earlier question"
-                : `${answered.length} earlier questions`}
+          <summary className="textlink-btn gap-1.5 text-[0.85rem] no-underline">
+            <span className="underline decoration-line-strong underline-offset-[3px]">
+              {!question && lastAnswer
+                ? answered.length === 1
+                  ? "Show the question"
+                  : "Show the questions"
+                : answered.length === 1
+                  ? "1 earlier question"
+                  : `${answered.length} earlier questions`}
+            </span>
             {/* Its own room, so it never sits on the last letter when it turns (F6). */}
-            <span aria-hidden="true" className="ml-1.5 inline-block w-3 text-center transition group-open:rotate-90">
+            <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
               ›
             </span>
           </summary>

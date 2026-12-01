@@ -104,7 +104,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
         </div>
 
         <H3 id={titleId} className="font-sans text-[0.98rem] font-semibold leading-snug tracking-normal">
-          <ExtLink href={entry.product_url ?? ""} className="link">
+          <ExtLink href={entry.product_url ?? ""} className="link tap-44 inline-block">
             {entry.title}
             <span className="sr-only"> (opens retailer site in a new tab)</span>
           </ExtLink>
@@ -186,8 +186,11 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
         <div className={`entry-tools col-span-2 grid gap-1 border-t border-line pt-2 ${anchor ? "sm:col-span-1 sm:mx-4 sm:mb-4" : ""}`}>
           {prices && prices.length > 1 && (
             <details className="group">
-              <summary className="textlink-btn text-[0.8rem]">
-                {plural(prices.length, "price")} posted<span aria-hidden="true" className="ml-1.5 inline-block w-3 text-center transition group-open:rotate-90">›</span>
+              <summary className="textlink-btn gap-1.5 text-[0.8rem] no-underline">
+                <span className="underline decoration-line-strong underline-offset-[3px]">{plural(prices.length, "price")} posted</span>
+                <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
+                  ›
+                </span>
               </summary>
               <div className="mt-2">
                 <PriceTable prices={prices} />
@@ -196,8 +199,11 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
           )}
           {comments.length > 0 && (
             <details className="group">
-              <summary className="textlink-btn text-[0.8rem]">
-                {plural(comments.length, "comment")}<span aria-hidden="true" className="ml-1.5 inline-block w-3 text-center transition group-open:rotate-90">›</span>
+              <summary className="textlink-btn gap-1.5 text-[0.8rem] no-underline">
+                <span className="underline decoration-line-strong underline-offset-[3px]">{plural(comments.length, "comment")}</span>
+                <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
+                  ›
+                </span>
               </summary>
               <div className="mt-2 grid gap-3">
                 <CommentList comments={comments} canDelete={canDeleteComment} />
