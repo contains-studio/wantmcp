@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DEMO, resetMock, signIn } from "./helpers";
 
 // Each test starts from the mock's seed.
@@ -12,7 +12,7 @@ test.beforeEach(resetMock);
  */
 const REMODEL = "/l/lst_remodel";
 const column = (page: Page, name: string) => page.locator(".ix-column").filter({ has: page.locator(".ix-column-head > span:first-child", { hasText: new RegExp(`^${name}$`) }) });
-const card = (page: Page, text: string) => page.locator(".ix-card").filter({ hasText: text });
+const card = (page: Page, text: string) => page.locator(".ix-card:not(.ix-ghost)").filter({ hasText: text });
 
 async function mouseDrag(page: Page, from: string, to: string) {
   // The mouse doesn't scroll: the card first comes into view; the drop is in the target column at the card's height
@@ -28,22 +28,49 @@ async function mouseDrag(page: Page, from: string, to: string) {
   await page.mouse.up();
 }
 
+const HOLD_MS = 300;
+
+async function resolveDropPoint(to: Locator | { x: number; y: number }): Promise<{ x: number; y: number }> {
+  if ("x" in to) return to;
+  await to.scrollIntoViewIfNeeded();
+  const box = (await to.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 /** A finger: down on the card, held (or not), moved to a point, lifted. Pointer events of type touch. */
-async function touchDrag(page: Page, from: string, to: { x: number; y: number }, holdMs: number) {
+async function touchDrag(page: Page, from: string, to: Locator | { x: number; y: number }, holdMs: number) {
   await card(page, from).scrollIntoViewIfNeeded();
+  if (holdMs < HOLD_MS) {
+    // Run the quick-swipe inside one evaluate so Node↔Browser CDP latency can't stretch the pause past HOLD_MS.
+    const target = await resolveDropPoint(to);
+    await card(page, from).evaluate(
+      async (el, { t, ms }) => {
+        const r = el.getBoundingClientRect();
+        const s = { x: r.left + 20, y: r.top + 15 };
+        el.querySelector(".ix-link")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: s.x, clientY: s.y }));
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        for (let i = 1; i <= 6; i++)
+          window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: s.x + ((t.x - s.x) * i) / 6, clientY: s.y + ((t.y - s.y) * i) / 6 }));
+        window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: t.x, clientY: t.y }));
+      },
+      { t: target, ms: holdMs },
+    );
+    return;
+  }
   const a = (await card(page, from).boundingBox())!;
   const start = { x: a.x + 20, y: a.y + 15 };
   await card(page, from).evaluate((el, p) => {
     el.querySelector(".ix-link")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: p.x, clientY: p.y }));
   }, start);
-  await page.waitForTimeout(holdMs);
+  await expect(card(page, from)).toHaveClass(/is-lifted/);
+  const target = await resolveDropPoint(to);
   await page.evaluate(
     ({ s, t }) => {
       for (let i = 1; i <= 6; i++)
         window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: s.x + ((t.x - s.x) * i) / 6, clientY: s.y + ((t.y - s.y) * i) / 6 }));
       window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: t.x, clientY: t.y }));
     },
-    { s: start, t: to },
+    { s: start, t: target },
   );
 }
 
@@ -101,8 +128,7 @@ test("on a phone the column links are drop targets too, for the columns off-scre
   const done = page.getByRole("list", { name: "Columns" }).locator("li[data-drop=done]");
   await page.locator(".ix-jumps").scrollIntoViewIfNeeded();
   await expect(done).toBeVisible();
-  const box = (await done.boundingBox())!;
-  await touchDrag(page, first, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 380);
+  await touchDrag(page, first, done, 380);
   await expect(column(page, "Done").locator(".ix-card").filter({ hasText: first })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

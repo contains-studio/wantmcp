@@ -13,7 +13,9 @@ test("a holiday's Sheet preview has one button, which starts that occasion's lis
   await page.goto("/themes?layout=sheet&occasion=black-friday");
   await page.getByRole("link", { name: "Full preview" }).click();
   await expect(page).toHaveURL(/\/themes\/sheet--black-friday$/);
+  await expect(page.getByRole("link", { name: /Layouts and themes/ })).toBeVisible();
   const start = page.getByRole("link", { name: "Start a Black Friday list" });
+  await expect(start).toBeVisible();
   await expect(start).toHaveAttribute("href", `/login?next=${encodeURIComponent("/start?occasion=black-friday")}`);
   const box = await start.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
