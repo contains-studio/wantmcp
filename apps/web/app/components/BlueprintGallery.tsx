@@ -36,7 +36,7 @@ function BlueprintCard({ bp, custom = false }: { bp: BlueprintGalleryItem; custo
     <li className="card relative flex h-full flex-col justify-between gap-3 border border-transparent p-4 transition hover:border-line-strong sm:p-5">
       <div className="grid gap-1.5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-[1.05rem] leading-snug font-semibold text-ink">
+          <h3 className="min-w-0 text-[1.05rem] leading-snug font-semibold text-ink">
             <Link
               to={`/app/new?blueprint=${encodeURIComponent(bp.slug)}`}
               className="stretched-link"
@@ -87,19 +87,14 @@ export function BlueprintGallery({ blueprints }: { blueprints: BlueprintGalleryI
   const curated = filtered.filter((bp) => bp.source !== "custom" && bp.mine !== true);
 
   return (
-    <section aria-labelledby="templates-h" className="grid gap-4">
+    <section aria-labelledby="templates-h" className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="templates-h" className="text-[1.25rem] leading-snug font-semibold tracking-[-0.01em]">
           Start from a template
         </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/templates" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-2">
-            Browse templates
-          </Link>
-          <a href="#new-h" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-3">
-            Or start blank ↓
-          </a>
-        </div>
+        <Link to="/templates" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-2">
+          Browse templates
+        </Link>
       </div>
 
       <div role="group" aria-label="Filter templates by format" className="view-switch">
@@ -122,7 +117,7 @@ export function BlueprintGallery({ blueprints }: { blueprints: BlueprintGalleryI
       {mine.length > 0 && (
         <div className="grid gap-2">
           <h3 className="text-[0.95rem] font-semibold text-ink-2">Your templates</h3>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
             {mine.map((bp) => (
               <BlueprintCard key={bp.slug} bp={bp} custom />
             ))}
@@ -133,7 +128,7 @@ export function BlueprintGallery({ blueprints }: { blueprints: BlueprintGalleryI
       {curated.length > 0 && (
         <div className="grid gap-2">
           {mine.length > 0 && <h3 className="text-[0.95rem] font-semibold text-ink-2">Curated templates</h3>}
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
             {curated.map((bp) => (
               <BlueprintCard key={bp.slug} bp={bp} />
             ))}
