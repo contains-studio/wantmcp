@@ -132,8 +132,10 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           // agent_check: scheduled by default, or event-only when on_events are picked without a schedule.
           if (kind === "agent_check") {
             const onEvents = form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e));
-            const includeSchedule = onEvents.length === 0 ? Boolean(form.get("ac_schedule")) : form.get("ac_use_schedule") === "on" && Boolean(form.get("ac_schedule"));
-            if (includeSchedule) body.schedule = { ...scheduleFromForm(form), ...(tz ? { time_zone: tz } : {}) };
+            const includeSchedule = onEvents.length === 0 ? Boolean(form.get("ac_schedule")) : form.get("ac_use_schedule") === "on";
+            // Without JS there are no schedule fields: the box ticked means the default, every Friday at 9:00.
+            const schedule: ScheduleInput = form.get("ac_schedule") ? scheduleFromForm(form) : { every: "week", interval: 1, days: ["fri"], time: "09:00" };
+            if (includeSchedule) body.schedule = { ...schedule, ...(tz ? { time_zone: tz } : {}) };
           }
           // SPEC 26.12: the weekly summary is the person's own, on no list (POST /me/routines), on its day at its hour.
           if (kind === "weekly_summary") {
@@ -181,6 +183,8 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           settings = { events };
         } else if (kind === "agent_check") {
           const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
+          if (onEvents.length === 0 && !form.get("ac_has_schedule"))
+            return data<RoutineResult>({ intent, routineId: id, error: "Choose at least one event: it has no schedule to wake it." }, 400);
           settings = { on_events: onEvents.length > 0 ? onEvents : null };
         } else {
           return data<RoutineResult>({ intent, routineId: id, error: "Settings cannot be changed for this routine." }, 400);

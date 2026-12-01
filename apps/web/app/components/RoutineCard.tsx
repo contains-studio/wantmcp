@@ -649,6 +649,7 @@ function ChangeSettings({ f, routine: r }: { f: F; routine: Routine }) {
         {r.kind === "agent_check" && (
           <fieldset className="grid gap-1.5">
             <legend className="label mb-1">Wake when these happen</legend>
+            {r.schedule && <input type="hidden" name="ac_has_schedule" value="1" />}
             {AGENT_CHECK_EVENTS.map(([ev, text]) => (
               <label key={ev} className="check">
                 <input type="checkbox" name="ac_on_events" value={ev} defaultChecked={acEvents.includes(ev)} />
