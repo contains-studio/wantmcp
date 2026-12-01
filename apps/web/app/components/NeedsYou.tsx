@@ -18,6 +18,7 @@ import { ActorTag } from "~/components/ActorTag";
 import { Time } from "~/components/Time";
 import { fitLine, rawFieldParts } from "~/lib/fields";
 import { formatMoney } from "~/lib/format";
+import { noticePath } from "~/lib/routines";
 import type { FieldValue, NeedsYouCard, NeedsYouMedia } from "~/lib/types";
 
 /** A video page we can play in place once tapped (privacy-friendly forms); null for anything else. */
@@ -283,7 +284,7 @@ function Actions({ card, onAct }: { card: NeedsYouCard; onAct: (a: CardAction) =
   if (card.notice) {
     return (
       <div className="ny-actions">
-        <a href={card.notice.link} className="ny-option is-main">
+        <a href={`/app/notices/${encodeURIComponent(card.notice.id)}/open?to=${encodeURIComponent(noticePath(card.notice.link))}`} className="ny-option is-main">
           Open
         </a>
         <Act action={{ fields: { intent: "notice-seen", notice_id: card.notice.id }, done: "Dismissed" }} onAct={onAct} className="ny-option is-quiet">
