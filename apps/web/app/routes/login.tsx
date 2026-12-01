@@ -107,7 +107,12 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const nav = useNavigation();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
-  const busy = nav.state !== "idle";
+  const submitting = nav.state === "submitting";
+  const isVerifyNav = nav.formData?.get("intent") === "verify";
+  // Keep the code field read-only only while a verify POST is in flight or following its redirect off /login.
+  // Post-action loader revalidation on /login (nav.state === "loading") must not eat digits typed into the new or refocused field.
+  const verifying = isVerifyNav && (submitting || (nav.state === "loading" && nav.location?.pathname !== "/login"));
+  const sending = submitting && !isVerifyNav;
   // An explicit action: left implicit, the server and the browser encode ?next= differently and hydration complains.
   const action = `/login?next=${encodeURIComponent(next)}`;
   const onCode = result?.step === "code";
@@ -138,14 +143,14 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             <input type="hidden" name="email" value={result.email} />
             <input type="hidden" name="next" value={next} />
             {result.optIn && <input type="hidden" name="updates_opt_in" value="on" />}
-            <CodeField result={result} busy={busy} />
+            <CodeField result={result} busy={verifying} />
             {result.error && (
               <p id="code-error" className="form-error" role="alert">
                 {result.error}
               </p>
             )}
-            <button className="btn btn-want" disabled={busy}>
-              {busy ? "Checking…" : "Sign in"}
+            <button className="btn btn-want" disabled={verifying}>
+              {verifying ? "Checking…" : "Sign in"}
             </button>
             <p className="text-[0.85rem] text-ink-3">
               Wrong address or no email? <Link to={`/login?next=${encodeURIComponent(next)}`} reloadDocument className="link">Start again</Link>
@@ -180,8 +185,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
                 {result.error}
               </p>
             )}
-            <button className="btn btn-want" disabled={busy}>
-              {busy ? "Sending…" : "Email me a code"}
+            <button className="btn btn-want" disabled={sending}>
+              {sending ? "Sending…" : "Email me a code"}
             </button>
             <p className="text-[0.8rem] text-ink-3">
               By signing in you agree to the <Link to="/terms" className="link">terms</Link> and the{" "}

@@ -23,6 +23,19 @@ function countVerifies(page: Page) {
   return sent;
 }
 
+/** Delay React Router's post-action loader revalidation (GET /login.data*) so typing overlaps the loading window. */
+async function delayLoginRevalidation(page: Page, ms = 300) {
+  await page.route(
+    (url) => url.pathname === "/login.data",
+    async (route) => {
+      if (route.request().method() === "GET" && new URL(route.request().url()).pathname === "/login.data") {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+      }
+      await route.continue();
+    },
+  );
+}
+
 test("typing six digits signs in without a click, with one request", async ({ page }) => {
   await toCodeStep(page);
   const sent = countVerifies(page);
@@ -69,6 +82,29 @@ test("a value set by script (not the person) does not send", async ({ page }) =>
   });
   await page.waitForTimeout(600);
   expect(sent).toHaveLength(0);
+});
+
+test("typing immediately while post-email revalidation is in flight drops no digits", async ({ page }) => {
+  await delayLoginRevalidation(page, 300);
+  await toCodeStep(page);
+  const sent = countVerifies(page);
+  await page.getByLabel("Code").pressSequentially(MOCK_CODE, { delay: 40 });
+  await expect(page).toHaveURL(/\/app$/);
+  expect(sent).toHaveLength(1);
+});
+
+test("retyping immediately after a wrong code while revalidation is in flight drops no digits", async ({ page }) => {
+  await delayLoginRevalidation(page, 300);
+  await toCodeStep(page);
+  const sent = countVerifies(page);
+  const field = page.getByLabel("Code");
+  await field.pressSequentially("000000");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await field.pressSequentially(MOCK_CODE, { delay: 40 });
+  await expect(page).toHaveURL(/\/app$/);
+  expect(sent).toHaveLength(2);
 });
 
 test.describe("without JavaScript", () => {
