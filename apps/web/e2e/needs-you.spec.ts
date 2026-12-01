@@ -65,6 +65,41 @@ test("an answer brings the next card at once, Undo brings it back, and it is sen
   await expect(card(page).locator(".ny-top")).toContainText("1 of 3");
 });
 
+test("navigating away via SPA link within the 5s Undo window flushes the held answer instead of dropping it", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.goto(NEEDS);
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  await card(page).getByRole("button", { name: "4K panel", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+
+  const flushRes = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/app/needs-you");
+  await page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Lists" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await flushRes;
+
+  await page.goto(NEEDS);
+  await expect(title(page)).toHaveText("Get three quotes from movers");
+  await expect(card(page).locator(".ny-top")).toContainText("1 of 3");
+});
+
+test("clicking Open on a routine notice card routes through /app/notices/:id/open on-origin and marks it seen", async ({ page }) => {
+  await signIn(page, "routines-fieldwatch@example.com");
+  await page.goto(NEEDS);
+  await expect(card(page).locator(".ny-top")).toContainText("1 of 2");
+  await card(page).locator(".ny-skip").click();
+  await expect(title(page)).toHaveText("Cedar Court garden flat");
+
+  const openLink = card(page).getByRole("link", { name: "Open", exact: true });
+  await expect(openLink).toHaveAttribute("href", "/app/notices/ntc_fw_match/open?to=%2Fl%2Flst_rt_fw_apts%23itm_rt_fw_cedar");
+  await openLink.click();
+  await expect(page).toHaveURL(/\/l\/lst_rt_fw_apts#itm_rt_fw_cedar$/);
+
+  await page.goto(NEEDS);
+  await expect(card(page).locator(".ny-top")).toContainText("1 of 1");
+  await expect(title(page)).not.toHaveText("Cedar Court garden flat");
+  await expect(card(page).locator(".ny-skip")).toHaveCount(0);
+});
+
 test("a question without choices takes a written answer; a suggestion is added, or rejected with a second tap", async ({ page }) => {
   await signIn(page, DEMO);
   await page.goto(`${NEEDS}`);

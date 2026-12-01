@@ -6,7 +6,7 @@
  * form post that comes back to the next card.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { data, useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { data, useFetcher, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import type { Route } from "./+types/app-needs-you";
 import { api } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
@@ -54,19 +54,24 @@ export async function action(args: Route.ActionArgs) {
 }
 
 const HOLD_MS = 5000;
+type PendingAction = { card: NeedsYouCard; action: CardAction };
 
 export default function NeedsYou({ loaderData }: Route.ComponentProps) {
   const { page, blockedForYou } = loaderData;
   const [params] = useSearchParams();
   const revalidator = useRevalidator();
+  const navigation = useNavigation();
   // Cards taken off (answered, held or sent) and cards skipped to the end, on this visit.
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [held, setHeld] = useState<{ card: NeedsYouCard; action: CardAction } | null>(null);
-  const [queue, setQueue] = useState<Array<{ card: NeedsYouCard; action: CardAction }>>([]);
+  const [held, setHeld] = useState<PendingAction | null>(null);
+  const [queue, setQueue] = useState<PendingAction[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(0);
   const timer = useRef(0);
+  const heldRef = useRef<PendingAction | null>(null);
+  const queueRef = useRef<PendingAction[]>([]);
+  const mountedRef = useRef(true);
   const sender = useFetcher<{ ok?: boolean; error?: string; message?: string }>();
   const sending = useRef<NeedsYouCard | null>(null);
   // The total when the visit began, so "3 of 9" counts up as cards are answered.
@@ -80,7 +85,37 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
   const total = Math.max(startTotal, done + left.length);
 
   // Send what was held: one at a time.
-  const flush = useCallback((h: { card: NeedsYouCard; action: CardAction }) => setQueue((q) => [...q, h]), []);
+  const enqueue = useCallback((h: PendingAction) => {
+    const next = [...queueRef.current, h];
+    queueRef.current = next;
+    setQueue(next);
+  }, []);
+
+  const flushPending = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = 0;
+    const pending: PendingAction[] = [...queueRef.current, ...(heldRef.current ? [heldRef.current] : [])];
+    if (pending.length === 0) return;
+    queueRef.current = [];
+    heldRef.current = null;
+    if (mountedRef.current) {
+      setQueue([]);
+      setHeld(null);
+    }
+    for (const item of pending) {
+      const body = new URLSearchParams(item.action.fields);
+      const sent = typeof navigator !== "undefined" && navigator.sendBeacon?.("/app/needs-you", body);
+      if (!sent) {
+        void fetch("/app/needs-you", {
+          method: "POST",
+          body,
+          keepalive: true,
+          credentials: "same-origin",
+        }).catch(() => {});
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (sender.state !== "idle") return;
     if (sending.current && sender.data) {
@@ -97,9 +132,11 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
         });
       }
     }
-    const next = queue[0];
+    const next = queueRef.current[0];
     if (!next) return;
-    setQueue((q) => q.slice(1));
+    const rest = queueRef.current.slice(1);
+    queueRef.current = rest;
+    setQueue(rest);
     sending.current = next.card;
     sender.submit(next.action.fields, { method: "post", action: "/app/needs-you" });
   }, [sender.state, sender.data, queue]);
@@ -107,40 +144,57 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
   const act = (c: NeedsYouCard, action: CardAction) => {
     setError(null);
     // A second answer sends the first at once.
-    if (held) {
+    if (heldRef.current) {
       clearTimeout(timer.current);
-      flush(held);
+      timer.current = 0;
+      const prev = heldRef.current;
+      heldRef.current = null;
+      enqueue(prev);
     }
     setGone((g) => new Set(g).add(c.id));
     setDone((n) => n + 1);
-    const h = { card: c, action };
+    const h: PendingAction = { card: c, action };
+    heldRef.current = h;
     setHeld(h);
     timer.current = window.setTimeout(() => {
-      setHeld(null);
-      flush(h);
+      timer.current = 0;
+      if (heldRef.current !== h) return;
+      heldRef.current = null;
+      if (mountedRef.current) setHeld(null);
+      enqueue(h);
     }, HOLD_MS);
   };
   const undo = () => {
-    if (!held) return;
+    const h = heldRef.current;
+    if (!h) return;
     clearTimeout(timer.current);
+    timer.current = 0;
+    heldRef.current = null;
     setGone((g) => {
       const n = new Set(g);
-      n.delete(held.card.id);
+      n.delete(h.card.id);
       return n;
     });
     setDone((n) => Math.max(0, n - 1));
     setHeld(null);
   };
-  // Leaving the page sends what is held (Undo is for the moment just after).
+  // Leaving the page (tab close/reload, client navigation, or unmount) sends everything held or queued.
   useEffect(() => {
-    const out = () => {
-      if (!held) return;
-      clearTimeout(timer.current);
-      navigator.sendBeacon?.("/app/needs-you", new URLSearchParams(held.action.fields));
+    window.addEventListener("pagehide", flushPending);
+    return () => window.removeEventListener("pagehide", flushPending);
+  }, [flushPending]);
+  useEffect(() => {
+    if (navigation.state === "loading" && navigation.location?.pathname !== "/app/needs-you") {
+      flushPending();
+    }
+  }, [navigation.state, navigation.location?.pathname, flushPending]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      flushPending();
     };
-    window.addEventListener("pagehide", out);
-    return () => window.removeEventListener("pagehide", out);
-  }, [held]);
+  }, [flushPending]);
   // Everything answered and sent: read again (a second page, or cards that arrived meanwhile).
   useEffect(() => {
     if (!card && !held && queue.length === 0 && sender.state === "idle" && page.next_cursor) revalidator.revalidate();
