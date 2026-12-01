@@ -278,16 +278,34 @@ async function act({ request, params }: Route.ActionArgs) {
       case "field-rename":
       case "field-move":
       case "label-rename":
-      case "label-remove": {
-        const body: FieldEditInput =
-          intent === "field-rename"
-            ? { rename_to: s("rename_to") }
-            : intent === "field-move"
-              ? { position: Number(s("position")) }
-              : intent === "label-rename"
-                ? { rename_labels: { [s("from")]: s("to") } }
-                : // The labels to keep, in order: the one left out is removed (and cleared on its items).
-                  { options: String(form.get("keep") ?? "").split("\n").map((x) => x.trim()).filter(Boolean) };
+      case "label-remove":
+      case "label-move":
+      case "label-add": {
+        let body: FieldEditInput;
+        if (intent === "field-rename") {
+          body = { rename_to: s("rename_to") };
+        } else if (intent === "field-move") {
+          body = { position: Number(s("position")) };
+        } else if (intent === "label-rename") {
+          body = { rename_labels: { [s("from")]: s("to") } };
+        } else if (intent === "label-move") {
+          body = { options: String(form.get("options") ?? "").split("\n").map((x) => x.trim()).filter(Boolean) };
+        } else if (intent === "label-add") {
+          const existing = String(form.get("existing") ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+          const rawLabel = String(form.get("label") ?? "");
+          const label = rawLabel.trim();
+          if (!label || label.length > 24 || /[\r\n]/.test(rawLabel)) {
+            return data({ error: "a label is one line of 1 to 24 characters", intent } satisfies ActionData, 400);
+          }
+          const next = existing.some((o) => o.toLowerCase() === label.toLowerCase()) ? existing : [...existing, label];
+          if (next.length > 12) {
+            return data({ error: `${fieldName(s("key"))} can have 12 labels`, intent } satisfies ActionData, 400);
+          }
+          body = { options: next };
+        } else {
+          // The labels to keep, in order: the one left out is removed (and cleared on its items).
+          body = { options: String(form.get("keep") ?? "").split("\n").map((x) => x.trim()).filter(Boolean) };
+        }
         await api(request, `/lists/${id}/fields/${encodeURIComponent(s("key"))}`, { method: "PATCH", body });
         return { ok: true, intent } satisfies ActionData;
       }
@@ -466,7 +484,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
   const fieldList = loaderData.fieldList;
   const hasFields = !!fieldList && (fieldList.fields.length > 0 || (fieldList.removed?.length ?? 0) > 0);
   const fieldsSection = hasFields ? (
-    <Section id="fields-h" title="Fields" desc={fieldList!.fields.length ? fieldList!.fields.map((f) => fieldName(f.key)).join(", ") : "None now"} open={openFor(["field-remove", "field-restore", "field-rename", "field-move", "label-rename", "label-remove", "group-by"])}>
+    <Section id="fields-h" title="Fields" desc={fieldList!.fields.length ? fieldList!.fields.map((f) => fieldName(f.key)).join(", ") : "None now"} open={openFor(["field-remove", "field-restore", "field-rename", "field-move", "label-rename", "label-remove", "label-move", "label-add", "group-by"])}>
       <FieldsControl
         list={fieldList!}
         me={user?.handle ?? null}
@@ -476,6 +494,8 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
       />
       {err("field-remove")}
       {err("field-restore")}
+      {err("label-move")}
+      {err("label-add")}
     </Section>
   ) : null;
   const currentView = loaderData.looks?.views[loaderData.currentTheme];
@@ -1648,6 +1668,29 @@ function FieldPost({ fields, children, className = "", saved = false }: { fields
   );
 }
 
+/** Add a new label to a choice field; clears the input once the field's labels update. */
+function AddLabelForm({ fieldKey, fieldLabel, existing }: { fieldKey: string; fieldLabel: string; existing: string[] }) {
+  const [text, setText] = useState("");
+  const existingKey = existing.join("\n");
+  useEffect(() => setText(""), [existingKey]);
+  return (
+    <FieldPost fields={{ intent: "label-add", key: fieldKey, existing: existingKey }} className="flex flex-wrap items-end gap-2">
+      {(busy) => (
+        <>
+          <label className="grid min-w-[11rem] flex-1 gap-1 text-[0.85rem] font-semibold text-ink-2">
+            Add label<span className="sr-only"> to {fieldLabel}</span>
+            <input name="label" value={text} onChange={(e) => setText(e.target.value)} maxLength={24} required className="input min-w-0 flex-1" autoComplete="off" />
+          </label>
+          <button className="btn btn-quiet btn-sm min-h-11" disabled={busy}>
+            {busy ? "Adding…" : "Add"}
+            <span className="sr-only"> label to {fieldLabel}</span>
+          </button>
+        </>
+      )}
+    </FieldPost>
+  );
+}
+
 /**
  * SPEC 30.6, 30.3 and 30.9: the list's fields. Each says who added it and its kind; Remove says how many items have a
  * value first; a removed field can be brought back for 30 days. Phase 2: "Change" renames it, moves it, and renames or
@@ -1734,26 +1777,52 @@ function FieldsControl({ list, me, groupBy, canGroup, groupNoun }: { list: Field
                       )}
                     </div>
                   )}
-                  {f.type === "choice" && f.options.length > 0 && (
-                    <div className="grid gap-2">
+                  {f.type === "choice" && (
+                    <div className="grid gap-3">
                       <p className="text-[0.85rem] font-semibold text-ink-2">Labels</p>
-                      <ul className="grid gap-2">
-                        {f.options.map((o) => {
-                          const k = f.label_counts?.[o];
-                          return (
-                            <li key={o} className="flex flex-wrap items-center gap-2">
-                              <FieldPost fields={{ intent: "label-rename", key: f.key, from: o }} className="flex min-w-0 flex-1 items-center gap-2">
-                                {(busy) => <RenameInput name="to" value={o} label={`Rename the label ${o}`} busy={busy} />}
-                              </FieldPost>
-                              <RemoveInTwoSteps
-                                who={`the label ${o}`}
-                                question={k === undefined ? `Remove ${o}? Items with it lose it.` : `${items(k)} ${o}. Remove it? ${k === 0 ? "" : k === 1 ? "That item loses it." : "They lose it."}`.trim()}
-                                fields={{ intent: "label-remove", key: f.key, keep: f.options.filter((x) => x !== o).join("\n") }}
-                              />
-                            </li>
-                          );
-                        })}
-                      </ul>
+                      {f.options.length > 0 && (
+                        <ul className="grid gap-2">
+                          {f.options.map((o, j) => {
+                            const k = f.label_counts?.[o];
+                            const swap = (a: number, b: number) => {
+                              const next = [...f.options];
+                              [next[a], next[b]] = [next[b], next[a]];
+                              return next.join("\n");
+                            };
+                            return (
+                              <li key={o} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                <FieldPost fields={{ intent: "label-rename", key: f.key, from: o }} className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
+                                  {(busy) => <RenameInput name="to" value={o} label={`Rename the label ${o}`} busy={busy} />}
+                                </FieldPost>
+                                {f.options.length > 1 && j > 0 && (
+                                  <FieldPost fields={{ intent: "label-move", key: f.key, options: swap(j, j - 1) }}>
+                                    {(busy) => (
+                                      <button className="hit textlink-btn inline-flex min-h-11 items-center text-[0.85rem]" disabled={busy}>
+                                        Move up<span className="sr-only"> {o}</span>
+                                      </button>
+                                    )}
+                                  </FieldPost>
+                                )}
+                                {f.options.length > 1 && j < f.options.length - 1 && (
+                                  <FieldPost fields={{ intent: "label-move", key: f.key, options: swap(j, j + 1) }}>
+                                    {(busy) => (
+                                      <button className="hit textlink-btn inline-flex min-h-11 items-center text-[0.85rem]" disabled={busy}>
+                                        Move down<span className="sr-only"> {o}</span>
+                                      </button>
+                                    )}
+                                  </FieldPost>
+                                )}
+                                <RemoveInTwoSteps
+                                  who={`the label ${o}`}
+                                  question={k === undefined ? `Remove ${o}? Items with it lose it.` : `${items(k)} ${o}. Remove it? ${k === 0 ? "" : k === 1 ? "That item loses it." : "They lose it."}`.trim()}
+                                  fields={{ intent: "label-remove", key: f.key, keep: f.options.filter((x) => x !== o).join("\n") }}
+                                />
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                      {f.options.length < 12 && <AddLabelForm fieldKey={f.key} fieldLabel={fieldName(f.key)} existing={f.options} />}
                     </div>
                   )}
                 </div>
