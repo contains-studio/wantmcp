@@ -979,11 +979,12 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
   border: 1px solid var(--line-strong); border-radius: 11px; color: var(--ink-2); cursor: pointer;
   font-size: 0.8125rem; font-weight: 500; line-height: 1.2; text-align: center; transition: border-color 120ms ease, background 120ms ease;
 }
+.look-opt .look-glyph { width: 2.25rem; height: 1.546875rem; }
 /* Chosen: a heavier ink border, a faint fill and bolder type (the accent stays with Save and the focus ring). From the
    radio itself, so it is right before JavaScript runs too. */
 .look-opt:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-weight: 600; }
 /* And a tick in its corner, so the heavier border is never taken for the keyboard's focus ring. */
-.look-opt:has(input:checked)::after { content: ""; position: absolute; top: 0.3rem; right: 0.42rem; width: 0.27rem; height: 0.5rem; border: solid var(--ink); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.look-opt:has(input:checked)::after { content: ""; position: absolute; top: 0.25rem; right: 0.36rem; width: 0.25rem; height: 0.46rem; border: solid var(--ink); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .look-opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Safari stops matching :focus-visible on a radio once the arrow keys move between them, so the ring vanished as soon
    as a keyboard was used. There a radio is only ever focused from the keyboard (a click or a tap does not focus it),

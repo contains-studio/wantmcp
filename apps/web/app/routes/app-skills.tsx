@@ -243,7 +243,7 @@ function FirstRun() {
           </li>
         ))}
       </ul>
-      <Link to="?new=blank" className="link w-fit text-[0.92rem]">
+      <Link to="?new=blank" className="link inline-flex min-h-11 w-fit items-center text-[0.92rem]">
         Or start from a blank page
       </Link>
     </section>

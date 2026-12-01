@@ -251,8 +251,11 @@ function CreateList({ first, asSubheading = false, error }: { first: boolean; as
           {busy ? "Creating…" : `Create ${fi.label.toLowerCase()} list`}
         </button>
         <details className="group">
-          <summary className="textlink-btn inline-flex min-h-11 items-center text-[0.9rem]">
-            Add a description or a note for agents <span aria-hidden="true" className="ml-1 inline-block transition group-open:rotate-90">›</span>
+          <summary className="textlink-btn inline-flex min-h-11 items-center gap-1.5 text-[0.9rem] no-underline">
+            <span className="underline decoration-line-strong underline-offset-[3px]">Add a description or a note for agents</span>
+            <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
+              ›
+            </span>
           </summary>
           <div className="mt-2 grid gap-4">
             <label className="field">

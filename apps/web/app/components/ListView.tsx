@@ -1084,8 +1084,11 @@ function AddItem({
           </button>
         </div>
         <details className="group">
-          <summary className="textlink-btn text-[0.85rem]">
-            Add details or a due date<span aria-hidden="true" className="ml-1.5 inline-block w-3 text-center transition group-open:rotate-90">›</span>
+          <summary className="textlink-btn gap-1.5 text-[0.85rem] no-underline">
+            <span className="underline decoration-line-strong underline-offset-[3px]">Add details or a due date</span>
+            <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
+              ›
+            </span>
           </summary>
           <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_12rem]">
             <label className="field" htmlFor="new-item-details">

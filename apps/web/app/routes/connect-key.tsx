@@ -113,7 +113,7 @@ export default function ConnectKey({ loaderData }: Route.ComponentProps) {
           {lists.length === 0 ? <NewList /> : <MakeKey app={app} who={who} list={list} lists={lists} asked={asked} />}
         </section>
         <p className="text-center text-[0.85rem] text-ink-3">
-          <Link to="/connect" className="link">
+          <Link to="/connect" className="link inline-flex min-h-11 items-center">
             Other ways to connect
           </Link>
         </p>
@@ -180,7 +180,7 @@ function MakeKey({ app, who, list, lists, asked }: { app: string | null; who: st
           <p className="label">List</p>
           <p className="text-[1.05rem] font-medium break-words">{list.title}</p>
           {lists.length > 1 && (
-            <Link to={connectKeyPath(app, null)} replace className="link w-fit text-[0.88rem]">
+            <Link to={connectKeyPath(app, null)} replace className="link inline-flex min-h-11 w-fit items-center text-[0.88rem]">
               Choose another list
             </Link>
           )}

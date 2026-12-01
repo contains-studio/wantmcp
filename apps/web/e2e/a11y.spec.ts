@@ -374,3 +374,71 @@ test("needs-you, themes, claim, and invite mobile touch targets have 44px hit bo
     "/invite/inv_seed_surprise Switch account",
   );
 });
+
+test("disclosure summary chevrons are not underlined while label text is underlined @phone", async ({ page }) => {
+  await signIn(page, DEMO);
+
+  const checkSummary = async (path: string, label: string) => {
+    await page.goto(path);
+    const summary = page.locator("summary.textlink-btn", { hasText: label }).first();
+    await expect(summary).toBeVisible();
+    const styles = await summary.evaluate((el) => {
+      const spans = [...el.querySelectorAll("span")];
+      const textSpan = spans.find((s) => s.getAttribute("aria-hidden") !== "true");
+      const arrowSpan = spans.find((s) => s.getAttribute("aria-hidden") === "true");
+      return {
+        summaryDec: getComputedStyle(el).textDecorationLine,
+        textDec: textSpan ? getComputedStyle(textSpan).textDecorationLine : null,
+        arrowDec: arrowSpan ? getComputedStyle(arrowSpan).textDecorationLine : null,
+      };
+    });
+    expect(styles.summaryDec, `${path} "${label}" summary`).toBe("none");
+    expect(styles.textDec, `${path} "${label}" text span`).toContain("underline");
+    expect(styles.arrowDec, `${path} "${label}" arrow span`).toBe("none");
+  };
+
+  await checkSummary("/l/lst_desk2026", "Add details or a due date");
+  await checkSummary("/l/lst_tasks", "1 earlier question");
+});
+
+test("connect-key, preferences first-run, and EntryCard mobile links meet 44px touch targets without overlap @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, DEMO);
+
+  // /connect/key: "Choose another list" >= 44px and does not overlap "Create key" below; "Other ways to connect" >= 44px
+  await page.goto("/connect/key?app=Claude&list=lst_desk2026");
+  const chooseAnother = page.getByRole("link", { name: "Choose another list" });
+  const createKey = page.getByRole("button", { name: "Create key" });
+  const otherWays = page.getByRole("link", { name: "Other ways to connect" });
+  await expect(chooseAnother).toBeVisible();
+  await expect(createKey).toBeVisible();
+  await expect(otherWays).toBeVisible();
+  const chooseBox = (await chooseAnother.boundingBox())!;
+  const createBox = (await createKey.boundingBox())!;
+  const otherBox = (await otherWays.boundingBox())!;
+  expect(chooseBox.height, "/connect/key Choose another list height").toBeGreaterThanOrEqual(44);
+  expect(chooseBox.y + chooseBox.height, "/connect/key Choose another list must not overlap Create key").toBeLessThanOrEqual(createBox.y + 0.5);
+  expect(otherBox.height, "/connect/key Other ways to connect height").toBeGreaterThanOrEqual(44);
+
+  // /l/lst_trail: EntryCard product title links carry .tap-44 with ::after height >= 44
+  await page.goto("/l/lst_trail");
+  const entryTitleLinks = page.locator(".entry-card h3 a.tap-44, .entry-card h4 a.tap-44");
+  const entryLinkCount = await entryTitleLinks.count();
+  expect(entryLinkCount, "/l/lst_trail: expected EntryCard product links").toBeGreaterThan(0);
+  for (let i = 0; i < entryLinkCount; i++) {
+    const afterH = await entryTitleLinks.nth(i).evaluate((el) => parseFloat(getComputedStyle(el, "::after").height));
+    expect(afterH, `/l/lst_trail EntryCard product link #${i} ::after height`).toBeGreaterThanOrEqual(44);
+  }
+
+  // /app/preferences first-run: "Or start from a blank page" >= 44px and does not overlap starter list above
+  await signIn(page, freshEmail("a11y-skills-firstrun"));
+  await page.goto("/app/preferences");
+  const blankPage = page.getByRole("link", { name: "Or start from a blank page" });
+  const lastStarter = page.locator("section[aria-labelledby='start-h'] ul li a").last();
+  await expect(blankPage).toBeVisible();
+  await expect(lastStarter).toBeVisible();
+  const blankBox = (await blankPage.boundingBox())!;
+  const starterBox = (await lastStarter.boundingBox())!;
+  expect(blankBox.height, "/app/preferences Or start from a blank page height").toBeGreaterThanOrEqual(44);
+  expect(blankBox.y, "/app/preferences Or start from a blank page must not overlap starter list").toBeGreaterThanOrEqual(starterBox.y + starterBox.height - 0.5);
+});
