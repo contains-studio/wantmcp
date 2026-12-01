@@ -195,9 +195,37 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
   const fwOn = email.includes("fieldwatch") || bpOn;
   const sfOn = email.includes("stateful") || bpOn;
   // SPEC 26.14: kinds_visible says which kinds are launched (server c6278c7: these four for preview accounts).
-  const all = ["exa_search", "due_reminders", "countdown", "target_price", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", "field_watch"] as const;
+  const all = [
+    "exa_search",
+    "due_reminders",
+    "countdown",
+    "target_price",
+    "restock",
+    "weekly_summary",
+    "agent_check",
+    "list_changes",
+    "new_items",
+    "field_watch",
+    "back_in_stock",
+    "price_drop",
+    "list_watch",
+  ] as const;
   // SPEC 29: new_items is shown to preview accounts here; on the server it is off until switched on.
-  const built = new Set<string>(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", ...(fwOn ? ["field_watch"] : [])]);
+  const built = new Set<string>([
+    "exa_search",
+    "target_price",
+    "countdown",
+    "due_reminders",
+    "restock",
+    "weekly_summary",
+    "agent_check",
+    "list_changes",
+    "new_items",
+    "back_in_stock",
+    "price_drop",
+    "list_watch",
+    ...(fwOn ? ["field_watch"] : []),
+  ]);
   const kinds = Object.fromEntries(all.map((k) => [k, running && (k !== "field_watch" || fwOn)])) as Record<(typeof all)[number], boolean>;
   const kinds_visible = Object.fromEntries(all.map((k) => [k, built.has(k)])) as Record<(typeof all)[number], boolean>;
   // A kind a later server launches before this web build knows it: the chooser must not offer it.
@@ -358,6 +386,9 @@ export interface RoutineCtx {
 }
 
 const RUN_NOW_PER_DAY = 3;
+const AGENT_CHECK_EVENT_TYPES = ["item.created", "question.answered", "entry.suggested", "item.reacted", "entry.reacted", "comment.created"] as const;
+const LIST_WATCH_EVENT_TYPES = ["entry.listed", "entry.suggested", "item.purchased", "item.status_changed", "comment.created", "member.left"] as const;
+const DEFAULT_LIST_WATCH_EVENT_TYPES = ["entry.listed", "item.purchased", "item.status_changed"] as const;
 /** SPEC 26.21.4: the changes a list_changes routine can send, and our words for them (the server's). */
 const LIST_CHANGE_TYPES = ["item.created", "entry.listed", "entry.suggested", "price.posted", "item.status_changed", "item.purchased", "question.asked", "question.answered", "comment.created", "list.claimed"];
 const DEFAULT_CHANGE_TYPES = ["item.created", "entry.listed", "price.posted", "item.status_changed", "item.purchased"];
@@ -567,6 +598,22 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (r.kind === "due_reminders") return "Every day at about 7:00, for wants with a due date";
     if (r.kind === "new_items") return "Whenever something is added to the list";
     if (r.kind === "field_watch") return "Whenever an item's fields match";
+    if (r.kind === "back_in_stock") {
+      if (r.item_id) {
+        const item = h.items().find((i: any) => i.id === r.item_id);
+        return `Whenever “${item?.text ?? "this want"}” is reported back in stock`;
+      }
+      return "Whenever any want on this list is back in stock";
+    }
+    if (r.kind === "price_drop") {
+      if (r.item_id) {
+        const item = h.items().find((i: any) => i.id === r.item_id);
+        return `Whenever a price moves on “${item?.text ?? "this want"}”`;
+      }
+      return "Whenever a price moves on any want on this list";
+    }
+    if (r.kind === "list_watch") return "Whenever watched activity happens on this list";
+    if (r.kind === "agent_check") return "Whenever selected list events happen";
     if (r.kind === "list_changes") return sendsText(st, r.key_user_id ? h.userById(r.key_user_id).handle : "someone");
     if (r.kind === "restock") {
       const item = h.items().find((i: any) => i.id === r.item_id);
@@ -585,6 +632,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const st = (r.settings ?? {}) as any;
     const told = last?.finished_at ? `Last checked ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}: ${last.note ?? "nothing to tell"}` : "Not checked yet";
     if (r.kind === "field_watch") return last?.finished_at ? told : "Watching for field updates";
+    if (r.kind === "back_in_stock") return last?.finished_at ? told : "Watching for stock changes";
+    if (r.kind === "price_drop") return last?.finished_at ? told : "Watching for price moves";
+    if (r.kind === "list_watch") return last?.finished_at ? told : "Watching list activity";
     if (r.kind === "target_price") return `${told} · Watching for ${st.currency ?? ""} ${st.target ?? ""} or less`.replace("  ", " ");
     if (r.kind === "countdown") return `${told} · Next message: ${(st.milestones ?? [14])[0]} days before`;
     if (r.kind === "due_reminders") return `${told} · Next check: tomorrow at about 7:00`;
@@ -691,7 +741,22 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const run: RunRow = {
       id: h.newId("run"), routine_id: r.id, trigger: "run_now", run_by: h.actorRef(c), state: "ok", attempts: 1,
       queued_at: at, started_at: at, finished_at: at, wants_searched: 0, suggestions_posted: 0, searches_used: 0,
-      note: r.kind === "target_price" ? "nothing at your price yet" : r.kind === "field_watch" ? "checked open items; 0 new matches" : r.kind === "agent_check" ? "1 price to re-check" : r.kind === "weekly_summary" ? "a quiet week" : "nothing to tell today", wants_total: null, current: null, counts: { notices: 0 },
+      note:
+        r.kind === "target_price"
+          ? "nothing at your price yet"
+          : r.kind === "back_in_stock"
+            ? "nothing back in stock yet"
+            : r.kind === "price_drop"
+              ? "no qualifying price moves yet"
+              : r.kind === "list_watch"
+                ? "no watched activity yet"
+                : r.kind === "field_watch"
+                  ? "checked open items; 0 new matches"
+                  : r.kind === "agent_check"
+                    ? "1 price to re-check"
+                    : r.kind === "weekly_summary"
+                      ? "a quiet week"
+                      : "nothing to tell today", wants_total: null, current: null, counts: { notices: 0 },
     };
     rs().runs.push(run);
     return run;
@@ -785,6 +850,49 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     return ep.id;
   };
 
+  function validatePriceDropSettings(st: Record<string, unknown>, isPatch = false): { drop_percent: number | null; rise_percent: number | null; unverified: boolean } {
+    const hasDrop = st.drop_percent !== undefined;
+    const hasRise = st.rise_percent !== undefined;
+    let drop_percent: number | null = !isPatch && !hasDrop && !hasRise ? 10 : null;
+    let rise_percent: number | null = null;
+    if (hasDrop && st.drop_percent !== null) {
+      const n = Number(st.drop_percent);
+      if (!Number.isInteger(n) || n < 5 || n > 90) throw h.invalid("drop_percent: whole number from 5 to 90, or null");
+      drop_percent = n;
+    }
+    if (hasRise && st.rise_percent !== null) {
+      const n = Number(st.rise_percent);
+      if (!Number.isInteger(n) || n < 5 || n > 200) throw h.invalid("rise_percent: whole number from 5 to 200, or null");
+      rise_percent = n;
+    }
+    if (drop_percent === null && rise_percent === null) {
+      throw h.invalid("Set drop_percent (5 to 90), rise_percent (5 to 200), or both");
+    }
+    return { drop_percent, rise_percent, unverified: st.unverified !== false };
+  }
+
+  function validateListWatchEvents(raw: unknown): string[] {
+    const events = raw === undefined ? [...DEFAULT_LIST_WATCH_EVENT_TYPES] : raw;
+    if (!Array.isArray(events) || events.length < 1 || events.length > 6) {
+      throw h.invalid(`settings.events must have 1 to 6 of ${LIST_WATCH_EVENT_TYPES.join(", ")}`);
+    }
+    const deduped = [...new Set(events.map(String))];
+    if (deduped.some((e) => !(LIST_WATCH_EVENT_TYPES as readonly string[]).includes(e))) {
+      throw h.invalid(`settings.events must be from ${LIST_WATCH_EVENT_TYPES.join(", ")}`);
+    }
+    return deduped;
+  }
+
+  function validateAgentCheckOnEvents(raw: unknown): string[] | null {
+    if (raw === undefined || raw === null) return null;
+    if (!Array.isArray(raw)) throw h.invalid(`settings.on_events must be an array of ${AGENT_CHECK_EVENT_TYPES.join(", ")}`);
+    const deduped = [...new Set(raw.map(String))];
+    if (deduped.some((e) => !(AGENT_CHECK_EVENT_TYPES as readonly string[]).includes(e))) {
+      throw h.invalid(`settings.on_events must be from ${AGENT_CHECK_EVENT_TYPES.join(", ")}`);
+    }
+    return deduped.length > 0 ? deduped : null;
+  }
+
   /** SPEC 26.6-26.8: target_price, countdown, due_reminders. No key; one per want or per list. */
   const NAMES: Partial<Record<RoutineKind, string>> = { due_reminders: "Remind me before things are due" };
   // restock is launched too (server 365c811).
@@ -816,6 +924,41 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       if (dup) throw h.conflict(`This want already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
       st.unverified = st.unverified !== false;
       name = `Tell me when “${item.text}” is at my price`;
+      start = "event";
+    } else if (kind === "back_in_stock") {
+      const rawItem = typeof body.item_id === "string" ? body.item_id.trim() : "";
+      let item: any = null;
+      if (rawItem) {
+        item = h.items().find((i: any) => i.id === rawItem && i.list_id === listId);
+        if (!item) throw h.invalid("item_id: pick a want on this list");
+        item_id = rawItem;
+      }
+      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && (r.item_id ?? null) === item_id && !r.deleted_at);
+      if (dup) throw h.conflict(`Already watching this: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      st.unverified = st.unverified !== false;
+      name = item ? `Tell me when “${item.text}” is back in stock`.slice(0, 60) : "Tell me when items are back in stock";
+      start = "event";
+    } else if (kind === "price_drop") {
+      const rawItem = typeof body.item_id === "string" ? body.item_id.trim() : "";
+      let item: any = null;
+      if (rawItem) {
+        item = h.items().find((i: any) => i.id === rawItem && i.list_id === listId);
+        if (!item) throw h.invalid("item_id: pick a want on this list");
+        item_id = rawItem;
+      }
+      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && (r.item_id ?? null) === item_id && !r.deleted_at);
+      if (dup) throw h.conflict(`Already watching this: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      const validated = validatePriceDropSettings(st);
+      st.drop_percent = validated.drop_percent;
+      st.rise_percent = validated.rise_percent;
+      st.unverified = validated.unverified;
+      name = item ? `Watch price moves on “${item.text}”`.slice(0, 60) : "Watch price moves on this list";
+      start = "event";
+    } else if (kind === "list_watch") {
+      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
+      if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      st.events = validateListWatchEvents(st.events);
+      name = `Watch activity on "${String(h.getList(listId).title).slice(0, 30)}"`.slice(0, 60);
       start = "event";
     } else if (kind === "agent_check") {
       const stateful = !!routinesFor(userOf(c).email)?.stateful;
@@ -877,18 +1020,27 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         delete st.field_trigger;
         delete st.wake_on;
       }
-      if (st.prices_older_than_days === null && st.stuck_after_days === null && !hasGuidance && !st.field_trigger) {
+      const onEvents = validateAgentCheckOnEvents(st.on_events);
+      if (onEvents) st.on_events = onEvents;
+      else delete st.on_events;
+      if (st.prices_older_than_days === null && st.stuck_after_days === null && !hasGuidance && !st.field_trigger && !onEvents) {
         throw h.invalid("Choose what to check: old prices, stuck wants, or both");
       }
       const user = h.userById(c.user.id);
       if (!user.time_zone && typeof body.schedule?.time_zone === "string") user.time_zone = body.schedule.time_zone;
-      const sched = normaliseSchedule(body.schedule ?? { every: "week", days: ["fri"], time: "09:00" }, user.time_zone ?? "UTC");
-      if (typeof sched === "string") throw h.invalid(sched);
-      schedule = sched;
-      start = "schedule";
-      // As the server names it: "Ask Claude to check" and its schedule's words without the time.
-      const words = scheduleText(sched).replace(/ at \d.*$/, "");
-      name = `Ask ${agentLabel} to check ${words[0].toLowerCase()}${words.slice(1)}`.slice(0, 60);
+      if (onEvents && !body.schedule) {
+        schedule = null;
+        start = "event";
+        name = `Ask ${agentLabel} to check on list events`.slice(0, 60);
+      } else {
+        const sched = normaliseSchedule(body.schedule ?? { every: "week", days: ["fri"], time: "09:00" }, user.time_zone ?? "UTC");
+        if (typeof sched === "string") throw h.invalid(sched);
+        schedule = sched;
+        start = "schedule";
+        // As the server names it: "Ask Claude to check" and its schedule's words without the time.
+        const words = scheduleText(sched).replace(/ at \d.*$/, "");
+        name = `Ask ${agentLabel} to check ${words[0].toLowerCase()}${words.slice(1)}`.slice(0, 60);
+      }
     } else if (kind === "field_watch") {
       if (!routinesFor(userOf(c).email)?.field_watch) throw h.invalid("field_watch is not enabled");
       const trig = st.trigger as { all?: FieldPredicate[]; cooldown_hours?: number } | undefined;
@@ -1108,7 +1260,22 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       }
     }
     if (body.settings && typeof body.settings === "object" && r.kind !== "exa_search") {
-      r.settings = { ...(r.settings ?? {}), ...body.settings };
+      const merged = { ...(r.settings ?? {}), ...body.settings } as Record<string, unknown>;
+      if (r.kind === "back_in_stock") {
+        merged.unverified = merged.unverified !== false;
+      } else if (r.kind === "price_drop") {
+        const validated = validatePriceDropSettings(merged, true);
+        merged.drop_percent = validated.drop_percent;
+        merged.rise_percent = validated.rise_percent;
+        merged.unverified = validated.unverified;
+      } else if (r.kind === "list_watch") {
+        merged.events = validateListWatchEvents(merged.events);
+      } else if (r.kind === "agent_check" && "on_events" in body.settings) {
+        const onEvents = validateAgentCheckOnEvents(body.settings.on_events);
+        if (onEvents) merged.on_events = onEvents;
+        else delete merged.on_events;
+      }
+      r.settings = merged;
       change = "settings";
     }
     if (body.schedule && r.schedule) {

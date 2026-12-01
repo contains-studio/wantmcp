@@ -104,6 +104,34 @@ const ICONS: Partial<Record<RoutineKind, Icon>> = {
       </>
     ),
   },
+  back_in_stock: {
+    color: "#16a34a",
+    paths: (
+      <>
+        <path d="M4.5 9.5L12 5l7.5 4.5v7L12 21l-7.5-4.5z" />
+        <path d="M4.5 9.5L12 14l7.5-4.5" />
+        <path d="M12 14v7" />
+        <path d="M9.2 8.2l2.2 1.5 3.6-2.8" />
+      </>
+    ),
+  },
+  price_drop: {
+    color: "#e06324",
+    paths: (
+      <>
+        <path d="M4 7l6 6 3.5-3.5L20 16" />
+        <path d="M15 16h5v-5" />
+      </>
+    ),
+  },
+  list_watch: {
+    color: "#5b6be1",
+    paths: (
+      <>
+        <path d="M4 12h3.5l2-5 3 10 2-5H20" />
+      </>
+    ),
+  },
 };
 
 /** The routine's icon; nothing for a kind this build doesn't know (its name and status still say what it is). */
@@ -136,6 +164,9 @@ export const ROUTINE_KINDS: Partial<Record<RoutineKind, { name: string; line: st
   list_changes: { name: "Send changes", line: "To your own tools and automations." },
   weekly_summary: { name: "Weekly summary", line: "Once a week, what changed on your lists." },
   field_watch: { name: "Watch a field", line: "Alerts you when an item's field matches a rule." },
+  back_in_stock: { name: "Back in stock", line: "Alerts when a sold-out item returns." },
+  price_drop: { name: "Price drops", line: "Alerts when a price drops or rises." },
+  list_watch: { name: "Watch activity", line: "Alerts on list activity you pick." },
 };
 
 /** A kind's two-word name; null for one this build doesn't know. */

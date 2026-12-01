@@ -944,6 +944,9 @@ export type RoutineKind =
   // SPEC 29: "Tell me when something is added" (ahead of the server's shapes; adjust when they arrive).
   | "new_items"
   | "field_watch"
+  | "back_in_stock"
+  | "price_drop"
+  | "list_watch"
   | "chase_claims";
 /**
  * The kinds that can exist (SPEC 26.20 item 3: `chase_claims` is reserved, never built: no routine nudges another
@@ -1402,6 +1405,45 @@ export interface FieldWatchSettings {
   urgency_hint?: "daily" | "at_once";
 }
 
+/** Events that can wake an agent_check routine. */
+export type AgentCheckEvent =
+  | "item.created"
+  | "question.answered"
+  | "entry.suggested"
+  | "item.reacted"
+  | "entry.reacted"
+  | "comment.created";
+
+/** Events a list_watch routine can watch for. */
+export type ListWatchEvent =
+  | "entry.listed"
+  | "entry.suggested"
+  | "item.purchased"
+  | "item.status_changed"
+  | "comment.created"
+  | "member.left";
+
+/** Settings for a back_in_stock routine (optional item_id on the routine for single-want or omit for list-wide; start: "event"). */
+export interface BackInStockSettings {
+  /** Count stock reports not checked on the store's own page. Default true. */
+  unverified?: boolean;
+}
+
+/** Settings for a price_drop routine (optional item_id on the routine for single-want or omit for list-wide; start: "event"). */
+export interface PriceDropSettings {
+  /** Integer 5..90 (default 10), or null. At least one of drop_percent or rise_percent must be non-null. */
+  drop_percent?: number | null;
+  /** Integer 5..200 (default null), or null. At least one of drop_percent or rise_percent must be non-null. */
+  rise_percent?: number | null;
+  /** Count prices not checked on the store's own page. Default true. */
+  unverified?: boolean;
+}
+
+/** Settings for a list_watch routine (1 to 6 events; default ["entry.listed", "item.purchased", "item.status_changed"]; start: "event"). */
+export interface ListWatchSettings {
+  events?: ListWatchEvent[];
+}
+
 /** SPEC 26.9: which agent an agent_check asks (one of the person's own agents on the list, or "any"), and what to check. */
 export interface AgentCheckSettings {
   /** An agent id, "any" for any of the person's own agents, or "me" when an agent makes it for itself. */
@@ -1422,6 +1464,8 @@ export interface AgentCheckSettings {
   field_trigger?: FieldTrigger | null;
   /** What wakes this agent_check when a field trigger is attached. */
   wake_on?: "schedule" | "field_trigger" | "both";
+  /** Optional list events that wake this agent_check. */
+  on_events?: AgentCheckEvent[] | null;
 }
 
 /** SPEC 26.12: which of the person's lists a weekly summary covers ("all" they write when it runs, or chosen ones). */
@@ -1459,7 +1503,7 @@ export interface RoutineFollow {
 }
 
 /** `url_failing` (SPEC 26.21.6): the person's own URL stopped answering; in the app only, to its owner. */
-export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items" | "field_matched";
+export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items" | "field_matched" | "back_in_stock" | "price_drop" | "list_watch";
 
 /**
  * SPEC 26.3: one thing a routine tells one person, in the app ("For you"). The text is ours, with only the list's own

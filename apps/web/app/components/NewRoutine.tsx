@@ -15,7 +15,20 @@ import { Link, useFetcher } from "react-router";
 import { ScheduleFields } from "./RoutineCard";
 import { FieldTriggerBuilder } from "./FieldTriggerBuilder";
 import type { RoutineResult } from "~/lib/routines.server";
-import { AT_ONCE_KINDS, AT_ONCE_WORDS, atOnceHint, browserTimeZone, EXA_NOTICE, EXA_NOTICE_COUNTRY, kindFlag, PAUSED_FOR_EVERYONE, type RoutinesSwitch } from "~/lib/routines";
+import {
+  AGENT_CHECK_EVENTS,
+  AT_ONCE_KINDS,
+  AT_ONCE_WORDS,
+  atOnceHint,
+  browserTimeZone,
+  DEFAULT_LIST_WATCH_EVENTS,
+  EXA_NOTICE,
+  EXA_NOTICE_COUNTRY,
+  kindFlag,
+  LIST_WATCH_EVENTS,
+  PAUSED_FOR_EVERYONE,
+  type RoutinesSwitch,
+} from "~/lib/routines";
 import type { Field, ListFormat, Occasion, RoutineKind } from "~/lib/types";
 
 type Want = { id: string; text: string };
@@ -28,12 +41,15 @@ const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: List
   [
     ["exa_search"],
     ["target_price", ["shopping"]],
+    ["back_in_stock", ["shopping"]],
+    ["price_drop", ["shopping"]],
     ["countdown"],
     ["due_reminders"],
     ["restock", ["shopping", "tasks"]],
     ["agent_check"],
     ["field_watch"],
     ["new_items"],
+    ["list_watch"],
     ["list_changes"],
   ] as Array<[RoutineKind, ListFormat[]?]>
 ).map(([kind, lists]) => ({ kind, name: ROUTINE_KINDS[kind]!.name, line: ROUTINE_KINDS[kind]!.line, ...(lists ? { lists } : {}) }));
@@ -69,6 +85,7 @@ export function NewRoutine({
   timeZone,
   currency,
   wants,
+  openWants,
   restockWants,
   occasions,
   taken,
@@ -90,6 +107,8 @@ export function NewRoutine({
   currency: string | null;
   /** Open wants with no target price yet (target_price is one per want). */
   wants: Want[];
+  /** All open wants on this list (for optional single-want routines like back_in_stock and price_drop). */
+  openWants?: Want[];
   /** Wants with no restock routine yet (one per want). */
   restockWants: Want[];
   occasions: Occasion[];
@@ -136,6 +155,9 @@ export function NewRoutine({
   const [byEmail, setByEmail] = useState(false);
   const [content, setContent] = useState<"ids" | "full">("ids");
   const [useFieldTrigger, setUseFieldTrigger] = useState(false);
+  const [acOnEvents, setAcOnEvents] = useState<string[]>([]);
+  const [acUseSchedule, setAcUseSchedule] = useState(true);
+  const selectableWants = openWants ?? wants;
   const form = useRef<HTMLFormElement>(null);
   // After a routine is made, nothing of it stays chosen: the next one starts from the choice of kinds.
   useEffect(() => {
@@ -144,6 +166,8 @@ export function NewRoutine({
     setByEmail(false);
     setContent("ids");
     setUseFieldTrigger(false);
+    setAcOnEvents([]);
+    setAcUseSchedule(true);
     form.current?.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f.state, f.data]);
@@ -218,6 +242,89 @@ export function NewRoutine({
               <span>Count prices not checked on the store's page (it always says so)</span>
             </label>
             <p className="hint">It uses prices your agents post on that want. It doesn't check shops itself.</p>
+          </KindPart>
+    ),
+    back_in_stock: (
+          <KindPart>
+            <label className="field">
+              <span className="label">Which want</span>
+              <select name="bis_item_id" className="input" defaultValue={preset.kind === "back_in_stock" ? (preset.item ?? "") : ""}>
+                <option value="">Whole list (any want)</option>
+                {selectableWants.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.text}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" name="bis_unverified" defaultChecked />
+              <span>Include unverified stock reports</span>
+            </label>
+            <p className="hint">Runs when an out-of-stock item is reported back in stock. It doesn't check shops itself.</p>
+          </KindPart>
+    ),
+    price_drop: (
+          <KindPart>
+            <label className="field">
+              <span className="label">Which want</span>
+              <select name="pd_item_id" className="input" defaultValue={preset.kind === "price_drop" ? (preset.item ?? "") : ""}>
+                <option value="">Whole list (any want)</option>
+                {selectableWants.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.text}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="field">
+                <span className="label">Drop by at least (%)</span>
+                <input
+                  type="number"
+                  name="pd_drop_percent"
+                  className="input w-28"
+                  min={5}
+                  max={90}
+                  step={1}
+                  defaultValue={10}
+                  inputMode="numeric"
+                  placeholder="10"
+                />
+              </label>
+              <label className="field">
+                <span className="label">Rise by at least (%)</span>
+                <input
+                  type="number"
+                  name="pd_rise_percent"
+                  className="input w-28"
+                  min={5}
+                  max={200}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder="Optional"
+                />
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" name="pd_unverified" defaultChecked />
+              <span>Include unverified prices</span>
+            </label>
+            <p className="hint">Set a drop percentage (5–90%), a rise percentage (5–200%), or both.</p>
+          </KindPart>
+    ),
+    list_watch: (
+          <KindPart>
+            <fieldset className="grid gap-1.5">
+              <legend className="label mb-1">Which events</legend>
+              {LIST_WATCH_EVENTS.map(([ev, label]) => (
+                <label key={ev} className="check">
+                  <input type="checkbox" name="lw_events" value={ev} defaultChecked={DEFAULT_LIST_WATCH_EVENTS.includes(ev)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <p className="hint">Runs whenever one of these happens on the list.</p>
           </KindPart>
     ),
     countdown: (
@@ -436,13 +543,50 @@ export function NewRoutine({
             </div>
           </details>
         )}
+        <details className="rounded-[10px] border border-line p-3">
+          <summary className="textlink-btn w-fit text-[0.9rem]">Run on list events</summary>
+          <div className="mt-3 grid gap-3">
+            <fieldset className="grid gap-1.5">
+              <legend className="label mb-1">Wake when these happen</legend>
+              {AGENT_CHECK_EVENTS.map(([ev, label]) => (
+                <label key={ev} className="check">
+                  <input
+                    type="checkbox"
+                    name="ac_on_events"
+                    value={ev}
+                    checked={acOnEvents.includes(ev)}
+                    onChange={(e) =>
+                      setAcOnEvents((xs) => (e.target.checked ? [...xs, ev] : xs.filter((x) => x !== ev)))
+                    }
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+            {(!live || acOnEvents.length > 0) && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  name="ac_use_schedule"
+                  checked={acUseSchedule}
+                  onChange={(e) => setAcUseSchedule(e.target.checked)}
+                />
+                <span>Also run on a schedule</span>
+              </label>
+            )}
+          </div>
+        </details>
         {live ? (
-          <>
-            <input type="hidden" name="ac_schedule" value="1" />
-            <ScheduleFields initial={{ every: "week", interval: 1, days: ["fri"], time: "09:00" }} idPrefix={`new-ac-${listId}`} />
-          </>
+          acOnEvents.length === 0 || acUseSchedule ? (
+            <>
+              <input type="hidden" name="ac_schedule" value="1" />
+              <ScheduleFields initial={{ every: "week", interval: 1, days: ["fri"], time: "09:00" }} idPrefix={`new-ac-${listId}`} />
+            </>
+          ) : (
+            <p className="hint">Runs only when the selected events happen (no fixed schedule).</p>
+          )
         ) : (
-          <p className="hint">Every Friday at 9:00. You can change it on its card.</p>
+          <p className="hint">Every Friday at 9:00, or on the events you pick. You can change it on its card.</p>
         )}
         <p className="hint">It never buys or changes anything. It leaves your agent a note, and its card shows whether your agent is listening.</p>
       </KindPart>

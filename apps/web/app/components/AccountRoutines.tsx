@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { Link, useActionData, useFetcher } from "react-router";
 import { RemoveInTwoSteps } from "./AccessRow";
 import { Time } from "./Time";
-import { aboutHour, AT_ONCE_KINDS, atOnceHint, browserTimeZone, keyCheckCost, routinesOn } from "~/lib/routines";
+import { aboutHour, AT_ONCE_KINDS, AT_ONCE_SHORT, atOnceHint, browserTimeZone, keyCheckCost, routinesOn } from "~/lib/routines";
 import { useRootData } from "~/lib/hooks";
 import type { AccountRoutineResult } from "~/lib/routines.server";
 import type { EmailPrefs, RoutineEndpoint, ServiceKey } from "~/lib/types";
@@ -239,7 +239,7 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
                     <label className="check rt-check pl-7">
                       <input type="checkbox" name={`follow_at_once:${x.routine_id}`} defaultChecked={x.email && x.at_once} />
                       <span>
-                        <span className="block">{x.routine.kind === "new_items" ? "At once when something is added" : "At once when it reaches the price"}</span>
+                        <span className="block">{AT_ONCE_SHORT[x.routine.kind] ?? "At once by email"}</span>
                       </span>
                     </label>
                   )}
