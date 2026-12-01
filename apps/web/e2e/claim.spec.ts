@@ -69,7 +69,7 @@ test("expired and unknown links explain themselves and offer a new list", async 
     await expect(page.getByRole("heading", { name: "This link doesn't work any more" })).toBeVisible();
     await expect(page.getByText(/deleted if nobody keeps it within 24 hours/)).toBeVisible();
     await expect(page.getByRole("main").getByRole("link", { name: "Start a list" })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=/app");
     await expect(page.getByRole("button", { name: "Keep this list" })).toHaveCount(0);
   }
 

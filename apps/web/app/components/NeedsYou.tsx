@@ -158,7 +158,7 @@ export function MediaStrip({ media, count, eager = 2 }: { media: NeedsYouMedia[]
         <dialog ref={box} className="ny-full" aria-label={full.alt || "Picture"} onClose={() => setFull(null)} onClick={(e) => e.target === box.current && box.current.close()}>
           <img src={imageSrc(full)} alt={full.alt ?? ""} />
           <div className="ny-full-bar">
-            <a href={full.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link">
+            <a href={full.url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link inline-flex min-h-11 items-center">
               Open the original
             </a>
             <button type="button" className="btn btn-sm" onClick={() => box.current?.close()}>
@@ -310,7 +310,7 @@ function Ask({ card }: { card: NeedsYouCard }) {
           {e.retailer ? ` at ${e.retailer}` : ""}
         </p>
         {e.product_url && (
-          <a href={e.product_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link ny-ask-link">
+          <a href={e.product_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link ny-ask-link tap-44 inline-block">
             {hostOf(e.product_url)}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -395,7 +395,7 @@ export function NeedsYouCardView({
         </span>
         <span aria-hidden="true"> · </span>
         <Link to={`/l/${encodeURIComponent(card.list.id)}`} className="link ny-list">
-          {card.list.title}
+          <span className="truncate">{card.list.title}</span>
         </Link>
         {(skipHref || onSkip) && (
           <a

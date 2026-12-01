@@ -141,7 +141,7 @@ export default function Claim({ loaderData, actionData }: Route.ComponentProps) 
         // One primary action. On a phone it stays in reach at the bottom of the screen however long the list is;
         // on wider screens it follows the list.
         <div className="claim-actions">
-          <Form method="post" className="mx-auto grid w-full max-w-2xl gap-1.5">
+          <Form method="post" className="mx-auto grid w-full max-w-2xl gap-3.5">
             <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
               {busy ? "Keeping…" : "Keep this list"}
             </button>
@@ -151,7 +151,7 @@ export default function Claim({ loaderData, actionData }: Route.ComponentProps) 
                 <>
                   {claim.kind === "handover" ? "It becomes yours, as " : "You'll keep it as "}
                   {user.handle} (
-                  <Link to="/app/account" className="link">
+                  <Link to="/app/account" className="link tap-44">
                     not you?
                   </Link>
                   ){claim.kind === "handover" ? "; they can keep working on it. " : ". "}
@@ -330,17 +330,17 @@ function LinkGone({ signedIn, message }: { signedIn: boolean; message?: string }
           Start a list
         </Link>
         {signedIn ? (
-          <p className="hint">
+          <p className="hint pt-2">
             Kept it already? It's in{" "}
-            <Link to="/app" className="link">
+            <Link to="/app" className="link tap-44">
               your lists
             </Link>
             .
           </p>
         ) : (
-          <p className="hint">
+          <p className="hint pt-2">
             Kept it already?{" "}
-            <Link to="/login" className="link">
+            <Link to="/login?next=/app" className="link tap-44">
               Sign in
             </Link>{" "}
             to find it.
