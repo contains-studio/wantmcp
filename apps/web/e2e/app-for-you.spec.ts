@@ -47,8 +47,10 @@ test("the whole notice is its tap target; the ✕ is its own and dismisses the f
   const xb = (await x.boundingBox())!;
   expect(xb.width).toBeGreaterThanOrEqual(44);
   expect(xb.height).toBeGreaterThanOrEqual(44);
+  const post = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/app/activity") && r.ok());
   await x.click();
   await expect(page.locator("section[aria-labelledby=for-you-h]")).not.toContainText("things to order by");
+  await post;
   await page.reload();
   await expect(page.locator("section[aria-labelledby=for-you-h]")).not.toContainText("order by");
   // Tapping a row's text opens it.

@@ -24,8 +24,10 @@ test("notices: each names its list (they are about two), above the agents' chang
   await page.goto("/app/activity");
   await expect(page.getByRole("region", { name: "For you" })).not.toContainText("At your price: $39.99");
   const countdown = page.getByRole("region", { name: "For you" }).getByRole("listitem").filter({ hasText: "28 days to Christmas" });
+  const post = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/app/activity") && r.ok());
   await countdown.getByRole("button", { name: /^Dismiss/ }).click();
   await expect(page.getByRole("region", { name: "For you" })).not.toContainText("28 days to Christmas");
+  await post;
   await page.reload();
   await expect(page.locator("main")).not.toContainText("28 days to Christmas");
 });

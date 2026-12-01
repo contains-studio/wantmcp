@@ -40,14 +40,21 @@ test("tap to choose, another to replace, the chosen one again to clear; nothing 
   const yes = shed.getByRole("button", { name: "Yes" });
   const below = page.getByRole("heading", { name: /Book the bulky waste collection/ });
   const y = (await below.boundingBox())!.y;
+  const waitPost = () => page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/l/lst_react_tasks") && r.ok());
+  const postYes = waitPost();
   await yes.click();
   await expect(yes).toHaveAttribute("aria-pressed", "true");
   expect((await below.boundingBox())!.y).toBe(y);
+  await postYes;
+  const postLater = waitPost();
   await shed.getByRole("button", { name: "Later" }).click();
   await expect(shed.getByRole("button", { name: "Later" })).toHaveAttribute("aria-pressed", "true");
   await expect(yes).toHaveAttribute("aria-pressed", "false");
+  await postLater;
+  const postClear = waitPost();
   await shed.getByRole("button", { name: "Later" }).click();
   await expect(shed.getByRole("button", { name: "Later" })).toHaveAttribute("aria-pressed", "false");
+  await postClear;
   await page.reload();
   await expect(choices(page, /Your reaction to “Paint the shed/).locator('[aria-pressed="true"]')).toHaveCount(0);
   // Activity says what was done.

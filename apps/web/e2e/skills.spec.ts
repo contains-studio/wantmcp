@@ -56,9 +56,11 @@ test("edit a preference, turn it off (it stays, visibly off), then delete it", a
   await expect(page.getByText("One question at a time, with answers I can tap.")).toBeVisible();
   const toggle = page.getByRole("switch", { name: /How to ask me things/ });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  const post = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/app/preferences") && r.ok());
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText("Off: agents don't get it")).toBeVisible();
+  await post;
   await page.reload();
   await expect(page.getByRole("switch", { name: /How to ask me things/ })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("link", { name: "How to ask me things" }).click();
