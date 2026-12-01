@@ -123,12 +123,40 @@ test.describe("SPEC 34 Phase 3: Miniapp Blueprints & Templates Web UI @phone", (
     await signIn(page, BLUEPRINTS_USER);
     await page.goto("/app/new");
 
+    const blank = page.locator('section[aria-labelledby="new-h"]');
     const gallery = page.locator('section[aria-labelledby="templates-h"]');
+    await expect(blank).toBeVisible();
     await expect(gallery).toBeVisible();
-    const startBlank = gallery.getByRole("link", { name: /Or start blank/ });
-    const startBlankBox = await startBlank.boundingBox();
-    expect(startBlankBox).not.toBeNull();
-    expect(startBlankBox!.height).toBeGreaterThanOrEqual(44);
+    await expect(gallery.getByRole("link", { name: /Or start blank/ })).toHaveCount(0);
+
+    const browseTemplates = gallery.getByRole("link", { name: "Browse templates" });
+    const browseBox = await browseTemplates.boundingBox();
+    expect(browseBox).not.toBeNull();
+    expect(browseBox!.height).toBeGreaterThanOrEqual(44);
+
+    const blankBox = await blank.boundingBox();
+    const galleryBox = await gallery.boundingBox();
+    expect(blankBox).not.toBeNull();
+    expect(galleryBox).not.toBeNull();
+    const vw = page.viewportSize()!.width;
+    const chooseTemplate = blank.getByRole("link", { name: /Or choose a template/ });
+    if (vw >= 768) {
+      expect(blankBox!.x).toBeLessThan(galleryBox!.x);
+      expect(blankBox!.x + blankBox!.width).toBeLessThanOrEqual(galleryBox!.x + 1);
+      expect(Math.abs(blankBox!.y - galleryBox!.y)).toBeLessThan(40);
+      await expect(chooseTemplate).toBeHidden();
+    } else {
+      expect(blankBox!.y).toBeLessThan(galleryBox!.y);
+      expect(blankBox!.y + blankBox!.height).toBeLessThanOrEqual(galleryBox!.y + 1);
+      await expect(chooseTemplate).toBeVisible();
+      await expect(chooseTemplate).toHaveAttribute("href", "#templates-h");
+      const chooseBox = await chooseTemplate.boundingBox();
+      expect(chooseBox).not.toBeNull();
+      expect(chooseBox!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
     for (const name of ALL_CURATED) {
       await expect(gallery.getByRole("heading", { name })).toBeVisible();
     }

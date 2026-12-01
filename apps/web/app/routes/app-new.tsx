@@ -138,7 +138,13 @@ export default function NewList({ loaderData }: Route.ComponentProps) {
   const showGallery = !loaderData.selectedBlueprint && loaderData.blueprints !== null && loaderData.blueprints.length > 0;
   return (
     <div className="bg-sunk">
-      <div className="mx-auto grid w-full max-w-[47.5rem] gap-5 px-4 pt-8 pb-16 sm:pt-10">
+      <div
+        className={
+          showGallery
+            ? "mx-auto grid w-full max-w-[76rem] gap-5 px-4 pt-8 pb-16 sm:px-6 sm:pt-10"
+            : "mx-auto grid w-full max-w-[47.5rem] gap-5 px-4 pt-8 pb-16 sm:pt-10"
+        }
+      >
         <Link to="/app" className="link tap-44 w-fit text-[0.9rem] text-ink-3">
           ← Your lists
         </Link>
@@ -153,8 +159,10 @@ export default function NewList({ loaderData }: Route.ComponentProps) {
         ) : showGallery ? (
           <>
             <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">New list</h1>
-            <BlueprintGallery blueprints={loaderData.blueprints!} />
-            <CreateList first={loaderData.first} asSubheading error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
+            <div className="grid items-start gap-6 md:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:gap-8">
+              <CreateList first={loaderData.first} asSubheading error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
+              <BlueprintGallery blueprints={loaderData.blueprints!} />
+            </div>
           </>
         ) : (
           <CreateList first={loaderData.first} error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
@@ -176,11 +184,16 @@ function CreateList({ first, asSubheading = false, error }: { first: boolean; as
   const [vis, setVisibility] = useState<ListVisibility>("private");
   const fi = FORMATS[format];
   return (
-    <section aria-labelledby="new-h" className="card grid gap-4 p-5 sm:p-7">
+    <section aria-labelledby="new-h" className={asSubheading ? "card grid min-w-0 gap-4 p-5 lg:p-6" : "card grid gap-4 p-5 sm:p-7"}>
       {asSubheading ? (
-        <h2 id="new-h" className="text-[1.25rem] leading-tight font-semibold tracking-[-0.01em]">
-          Start a blank list
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="new-h" className="text-[1.25rem] leading-tight font-semibold tracking-[-0.01em]">
+            Start a blank list
+          </h2>
+          <a href="#templates-h" className="link inline-flex min-h-11 items-center text-[0.88rem] text-ink-3 md:hidden">
+            Or choose a template ↓
+          </a>
+        </div>
       ) : (
         <h1 id="new-h" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
           New list
@@ -196,7 +209,7 @@ function CreateList({ first, asSubheading = false, error }: { first: boolean; as
           <input
             name="title"
             required
-            autoFocus={!asSubheading}
+            autoFocus
             maxLength={140}
             placeholder={format === "shopping" ? "Christmas gifts" : format === "tasks" ? "Moving day" : "Heat pump questions"}
             className="input"
