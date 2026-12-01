@@ -210,6 +210,68 @@ test("group the board by Stage: a column per label in its order; the cards don't
   await expect(page.locator(".ix-column-head > span:first-child").last()).toHaveText("No stage");
 });
 
+test("settings › Fields: reorder Stage labels with Move up / Move down and see the new Board column order", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.goto("/app/lists/lst_remodel/settings#fields-h");
+  const origin = new URL(page.url()).origin;
+  expect((await page.request.post("/app/lists/lst_remodel/settings", { form: { intent: "group-by", group_by: "stage" }, headers: { origin } })).ok()).toBe(true);
+  await page.reload();
+  const section = page.locator('[data-section="fields-h"]');
+  const stage = section.locator(".field-row").filter({ has: page.locator(".access-name", { hasText: /^Stage$/ }) });
+  await stage.waitFor({ state: "visible", timeout: 3000 }).catch(() => section.locator("summary").first().click());
+  if (!(await stage.locator(".field-change").evaluate((d) => (d as HTMLDetailsElement).open))) await stage.locator(".field-change > summary").click();
+  await stage.getByRole("button", { name: "Move up Visit requested", exact: true }).click();
+  await expect(stage).toContainText("Labels: Visit requested, Reached out, Call booked, Sent plans, Passed");
+  await stage.getByRole("button", { name: "Move down Call booked", exact: true }).click();
+  await expect(stage).toContainText("Labels: Visit requested, Reached out, Sent plans, Call booked, Passed");
+  await page.goto(REMODEL);
+  await expect(page.locator(".ix-column .ix-column-head > span:first-child")).toHaveText(["Visit requested", "Reached out", "Sent plans", "Call booked", "Passed"]);
+});
+
+test("settings › Fields: add a new Stage label and see it in Settings and on the Board", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.goto("/app/lists/lst_remodel/settings#fields-h");
+  const origin = new URL(page.url()).origin;
+  expect((await page.request.post("/app/lists/lst_remodel/settings", { form: { intent: "group-by", group_by: "stage" }, headers: { origin } })).ok()).toBe(true);
+  await page.reload();
+  const section = page.locator('[data-section="fields-h"]');
+  const stage = section.locator(".field-row").filter({ has: page.locator(".access-name", { hasText: /^Stage$/ }) });
+  await stage.waitFor({ state: "visible", timeout: 3000 }).catch(() => section.locator("summary").first().click());
+  if (!(await stage.locator(".field-change").evaluate((d) => (d as HTMLDetailsElement).open))) await stage.locator(".field-change > summary").click();
+  await stage.getByRole("textbox", { name: "Add label to Stage" }).fill("Hired");
+  await stage.getByRole("button", { name: "Add label to Stage" }).click();
+  await expect(stage).toContainText("Labels: Reached out, Visit requested, Call booked, Sent plans, Passed, Hired");
+  await expect(stage.getByRole("textbox", { name: "Rename the label Hired" })).toBeVisible();
+  await page.reload();
+  await expect(section.locator(".field-row").filter({ has: page.locator(".access-name", { hasText: /^Stage$/ }) })).toContainText("Passed, Hired");
+  await page.goto(REMODEL);
+  await expect(page.locator(".ix-column .ix-column-head > span:first-child")).toHaveText(["Reached out", "Visit requested", "Call booked", "Sent plans", "Passed", "Hired"]);
+  await card(page, "Ridgeline Builders").click();
+  await page.locator("#itm_rm_ridgeline a.field-tap").click();
+  await expect(sheet(page).getByRole("group", { name: "Stage" }).getByRole("radio", { name: "Hired", exact: true })).toBeVisible();
+});
+
+test("axe on Settings › Fields label controls on desktop and 390px phone", async ({ page }) => {
+  await signIn(page, DEMO);
+  for (const vp of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(vp);
+    await page.goto("/app/lists/lst_remodel/settings#fields-h");
+    const section = page.locator('[data-section="fields-h"]');
+    const stage = section.locator(".field-row").filter({ has: page.locator(".access-name", { hasText: /^Stage$/ }) });
+    await stage.waitFor({ state: "visible", timeout: 3000 }).catch(() => section.locator("summary").first().click());
+    if (!(await stage.locator(".field-change").evaluate((d) => (d as HTMLDetailsElement).open))) await stage.locator(".field-change > summary").click();
+    await expect(stage.getByRole("textbox", { name: "Add label to Stage" })).toBeVisible();
+    const r = await new AxeBuilder({ page }).include('[data-section="fields-h"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    expect(r.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    if (vp.width === 390) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    }
+  }
+});
+
 test("on a phone each column is one tap away, in the board's order, without scrolling sideways", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, DEMO);

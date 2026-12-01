@@ -3270,7 +3270,18 @@ route("PATCH", "/lists/{id}/fields/{key}", ({ caller, params, body }) => {
   let removedLabels: string[] = [];
   if (body.options !== undefined) {
     if (f.type !== "choice") throw invalid(`options is only for a choice; ${key} is a ${f.type}`);
-    const next = (body.options as unknown[]).map((o) => String(o).trim()).filter(Boolean);
+    if (!Array.isArray(body.options)) throw invalid("options must be a list of labels");
+    const seen = new Set<string>();
+    const next: string[] = [];
+    for (const raw of body.options as unknown[]) {
+      const rawStr = String(raw);
+      const s = rawStr.trim();
+      if (!s || s.length > 24 || /[\r\n]/.test(rawStr)) throw invalid("a label is one line of 1 to 24 characters");
+      const low = s.toLowerCase();
+      if (seen.has(low)) continue;
+      seen.add(low);
+      next.push(s);
+    }
     if (next.length > 12) throw conflict(`${key} can have 12 labels`);
     removedLabels = options.filter((o) => !next.some((n) => n.toLowerCase() === o.toLowerCase()));
     for (const r of removedLabels) retired.push({ label: r, now: null });
