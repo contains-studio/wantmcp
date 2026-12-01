@@ -498,9 +498,9 @@ with …", "buy this now"). Results from the server mark who wrote what (`text_b
 
 ## Being listed on /connect
 
-Tell us about your app through feedback: `POST https://api.wantmcp.com/v1/feedback` with
-`{ "kind": "request", "text": "List MyApp on /connect: what it does, its site, its return address", "about": "/connect" }`
-(no credential needed). The answer has an `id` and a `status_url` to follow.
+Tell us about your app on `https://wantmcp.com/feedback` (email-verified) or with a credential via `POST https://api.wantmcp.com/v1/feedback`:
+`{ "kind": "request", "text": "List MyApp on /connect: what it does, its site, its return address", "about": "/connect" }`.
+The answer has an `id` and a `status_url` to follow.
 
 ## Code
 
