@@ -77,7 +77,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://wantmcp.com";
-  const description = "Add The Want MCP to Wabi, ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
+  const description = "Add The Want MCP to ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
   return [
     { title: "Connect an agent · The Want MCP" },
     { name: "description", content: description },
@@ -871,8 +871,8 @@ function AppLinks({ id }: { id: string }) {
   );
 }
 
-/** The order the owner uses: Wabi, ChatGPT, Codex, Claude, Grok Bot, Muse, OpenClaw, then the rest. */
-const ORDER = ["wabi", "chatgpt", "codex", "claude", "claude-code", "grok-bot", "muse", "openclaw", "cursor", "grok", "gemini", "hermes", "hark", "instinct", "msgblast", "other"];
+/** The order the owner uses: ChatGPT, Codex, Claude, Grok Bot, Muse, OpenClaw, then the rest (Wabi after Instinct). */
+const ORDER = ["chatgpt", "codex", "claude", "claude-code", "grok-bot", "muse", "openclaw", "cursor", "grok", "gemini", "hermes", "hark", "instinct", "wabi", "msgblast", "other"];
 const CLIENTS = [...CLIENT_LIST].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 /** `note`: what "partly" leaves out (docs/marketing-plan.md: sign-in and posting end to end are untested for these). */
@@ -1041,9 +1041,9 @@ export const handle = { analytics: true };
 
 const LAST_APP = "wm_last_app";
 
-/** The app to show: ?app= (works without JavaScript), else #app (links from a list), else the last one used here, else Wabi. */
+/** The app to show: ?app= (works without JavaScript), else #app (links from a list), else the last one used here, else Claude. */
 function useChosenApp(fromQuery: string | null): string {
-  const [app, setApp] = useState(fromQuery ?? "wabi");
+  const [app, setApp] = useState(fromQuery ?? "claude");
   useEffect(() => {
     if (fromQuery) {
       setApp(fromQuery);
@@ -1071,7 +1071,7 @@ function useChosenApp(fromQuery: string | null): string {
 
 /** The logo row picks an app; only that app's steps are on the page. */
 function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: string | null }) {
-  const c = CLIENTS.find((x) => x.id === app) ?? CLIENTS.find((x) => x.id === "wabi")!;
+  const c = CLIENTS.find((x) => x.id === app) ?? CLIENTS.find((x) => x.id === "claude")!;
   const status = STATUS[c.status];
   const checked = c.checked ?? CHECKED;
   const statusLabel = c.status === "confirmed" ? `Checked ${checked}` : c.status === "partial" ? `Partly checked ${checked}` : status?.label;
