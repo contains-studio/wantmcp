@@ -1743,10 +1743,10 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 
 /* Custom themes picker (list settings › Layout and theme, and /themes gallery). */
 :root { --theme-font-modern: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif; --theme-font-classic: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, ui-serif, serif; --theme-font-rounded: ui-rounded, "SF Pro Rounded", "Inter Variable", system-ui, sans-serif; --theme-font-editorial: Didot, "Bodoni 72", "Iowan Old Style", Georgia, ui-serif, serif; }
-.theme-mode-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; }
-.theme-mode-row .swatch-option { justify-content: center; min-height: var(--ctl); padding: 0.25rem 0.35rem; font-size: 0.84rem; white-space: nowrap; }
-@media (max-width: 349px) { .theme-mode-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 640px) { .theme-mode-row { display: flex; flex-wrap: wrap; gap: 0.5rem; } .theme-mode-row .swatch-option { padding: 0.25rem 0.9rem; font-size: 0.9rem; } }
+.theme-mode-row { display: flex; flex-wrap: nowrap; gap: 0.25rem; }
+.theme-mode-row .swatch-option { flex: 1 0 auto; justify-content: center; min-height: var(--ctl); padding: 0.25rem 0.3rem; font-size: 0.84rem; white-space: nowrap; }
+@media (max-width: 349px) { .theme-mode-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .theme-mode-row { flex-wrap: wrap; gap: 0.5rem; } .theme-mode-row .swatch-option { flex: 0 0 auto; padding: 0.25rem 0.9rem; font-size: 0.9rem; } }
 .theme-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 @media (min-width: 640px) { .theme-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .theme-tile { --tp: var(--p); --tc: var(--c); --tw: var(--w); position: relative; display: grid; gap: 0.35rem; min-height: 2.75rem; padding: 0.35rem; border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; background: var(--card); color: var(--ink); transition: border-color 120ms ease; }

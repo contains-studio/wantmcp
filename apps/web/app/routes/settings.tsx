@@ -123,7 +123,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const sample = owner
     ? own.length >= 2
       ? // Notes left out: a long agent note would fill every miniature with the same paragraph.
-        { list: summary, items: own.slice(0, 4).map((i) => ({ ...i, details: "" })), prices: {}, comments: [] }
+        // Filter entries to status === "listed" so unreviewed outside-agent suggestions never leak into the preview (matches routes/list.tsx).
+        {
+          list: summary,
+          items: own.slice(0, 4).map((i) => ({
+            ...i,
+            details: "",
+            entries: (i.entries ?? []).filter((e) => e.status === "listed"),
+          })),
+          prices: {},
+          comments: [],
+        }
       : sampleList(Date.now(), format)
     : null;
   return data(
