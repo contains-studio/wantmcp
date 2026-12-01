@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentWroteName, exaSystemStats, generatedHandle, instructionAuthorChip, runsPer28 } from "./routines.ts";
+import {
+  AT_ONCE_KINDS,
+  AT_ONCE_WORDS,
+  DEFAULT_LIST_WATCH_EVENTS,
+  agentWroteName,
+  exaSystemStats,
+  formatAgentCheckEvents,
+  formatBackInStockSummary,
+  formatListWatchSummary,
+  formatPriceDropSummary,
+  generatedHandle,
+  instructionAuthorChip,
+  parsePriceDropSettings,
+  runsPer28,
+} from "./routines.ts";
 
 test("a name is shown as an agent's only when the server says an agent wrote it (the default is the server's)", () => {
   assert.equal(agentWroteName({ name_by: "agent" }), true);
@@ -76,4 +90,49 @@ test("instructionAuthorChip labels agent and other_member instructions", () => {
   assert.equal(instructionAuthorChip("person"), null);
   assert.equal(instructionAuthorChip("agent"), "by agent");
   assert.equal(instructionAuthorChip("other_member"), "by another member");
+});
+
+test("event-driven kinds are included in AT_ONCE_KINDS with plain-language wording", () => {
+  for (const kind of ["back_in_stock", "price_drop", "list_watch"]) {
+    assert.equal(AT_ONCE_KINDS.has(kind), true);
+    assert.ok(AT_ONCE_WORDS[kind] && AT_ONCE_WORDS[kind].length > 0);
+  }
+});
+
+test("parsePriceDropSettings validates bounds and requires at least one percentage", () => {
+  assert.deepEqual(parsePriceDropSettings("10", "", true), {
+    settings: { drop_percent: 10, rise_percent: null, unverified: true },
+  });
+  assert.deepEqual(parsePriceDropSettings("", "25", false), {
+    settings: { drop_percent: null, rise_percent: 25, unverified: false },
+  });
+  assert.deepEqual(parsePriceDropSettings("5", "200", true), {
+    settings: { drop_percent: 5, rise_percent: 200, unverified: true },
+  });
+  assert.deepEqual(parsePriceDropSettings("90", "5", true), {
+    settings: { drop_percent: 90, rise_percent: 5, unverified: true },
+  });
+  assert.ok("error" in parsePriceDropSettings("", "", true));
+  assert.ok("error" in parsePriceDropSettings("4", "", true));
+  assert.ok("error" in parsePriceDropSettings("91", "", true));
+  assert.ok("error" in parsePriceDropSettings("10.5", "", true));
+  assert.ok("error" in parsePriceDropSettings("", "4", true));
+  assert.ok("error" in parsePriceDropSettings("", "201", true));
+});
+
+test("formatBackInStockSummary, formatPriceDropSummary, formatListWatchSummary, and formatAgentCheckEvents", () => {
+  assert.equal(formatBackInStockSummary({ unverified: true }), "Includes unverified stock reports");
+  assert.equal(formatBackInStockSummary({ unverified: false }), "Verified store stock only");
+  assert.equal(formatBackInStockSummary(undefined), "Includes unverified stock reports");
+
+  assert.equal(formatPriceDropSummary({ drop_percent: 15, rise_percent: null, unverified: true }), "Drops 15%+ · Includes unverified prices");
+  assert.equal(formatPriceDropSummary({ drop_percent: null, rise_percent: 30, unverified: false }), "Rises 30%+ · Verified prices only");
+  assert.equal(formatPriceDropSummary({ drop_percent: 10, rise_percent: 20, unverified: true }), "Drops 10%+ or rises 20%+ · Includes unverified prices");
+
+  assert.equal(formatListWatchSummary({ events: [...DEFAULT_LIST_WATCH_EVENTS] }), "Watching: New options, Bought or done, Status changes");
+  assert.equal(formatListWatchSummary({ events: ["comment.created", "member.left"] }), "Watching: Comments, Someone leaves");
+
+  assert.equal(formatAgentCheckEvents(null), null);
+  assert.equal(formatAgentCheckEvents([]), null);
+  assert.equal(formatAgentCheckEvents(["item.created", "question.answered"]), "New wants, Questions answered");
 });

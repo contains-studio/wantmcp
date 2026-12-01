@@ -21,9 +21,16 @@ import type { RoutineResult } from "~/lib/routines.server";
 import { useHydrated, useRootData } from "~/lib/hooks";
 import { InlineEdit } from "./InlineEdit";
 import {
+  AGENT_CHECK_EVENTS,
   AT_ONCE_KINDS,
+  DEFAULT_LIST_WATCH_EVENTS,
+  LIST_WATCH_EVENTS,
   MOVES_TO_YOUR_KEY,
   agentWroteName,
+  formatAgentCheckEvents,
+  formatBackInStockSummary,
+  formatListWatchSummary,
+  formatPriceDropSummary,
   generatedHandle,
   PAUSED_FOR_EVERYONE,
   WEEKDAYS,
@@ -35,10 +42,33 @@ import {
   type RoutinesSwitch,
 } from "~/lib/routines";
 import { formatTriggerSummary, formatWakeOn } from "~/lib/field-triggers";
-import type { AgentCheckSettings, Field, FieldWatchSettings, Routine, Schedule } from "~/lib/types";
+import type {
+  AgentCheckSettings,
+  BackInStockSettings,
+  Field,
+  FieldWatchSettings,
+  ListWatchSettings,
+  PriceDropSettings,
+  Routine,
+  Schedule,
+} from "~/lib/types";
 
 /** The kinds this page knows how to show in full; any other is shown with its name and status (SPEC 26.2). */
-export const KNOWN_KINDS = new Set(["exa_search", "target_price", "countdown", "due_reminders", "restock", "weekly_summary", "agent_check", "list_changes", "new_items", "field_watch"]);
+export const KNOWN_KINDS = new Set([
+  "exa_search",
+  "target_price",
+  "countdown",
+  "due_reminders",
+  "restock",
+  "weekly_summary",
+  "agent_check",
+  "list_changes",
+  "new_items",
+  "field_watch",
+  "back_in_stock",
+  "price_drop",
+  "list_watch",
+]);
 
 /** Blocks a person can lift by resuming (20.10); key blocks lift when the key holder fixes their key. */
 const RESUMABLE = new Set(["key_holder_left", "all_rejected", "unattended"]);
@@ -48,7 +78,7 @@ const KEY_BLOCKS = new Set(["key_missing", "key_refused", "out_of_credit"]);
 const RECIPIENT_KINDS = new Set(["due_reminders", "countdown", "target_price", "weekly_summary"]);
 
 /** Kinds whose server-made name says which agent, want or price: kept under the kind's name. */
-export const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown"]);
+export const SAYS_MORE = new Set(["agent_check", "restock", "target_price", "countdown", "back_in_stock", "price_drop"]);
 
 export function RoutineCard({
   routine: r,
@@ -94,7 +124,11 @@ export function RoutineCard({
   const live = useHydrated();
   const fieldWatchOn = sw.field_watch === true;
   const fwSettings = fieldWatchOn && r.kind === "field_watch" ? (r.settings as Partial<FieldWatchSettings>) : null;
-  const acSettings = fieldWatchOn && r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
+  const acSettings = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
+  const acEventsSummary = acSettings ? formatAgentCheckEvents(acSettings.on_events) : null;
+  const bisSettings = r.kind === "back_in_stock" ? (r.settings as Partial<BackInStockSettings>) : null;
+  const pdSettings = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
+  const lwSettings = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
   return (
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
     <article aria-labelledby={titleId} className={inSettings ? "grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" : "card grid gap-3 p-4 sm:p-5"} id={`routine-${r.id}`}>
@@ -155,11 +189,19 @@ export function RoutineCard({
             {fwSettings.trigger.cooldown_hours ? ` · Cooldown ${fwSettings.trigger.cooldown_hours}h` : ""}
           </p>
         ) : null}
-        {acSettings?.field_trigger?.all?.length ? (
+        {fieldWatchOn && acSettings?.field_trigger?.all?.length ? (
           <p className="text-[0.88rem] text-ink-2">
             {formatWakeOn(acSettings.wake_on)}: <span className="font-medium text-ink">{formatTriggerSummary(acSettings.field_trigger)}</span>
           </p>
         ) : null}
+        {acEventsSummary ? (
+          <p className="text-[0.88rem] text-ink-2">
+            Runs on events: <span className="font-medium text-ink">{acEventsSummary}</span>
+          </p>
+        ) : null}
+        {bisSettings ? <p className="text-[0.88rem] text-ink-2">{formatBackInStockSummary(bisSettings)}</p> : null}
+        {pdSettings ? <p className="text-[0.88rem] text-ink-2">{formatPriceDropSummary(pdSettings)}</p> : null}
+        {lwSettings ? <p className="text-[0.88rem] text-ink-2">{formatListWatchSummary(lwSettings)}</p> : null}
         {fieldWatchOn && blockedReason === "field_removed" && (
           <p className="rounded-[10px] bg-sunk p-3 text-[0.88rem] text-ink-2">
             A field or choice option used by this rule was removed. Restore it in Fields settings, or delete this routine.
@@ -256,6 +298,9 @@ export function RoutineCard({
         {sw.stateful === true && r.state_summary && <RoutineMemory routineId={r.id} name={r.name} rev={r.state_summary.rev} />}
         {!live && <Rename f={f} routine={r} />}
         {r.schedule && <ChangeSchedule f={f} routine={r} keyOk={keyOk} schedule={r.schedule} />}
+        {(r.kind === "back_in_stock" || r.kind === "price_drop" || r.kind === "list_watch" || r.kind === "agent_check") && (
+          <ChangeSettings f={f} routine={r} />
+        )}
         {inSettings && exa && (
           <f.Form method="post">
             <input type="hidden" name="intent" value="routine-pending" />
@@ -523,6 +568,99 @@ function ChangeSchedule({ f, routine: r, keyOk, schedule }: { f: F; routine: Rou
           <button className="btn btn-sm">Save schedule</button>
           <span className="text-[0.82rem] text-ink-3">In {zoneCity(schedule.time_zone)}</span>
         </div>
+      </f.Form>
+    </details>
+  );
+}
+
+function ChangeSettings({ f, routine: r }: { f: F; routine: Routine }) {
+  const label = r.kind === "agent_check" ? "Event triggers" : "Change settings";
+  const bis = r.kind === "back_in_stock" ? (r.settings as Partial<BackInStockSettings>) : null;
+  const pd = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
+  const lw = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
+  const ac = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
+  const lwEvents = Array.isArray(lw?.events) && lw.events.length > 0 ? lw.events : DEFAULT_LIST_WATCH_EVENTS;
+  const acEvents = Array.isArray(ac?.on_events) ? ac.on_events : [];
+  return (
+    <details className="rt-fold">
+      <summary className="textlink-btn text-[0.88rem]">
+        {label}
+        <span className="sr-only"> of {r.name}</span>
+      </summary>
+      <f.Form method="post" className="rt-fold-body grid gap-3">
+        <input type="hidden" name="intent" value="routine-settings" />
+        <input type="hidden" name="routine_id" value={r.id} />
+        <input type="hidden" name="kind" value={r.kind} />
+        {r.kind === "back_in_stock" && (
+          <label className="check">
+            <input type="checkbox" name="bis_unverified" defaultChecked={bis?.unverified !== false} />
+            <span>Include unverified stock reports</span>
+          </label>
+        )}
+        {r.kind === "price_drop" && (
+          <>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="field">
+                <span className="label">Drop by at least (%)</span>
+                <input
+                  type="number"
+                  name="pd_drop_percent"
+                  className="input w-28"
+                  min={5}
+                  max={90}
+                  step={1}
+                  defaultValue={typeof pd?.drop_percent === "number" ? pd.drop_percent : ""}
+                  inputMode="numeric"
+                  placeholder="Optional"
+                />
+              </label>
+              <label className="field">
+                <span className="label">Rise by at least (%)</span>
+                <input
+                  type="number"
+                  name="pd_rise_percent"
+                  className="input w-28"
+                  min={5}
+                  max={200}
+                  step={1}
+                  defaultValue={typeof pd?.rise_percent === "number" ? pd.rise_percent : ""}
+                  inputMode="numeric"
+                  placeholder="Optional"
+                />
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" name="pd_unverified" defaultChecked={pd?.unverified !== false} />
+              <span>Include unverified prices</span>
+            </label>
+          </>
+        )}
+        {r.kind === "list_watch" && (
+          <fieldset className="grid gap-1.5">
+            <legend className="label mb-1">Which events</legend>
+            {LIST_WATCH_EVENTS.map(([ev, text]) => (
+              <label key={ev} className="check">
+                <input type="checkbox" name="lw_events" value={ev} defaultChecked={lwEvents.includes(ev)} />
+                <span>{text}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {r.kind === "agent_check" && (
+          <fieldset className="grid gap-1.5">
+            <legend className="label mb-1">Wake when these happen</legend>
+            {r.schedule && <input type="hidden" name="ac_has_schedule" value="1" />}
+            {AGENT_CHECK_EVENTS.map(([ev, text]) => (
+              <label key={ev} className="check">
+                <input type="checkbox" name="ac_on_events" value={ev} defaultChecked={acEvents.includes(ev)} />
+                <span>{text}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <button className="btn btn-sm w-fit" disabled={f.state !== "idle"}>
+          Save settings
+        </button>
       </f.Form>
     </details>
   );

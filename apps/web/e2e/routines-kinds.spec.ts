@@ -25,12 +25,21 @@ test("the chooser offers exactly the launched kinds, each saying what it does an
   await page.goto(`/app/lists/${id}/settings#routines`);
   await page.locator("summary", { hasText: "New routine" }).click();
   const kinds = page.getByRole("group", { name: "What should it do?" }).getByRole("radio");
-  // A fresh list has no wants yet, so "at my price" has nothing to watch. "Tell me when something is added" (SPEC 29)
-  // is launched for this preview account.
-  await expect(kinds).toHaveCount(5);
+  // A fresh list has no wants yet, so "at my price" has nothing to watch. Event-driven kinds (back_in_stock,
+  // price_drop, list_watch) and new_items are launched for this preview account.
+  await expect(kinds).toHaveCount(8);
   // The home page's names (owner, 29 Nov 2026), each a tile with its icon.
-  await expect(page.locator(".rt-tile-name")).toHaveText(["Find options", "Count down", "Get reminders", "Get notifications", "Send changes"]);
-  await expect(page.locator(".rt-tile .routine-icon[aria-hidden=true]")).toHaveCount(5);
+  await expect(page.locator(".rt-tile-name")).toHaveText([
+    "Find options",
+    "Back in stock",
+    "Price drops",
+    "Count down",
+    "Get reminders",
+    "Get notifications",
+    "Watch activity",
+    "Send changes",
+  ]);
+  await expect(page.locator(".rt-tile .routine-icon[aria-hidden=true]")).toHaveCount(8);
   // A new account has no key and no URL yet: the options say what they need.
   await expect(page.getByText("Needs an Exa key of your own, about 2 cents a search")).toBeVisible();
   // Only those two say what they need; the others say nothing about keys.
@@ -286,7 +295,7 @@ test.describe("phone", () => {
     await page.goto(`/app/lists/${id}/settings#routines`);
     await page.locator("summary", { hasText: "New routine" }).click();
     const options = page.locator("input[name=kind]");
-    await expect(options).toHaveCount(5);
+    await expect(options).toHaveCount(8);
     for (const name of [/^Count down/, /^Get reminders/, /^Find options/]) {
       await page.getByRole("radio", { name }).check();
       await expect(options).toHaveCount(1);
@@ -302,7 +311,7 @@ test.describe("phone", () => {
       // The chosen kind and the way to make it fit one 844px screen.
       expect(end!.y + end!.height - top!.y).toBeLessThan(844 - 64);
       await page.getByRole("button", { name: /^Change/ }).click();
-      await expect(options).toHaveCount(5);
+      await expect(options).toHaveCount(8);
     }
   });
 });

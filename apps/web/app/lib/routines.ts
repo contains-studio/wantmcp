@@ -4,7 +4,20 @@
  * here rebuilds them. A routine's name may be an agent's words (`name_by: "agent"`): it is shown as a name, in quotes
  * where it sits in a sentence, never as the site's own words.
  */
-import type { ActorRef, Routine, RoutineRun, RoutineRunState, RoutineStateView, RoutineSystemState, UserSelf } from "./types";
+import type {
+  ActorRef,
+  AgentCheckEvent,
+  BackInStockSettings,
+  ListWatchEvent,
+  ListWatchSettings,
+  PriceDropSettings,
+  Routine,
+  RoutineRun,
+  RoutineRunState,
+  RoutineStateView,
+  RoutineSystemState,
+  UserSelf,
+} from "./types";
 
 export type RoutinesSwitch = NonNullable<UserSelf["routines"]>;
 
@@ -177,14 +190,113 @@ export const generatedHandle = (h: string) => /^[a-z]+-[a-z]+-\d{4}$/.test(h);
  * The kinds whose followers can be emailed at once (SPEC 26.4, 29): a price reached, something added, and field watch.
  * Their at-once emails share one allowance and one switch in Notifications.
  */
-export const AT_ONCE_KINDS: ReadonlySet<string> = new Set(["target_price", "new_items", "field_watch"]);
+export const AT_ONCE_KINDS: ReadonlySet<string> = new Set(["target_price", "new_items", "field_watch", "back_in_stock", "price_drop", "list_watch"]);
 
 /** The at-once choice in each kind's own words. */
 export const AT_ONCE_WORDS: Record<string, string> = {
   target_price: "Email me at once when it reaches my price",
   new_items: "Email me at once when something is added",
   field_watch: "Email me at once when a field matches",
+  back_in_stock: "Email me at once when it's back in stock",
+  price_drop: "Email me at once when a price moves",
+  list_watch: "Email me at once when this happens",
 };
+
+/** Short at-once labels for the Account Notifications section. */
+export const AT_ONCE_SHORT: Record<string, string> = {
+  target_price: "At once when it reaches the price",
+  new_items: "At once when something is added",
+  field_watch: "At once when a field matches",
+  back_in_stock: "At once when it's back in stock",
+  price_drop: "At once when a price moves",
+  list_watch: "At once when watched activity happens",
+};
+
+/** Events that can wake an agent_check routine, in display order. */
+export const AGENT_CHECK_EVENTS: ReadonlyArray<readonly [AgentCheckEvent, string]> = [
+  ["item.created", "New wants"],
+  ["question.answered", "Questions answered"],
+  ["entry.suggested", "Outside suggestions"],
+  ["item.reacted", "Want reactions"],
+  ["entry.reacted", "Option reactions"],
+  ["comment.created", "Comments"],
+];
+
+export const AGENT_CHECK_EVENT_SET: ReadonlySet<string> = new Set(AGENT_CHECK_EVENTS.map(([k]) => k));
+const AGENT_CHECK_EVENT_LABELS: Record<string, string> = Object.fromEntries(AGENT_CHECK_EVENTS);
+
+/** Events a list_watch routine can watch for, in display order. */
+export const LIST_WATCH_EVENTS: ReadonlyArray<readonly [ListWatchEvent, string]> = [
+  ["entry.listed", "New options"],
+  ["entry.suggested", "Outside suggestions"],
+  ["item.purchased", "Bought or done"],
+  ["item.status_changed", "Status changes"],
+  ["comment.created", "Comments"],
+  ["member.left", "Someone leaves"],
+];
+
+export const DEFAULT_LIST_WATCH_EVENTS: readonly ListWatchEvent[] = ["entry.listed", "item.purchased", "item.status_changed"];
+export const LIST_WATCH_EVENT_SET: ReadonlySet<string> = new Set(LIST_WATCH_EVENTS.map(([k]) => k));
+const LIST_WATCH_EVENT_LABELS: Record<string, string> = Object.fromEntries(LIST_WATCH_EVENTS);
+
+/** Parse and validate price_drop percentage inputs (drop 5..90, rise 5..200, at least one set). */
+export function parsePriceDropSettings(
+  dropRaw: string,
+  riseRaw: string,
+  unverified: boolean,
+): { settings: PriceDropSettings } | { error: string } {
+  const dropTrim = dropRaw.trim();
+  const riseTrim = riseRaw.trim();
+  let drop_percent: number | null = null;
+  let rise_percent: number | null = null;
+  if (dropTrim !== "") {
+    if (!/^\d+$/.test(dropTrim)) return { error: "Drop percentage must be a whole number from 5 to 90." };
+    const n = Number(dropTrim);
+    if (!Number.isInteger(n) || n < 5 || n > 90) return { error: "Drop percentage must be a whole number from 5 to 90." };
+    drop_percent = n;
+  }
+  if (riseTrim !== "") {
+    if (!/^\d+$/.test(riseTrim)) return { error: "Rise percentage must be a whole number from 5 to 200." };
+    const n = Number(riseTrim);
+    if (!Number.isInteger(n) || n < 5 || n > 200) return { error: "Rise percentage must be a whole number from 5 to 200." };
+    rise_percent = n;
+  }
+  if (drop_percent === null && rise_percent === null) {
+    return { error: "Set a drop percentage, a rise percentage, or both." };
+  }
+  return { settings: { drop_percent, rise_percent, unverified } };
+}
+
+/** Human-readable settings summary for a back_in_stock routine card. */
+export function formatBackInStockSummary(settings: Partial<BackInStockSettings> | null | undefined): string {
+  return settings?.unverified === false ? "Verified store stock only" : "Includes unverified stock reports";
+}
+
+/** Human-readable settings summary for a price_drop routine card. */
+export function formatPriceDropSummary(settings: Partial<PriceDropSettings> | null | undefined): string {
+  const drop = typeof settings?.drop_percent === "number" ? settings.drop_percent : null;
+  const rise = typeof settings?.rise_percent === "number" ? settings.rise_percent : null;
+  let move: string;
+  if (drop !== null && rise !== null) move = `Drops ${drop}%+ or rises ${rise}%+`;
+  else if (drop !== null) move = `Drops ${drop}%+`;
+  else if (rise !== null) move = `Rises ${rise}%+`;
+  else move = "Drops 10%+";
+  const stock = settings?.unverified === false ? "Verified prices only" : "Includes unverified prices";
+  return `${move} · ${stock}`;
+}
+
+/** Human-readable settings summary for a list_watch routine card. */
+export function formatListWatchSummary(settings: Partial<ListWatchSettings> | null | undefined): string {
+  const raw = Array.isArray(settings?.events) && settings.events.length > 0 ? settings.events : DEFAULT_LIST_WATCH_EVENTS;
+  const labels = raw.map((ev) => LIST_WATCH_EVENT_LABELS[ev] ?? ev);
+  return `Watching: ${labels.join(", ")}`;
+}
+
+/** Human-readable summary of agent_check on_events, or null when none are configured. */
+export function formatAgentCheckEvents(events: readonly string[] | null | undefined): string | null {
+  if (!Array.isArray(events) || events.length === 0) return null;
+  return events.map((ev) => AGENT_CHECK_EVENT_LABELS[ev] ?? ev).join(", ");
+}
 
 /**
  * Derive exa_search memory counters from system_state: prefers the API's `searched` map and `offers_count`,

@@ -171,6 +171,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             wants: list.items
               .filter((i) => !i.pending_review && !i.purchase && (i.status ?? "open") !== "done" && !routines!.some((r) => r.kind === "target_price" && r.item_id === i.id))
               .map((i) => ({ id: i.id, text: i.text })),
+            // All open wants on the list (for optional single-item selectors such as back_in_stock and price_drop).
+            openWants: list.items
+              .filter((i) => !i.pending_review && !i.purchase && (i.status ?? "open") !== "done")
+              .map((i) => ({ id: i.id, text: i.text })),
             // Restock: any want without one yet, bought or not (it acts when the want is bought).
             restockWants: list.items.filter((i) => !i.pending_review && !routines!.some((r) => r.kind === "restock" && r.item_id === i.id)).map((i) => ({ id: i.id, text: i.text })),
           }
@@ -1493,6 +1497,7 @@ function RoutinesSection({
   currency,
   occasions,
   wants,
+  openWants,
   restockWants,
   myAgents,
   listPrivate,
@@ -1513,6 +1518,7 @@ function RoutinesSection({
   currency: string | null;
   occasions: Occasion[];
   wants: Array<{ id: string; text: string }>;
+  openWants: Array<{ id: string; text: string }>;
   restockWants: Array<{ id: string; text: string }>;
   myAgents: Array<{ id: string; name: string }>;
   listPrivate: boolean;
@@ -1525,7 +1531,9 @@ function RoutinesSection({
 }) {
   // One of these per list (SPEC 26.2 item 13); target_price is one per want, handled by `wants`.
   // new_items: one per list too (others follow it from its card); a guess ahead of the server's shapes (SPEC 29).
-  const taken = routines.map((r) => r.kind).filter((k) => k === "exa_search" || k === "countdown" || k === "due_reminders" || k === "new_items");
+  const taken = routines
+    .map((r) => r.kind)
+    .filter((k) => k === "exa_search" || k === "countdown" || k === "due_reminders" || k === "new_items" || k === "list_watch");
   const agentCheckCount = routines.filter((r) => r.kind === "agent_check").length;
   const desc = routines.length ? `${routines.length} routine${routines.length === 1 ? "" : "s"}` : "Things this list does for you";
   return (
@@ -1542,6 +1550,7 @@ function RoutinesSection({
         timeZone={timeZone}
         currency={currency}
         wants={wants}
+        openWants={openWants}
         restockWants={restockWants}
         occasions={occasions}
         taken={taken}
