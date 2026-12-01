@@ -834,17 +834,92 @@ export interface ActivityEvent {
   };
 }
 
-/** GET /me/traffic?days=1..30 (SPEC 23): where visitors come from. Only for accounts the server allows; 404 for others. */
+/** GET /me/traffic?days=1..30 (SPEC 23): visits, what people use The Want MCP for, and how often. Only for accounts the server allows; 404 for others. */
+export interface TrafficUsage {
+  people: {
+    total_accounts: number;
+    active_in_period: number;
+    human_active_in_period: number;
+    agent_active_in_period: number;
+    dau: number;
+    wau: number;
+    mau: number;
+    human_dau: number;
+    human_wau: number;
+    human_mau: number;
+    returning_people: number;
+    avg_active_days: number;
+    frequency: { days_1: number; days_2_3: number; days_4_7: number; days_8_plus: number };
+  };
+  lists: {
+    total: number;
+    active: number;
+    created: number;
+    by_format: Array<{ format: "shopping" | "tasks" | "research"; created: number; active: number; total: number }>;
+    visibility: { public_created: number; private_created: number; public_total: number; private_total: number };
+    layouts: Array<{ name: string; active: number; total: number }>;
+    themed_total: number;
+  };
+  actions: {
+    total: number;
+    by_actor: { people: number; agents: number; outside: number };
+    lists_created: number;
+    items_added: number;
+    products_posted: number;
+    updates_posted: number;
+    answers_posted: number;
+    prices_posted: number;
+    items_completed: number;
+    comments_posted: number;
+    questions_asked: number;
+    questions_answered: number;
+    reactions_set: number;
+    routines_run: number;
+    invites_accepted: number;
+    suggestions_promoted: number;
+    unclaimed_started: number;
+    unclaimed_claimed: number;
+    skills_users: number;
+  };
+  agents: {
+    connected_total: number;
+    active_in_period: number;
+    clients: Array<{ name: string; active: number; total: number; oauth: number; keys: number }>;
+    mcp_tools: Array<{ name: string; calls: number; errors: number }>;
+    mcp_clients: Array<{ name: string; calls: number }>;
+  };
+  funnel: {
+    scope: "period" | "all_time";
+    signed_up: number;
+    made_list: number;
+    added_item: number;
+    connected_agent: number;
+    agent_worked: number;
+    person_decided: number;
+  };
+}
+
 export interface TrafficReport {
   days: number;
   since: string;
-  per_day: Array<{ date: string; visits: number; signed_in: number; signed_out: number; sign_ups: number }>;
+  per_day: Array<{
+    date: string;
+    visits: number;
+    signed_in: number;
+    signed_out: number;
+    sign_ups: number;
+    active_people?: number;
+    active_agents?: number;
+    actions?: number;
+  }>;
   totals: { visits: number; signed_in: number; signed_out: number; sign_ups: number };
   /** Top 25 each: a referring host ("direct" too), a ?ref= tag, a route pattern, a sign-up source. */
   sources: Array<{ name: string; visits: number }>;
   tags: Array<{ name: string; visits: number }>;
   paths: Array<{ name: string; visits: number }>;
   sign_ups_by_source: Array<{ name: string; sign_ups: number }>;
+  /** Product usage analytics; absent from older API builds. */
+  usage?: TrafficUsage;
 }
 
 /** Who wrote a piece of text a person can set: the person, or their agent. */
