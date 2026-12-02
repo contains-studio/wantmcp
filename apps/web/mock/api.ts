@@ -551,7 +551,9 @@ function agentOut(a: AgentRow): AgentInfo {
     kind: a.kind,
     key_prefix: a.key ? a.key.slice(0, 7) : null,
     list_ids: a.list_ids,
-    scope: a.scope ?? (a.kind === "account" ? "all" : "lists"),
+    scope: a.scope ?? (a.kind === "account" || a.kind === "api_key" ? "all" : "lists"),
+    ...(a.provider ? { provider: a.provider } : {}),
+    ...(a.model ? { model: a.model } : {}),
     owner_handle: userById(a.owner_id).handle,
     created_at: a.created_at,
     last_used_at: a.last_used_at,
@@ -704,8 +706,16 @@ route("POST", "/me/invites/{list_id}/accept", ({ caller, params }) => {
   if (!m) throw notFound("No pending invite for this list");
   m.user_id = c.user.id;
   m.status = "active";
+  joinAllScopeAgents(c.user.id, m.list_id);
   return listSummary(getList(m.list_id), c);
 });
+
+/** API-key agents that cover every list their person writes join a list that person just created or joined. */
+function joinAllScopeAgents(userId: string, listId: string) {
+  for (const a of store.agents) {
+    if (a.owner_id === userId && a.kind === "api_key" && a.scope === "all" && !a.list_ids.includes(listId)) a.list_ids.push(listId);
+  }
+}
 
 route("GET", "/me/lists", ({ caller, url }) => {
   if (!caller) throw unauthorized();
@@ -1812,6 +1822,7 @@ route("POST", "/lists", ({ caller, body }) => {
   };
   store.lists.push(l);
   store.members.push({ id: newId("mem"), list_id: l.id, user_id: c.user.id, invited_email: null, role: "owner", status: "active", token: null, created_at: t });
+  joinAllScopeAgents(c.user.id, l.id);
   return created(listSummary(l, c));
 });
 
@@ -2017,6 +2028,7 @@ function acceptInvite(caller: Caller, token: string) {
     // The token stays on the row so GET /invites/{token} can report "active".
     m.user_id = c.user.id;
     m.status = "active";
+    joinAllScopeAgents(c.user.id, m.list_id);
   }
   return listSummary(getList(m.list_id), c);
 }
@@ -2947,6 +2959,9 @@ const routineApi = registerRoutineRoutes({
     requireWriter,
     canWrite,
     agents: () => store.agents,
+    removeAgent: (id: string) => {
+      store.agents = store.agents.filter((x) => x.id !== id);
+    },
     actorRef: actorRef as never,
     getList,
     userById,

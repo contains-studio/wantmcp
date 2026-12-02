@@ -191,6 +191,26 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
               You can remove the key at any time, on your <Link to="/app/account#keys" className="link">account page</Link>.
             </li>
           </ul>
+          <p id="routines-api-agents" className="mt-5 scroll-mt-24">
+            <strong>Your API-key routine agents.</strong>
+          </p>
+          <ul>
+            <li>
+              If you add an API key for Claude, ChatGPT, Gemini, or an OpenAI-compatible provider, we keep the key (and any custom endpoint URL)
+              encrypted at rest and use it only to run routines you set up for that agent.
+            </li>
+            <li>
+              Each run sends the list's items, entries, comments, notes, and routine instructions to your chosen AI provider under your own API key
+              and that provider's terms. If you also have an Exa key saved, web searches during a run go to Exa under your Exa account.
+            </li>
+            <li>
+              Encryption protects your key if our database is copied, not if our hosting account is taken over.
+            </li>
+            <li>
+              Removing an API-key agent on your <Link to="/app/account#agent-keys" className="link">account page</Link> erases its key and stops
+              routines that used it.
+            </li>
+          </ul>
           <p className="mt-5">Everyone on a list can see its routines, whose key a search runs on and whose URL its changes go to, but never the URL itself.</p>
           <p>What you remove or we erase (a key, a URL, an address) can stay in our database backups for up to 30 days.</p>
         </>

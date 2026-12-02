@@ -1031,6 +1031,13 @@ function AwaySection() {
           ))}
         </ul>
         <p className="hint">Codex and Gemini CLI also run without you (codex exec, gemini -p); schedule them with cron.</p>
+        <p className="text-[0.92rem] text-ink-2">
+          Or run routines automatically without an external scheduler by adding a Claude, ChatGPT, Gemini, or OpenAI-compatible API key in{" "}
+          <Link to="/app/account#agent-keys" className="link">
+            Account › API-key routine agents
+          </Link>
+          .
+        </p>
       </div>
     </section>
   );

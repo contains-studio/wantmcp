@@ -105,8 +105,10 @@ export function RoutineCard({
   const serverNamed = r.name_by === "server" && !!kindName(r.kind);
   const title = serverNamed ? kindName(r.kind)! : r.name;
   const exa = r.kind === "exa_search";
-  // The run to follow (a search works through wants; other kinds answer at once): just started, or already running.
-  const liveId = exa ? ((result?.intent === "routine-run" ? result.runId : undefined) ?? r.live_run?.id ?? null) : null;
+  const apiKeyAgent = r.kind === "agent_check" && r.agent_reach?.mode === "api_key";
+  const otherApiKeyHolder = r.kind === "agent_check" && !!r.key_holder && !r.uses_my_key;
+  // The run to follow (a search or API-key agent run works asynchronously; other kinds answer at once): just started, or already running.
+  const liveId = exa || apiKeyAgent ? ((result?.intent === "routine-run" ? result.runId : undefined) ?? r.live_run?.id ?? null) : null;
   const stopped = pausedForEveryone(sw, r);
   const by = namedBy(r);
   const key = whoseKey(r);
@@ -118,7 +120,11 @@ export function RoutineCard({
   const canResume =
     r.kind === "list_changes"
       ? urlHolder && (!!r.paused || blockedReason === "url_failing")
-      : !!r.paused || (!!blockedReason && (RESUMABLE.has(blockedReason) || (KEY_BLOCKS.has(blockedReason) && !r.uses_my_key)));
+      : otherApiKeyHolder
+        ? false
+        : apiKeyAgent
+          ? !!r.paused || (!!blockedReason && RESUMABLE.has(blockedReason))
+          : !!r.paused || (!!blockedReason && (RESUMABLE.has(blockedReason) || (KEY_BLOCKS.has(blockedReason) && !r.uses_my_key)));
   const runs = !r.paused && !r.blocked;
   const titleId = `rt-${r.id}-h`;
   const live = useHydrated();
@@ -166,7 +172,7 @@ export function RoutineCard({
         </p>
         {liveId ? (
           // SPEC 20.14 item 10: a live line in place of the status line while a run is on, and its outcome after.
-          <LiveRunLine key={liveId} routineId={r.id} listId={r.list_id ?? ""} runId={liveId} initial={r.live_run?.id === liveId ? r.live_run : null} />
+          <LiveRunLine key={liveId} routineId={r.id} listId={r.list_id ?? ""} runId={liveId} initial={r.live_run?.id === liveId ? r.live_run : null} kind={r.kind} />
         ) : (
           // The server's sentence can carry three parts (last found · last check · next): one short line each on a phone.
           <p className="grid gap-0.5 text-[0.88rem] text-ink-3">
@@ -224,8 +230,20 @@ export function RoutineCard({
             disabled={r.run_now_left_today <= 0}
           />
         )}
+        {/* API-key agent_check: runs asynchronously on the key holder's API key, tracked by LiveRunLine. */}
+        {known && apiKeyAgent && !otherApiKeyHolder && runs && !stopped && !r.live_run && (
+          <f.Form method="post" className="flex items-center gap-2">
+            <input type="hidden" name="intent" value="routine-run" />
+            <input type="hidden" name="routine_id" value={r.id} />
+            <button className="btn btn-sm btn-ghost" disabled={f.state !== "idle" || r.run_now_left_today <= 0}>
+              Run now
+              <span className="sr-only"> {r.name}</span>
+            </button>
+            <span className="text-[0.82rem] text-ink-3">{r.run_now_left_today > 0 ? `${r.run_now_left_today} left today` : "none left today"}</span>
+          </f.Form>
+        )}
         {/* Kinds without a key: one press. "Check now" for those that start from a date or an event (26.2 item 7). */}
-        {known && !exa && r.kind !== "list_changes" && runs && !stopped && (
+        {known && !exa && !apiKeyAgent && !otherApiKeyHolder && r.kind !== "list_changes" && runs && !stopped && (
           <f.Form method="post" className="flex items-center gap-2">
             <input type="hidden" name="intent" value="routine-run" />
             <input type="hidden" name="routine_id" value={r.id} />
@@ -275,8 +293,8 @@ export function RoutineCard({
           ) : null
         )}
         {fixMyKey && (
-          <Link to="/app/account#keys" className="btn btn-sm btn-want">
-            Change key
+          <Link to={r.kind === "agent_check" ? "/app/account#agent-keys" : "/app/account#keys"} className="btn btn-sm btn-want">
+            {r.kind === "agent_check" ? "Fix your key" : "Change key"}
           </Link>
         )}
         <RemoveInTwoSteps
@@ -441,6 +459,9 @@ function Recipients({ f, routine: r, listPrivate, result }: { f: F; routine: Rou
 function AgentReach({ reach }: { reach: NonNullable<Routine["agent_reach"]> }) {
   const name = reach.agent.name;
   const text = (reach as { text?: string }).text;
+  if (reach.mode === "api_key") {
+    return <p className="text-[0.9rem] text-ink-2">{text || `${name} runs automatically on your API key.`}</p>;
+  }
   if (reach.listening) return <p className="text-[0.9rem] text-ink-2">{text || `${name} is listening: it is told the moment this is due.`}</p>;
   return (
     <div className="grid gap-2 rounded-[10px] bg-sunk p-3 text-[0.9rem]">

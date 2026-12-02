@@ -6,7 +6,7 @@
 import { data } from "react-router";
 import { api, ApiError, apiOptional, formError } from "./api.server";
 import { apiBaseUrl } from "./config.server";
-import type { EmailPrefs, Routine, RoutineEndpoint, RoutineEndpointCreated, ScheduleInput, ServiceKey, UserSelf, Weekday } from "./types";
+import type { EmailPrefs, Routine, RoutineAgent, RoutineAgentProvider, RoutineEndpoint, RoutineEndpointCreated, ScheduleInput, ServiceKey, UserSelf, Weekday } from "./types";
 import {
   AGENT_CHECK_EVENT_SET,
   AT_ONCE_KINDS,
@@ -243,15 +243,40 @@ export async function myExaKey(request: Request, user: UserSelf | null): Promise
   return res?.data.find((k) => k.service === "exa") ?? null;
 }
 
+/** The viewer's BYOK API-key routine agents, when routines are on. */
+export async function myRoutineAgents(request: Request, user: UserSelf | null): Promise<RoutineAgent[]> {
+  if (!routinesOn(user)) return [];
+  const res = await apiOptional<{ data: RoutineAgent[] }>(request, "/me/routine-agents").catch(() => null);
+  return res?.data ?? [];
+}
+
 // ---------- the account page (SPEC 20.5, 20.8, 20.14 item 6): keys, notifications, time zone. Web only.
 
-export const ACCOUNT_ROUTINE_INTENTS = new Set(["key-save", "key-cap", "key-check", "key-remove", "email-prefs", "email-stop-all", "time-zone", "url-add", "url-verify", "url-test", "url-rotate", "url-remove"]);
+export const ACCOUNT_ROUTINE_INTENTS = new Set([
+  "key-save",
+  "key-cap",
+  "key-check",
+  "key-remove",
+  "agent-key-add",
+  "agent-key-update",
+  "agent-key-check",
+  "agent-key-remove",
+  "email-prefs",
+  "email-stop-all",
+  "time-zone",
+  "url-add",
+  "url-verify",
+  "url-test",
+  "url-rotate",
+  "url-remove",
+]);
 
 /**
  * `secret`: a URL's signing secret, in the answer to the one action that made it (add, or New secret), shown once and
- * never again; never in an address, a log or storage. `endpointId`: which URL an answer is about.
+ * never again; never in an address, a log or storage. `endpointId`: which URL an answer is about. `agentId`: which
+ * API-key routine agent an answer is about.
  */
-export type AccountRoutineResult = { ok?: boolean; intent: string; message?: string; error?: string; secret?: string; endpointId?: string };
+export type AccountRoutineResult = { ok?: boolean; intent: string; message?: string; error?: string; secret?: string; endpointId?: string; agentId?: string };
 
 /**
  * The key is read from the form and passed to the API once; it is never put in an answer, an address or a log. With
@@ -281,6 +306,97 @@ export async function accountRoutineAction(request: Request, form: FormData) {
       case "key-remove":
         await api(request, "/me/service-keys/exa", { method: "DELETE" });
         return done("Removed. The routines that used it are stopped until someone resumes them with their own key.");
+      case "agent-key-add": {
+        const provider = String(form.get("provider") ?? "").trim() as RoutineAgentProvider;
+        const preset = String(form.get("model_preset") ?? "").trim();
+        const custom = String(form.get("model_custom") ?? "").trim();
+        const directModel = String(form.get("model") ?? "").trim();
+        const model =
+          provider === "openai_compatible"
+            ? directModel || custom
+            : preset && preset !== "__custom__"
+              ? preset
+              : custom || directModel;
+        const key = String(form.get("key") ?? "").trim();
+        const name = String(form.get("name") ?? "").trim();
+        const baseUrl = String(form.get("base_url") ?? "").trim();
+        const capRaw = String(form.get("monthly_cap") ?? "").trim();
+        const monthly_cap = capRaw ? Number(capRaw) : undefined;
+        if (!key) return data<AccountRoutineResult>({ intent, error: "Paste your API key first." }, 400);
+        if (!model) return data<AccountRoutineResult>({ intent, error: "Choose or enter a model ID." }, 400);
+        const saved = await api<RoutineAgent>(request, "/me/routine-agents", {
+          method: "POST",
+          body: {
+            provider,
+            model,
+            key,
+            ...(name ? { name } : {}),
+            ...(provider === "openai_compatible" && baseUrl ? { base_url: baseUrl } : {}),
+            ...(monthly_cap !== undefined && Number.isFinite(monthly_cap) ? { monthly_cap } : {}),
+          },
+        });
+        if (form.get("email_routine_key") === "on") {
+          await api(request, "/me/email-prefs", { method: "PATCH", body: { kinds: { routine_key: true } } });
+        }
+        return data<AccountRoutineResult>({
+          ok: true,
+          intent,
+          agentId: saved.id,
+          message:
+            saved.status === "ok"
+              ? `Saved “${saved.name}” (key ending in ${saved.last4}).`
+              : `Saved “${saved.name}” (key ending in ${saved.last4}), but the provider reports no credit left.`,
+        });
+      }
+      case "agent-key-update": {
+        const agentId = String(form.get("agent_id") ?? "").trim();
+        const name = String(form.get("name") ?? "").trim();
+        const model = String(form.get("model") ?? "").trim();
+        const baseUrl = String(form.get("base_url") ?? "").trim();
+        const capRaw = String(form.get("monthly_cap") ?? "").trim();
+        const key = String(form.get("key") ?? "").trim();
+        const patch: Record<string, unknown> = {};
+        if (name) patch.name = name;
+        if (model) patch.model = model;
+        if (baseUrl) patch.base_url = baseUrl;
+        if (capRaw && Number.isFinite(Number(capRaw))) patch.monthly_cap = Number(capRaw);
+        if (key) patch.key = key;
+        const saved = await api<RoutineAgent>(request, `/me/routine-agents/${encodeURIComponent(agentId)}`, {
+          method: "PATCH",
+          body: patch,
+        });
+        return data<AccountRoutineResult>({
+          ok: true,
+          intent,
+          agentId: saved.id,
+          message:
+            saved.status === "ok"
+              ? `Updated “${saved.name}” (key ending in ${saved.last4}).`
+              : `Updated “${saved.name}” (key ending in ${saved.last4}), but the provider reports no credit left.`,
+        });
+      }
+      case "agent-key-check": {
+        const agentId = String(form.get("agent_id") ?? "").trim();
+        const saved = await api<RoutineAgent>(request, `/me/routine-agents/${encodeURIComponent(agentId)}/check`, {
+          method: "POST",
+        });
+        return data<AccountRoutineResult>({
+          ok: true,
+          intent,
+          agentId: saved.id,
+          message: saved.status === "ok" ? `“${saved.name}” is working.` : `“${saved.name}” still isn't accepted (${saved.status.replace(/_/g, " ")}).`,
+        });
+      }
+      case "agent-key-remove": {
+        const agentId = String(form.get("agent_id") ?? "").trim();
+        await api(request, `/me/routine-agents/${encodeURIComponent(agentId)}`, { method: "DELETE" });
+        return data<AccountRoutineResult>({
+          ok: true,
+          intent,
+          agentId,
+          message: "Removed. Any routines using it are stopped.",
+        });
+      }
       case "email-prefs": {
         const on = (k: string) => form.get(k) === "on";
         const kinds = {
@@ -349,7 +465,8 @@ export async function accountRoutineAction(request: Request, form: FormData) {
         return data<AccountRoutineResult>({ intent, error: "Unknown action" }, 400);
     }
   } catch (err) {
-    return data<AccountRoutineResult>({ intent, ...formError(err) }, 400);
+    const agentId = String(form.get("agent_id") ?? "").trim() || undefined;
+    return data<AccountRoutineResult>({ intent, ...(agentId ? { agentId } : {}), ...formError(err) }, 400);
   }
 }
 

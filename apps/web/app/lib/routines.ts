@@ -33,10 +33,11 @@ export function pausedForEveryone(sw: RoutinesSwitch, r: Pick<Routine, "kind">):
 
 export const PAUSED_FOR_EVERYONE = "Routines are paused for everyone for now";
 
-/** "your Exa key" / "@sam's Exa key" (20.3). */
-export function whoseKey(r: Pick<Routine, "uses_my_key" | "key_holder">): string | null {
+/** "your Exa key" / "@sam's Exa key", or "your API key" / "@sam's API key" for API-key routine agents. */
+export function whoseKey(r: Pick<Routine, "uses_my_key" | "key_holder"> & { kind?: Routine["kind"] }): string | null {
   if (!r.key_holder) return null;
-  return r.uses_my_key ? "your Exa key" : `@${r.key_holder.handle}'s Exa key`;
+  const noun = r.kind === "agent_check" ? "API key" : "Exa key";
+  return r.uses_my_key ? `your ${noun}` : `@${r.key_holder.handle}'s ${noun}`;
 }
 
 /** An actor's name as people read it: @handle, an agent's name, or "someone". */
