@@ -16,6 +16,11 @@ export function loader({ request }: Route.LoaderArgs) {
     "Disallow: /report",
     // SPEC 16.6: one report's status, for whoever holds its link. /feedback itself stays allowed.
     "Disallow: /feedback/",
+    "Disallow: /routine-asks/",
+    "Disallow: /routine-email-stops/",
+    "Disallow: /recipient-asks/",
+    "Disallow: /recipient-stops/",
+    "Disallow: /connect/key",
     "",
     `Sitemap: ${origin}/sitemap.xml`,
     "",

@@ -65,7 +65,7 @@ export default function RoutineStatePage({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-4 px-4 pt-8 pb-16 sm:pt-10">
-        <Link to="/app/routines" className="link w-fit text-[0.9rem] text-ink-3">
+        <Link to="/app/routines" className="link tap-44 inline-block w-fit text-[0.9rem] text-ink-3">
           ← Routines
         </Link>
         <h1 className="text-[1.75rem] font-semibold tracking-[-0.02em]">What this routine remembers</h1>
