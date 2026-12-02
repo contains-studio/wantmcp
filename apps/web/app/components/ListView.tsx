@@ -14,7 +14,10 @@ import { CommentForm, CommentList } from "~/components/Comments";
 import { CopyButton } from "~/components/CopyButton";
 import { EntryCard } from "~/components/EntryCard";
 import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/components/EntrySheet";
+import { CalendarView } from "~/components/CalendarView";
 import { ItemIndex } from "~/components/ItemIndex";
+import { hasDatedItems } from "~/lib/calendar";
+import { stampTzOffset } from "~/lib/due";
 import { LiveUpdates } from "~/components/LiveUpdates";
 import { PreviewContext, ReportLink, ReportMenuItem } from "~/components/Report";
 import { closeMenuOf, Icon, Menu, MenuRemove, MenuSpam, MenuSub } from "~/components/Actions";
@@ -236,7 +239,12 @@ export function ListView(props: ListViewProps) {
   // SPEC 30.2: the list's fields for every item's value line, and the items' text for their related items.
   // SPEC 30.2 phase 2: the one sheet, for the item whose values are being changed (?fields=<item> without JavaScript).
   const location = useLocation();
-  const [sheetFor, setSheetFor] = useState<string | null>(() => new URLSearchParams(location.search).get("fields"));
+  const searchParams = new URLSearchParams(location.search);
+  const showCalendarTab = !preview && !thumbnail && !props.sample && hasDatedItems(items, list.fields);
+  const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
+  const calMonthParam = searchParams.get("month");
+  const calDayParam = searchParams.get("day");
+  const [sheetFor, setSheetFor] = useState<string | null>(() => searchParams.get("fields"));
   const fieldsCtx = useMemo(() => {
     const fields = list.fields ?? [];
     return {
@@ -387,6 +395,39 @@ export function ListView(props: ListViewProps) {
             )}
           </p>
         )}
+        {showCalendarTab && (
+          <nav aria-label="List view" className="view-switch">
+            <Link
+              to={location.pathname}
+              replace
+              preventScrollReset
+              aria-current={!isCalendar ? "page" : undefined}
+              className={`view-tab ${!isCalendar ? "is-on" : ""}`}
+            >
+              List
+            </Link>
+            <Link
+              to="?view=calendar"
+              replace
+              preventScrollReset
+              aria-current={isCalendar ? "page" : undefined}
+              className={`view-tab ${isCalendar ? "is-on" : ""}`}
+            >
+              Calendar
+            </Link>
+          </nav>
+        )}
+
+        {isCalendar ? (
+          <CalendarView
+            items={items}
+            fields={list.fields}
+            isDone={isDone}
+            monthParam={calMonthParam}
+            dayParam={calDayParam}
+          />
+        ) : (
+        <>
         {isWriter && <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} />}
         {!isWriter && !preview && items.length === 0 && <p className="text-ink-3">No {fi.items} yet.</p>}
 
@@ -490,6 +531,8 @@ export function ListView(props: ListViewProps) {
         )}
         {isWriter && justChecked && <UndoCheck key={justChecked.itemId} checked={justChecked} fi={fi} onDone={() => setJustChecked(null)} />}
         </div>
+        </>
+        )}
 
         {props.handoff && !preview && heldCount > 0 && <GiveToAgent listId={list.id} listUrl={listUrl} focus={props.handoff.focus} connectedName={props.handoff.connectedName} />}
 
@@ -1041,6 +1084,8 @@ function AddItem({
   currency?: string;
 }) {
   const currency = useCurrency(hint);
+  const hydrated = useHydrated();
+  const tzOffset = hydrated ? String(new Date().getTimezoneOffset()) : "";
   const fetcher = useFetcher<{ ok?: boolean; error?: string; itemId?: string }>();
   const busy = fetcher.state !== "idle";
   const added = fetcher.state === "idle" && fetcher.data?.ok && fetcher.data.itemId ? fetcher.data.itemId : null;
@@ -1067,12 +1112,14 @@ function AddItem({
         className={`${empty ? "mt-4" : ""} grid gap-2`}
         onSubmit={(e) => {
           const form = e.currentTarget;
+          stampTzOffset(form);
           const d = form.elements.namedItem("details") as HTMLTextAreaElement | null;
           hadDetails.current = !!d?.value.trim();
           requestAnimationFrame(() => form.reset());
         }}
       >
         <input type="hidden" name="intent" value="add-item" />
+        <input type="hidden" name="due_tz_offset" value={tzOffset} />
         <div className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor="new-item" className="sr-only">
             {fi.addItemTitle}
@@ -1090,7 +1137,7 @@ function AddItem({
               ›
             </span>
           </summary>
-          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_12rem]">
+          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_11rem_9rem]">
             <label className="field" htmlFor="new-item-details">
               <span className="label">Details</span>
               <textarea id="new-item-details" name="details" maxLength={2000} placeholder={fi.detailsPlaceholder} className="textarea min-h-20" />
@@ -1098,6 +1145,10 @@ function AddItem({
             <label className="field content-start" htmlFor="new-item-due">
               <span className="label">Due date</span>
               <input id="new-item-due" name="due_at" type="date" className="input" />
+            </label>
+            <label className="field content-start" htmlFor="new-item-due-time">
+              <span className="label">Time (optional)</span>
+              <input id="new-item-due-time" name="due_time" type="time" className="input" />
             </label>
           </div>
         </details>

@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef } from "react";
 import { useFetcher } from "react-router";
+import { stampTzOffset } from "~/lib/due";
+import { dueInputParts } from "~/lib/format";
 import type { ActorRef, Entry, Item, UserSelf } from "~/lib/types";
 import { Menu, useCloseOnDone } from "./Actions";
-import { useCurrency } from "~/lib/hooks";
+import { useCurrency, useHydrated } from "~/lib/hooks";
 
 /** Result shape of the writer intents in `intents.server.ts`. */
 export type IntentResult = { ok?: boolean; intent?: string; error?: string; code?: string; details?: unknown };
@@ -216,15 +218,19 @@ export function PostPrice({ entry }: { entry: Entry }) {
 /** Edit an item's text in place. */
 export function EditItem({ item, onDone, label = "What do you want?" }: { item: Pick<Item, "id" | "text" | "details" | "due_at">; onDone: () => void; label?: string }) {
   const fetcher = useFetcher<IntentResult>();
+  const hydrated = useHydrated();
   const uid = useId();
   const done = fetcher.state === "idle" && fetcher.data?.ok;
   useEffect(() => {
     if (done) onDone();
   }, [done, onDone]);
+  const dueParts = dueInputParts(item.due_at, { local: hydrated });
+  const tzOffset = hydrated ? String(new Date().getTimezoneOffset()) : "";
   return (
-    <fetcher.Form method="post" className="grid gap-2">
+    <fetcher.Form method="post" className="grid gap-2" onSubmit={(e) => stampTzOffset(e.currentTarget)}>
       <input type="hidden" name="intent" value="edit-item" />
       <input type="hidden" name="item_id" value={item.id} />
+      <input type="hidden" name="due_tz_offset" value={tzOffset} />
       <label htmlFor={`${uid}-t`} className="sr-only">
         {label}
       </label>
@@ -233,10 +239,16 @@ export function EditItem({ item, onDone, label = "What do you want?" }: { item: 
         <span className="label">Details (optional)</span>
         <textarea id={`${uid}-d`} name="details" maxLength={2000} defaultValue={item.details ?? ""} className="textarea min-h-16" />
       </label>
-      <label htmlFor={`${uid}-due`} className="field w-fit">
-        <span className="label">Due date (optional)</span>
-        <input id={`${uid}-due`} name="due_at" type="date" defaultValue={item.due_at ? item.due_at.slice(0, 10) : ""} className="input" />
-      </label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label htmlFor={`${uid}-due`} className="field w-fit">
+          <span className="label">Due date (optional)</span>
+          <input key={`d-${hydrated ? "l" : "u"}`} id={`${uid}-due`} name="due_at" type="date" defaultValue={dueParts.date} className="input" />
+        </label>
+        <label htmlFor={`${uid}-due-time`} className="field w-fit">
+          <span className="label">Time (optional)</span>
+          <input key={`t-${hydrated ? "l" : "u"}`} id={`${uid}-due-time`} name="due_time" type="time" defaultValue={dueParts.time} className="input" />
+        </label>
+      </div>
       <button className="btn btn-ghost btn-sm w-fit" disabled={fetcher.state !== "idle"}>
         {fetcher.state !== "idle" ? "Saving…" : "Save"}
       </button>
