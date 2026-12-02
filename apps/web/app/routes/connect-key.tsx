@@ -1,3 +1,4 @@
+import { BrandArt } from "~/components/BrandLogo";
 /**
  * /connect/key?app=<name>[&list=<id>] (SPEC 24.2): one focused step an app can open, so its person can make a key
  * for one list and paste it back into the app. Signed out, sign-in comes back here. `app` is only a label.
@@ -5,6 +6,7 @@
  * The key is never sent anywhere by this page: no return address, no redirect carrying it. It is shown once, in the
  * page and (with JavaScript) the clipboard. An app that wants to be handed access automatically uses sign-in.
  */
+import { Sticker } from "~/components/Sticker";
 import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useFetcher, useNavigation, type FetcherWithComponents } from "react-router";
 import type { Route } from "./+types/connect-key";
@@ -12,7 +14,7 @@ import { AppKeyDone, useCopyOnPress } from "~/components/ShareWithAgent";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt } from "~/lib/agent-prompt";
 import { api, formError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
-import { agentMark, clientKind, markStyle } from "~/lib/brands";
+import { agentMark, clientKind } from "~/lib/brands";
 import { appLabel, connectKeyPath, listParam } from "~/lib/connect-key";
 import { useRootData } from "~/lib/hooks";
 import { assertSameOrigin, clearSessionCookie, getSessionToken } from "~/lib/session.server";
@@ -95,15 +97,14 @@ export default function ConnectKey({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[36rem] gap-4 px-4 pt-8 pb-16 sm:pt-12">
-        <section aria-labelledby="ck-h" className="card grid gap-4 p-5 sm:p-7">
+        <section aria-labelledby="ck-h" className="card note-form grid gap-4 p-5 sm:p-7">
           <header className="grid gap-2">
             <h1 id="ck-h" className="flex items-center gap-2.5 text-[1.6rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[1.9rem]">
-              {mark && (
+              {mark ? (
                 <span className="ck-mark" aria-hidden="true">
-                  <img src={mark.light} alt="" width={28} height={28} className={mark.dark ? "brand-logo-light" : ""} style={markStyle(mark)} />
-                  {mark.dark && <img src={mark.dark} alt="" width={28} height={28} className="brand-logo-dark" style={markStyle(mark)} />}
+                  <BrandArt art={mark} />
                 </span>
-              )}
+              ) : <Sticker name="agent-keys" size={40} />}
               <span className="min-w-0 break-words">Connect {who} to a list</span>
             </h1>
             <p className="text-[0.95rem] text-ink-2">

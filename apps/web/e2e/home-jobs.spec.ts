@@ -4,8 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 /**
  * "Lists for every kind of job" (owner, 29 Nov 2026, with a reference: "make it a carousel that moves with all the
- * lists so we dont have to have a see all button"): every /for page in the index as a soft card (its label and one
- * short line) in a row that moves on its own.
+ * lists so we dont have to have a see all button"): every /for page in the index as a labeled sticker with an accessible description in a row that moves on its own.
  */
 const section = (page: import("@playwright/test").Page) => page.locator("section[aria-labelledby=jobs-h]");
 // The pages in the /for index, from their own files.
@@ -23,6 +22,14 @@ test("every page in the index is a card, once in the accessible tree, with its l
   const names = await links.evaluateAll((as) => as.map((a) => (a as HTMLElement).innerText.replace(/\s+/g, " ").trim()));
   for (const p of INDEXED) expect(names, p.label).toContain(`${p.label} ${p.card}`);
   await expect(s.getByRole("link", { name: "See all" })).toHaveCount(0);
+  const wrapped = await s.locator(".jobs-row:not([aria-hidden]) .job-card-title").evaluateAll((titles) =>
+    titles.filter((title) => {
+      const text = document.createRange();
+      text.selectNodeContents(title);
+      return text.getClientRects().length !== 1;
+    }).map((title) => title.textContent)
+  );
+  expect(wrapped).toEqual([]);
   // The moving copy is hidden and can't be tabbed to.
   const copy = s.locator(".jobs-row[aria-hidden=true]");
   await expect(copy).toHaveCount(1);

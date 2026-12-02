@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useFetcher } from "react-router";
+import { useRootData } from "~/lib/hooks";
+import { accountPalette, MARK_PALETTES, markPalette } from "~/themes/account";
+import { LOGO_HEART_PATH, LogoMark } from "./Logo";
+
+// The logo corners measure 15.4px on a 111px-wide tag. At 54 units, each arc has a 7.5-unit radius.
+const SWATCH_PATH = "M3.197 22.697L22.697 3.197A7.5 7.5 0 0 1 28 1H247.5A7.5 7.5 0 0 1 255 8.5V47.5A7.5 7.5 0 0 1 247.5 55H28A7.5 7.5 0 0 1 22.697 52.803L3.197 33.303A7.5 7.5 0 0 1 3.197 22.697Z";
+
+export function MarkPalettePicker() {
+  const { palette, theme } = useRootData();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>({ key: "account-appearance" });
+  const details = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  const hoverOnly = useRef(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const submitted = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [deviceMode, setDeviceMode] = useState<"light" | "dark">();
+  const pending = fetcher.state !== "idle";
+  const next = pending ? markPalette(fetcher.formData?.get("preset")) : undefined;
+  const mode = next?.mode ?? (theme === "system" ? deviceMode : theme);
+
+  const active = MARK_PALETTES.find((p) => p.theme === (next?.theme ?? palette) && p.mode === mode);
+
+  useEffect(() => {
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => setDeviceMode(query.matches ? "dark" : "light");
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+
+  function close(restoreFocus = false) {
+    clearTimeout(leaveTimer.current);
+    if (details.current) details.current.open = false;
+    hoverOnly.current = false;
+    if (restoreFocus) trigger.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!submitted.current || pending) return;
+    submitted.current = false;
+    if (fetcher.data?.ok) close();
+  }, [pending, fetcher.data]);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!details.current?.contains(e.target as Node)) close();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close(details.current?.contains(document.activeElement));
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  return (
+    <details className="mark-picker" ref={details}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onPointerEnter={(e) => {
+        clearTimeout(leaveTimer.current);
+        if (e.pointerType === "mouse" && !e.currentTarget.open) {
+          hoverOnly.current = true;
+          e.currentTarget.open = true;
+        }
+      }}
+      onPointerLeave={() => {
+        if (!hoverOnly.current) return;
+        // A diagonal path from the mark to a leaf can briefly cross the wordmark.
+        leaveTimer.current = setTimeout(() => {
+          if (hoverOnly.current && !details.current?.querySelector(".mark-tray :focus")) close();
+        }, 240);
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close();
+      }}>
+      <summary ref={trigger} role="button" aria-label="Choose a color palette" aria-controls="header-palette-options" aria-expanded={deviceMode ? open : undefined} className="mark-trigger"
+        onClick={(e) => {
+          if (hoverOnly.current) {
+            e.preventDefault();
+            hoverOnly.current = false;
+          }
+        }}>
+        <LogoMark size={26} />
+      </summary>
+      <div className="mark-flyout" id="header-palette-options">
+        <div className="mark-tray">
+          <fetcher.Form method="post" action="/theme" className="mark-swatches" aria-label="Color palettes"
+            style={{ "--leaf-count": MARK_PALETTES.length } as CSSProperties}
+            onSubmit={() => {
+              submitted.current = true;
+              hoverOnly.current = false;
+              trigger.current?.focus();
+            }}>
+            {MARK_PALETTES.map((p, index) => {
+              const colors = accountPalette(p.theme)[p.mode];
+              return (
+                <button key={p.id} type="submit" name="preset" value={p.id} disabled={pending}
+                  className="mark-swatch" aria-pressed={p === active}
+                  style={{
+                    "--order": index, "--leaf-fill": p.fill, "--leaf-ink": p.heart,
+                    "--chip-paper": colors.paper, "--chip-tint": colors.wantSoft, "--chip-accent": colors.want,
+                  } as CSSProperties}>
+                  <span className="mark-leaf">
+                    <svg className="mark-leaf-face" viewBox="0 0 256 56" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                      <path d={SWATCH_PATH} transform="translate(0 1.4)" fill="#a89aa8" />
+                      <path className="mark-leaf-paper" d={SWATCH_PATH} vectorEffect="non-scaling-stroke" />
+                    </svg>
+                    <span className="mark-chip-strip" aria-hidden="true" />
+                    <span className="mark-leaf-name">{p.name}</span>
+                  </span>
+                </button>
+              );
+            })}
+            <svg className="mark-pin" viewBox="8.4 8.2 7.8 6.5" aria-hidden="true" focusable="false">
+              <path d={LOGO_HEART_PATH} />
+            </svg>
+          </fetcher.Form>
+          {fetcher.data?.error && !pending && <p role="alert" className="form-error px-2 py-1">{fetcher.data.error}</p>}
+        </div>
+      </div>
+    </details>
+  );
+}

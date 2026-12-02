@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Developer API</title>
+<defs><linearGradient id="developer-api-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-0.00 -0.69)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="3.05" y="5.8" width="25.9" height="20.4" rx="3.4" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <rect x="3.05" y="5.8" width="25.9" height="20.4" rx="3.4" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <rect x="3.05" y="5.8" width="25.9" height="20.4" rx="3.4" fill="#565173" stroke="#353047" stroke-width="1.55"/>
+<path d="M3.05 11.05V9.2q0-3.4 3.4-3.4h19.1q3.4 0 3.4 3.4v1.85Z" fill="url(#developer-api-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M10.65 14.9 7 18.2l3.65 3.3m10.7-6.6L25 18.2l-3.65 3.3" fill="none" stroke="#fff4dc" stroke-width="1.65"/>
+<path d="M17.7 13.9l-3.4 8.65" fill="none" stroke="#91dfca" stroke-width="1.6"/>
+</g></svg>

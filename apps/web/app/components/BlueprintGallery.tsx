@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * Dark-gated Miniapp Blueprints gallery and focused install form for /app/new.
  * Rendered only when `user.routines?.blueprints === true`.
@@ -173,9 +174,9 @@ export function BlueprintInstallForm({
             {fmtLabel} · {blueprint.layoutName} layout
           </span>
         </div>
-        <h1 id="bp-install-h" className="text-[1.65rem] leading-tight font-semibold tracking-[-0.02em]">
+        <StickerHeading sticker="templates" id="bp-install-h" className="text-[1.65rem] leading-tight font-semibold tracking-[-0.02em]">
           {blueprint.name}
-        </h1>
+        </StickerHeading>
         <p className="text-[0.95rem] text-ink-2">{blueprint.tagline}</p>
       </header>
 

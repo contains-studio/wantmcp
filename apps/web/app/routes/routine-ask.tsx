@@ -61,7 +61,7 @@ export default function RoutineAsk({ loaderData }: Route.ComponentProps) {
   const { view, action: wanted } = loaderData;
   if (!view) {
     return (
-      <TokenShell title="This link has expired">
+      <TokenShell sticker="needs-you" title="This link has expired">
         <p className="text-ink-2">It worked until the routine's next run. You can still keep or pause it from its list.</p>
         <Link to="/app/routines" className="btn btn-want w-full sm:w-fit">
           Open your routines
@@ -75,7 +75,7 @@ export default function RoutineAsk({ loaderData }: Route.ComponentProps) {
   // After an answer, the other choice; before one, the asked one (or both).
   const offer: Action[] = done ? [done === "keep" ? "pause" : "keep"] : wanted ? [wanted] : ["keep", "pause"];
   return (
-    <TokenShell title={done ? (done === "keep" ? "Kept running" : "Paused") : wanted === "pause" ? `Pause ${name}?` : wanted === "keep" ? `Keep ${name} running?` : `${name}`}>
+    <TokenShell sticker="needs-you" title={done ? (done === "keep" ? "Kept running" : "Paused") : wanted === "pause" ? `Pause ${name}?` : wanted === "keep" ? `Keep ${name} running?` : `${name}`}>
       <p className="text-ink-2">
         Your routine {name} on “{view.routine.list_title}” found things nobody has looked at yet.
       </p>

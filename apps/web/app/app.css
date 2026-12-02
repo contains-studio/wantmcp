@@ -1,22 +1,15 @@
 @import "tailwindcss";
-/* Inter with its optical-size axis (light, tight display cuts at large sizes) and Newsreader for
-   section headings. Both are open-licence (OFL) and self-hosted. */
+/* Self-hosted body, display, reading and code fonts. */
 @import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
 @import "@fontsource-variable/newsreader/opsz.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
-
-/*
- * The Want MCP: visual identity (docs/design-standards.md).
- * Friendly and calm: soft neutrals, white cards on a light grey band, near-black type, hairlines,
- * and one blue accent for the primary action and the mark. The system face (SF) with Inter as the
- * fallback; JetBrains Mono for codes, keys and coupons. Round shapes: pill buttons, soft corners.
- */
 
 @theme {
   /* Soft corners for small boxes and rows (rounded-md). */
   --radius-md: 0.75rem;
   /* The system face first (SF on Apple devices), then Inter everywhere else. */
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
   --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, ui-serif, serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", system-ui, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -45,30 +38,31 @@
   --ctl-sm: 2.25rem;
   --ctl: 2.75rem;
   --ctl-lg: 3.25rem;
-  --paper: #fbfbfd;
-  --card: #ffffff;
-  --sunk: #f5f5f7;
-  --ink: #1d1d1f;
-  --ink-2: #424245;
-  --ink-3: #6e6e73;
-  --line: #e5e5ea;
-  --line-strong: #86868b;
+  --paper: #fcf8ed;
+  --card: #fffdf7;
+  --sunk: #f1eaf3;
+  --ink: #302436;
+  --ink-2: #514359;
+  --ink-3: #65586a;
+  --line: #d4c8d5;
+  --line-strong: #84748a;
   /* The one accent. Change it here (and in app/themes/site.ts); nothing else names its value. */
-  --want: #0a6fe0;
-  --want-ink: #ffffff;
-  --want-soft: #eaf3fe;
+  --want: #47304f;
+  --want-ink: #fffdf7;
+  --want-soft: #eee3f8;
   /* The primary action and the mark keep the site accent in every look: computed here, on :root,
      so a look's own --want (set on .themed) never reaches them. Dark mode redefines --want on :root. */
   --action: var(--want);
   --action-ink: var(--want-ink);
-  --deal: #187a48;
+  --deal: #18683e;
   --deal-soft: #e9f6ee;
   --warn: #8a5300;
   --warn-soft: #fdf3e1;
-  --danger: #d70015;
+  --danger: #a6293d;
   --focus: var(--want);
-  /* Cards and panels: white on the grey band, a very soft shadow, no border. */
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.04);
+  /* Paper cards have a thin edge and a short offset shadow. */
+  --shadow: 0 3px 0 #432f4d19;
+  --card-border-w: 1px;
 
   /* Agent tag hues: same order everywhere, picked by a hash of the agent's name. */
   --agent-0: #7c3aed;
@@ -84,22 +78,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --paper: #000000;
-    --card: #1c1c1e;
-    --sunk: #111113;
-    --ink: #f5f5f7;
-    --ink-2: #c7c7cc;
-    --ink-3: #a1a1a6;
-    --line: #38383a;
-    --line-strong: #7c7c80;
-    --want: #66adff;
-    --want-ink: #001a38;
-    --want-soft: #0d2440;
-    --deal: #4cd48a;
-    --deal-soft: #10301e;
-    --warn: #ffb340;
-    --warn-soft: #33270d;
-    --danger: #ff6961;
+    --paper: #1c1d20;
+    --card: #292a2e;
+    --sunk: #191a1c;
+    --ink: #f0ede5;
+    --ink-2: #d3d1c9;
+    --ink-3: #b1afa9;
+    --line: #3e3f43;
+    --line-strong: #89898b;
+    --want: #c9bdd8;
+    --want-ink: #2b2432;
+    --want-soft: #39353f;
+    --deal: #92c7a5;
+    --deal-soft: #25382c;
+    --warn: #dbb47d;
+    --warn-soft: #393023;
+    --danger: #ee9994;
     --focus: var(--want);
     --shadow: none;
     --agent-0: #b79cff;
@@ -115,22 +109,22 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #000000;
-  --card: #1c1c1e;
-  --sunk: #111113;
-  --ink: #f5f5f7;
-  --ink-2: #c7c7cc;
-  --ink-3: #a1a1a6;
-  --line: #38383a;
-  --line-strong: #7c7c80;
-  --want: #66adff;
-  --want-ink: #001a38;
-  --want-soft: #0d2440;
-  --deal: #4cd48a;
-  --deal-soft: #10301e;
-  --warn: #ffb340;
-  --warn-soft: #33270d;
-  --danger: #ff6961;
+  --paper: #1c1d20;
+  --card: #292a2e;
+  --sunk: #191a1c;
+  --ink: #f0ede5;
+  --ink-2: #d3d1c9;
+  --ink-3: #b1afa9;
+  --line: #3e3f43;
+  --line-strong: #89898b;
+  --want: #c9bdd8;
+  --want-ink: #2b2432;
+  --want-soft: #39353f;
+  --deal: #92c7a5;
+  --deal-soft: #25382c;
+  --warn: #dbb47d;
+  --warn-soft: #393023;
+  --danger: #ee9994;
   --focus: var(--want);
   --shadow: none;
   --agent-0: #b79cff;
@@ -590,7 +584,7 @@ button.check-toggle:hover { border-color: var(--ink); }
      the text colour, so it reads in every look; primary is the accent; danger is red text. */
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
-    min-height: var(--ctl); padding: 0 1.25rem; border-radius: 980px; font-weight: 500; font-size: 0.95rem; line-height: 1.2; letter-spacing: -0.01em;
+    min-height: var(--ctl); padding: 0 1.25rem; border-radius: 12px; font-weight: 650; font-size: 0.95rem; line-height: 1.2; letter-spacing: -0.01em;
     border: 0; background: color-mix(in srgb, var(--ink) 9%, var(--paper)); color: var(--ink); cursor: pointer;
     transition: background 120ms ease, color 120ms ease, filter 120ms ease;
     white-space: nowrap; text-decoration: none;
@@ -812,8 +806,7 @@ button.check-toggle:hover { border-color: var(--ink); }
     --hue: var(--agent-0);
     display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; line-height: 1; color: var(--ink);
   }
-  .agent-tag .dot.dot-mark { background: transparent !important; color: inherit; }
-  .agent-tag .dot.dot-mark img { width: 100%; height: 100%; object-fit: contain; }
+  .agent-tag .dot.dot-mark { width: auto; font-size: 1.15rem; background: transparent !important; color: inherit; }
   .agent-tag .dot {
     width: 1.15rem; height: 1.15rem; border-radius: 3px; background: var(--hue); color: var(--card);
     display: inline-grid; place-items: center; font-size: 0.62rem; font-weight: 700; font-family: var(--font-sans);
@@ -1021,9 +1014,11 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
    cut-off row read as broken on a phone, and a wrapped one took two rows on a desktop. It is a
    slow, steady slide of one small strip, nothing that zooms, bounces or follows the scroll. */
 .marquee {
+  --logo-fade: 4rem;
   overflow: hidden; padding-block: 0.5rem;
-  mask-image: linear-gradient(90deg, transparent, #000 4rem, #000 calc(100% - 4rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--logo-fade), #000 calc(100% - var(--logo-fade)), transparent);
 }
+@media (max-width: 639px) { .marquee { --logo-fade: .5rem; } }
 .marquee-track { display: flex; width: max-content; animation: marquee 40s linear infinite; }
 .marquee-list { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 0.25rem; padding-right: 2rem; }
 .marquee:has(:focus-visible) .marquee-track { animation-play-state: paused; }
@@ -1193,9 +1188,17 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .row-toggle-chev { display: inline-block; transition: transform 120ms; font-size: 1.1rem; line-height: 1; }
 .row-toggle[open] .row-toggle-chev { color: var(--ink); transform: rotate(90deg); }
 
-.brand-logo { height: 1.6rem; width: auto; max-width: 7.5rem; object-fit: contain; }
+.brand-lockup { display: inline-flex; align-items: center; gap: .35em; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.brand-art { position: relative; display: inline-block; flex: none; height: 1em; overflow: hidden; }
+.brand-art img { position: absolute; max-width: none; object-fit: contain; }
+/* A diagonal point covers less than a pixel at either end on low-density displays. */
+.brand-art-tapered { transform: scale(1.025); }
+@media (max-resolution: 1.5dppx) { .brand-art-tapered { transform: scale(1.12); } }
+.brand-art-mono img { filter: brightness(0); }
+.brand-art-mono .brand-logo-dark { filter: brightness(0) invert(1); }
 /* An app icon on its own square: its corners and a hairline, so a white icon shows on a light page. */
-.brand-logo-tile { border-radius: 27.5%; box-shadow: 0 0 0 1px var(--line-strong); }
+.brand-logo-tile { border-radius: 27.5%; }
+.brand-logo-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line-strong); pointer-events: none; }
 .brand-logo-dark { display: none; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .brand-logo-light { display: none; }
@@ -1203,8 +1206,6 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 }
 :root[data-theme="dark"] .brand-logo-light { display: none; }
 :root[data-theme="dark"] .brand-logo-dark { display: block; }
-/* A square mark beside a name is drawn smaller than a wordmark so the two read at the same weight. */
-.brand-tile .brand-mark { height: 1.9rem; }
 
 .ix-pill.is-waiting_on_owner { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 
@@ -1221,12 +1222,10 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .feedback-text.feedback-short { min-height: 4.5rem; }
 
 /* Share › Share with an agent: the agent's mark in its chip. */
-.agent-chip-mark { display: inline-grid; width: 1rem; height: 1rem; flex: none; }
-.agent-chip-mark img { width: 1rem; height: 1rem; object-fit: contain; grid-area: 1 / 1; }
+.agent-chip-mark { display: inline-flex; font-size: 1rem; flex: none; }
 
 /* /connect/key (SPEC 24.2): the app's mark by its name, one row per list to pick (44px), and the key on one line. */
-.ck-mark { display: inline-grid; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
-.ck-mark img { width: 100%; height: 100%; object-fit: contain; grid-area: 1 / 1; }
+.ck-mark { display: inline-flex; font-size: 1.75rem; flex: none; border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .ck-list { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.5rem 0.85rem; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); cursor: pointer; }
 .ck-list.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
 .ck-list:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -1237,14 +1236,14 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 /* Who can work on a list: people and agents in the same row (settings › Sharing and › Agents). */
 .access-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; }
 .access-mark { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: none; border-radius: 10px; background: var(--sunk); color: var(--ink-3); overflow: hidden; }
-.access-mark img { width: 1.25rem; height: 1.25rem; object-fit: contain; grid-area: 1 / 1; }
+.access-mark .brand-art { font-size: 1.25rem; }
 /* Home › Share a list: Apple-style tiles and the one quiet "more" link. */
 .share-tile { display: grid; justify-items: center; align-content: start; gap: 0.75rem; padding: 2rem 1.25rem; border-radius: 28px; background: var(--sunk); text-align: center; }
 .share-tile > p { max-width: 26rem; }
 .share-tile .access-row { background: var(--card); border-color: transparent; }
-/* The marks read at a glance on a phone: 30px marks in 44px tiles (the shared mark component evens out their sizes). */
+/* Even the widest symbol fits its 44px tile at this artwork height. */
 .share-tile .access-mark { width: 2.75rem; height: 2.75rem; border-radius: 12px; }
-.share-tile .access-mark img { width: 1.875rem; height: 1.875rem; }
+.share-tile .access-mark .brand-art { font-size: 1.625rem; }
 .share-tile .access-mark svg { width: 1.5rem; height: 1.5rem; }
 .share-tile-h { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; font-size: 1.6rem; line-height: 1.15; color: var(--ink); }
 .link-more { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--want); font-weight: 500; }
@@ -1442,7 +1441,14 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* The home page's "Lists for any type of want." (owner, 29 Nov 2026, with a mockup): a quiet heading; three columns,
    each its name (the biggest words in the section), one line, its list drawn as a card, and a full-width button. The
    names, lines, cards and buttons line up across the columns (a subgrid). A phone stacks them. */
-.kinds-h { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); }
+.kinds-h { position: relative; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); }
+.kinds-h::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + var(--sec-gap) / 2);
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
 .kind-tiles { display: grid; gap: 2.5rem; }
 .kind-tile { display: grid; grid-template-rows: auto auto 1fr auto; align-content: start; gap: 0.5rem; min-width: 0; }
 .kind-name { font-family: var(--font-display); font-size: 2.25rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Search lists</title>
+<defs><linearGradient id="search-lists-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(0.10 -0.57)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="4.25" y="4.2" width="17.45" height="22.2" rx="2.65" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><path d="M23 22.1l4.6 4.6" fill="none" stroke="#96899e" stroke-width="8.05"/><circle cx="20.35" cy="19.45" r="5.65" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <rect x="4.25" y="4.2" width="17.45" height="22.2" rx="2.65" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><path d="M23 22.1l4.6 4.6" fill="none" stroke="#fffdf7" stroke-width="7.4"/><circle cx="20.35" cy="19.45" r="5.65" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <rect x="4.25" y="4.2" width="17.45" height="22.2" rx="2.65" fill="#91dfca" stroke="#353047" stroke-width="1.55"/>
+<path d="M23 22.1l4.6 4.6" fill="none" stroke="#353047" stroke-width="3.15"/>
+<circle cx="20.35" cy="19.45" r="5.65" fill="url(#search-lists-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M8.05 9.65h9.3m-9.3 4.5h5.1m-5.1 4.5h3.4" fill="none" stroke="#353047" stroke-width="1.4"/>
+<path d="M17.75 19.25q.25-1.9 2-2.3" fill="none" stroke="#fffdf4" stroke-width="1.25"/>
+</g></svg>

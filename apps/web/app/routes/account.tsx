@@ -1,12 +1,14 @@
+import { Sticker, StickerHeading } from "~/components/Sticker";
+import { saveAccountAppearance } from "~/lib/appearance.server";
 import { afterChange } from "~/lib/prg.server";
-import { useState } from "react";
+import { ACCOUNT_PALETTES, accountSwatchStyle, isAccountTheme, isAppearanceMode, markPalette } from "~/themes/account";
 import { data, Form, Link, redirect, useActionData, useFetcher, useNavigation } from "react-router";
 import { useRootData } from "~/lib/hooks";
 import { Field, Select } from "~/components/ui";
 import { COUNTRIES, COUNTRY_CURRENCY, CURRENCIES } from "~/lib/locales";
 import type { Route } from "./+types/account";
 import { api, apiOptional, formError } from "~/lib/api.server";
-import type { AgentInfo } from "~/lib/types";
+import type { AccountTheme, AppearanceMode, AgentInfo, UserSelf } from "~/lib/types";
 import { Time } from "~/components/Time";
 import { requireUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearSessionCookie } from "~/lib/session.server";
@@ -59,6 +61,24 @@ async function act({ request }: Route.ActionArgs) {
     return accountRoutineAction(request, form);
   }
   try {
+    if (intent === "appearance") {
+      const palette = form.get("account_theme");
+      const mode = form.get("appearance");
+      const changes: Pick<UserSelf, "account_theme" | "appearance"> = {};
+      if (palette !== null) {
+        if (!isAccountTheme(palette)) return data({ intent, error: "Choose an available account theme." }, 400);
+        changes.account_theme = palette;
+      }
+      if (mode !== null) {
+        if (!isAppearanceMode(mode)) return data({ intent, error: "Choose an available display mode." }, 400);
+        changes.appearance = mode;
+      }
+      if (!changes.account_theme && !changes.appearance) return data({ intent, error: "Choose an appearance to save." }, 400);
+      if (!await saveAccountAppearance(request, changes)) {
+        return data({ intent, error: "Your account couldn’t save that appearance yet. Try again." }, 503);
+      }
+      return { ok: true, intent };
+    }
     if (intent === "profile") {
       // One Save for the handle and what agents should know. The feature-email choice is made once, at sign-up.
       await api(request, "/me", {
@@ -109,7 +129,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
     // The same grey page as the other app pages (review E3).
     <div className="bg-sunk">
       <div className="wrap grid max-w-2xl gap-6 py-8">
-      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">Account</h1>
+      <StickerHeading sticker="account" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">Account</StickerHeading>
+
+      <Appearance />
 
       {/* One form, one Save: who you are here, and what your agents should know. */}
       <section aria-labelledby="profile-h" className="card grid gap-4 p-5 sm:p-6">
@@ -186,7 +208,6 @@ export default function Account({ loaderData }: Route.ComponentProps) {
 
       {agentKeys.length > 0 && <AgentKeys keys={agentKeys} />}
 
-      <Appearance />
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
         <p className="text-ink-2">Signed in on this browser.</p>
@@ -219,50 +240,56 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   );
 }
 
-const APPEARANCE: Array<[value: "system" | "light" | "dark", label: string]> = [
-  ["system", "Match device"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+const DISPLAY_MODES: Array<[AppearanceMode, string]> = [
+  ["system", "Match device"], ["light", "Light"], ["dark", "Dark"],
 ];
 
-/**
- * Light or dark for this browser. Saved in a cookie (POST /theme) and read on the server, so the
- * page renders in the right mode with no flash, signed in or not. The default follows the device.
- */
 function Appearance() {
-  const { theme } = useRootData();
-  const fetcher = useFetcher<{ ok?: boolean }>();
-  const [choice, setChoice] = useState(theme);
-  const saved = fetcher.state === "idle" && fetcher.data?.ok;
-  // Applied the moment it is picked: it's a cookie on this browser, so there is nothing to confirm.
-  const pick = (value: typeof choice) => {
-    setChoice(value);
-    if (value === "system") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", value);
-    fetcher.submit({ theme: value }, { method: "post", action: "/theme" });
-  };
+  const { user, theme } = useRootData();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>({ key: "account-appearance" });
+  const result = useActionData<typeof action>() as { intent?: string; error?: string } | undefined;
+  const pending = fetcher.state !== "idle";
+  const preset = markPalette(fetcher.formData?.get("preset"));
+  const pendingMode = preset?.mode ?? fetcher.formData?.get("appearance");
+  const pendingPalette = preset?.theme ?? fetcher.formData?.get("account_theme");
+  const mode = pending && isAppearanceMode(pendingMode) ? pendingMode : theme;
+  const palette = pending && isAccountTheme(pendingPalette) ? pendingPalette : user?.account_theme ?? "stickerbook";
+  const error = fetcher.data?.error ?? (result?.intent === "appearance" ? result.error : undefined);
+  function save(field: "account_theme" | "appearance", value: AccountTheme | AppearanceMode) {
+    fetcher.submit({ intent: "appearance", [field]: value }, { method: "post", flushSync: true });
+  }
   return (
     <section aria-labelledby="appearance-h" className="card grid gap-4 p-5 sm:p-6">
-      <h2 id="appearance-h" className="text-xl font-semibold">
-        Appearance
-      </h2>
-      <fetcher.Form method="post" action="/theme" className="grid gap-4">
-        <fieldset className="grid gap-2">
-          <legend className="label mb-1">On this browser</legend>
-          {APPEARANCE.map(([value, label]) => (
-            <label key={value} className="check">
-              <input type="radio" name="theme" value={value} checked={choice === value} onChange={() => pick(value)} />
-              <span>{label}</span>
-            </label>
-          ))}
+      <div>
+        <h2 id="appearance-h" className="text-xl font-semibold">Appearance</h2>
+        <p className="hint mt-1">Your workspace colors follow you across devices. Shared lists keep their own look.</p>
+      </div>
+      <fetcher.Form method="post" className="grid gap-4" aria-busy={pending}>
+        <input type="hidden" name="intent" value="appearance" />
+        <fieldset disabled={pending}>
+          <legend className="label mb-2">Account theme</legend>
+          <div className="account-palette-grid">
+            {ACCOUNT_PALETTES.map((p) => (
+              <label key={p.id} className="account-palette-option" style={accountSwatchStyle(p)}>
+                <input type="radio" name="account_theme" value={p.id} checked={palette === p.id} onChange={() => save("account_theme", p.id)} />
+                <span className="account-palette-sample" aria-hidden="true"><Sticker name={p.sticker} size={36} /></span>
+                <span className="account-palette-name">{p.name}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
-        <div aria-live="polite" className="sr-only">
-          {saved ? "Appearance saved." : ""}
+        <fieldset disabled={pending}>
+          <legend className="label mb-1">Display mode</legend>
+          <div className="account-modes">
+            {DISPLAY_MODES.map(([value, label]) => (
+              <label key={value}><input type="radio" name="appearance" value={value} checked={mode === value} onChange={() => save("appearance", value)} />{label}</label>
+            ))}
+          </div>
+        </fieldset>
+        <div aria-live="polite" className={error ? "form-error" : "sr-only"}>
+          {pending ? "Saving appearance…" : error ?? (fetcher.data?.ok ? "Appearance saved." : "")}
         </div>
-        {/* Without JavaScript the choice needs a button. */}
-        <noscript>
-          <button className="btn w-fit">Save</button>
-        </noscript>
+        <noscript><button className="btn w-fit">Save appearance</button></noscript>
       </fetcher.Form>
     </section>
   );

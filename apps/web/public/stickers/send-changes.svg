@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Send changes</title>
+<defs><linearGradient id="send-changes-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-0.27 -0.53)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><path d="M3.15 13.25 28.45 4.5l-5.5 23.3-7.35-7.05-4.4 4.25-.75-8.15Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <path d="M3.15 13.25 28.45 4.5l-5.5 23.3-7.35-7.05-4.4 4.25-.75-8.15Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <path d="M3.15 13.25 28.45 4.5l-5.5 23.3-7.35-7.05-4.4 4.25-.75-8.15Z" fill="url(#send-changes-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M10.45 16.85 28.45 4.5 14.05 18.95l-2.85 6.05Z" fill="#b5a4ed" stroke="#353047" stroke-width="1.25"/>
+<path d="M14.05 18.95l1.55 1.8" fill="none" stroke="#353047" stroke-width="1.25"/>
+</g></svg>

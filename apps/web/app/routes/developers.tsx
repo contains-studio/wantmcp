@@ -1,3 +1,4 @@
+import { Sticker, StickerHeading } from "~/components/Sticker";
 /**
  * /developers (SPEC 24.3): "Build with The Want MCP", the guide the MCP layer keeps in the server repo and checks against
  * the live server, copied in as app/content/developers.md (pnpm developers:build). Nothing here is retyped: the page
@@ -29,7 +30,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: guide.title },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/developers` },
-    { property: "og:image", content: `${origin}/og/home.png?v=14` },
+    { property: "og:image", content: `${origin}/og/home.png?v=15` },
   ];
 }
 
@@ -52,13 +53,14 @@ export default function Developers({ loaderData }: Route.ComponentProps) {
   }, []);
   return (
     <div className="wrap grid gap-10 py-10 sm:py-14">
-      <header className="grid max-w-3xl gap-5">
+      <header className="dev-intro grid max-w-3xl gap-5">
         <p className="label">For developers</p>
-        <h1 className="display text-[2.25rem] sm:text-[2.75rem]">{guide.title}</h1>
+        <StickerHeading sticker="developer-api" className="display text-[2.25rem] sm:text-[2.75rem]">{guide.title}</StickerHeading>
         {lead && <Blocks blocks={[lead]} />}
         <Blocks blocks={restIntro} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <a href="/developers.md" className="btn">
+            <Sticker name="agent-skill" size={23} />
             Give this to your coding agent
           </a>
           <CopyButton text={mdUrl} label="Copy its link" ariaLabel="Copy its link: developers.md" className="textlink-btn text-[0.9rem]" />

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+  <title>Suggestions</title>
+  <defs>
+    <linearGradient id="bulb-socket" gradientUnits="userSpaceOnUse" x1="11.3" y1="23" x2="20.7" y2="28.7"><stop offset="0" stop-color="#ada4ed"/><stop offset=".29" stop-color="#ade7df"/><stop offset=".55" stop-color="#ffebba"/><stop offset=".8" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b8b2ee"/></linearGradient><clipPath id="bulb-cut"><path d="M16 2.85 C10.3 2.85 5.85 7.2 5.85 12.6 C5.85 16.35 7.65 18.65 9.75 20.75 C10.75 21.8 11.45 22.6 11.45 24 V25.35 C11.45 27.45 13.1 29 15.2 29 H16.8 C18.9 29 20.55 27.45 20.55 25.35 V24 C20.55 22.6 21.25 21.8 22.25 20.75 C24.35 18.65 26.15 16.35 26.15 12.6 C26.15 7.2 21.7 2.85 16 2.85Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 -.35)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(0 .85)"><g><path d="M16 2.85 C10.3 2.85 5.85 7.2 5.85 12.6 C5.85 16.35 7.65 18.65 9.75 20.75 C10.75 21.8 11.45 22.6 11.45 24 V25.35 C11.45 27.45 13.1 29 15.2 29 H16.8 C18.9 29 20.55 27.45 20.55 25.35 V24 C20.55 22.6 21.25 21.8 22.25 20.75 C24.35 18.65 26.15 16.35 26.15 12.6 C26.15 7.2 21.7 2.85 16 2.85Z" fill="#96899e" stroke="#96899e" stroke-width="6.35"/></g></g>
+    <g>
+      <path d="M16 2.85 C10.3 2.85 5.85 7.2 5.85 12.6 C5.85 16.35 7.65 18.65 9.75 20.75 C10.75 21.8 11.45 22.6 11.45 24 V25.35 C11.45 27.45 13.1 29 15.2 29 H16.8 C18.9 29 20.55 27.45 20.55 25.35 V24 C20.55 22.6 21.25 21.8 22.25 20.75 C24.35 18.65 26.15 16.35 26.15 12.6 C26.15 7.2 21.7 2.85 16 2.85Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.7"/>
+      <path d="M16 2.85 C10.3 2.85 5.85 7.2 5.85 12.6 C5.85 16.35 7.65 18.65 9.75 20.75 C10.75 21.8 11.45 22.6 11.45 24 V25.35 C11.45 27.45 13.1 29 15.2 29 H16.8 C18.9 29 20.55 27.45 20.55 25.35 V24 C20.55 22.6 21.25 21.8 22.25 20.75 C24.35 18.65 26.15 16.35 26.15 12.6 C26.15 7.2 21.7 2.85 16 2.85Z" fill="#ffda80"/>
+      <g clip-path="url(#bulb-cut)">
+        <path d="M8 22.95H24V30H8Z" fill="url(#bulb-socket)"/>
+        <path d="M10.55 22.95H21.45" fill="none" stroke="#353047" stroke-width="1.4"/>
+      </g>
+      <path d="M12.5 14.65 16 17.8 19.5 14.65 M16 17.8V22.75" fill="none" stroke="#353047" stroke-width="1.5"/>
+      <path d="M13.7 25.95h4.6" fill="none" stroke="#353047" stroke-width="1.05"/>
+      <path d="M10.05 11.1C10.55 9.05 11.95 7.5 13.8 6.85" fill="none" stroke="#fff8dc" stroke-width="1.45"/>
+      <path d="M16 2.85 C10.3 2.85 5.85 7.2 5.85 12.6 C5.85 16.35 7.65 18.65 9.75 20.75 C10.75 21.8 11.45 22.6 11.45 24 V25.35 C11.45 27.45 13.1 29 15.2 29 H16.8 C18.9 29 20.55 27.45 20.55 25.35 V24 C20.55 22.6 21.25 21.8 22.25 20.75 C24.35 18.65 26.15 16.35 26.15 12.6 C26.15 7.2 21.7 2.85 16 2.85Z" fill="none" stroke="#353047" stroke-width="1.55"/>
+    </g>
+  </g>
+</svg>

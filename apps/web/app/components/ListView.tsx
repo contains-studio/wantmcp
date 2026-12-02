@@ -1,3 +1,4 @@
+import { Sticker, formatSticker } from "~/components/Sticker";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReactionRow, ReactionsContext } from "./Reactions";
 import { FieldLine, FieldSheet, FieldsContext, RelatedItems, sheetHref } from "./Fields";
@@ -286,7 +287,9 @@ export function ListView(props: ListViewProps) {
           {/* Two rows at most: the title with its icon-only actions, then one quiet line. */}
           <header className="list-titlebar">
             <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
-              <span className="list-title-mark" aria-hidden="true" />
+              {!preview && !theme.occasion ? (
+                <Sticker name={formatSticker[fi.format]} size={38} className="list-format-sticker" />
+              ) : <span className="list-title-mark" aria-hidden="true" />}
               <span className="list-title-text">
                 {listInline ? (
                   <InlineEdit fields={{ intent: "edit-list" }} name="title" value={list.title} label="List title" required maxLength={140}>
@@ -1227,6 +1230,7 @@ function Suggestions({ suggestions, routines, me, shopping, guides = 0 }: { sugg
     <section aria-labelledby="sugg-h" className="untrusted grid gap-4 p-4 sm:p-6">
       <div>
         <h2 id="sugg-h" className="text-[1.15rem] font-semibold">
+          <Sticker name="suggestions" size={30} />{" "}
           {plural(suggestions.length, "suggestion")}
           {guides > 0 ? ` and ${plural(guides, "guide")} to look at` : anyRoutine ? "" : " from outside agents"}
         </h2>

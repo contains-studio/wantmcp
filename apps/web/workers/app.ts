@@ -16,18 +16,18 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 /** Pages that are always personal: never stored by any cache. */
 const ALWAYS_PRIVATE = /^\/(app|login|logout|invite|claim|unsubscribe)(\/|\.data|$)/;
-const SESSION_COOKIE = /(?:^|;\s*)wm_session=/;
+const PERSONAL_COOKIE = /(?:^|;\s*)wm_(?:session|theme|palette)=/;
 
 /**
  * Caching rule for every page response: anything answered to a request that carries a session
- * cookie, every personal page and every 404 (a private list looks like a 404) is
+ * or appearance cookie, every personal page and every 404 (a private list looks like a 404) is
  * `private, no-store`. Only responses to requests without a session may be public, and those vary
  * on Cookie. Browsers never keep an HTML page (`max-age=0`): a cached page can point at script
  * chunks a later deploy removed.
  */
 function applyCachePolicy(request: Request, url: URL, res: Response) {
   const personal =
-    SESSION_COOKIE.test(request.headers.get("cookie") ?? "") ||
+    PERSONAL_COOKIE.test(request.headers.get("cookie") ?? "") ||
     ALWAYS_PRIVATE.test(url.pathname) ||
     res.status === 404 ||
     (request.method !== "GET" && request.method !== "HEAD");

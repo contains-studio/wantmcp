@@ -71,7 +71,7 @@ test("/for swatches adapt to dark and light color schemes", async ({ page }) => 
 
   await page.emulateMedia({ colorScheme: "light" });
   const lightBg = await swatch.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(lightBg).toBe("rgb(251, 251, 253)");
+  expect(lightBg).toBe("rgb(252, 248, 237)");
   expect(darkBg).not.toBe(lightBg);
 });
 
@@ -130,6 +130,10 @@ test("signed-in switches have WCAG 1.4.11 contrast and standalone mobile links m
   const prefSwitchCount = await prefSwitches.count();
   expect(prefSwitchCount, "/app/preferences: expected switches").toBeGreaterThan(0);
 
+  const offThumbColors = [
+    ["dark", "rgb(177, 175, 169)"],
+    ["light", "rgb(101, 88, 106)"],
+  ] as const;
   let toggledPref = false;
   if ((await page.locator('[role="switch"][aria-checked="false"]').count()) === 0) {
     await prefSwitches.first().click();
@@ -137,10 +141,7 @@ test("signed-in switches have WCAG 1.4.11 contrast and standalone mobile links m
     toggledPref = true;
   }
 
-  for (const [scheme, expectedThumb] of [
-    ["dark", "rgb(161, 161, 166)"],
-    ["light", "rgb(110, 110, 115)"],
-  ] as const) {
+  for (const [scheme, expectedThumb] of offThumbColors) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     const offSwitch = page.locator('[role="switch"][aria-checked="false"]').first();
     await expect(offSwitch.locator("span"), `/app/preferences ${scheme} OFF thumb`).toHaveCSS("background-color", expectedThumb);
@@ -191,10 +192,7 @@ test("signed-in switches have WCAG 1.4.11 contrast and standalone mobile links m
     await expect(outsideSwitch).toHaveAttribute("aria-checked", "false");
   }
 
-  for (const [scheme, expectedThumb] of [
-    ["dark", "rgb(161, 161, 166)"],
-    ["light", "rgb(110, 110, 115)"],
-  ] as const) {
+  for (const [scheme, expectedThumb] of offThumbColors) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await expect(outsideSwitch.locator("span"), `OutsideToggle ${scheme} OFF thumb`).toHaveCSS("background-color", expectedThumb);
     const { trackBg, thumbBg } = await outsideSwitch.evaluate((el) => ({

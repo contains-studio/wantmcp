@@ -43,7 +43,7 @@ test("/about renders the public overview while signed in, with noindex + canonic
   await aboutLink.click();
 
   await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("heading", { level: 1, name: "An MCP server for getting what you want." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "The todo list for Agents & Humans." })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/$/);
 

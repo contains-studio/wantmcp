@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+  <title>Agent keys</title>
+  <defs>
+    <linearGradient id="key-metal" gradientUnits="userSpaceOnUse" x1="2" y1="11" x2="27" y2="18"><stop offset="0" stop-color="#b8b0f1"/><stop offset=".24" stop-color="#b7e8dc"/><stop offset=".52" stop-color="#ffe5a2"/><stop offset=".79" stop-color="#ffdc98"/><stop offset="1" stop-color="#f5c5b0"/></linearGradient>
+  </defs>
+  <g transform="translate(.35 .45)" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(0 .85)"><g transform="rotate(32 16 16)"><path d="M14.6 12H27.6L30.2 14.7V17.25H27V20.4H23.55V17.25H21.1V19.75H17.85V17.25H14.6 A6.95 6.95 0 1 1 14.6 12Z" fill="#96899e" stroke="#96899e" stroke-width="6.35"/></g></g>
+    <g transform="rotate(32 16 16)">
+      <path d="M14.6 12H27.6L30.2 14.7V17.25H27V20.4H23.55V17.25H21.1V19.75H17.85V17.25H14.6 A6.95 6.95 0 1 1 14.6 12Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.7"/>
+      <path d="M14.6 12H27.6L30.2 14.7V17.25H27V20.4H23.55V17.25H21.1V19.75H17.85V17.25H14.6 A6.95 6.95 0 1 1 14.6 12Z" fill="url(#key-metal)"/>
+      <circle cx="8.15" cy="14.625" r="2.75" fill="#fff4dc" stroke="#353047" stroke-width="1.4"/>
+      <path d="M14.6 12H27.6L30.2 14.7V17.25H27V20.4H23.55V17.25H21.1V19.75H17.85V17.25H14.6 A6.95 6.95 0 1 1 14.6 12Z" fill="none" stroke="#353047" stroke-width="1.55"/>
+    </g>
+  </g>
+</svg>

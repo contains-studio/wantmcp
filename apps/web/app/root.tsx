@@ -10,7 +10,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useFetcher,
+  useFetchers,
   useLocation,
   useMatches,
   useNavigation,
@@ -19,7 +19,11 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
-import { Wordmark } from "./components/Logo";
+import "./stickerbook.css";
+import { accountPalette, accountStyle, isAppearanceMode, isAccountTheme, markPalette } from "./themes/account";
+import { StickerHeading } from "./components/Sticker";
+import { MarkPalettePicker } from "./components/MarkPalettePicker";
+import { BrandName, Wordmark } from "./components/Logo";
 import { STYLESHEET_GUARD, useNonce } from "./lib/nonce";
 import { feedbackAbout } from "./lib/feedback";
 import { frameAppearance } from "./lib/exhibits";
@@ -42,28 +46,39 @@ export const links: Route.LinksFunction = () => [
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getUser(request);
   const t = readCookie(request, "wm_theme");
+  const guestPalette = readCookie(request, "wm_palette");
+  const palette = user?.account_theme ?? (!user && isAccountTheme(guestPalette) ? guestPalette : "stickerbook");
   // An exhibit frame of an exploration is shown in the appearance its essay asks for; null on every other page.
-  const theme = frameAppearance(new URL(request.url)) ?? (t === "light" || t === "dark" ? t : "system");
+  const theme = frameAppearance(new URL(request.url)) ?? user?.appearance ?? ((!user || !guestPalette) && isAppearanceMode(t) ? t : "system");
   // The cookie names a session the API no longer knows: drop it.
   const headers = !user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
   // ref: this request's reference, shown if the page turns out to be an error page.
   return data(
-    { user, now: Date.now(), theme, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() },
+    { user, now: Date.now(), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() },
     { headers },
   );
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const root = useRouteLoaderData<typeof loader>("root");
-  const theme = root?.theme ?? "system";
+  const pending = useFetchers().find((f) => f.key === "account-appearance" && f.state !== "idle")?.formData;
+  const preset = markPalette(pending?.get("preset"));
+  const mode = preset?.mode ?? pending?.get("appearance");
+  const choice = preset?.theme ?? pending?.get("account_theme");
+  const theme = isAppearanceMode(mode) ? mode : root?.theme ?? "system";
+  const palette = accountPalette(isAccountTheme(choice) ? choice : root?.palette);
   const nonce = useNonce();
   return (
-    <html lang="en-US" data-theme={theme === "system" ? undefined : theme}>
+    <html lang="en-US" data-theme={theme === "system" ? undefined : theme} data-account-theme={palette.id} style={accountStyle(palette)}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+        {theme === "system" ? (
+          <>
+            <meta name="theme-color" content={palette.light.paper} media="(prefers-color-scheme: light)" />
+            <meta name="theme-color" content={palette.dark.paper} media="(prefers-color-scheme: dark)" />
+          </>
+        ) : <meta name="theme-color" content={palette[theme].paper} />}
         {/* Search engine ownership checks (Google Search Console, Bing Webmaster Tools). Public by design. The owner verified
             wantmcp.com with these two on 28 Nov 2026: do not remove or change them, or the site is un-verified
             (e2e/search-verification.spec.ts fails if either goes). */}
@@ -117,12 +132,13 @@ function Header({ minimal = false }: { minimal?: boolean }) {
         className={`absolute inset-x-0 top-0 h-0.5 origin-left bg-want transition-transform duration-500 ${nav.state === "idle" ? "scale-x-0" : "scale-x-75"}`}
       />
       <div className="wrap flex h-16 items-center gap-1 sm:gap-2">
-        {/* `flex`, not an inline box: an inline box leaves room for descenders under the mark and
-            lifts it 3px above the links beside it. */}
-        <Link to={user ? "/app" : "/"} className="mr-auto flex min-h-11 flex-none items-center rounded-md py-1" aria-label={user ? "The Want MCP, your lists" : "The Want MCP, home"}>
-          {/* Very narrow screens: the mark alone, so the links keep one row. */}
-          <Wordmark textClass={user ? "max-[339px]:sr-only" : ""} />
-        </Link>
+        <div className="header-brand mr-auto flex flex-none items-center">
+          <MarkPalettePicker />
+          <Link to={user ? "/app" : "/"} className="brand-home flex min-h-11 items-center rounded-md" aria-label={user ? "The Want MCP, your lists" : "The Want MCP, home"}>
+            <BrandName className={user ? "max-[339px]:hidden" : ""} />
+            {user && <span className="font-display font-extrabold min-[340px]:hidden">Want</span>}
+          </Link>
+        </div>
         {!minimal && (
         <>
         <nav aria-label="Main" className="flex flex-none items-center gap-0.5 sm:gap-1">
@@ -156,7 +172,7 @@ function Header({ minimal = false }: { minimal?: boolean }) {
         </nav>
         {!user && (
           // From 640px up; on phones the page's own "Start a list" is the primary.
-          <Link to="/login?next=/app/new" className="ml-1 hidden flex-none whitespace-nowrap rounded-full bg-want px-4 py-2 text-[0.88rem] font-semibold text-want-ink sm:inline-flex">
+          <Link to="/login?next=/app/new" className="ml-1 hidden flex-none whitespace-nowrap rounded-xl bg-want px-4 py-2 text-[0.88rem] font-semibold text-want-ink sm:inline-flex">
             Start a list
           </Link>
         )}
@@ -290,7 +306,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <Header />
       <main id="main" className="wrap py-24">
         <p className="eyebrow">Error {status}</p>
-        <h1 className="serif mt-2 text-[2.5rem] leading-tight sm:text-[3rem]">{title}</h1>
+        <StickerHeading sticker="search-lists" className="serif mt-2 text-[2.5rem] leading-tight sm:text-[3rem]">{title}</StickerHeading>
         <p className="mt-4 max-w-prose text-ink-2">{details}</p>
         {otherAccount && me?.email && (
           <p className="mt-2 max-w-prose break-words text-ink-2">

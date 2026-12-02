@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Example lists</title>
+<defs><linearGradient id="example-lists-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-0.03 -0.54)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="21.7" y="6.5" width="6.55" height="7.4" rx="1.65" fill="#96899e" stroke="#96899e" stroke-width="6.25"/><rect x="4.15" y="4.2" width="20.1" height="23.6" rx="2.75" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <rect x="21.7" y="6.5" width="6.55" height="7.4" rx="1.65" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.6"/><rect x="4.15" y="4.2" width="20.1" height="23.6" rx="2.75" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <rect x="21.7" y="6.5" width="6.55" height="7.4" rx="1.65" fill="#ffae87" stroke="#353047" stroke-width="1.35"/>
+<rect x="4.15" y="4.2" width="20.1" height="23.6" rx="2.75" fill="#fff4dc" stroke="#353047" stroke-width="1.55"/>
+<path d="M14.2 8.95q0.9089999999999999 4.141 5.05 5.05q-4.141 0.9089999999999999 -5.05 5.05q-0.9089999999999999 -4.141 -5.05 -5.05q4.141 -0.9089999999999999 5.05 -5.05Z" fill="url(#example-lists-foil)" stroke="#353047" stroke-width="1.25"/>
+<path d="M8.8 22.4h10.8" fill="none" stroke="#353047" stroke-width="1.5"/>
+</g></svg>

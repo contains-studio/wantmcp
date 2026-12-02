@@ -51,7 +51,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: title },
     { property: "og:description", content: theme.idea },
     { property: "og:url", content: url },
-    { property: "og:image", content: `${origin}/og/home.png?v=14` },
+    { property: "og:image", content: `${origin}/og/home.png?v=15` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }

@@ -1,3 +1,4 @@
+import { Sticker } from "~/components/Sticker";
 /**
  * Needs you (owner, 29 Nov 2026: "i want to be able to quickly answer without having to scroll. answering shows the
  * next card. this is especially helpful on mobile"; SPEC 32). One card at a time. Top to bottom: where it is ("3 of 9 ·
@@ -391,6 +392,7 @@ export function NeedsYouCardView({
   return (
     <article className="ny-card" aria-labelledby={`${card.id}-h`}>
       <p className="ny-top">
+        <Sticker name="needs-you" size={24} />
         <span>
           {position} of {total}
         </span>

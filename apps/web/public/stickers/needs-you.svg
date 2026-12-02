@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Needs you</title>
+<defs><linearGradient id="needs-you-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(0.07 -0.48)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><path d="M7.15 12.75h17.7l3.6 8.25v5.9H3.55V21Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><rect x="9.55" y="3.8" width="12.9" height="16.65" rx="2.75" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><path d="M3.55 20.1h7.7l2.1 3h5.3l2.1-3h7.7v4.45q0 2.35-2.35 2.35H5.9q-2.35 0-2.35-2.35Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <path d="M7.15 12.75h17.7l3.6 8.25v5.9H3.55V21Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><rect x="9.55" y="3.8" width="12.9" height="16.65" rx="2.75" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><path d="M3.55 20.1h7.7l2.1 3h5.3l2.1-3h7.7v4.45q0 2.35-2.35 2.35H5.9q-2.35 0-2.35-2.35Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <path d="M7.15 12.75h17.7l3.6 8.25v5.9H3.55V21Z" fill="#ffae87" stroke="#353047" stroke-width="1.55"/>
+<rect x="9.55" y="3.8" width="12.9" height="16.65" rx="2.75" fill="#ffda80" stroke="#353047" stroke-width="1.55"/>
+<path d="M3.55 20.1h7.7l2.1 3h5.3l2.1-3h7.7v4.45q0 2.35-2.35 2.35H5.9q-2.35 0-2.35-2.35Z" fill="url(#needs-you-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M16 7.7v4.6" fill="none" stroke="#353047" stroke-width="1.9"/>
+<circle cx="16" cy="15.7" r="1.05" fill="#353047" stroke="none" stroke-width="0"/>
+</g></svg>

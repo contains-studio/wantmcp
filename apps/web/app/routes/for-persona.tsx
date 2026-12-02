@@ -1,3 +1,4 @@
+import { StickerHeading, formatSticker } from "~/components/Sticker";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { cleanRef, RefField } from "~/lib/ref";
 import type { Route } from "./+types/for-persona";
@@ -125,7 +126,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
         <Link to={`/for#${p.group}`} className="eyebrow tap-44 w-fit hover:text-ink">
           {PERSONA_GROUPS[p.group]}
         </Link>
-        <h1 className="display text-[2.25rem] sm:text-[3rem]">{p.h1}</h1>
+        <StickerHeading sticker={p.path?.startsWith("/compare") ? "compare-options" : formatSticker[shown]} className="display text-[2.25rem] sm:text-[3rem]">{p.h1}</StickerHeading>
         <p className="max-w-[60ch] text-[1.0625rem] text-ink-2">{p.intro}</p>
         {/* A guide's first screen has one action; its sample is the picture, with no button of its own. */}
         {guide && (

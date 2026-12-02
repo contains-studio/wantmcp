@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
-import type { UserSelf } from "./types";
+import type { AccountTheme, UserSelf } from "./types";
 import { defaultCurrency } from "./currency";
 
-type RootData = { user: UserSelf | null; now: number; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null };
+type RootData = { user: UserSelf | null; now: number; palette: AccountTheme; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null };
 
 export function useRootData(): RootData {
   const data = useRouteLoaderData("root") as RootData | undefined;
-  return data ?? { user: null, now: Date.now(), theme: "system", mcpUrl: "https://mcp.wantmcp.com/mcp", origin: "https://wantmcp.com" };
+  return data ?? { user: null, now: Date.now(), theme: "system", palette: "stickerbook", mcpUrl: "https://mcp.wantmcp.com/mcp", origin: "https://wantmcp.com" };
 }
 
 /**

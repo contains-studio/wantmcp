@@ -30,7 +30,13 @@ export interface VerifyResult {
   created?: boolean;
 }
 
+export type AccountTheme = "stickerbook" | "market-pad" | "project-tabs" | "field-journal" | "aqua-splash" | "grape-soda" | "cobalt" | "firefly";
+export type AppearanceMode = "system" | "light" | "dark";
+
 export interface UserSelf {
+  /** Private display preferences. Absent until chosen, or on older API builds. */
+  account_theme?: AccountTheme;
+  appearance?: AppearanceMode;
   id: string;
   email: string;
   handle: string;
