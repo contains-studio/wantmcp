@@ -101,3 +101,21 @@ test("a section's closing link is still 44px tall to tap, and the heading after 
     expect(words - 6 - (tile.y + tile.height)).toBeLessThan(heading.y - (words + 6));
   }
 });
+
+test("the copy prompt stays at the current site's mobile hero height with the agent row directly below @phone", async ({ page }) => {
+  for (const [width, height] of [[320, 667], [390, 844], [430, 932]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const prompt = page.getByRole("button", { name: /Copy:.*set up wantmcp/ });
+    const box = (await prompt.boundingBox())!;
+    // The deployed design starts the prompt at 357 CSS px on each of these phones.
+    expect(Math.abs(box.y - 357), `prompt position at ${width}px`).toBeLessThanOrEqual(16);
+    const row = (await page.getByRole("navigation", { name: "Works with" }).boundingBox())!;
+    const gap = row.y - (box.y + box.height);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(16);
+    expect(row.width).toBe(width);
+    expect(row.y + row.height).toBeLessThan(height);
+  }
+});

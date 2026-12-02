@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resetMock } from "./helpers";
+import { DEMO, resetMock, signIn } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
@@ -10,6 +10,64 @@ test.beforeAll(resetMock);
  * without reduced motion.
  */
 const row = (page: Page) => page.getByRole("navigation", { name: "Works with" });
+
+test("every carousel logo and standalone mark paints 20px of artwork in light and dark @phone", async ({ page }) => {
+  await signIn(page, DEMO);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/about");
+    const brands = await row(page).locator(".marquee-list").first().evaluate(async (list) => {
+      const sheet = document.createElement("div");
+      sheet.id = "logo-pixel-check";
+      sheet.style.cssText = "display:grid;width:280px;grid-template-columns:1fr 1fr";
+      const names = [];
+      for (const art of list.querySelectorAll<HTMLElement>(".brand-art")) {
+        const slot = document.createElement("div");
+        slot.style.cssText = "height:32px;display:flex;align-items:center;justify-content:center";
+        slot.style.fontSize = getComputedStyle(art).fontSize;
+        const name = art.closest("a")!.getAttribute("aria-label")!.replace(/^Connect /, "");
+        const markSlot = slot.cloneNode(false) as HTMLElement;
+        const response = await fetch(`/connect/key?${new URLSearchParams({ app: name })}`);
+        const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        const mark = doc.querySelector(".ck-mark .brand-art");
+        if (!mark) throw new Error(`Missing standalone mark for ${name}`);
+        markSlot.append(document.importNode(mark, true));
+        slot.append(art.cloneNode(true));
+        sheet.append(slot, markSlot);
+        names.push(name + " logo", name + " mark");
+      }
+      document.body.append(sheet);
+      return names;
+    });
+    expect(brands.length).toBeGreaterThan(0);
+    // Isolate the actual images on transparency so transparent SVG margins do not count as ink.
+    await page.addStyleTag({ content: "html,body{background:transparent!important}body>:not(#logo-pixel-check){display:none!important}" });
+    const sheet = page.locator("#logo-pixel-check");
+    await sheet.locator("img").evaluateAll((images) => Promise.all(images.map((im) => (im as HTMLImageElement).decode())));
+    const png = await sheet.screenshot({ omitBackground: true, scale: "device" });
+    const heights = await page.evaluate(async (base64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${base64}`;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const density = img.width / 280;
+      const width = img.width / 2;
+      const rowHeight = Math.round(32 * density);
+      return Array.from({ length: (img.height / rowHeight) * 2 }, (_, slot) => {
+        const pixels = ctx.getImageData((slot % 2) * width, Math.floor(slot / 2) * rowHeight, width, rowHeight).data;
+        const painted = Array.from({ length: rowHeight }, (_, y) =>
+          pixels.subarray(y * width * 4, (y + 1) * width * 4).some((v, i) => i % 4 === 3 && v >= 64));
+        return (painted.lastIndexOf(true) - painted.indexOf(true) + 1) / density;
+      });
+    }, png.toString("base64"));
+    expect(heights).toHaveLength(brands.length);
+    heights.forEach((height, i) => expect(Math.abs(height - 20), `${brands[i]} in ${colorScheme}`).toBeLessThanOrEqual(1));
+  }
+});
 
 async function measure(page: Page) {
   return row(page).evaluate((nav) => {

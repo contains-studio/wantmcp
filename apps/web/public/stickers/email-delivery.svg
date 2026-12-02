@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Email delivery</title>
+<defs><linearGradient id="email-delivery-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-0.05 -0.77)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="3" y="6.65" width="26" height="18.7" rx="3" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <rect x="3" y="6.65" width="26" height="18.7" rx="3" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <rect x="3" y="6.65" width="26" height="18.7" rx="3" fill="url(#email-delivery-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M4.35 23.7l8.3-7.65m15 7.65-8.3-7.65" fill="none" stroke="#353047" stroke-width="1.2"/>
+<path d="M3.65 8.1q.85-1.45 2.75-1.45h19.2q1.9 0 2.75 1.45L17.7 17.5q-1.7 1.5-3.4 0Z" fill="#fff4dc" stroke="#353047" stroke-width="1.45"/>
+</g></svg>

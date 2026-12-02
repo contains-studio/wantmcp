@@ -1,22 +1,45 @@
-import { data, redirect } from "react-router";
+import { data, Link, redirect, useActionData } from "react-router";
 import type { Route } from "./+types/theme";
-import { safeNext } from "~/lib/session.server";
+import { saveAccountAppearance } from "~/lib/appearance.server";
+import { getUser } from "~/lib/auth.server";
+import { formError } from "~/lib/api.server";
+import { isDocumentPost } from "~/lib/prg.server";
+import { assertSameOrigin, safeNext } from "~/lib/session.server";
+import { isAppearanceMode, markPalette } from "~/themes/account";
 
 export async function action({ request }: Route.ActionArgs) {
+  assertSameOrigin(request);
   const form = await request.formData();
-  const t = String(form.get("theme") ?? "system");
-  const theme = t === "light" || t === "dark" ? t : "system";
-  const cookie = `wm_theme=${theme}; Path=/; SameSite=Lax; Max-Age=31536000`;
-  // Without JavaScript the form posts here directly; send the visitor back.
-  const accept = request.headers.get("accept") ?? "";
-  if (accept.includes("text/html")) {
-    const ref = request.headers.get("referer");
-    const back = ref ? safeNext(new URL(ref).pathname + new URL(ref).search, "/") : "/";
-    return redirect(back, { headers: { "set-cookie": cookie } });
+  const preset = markPalette(form.get("preset"));
+  if (form.has("preset") && !preset) return data({ error: "Choose a palette from the fan." }, 400);
+  const headers = new Headers();
+  if (preset && await getUser(request)) {
+    try {
+      const saved = await saveAccountAppearance(request, { account_theme: preset.theme, appearance: preset.mode });
+      if (!saved) return data({ error: "Your account couldn’t save that palette. Try again." }, 503);
+    } catch (err) {
+      return data(formError(err), 400);
+    }
   }
-  return data({ ok: true }, { headers: { "set-cookie": cookie } });
+  // Cookies too when signed in, so the choice survives signing out. Older theme forms submit only the display mode.
+  const mode = form.get("theme");
+  const appearance = preset?.mode ?? (isAppearanceMode(mode) ? mode : "system");
+  const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
+  headers.append("Set-Cookie", `wm_theme=${appearance}${flags}`);
+  if (preset) headers.append("Set-Cookie", `wm_palette=${preset.theme}${flags}`);
+  if (isDocumentPost(request) || request.headers.get("accept")?.includes("text/html")) {
+    const ref = request.headers.get("referer");
+    const back = ref ? new URL(ref) : new URL("/", request.url);
+    return redirect(safeNext(back.pathname + back.search, "/"), { status: 303, headers });
+  }
+  return data({ ok: true }, { headers });
 }
 
 export function loader() {
   return redirect("/");
+}
+
+export default function ThemeResult() {
+  const result = useActionData<{ error?: string }>();
+  return <div className="wrap py-12"><h1>Choose a palette</h1><p role="alert">{result?.error}</p><Link className="link" to="/">Return home</Link></div>;
 }

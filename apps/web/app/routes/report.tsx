@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { data, Link, redirect, useActionData, useLoaderData } from "react-router";
 import type { Route } from "./+types/report";
 import { api, ApiError } from "~/lib/api.server";
@@ -41,7 +42,7 @@ export default function Report() {
     <div className="wrap py-20">
       {(result && "ok" in result) || sent?.sent ? (
         <>
-          <h1 className="serif text-[2.25rem] leading-tight">Thanks for the report</h1>
+          <StickerHeading sticker="feedback" className="serif text-[2.25rem] leading-tight">Thanks for the report</StickerHeading>
           <p className="mt-3 text-ink-2">
             We'll take a look. You can also email{" "}
             <a href="mailto:hello@wantmcp.com" className="link">
@@ -53,7 +54,7 @@ export default function Report() {
       ) : (
         // Nothing was sent (or the server said no): one message, not "not sent" above "we'll take a look".
         <>
-          <h1 className="serif text-[2.25rem] leading-tight">Your report didn't go through</h1>
+          <StickerHeading sticker="feedback" className="serif text-[2.25rem] leading-tight">Your report didn't go through</StickerHeading>
           <p className="mt-3 text-ink-2">
             {result && "error" in result && result.error !== "Pick a reason." ? `${result.error} ` : ""}Email{" "}
             <a href="mailto:hello@wantmcp.com" className="link">

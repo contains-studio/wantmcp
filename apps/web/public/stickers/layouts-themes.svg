@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Layouts and themes</title>
+<defs><linearGradient id="layouts-themes-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(0.15 -0.56)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="3" y="5.2" width="26" height="21.6" rx="3.2" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <rect x="3" y="5.2" width="26" height="21.6" rx="3.2" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <rect x="3" y="5.2" width="26" height="21.6" rx="3.2" fill="#fff4dc" stroke="#353047" stroke-width="1.55"/>
+<path d="M3 12V8.4q0-3.2 3.2-3.2h19.6Q29 5.2 29 8.4V12Z" fill="url(#layouts-themes-foil)" stroke="#353047" stroke-width="1.55"/>
+<rect x="6.15" y="15" width="6.15" height="8.75" rx="1.25" fill="#90baf3" stroke="#353047" stroke-width="1.2"/>
+<path d="M15.7 16.55H25m-9.3 5.1h6.4" fill="none" stroke="#353047" stroke-width="1.4"/>
+</g></svg>

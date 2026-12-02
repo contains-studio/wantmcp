@@ -1,3 +1,4 @@
+import { Sticker, formatSticker } from "~/components/Sticker";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReactionRow, ReactionsContext } from "./Reactions";
 import { FieldLine, FieldSheet, FieldsContext, RelatedItems, sheetHref } from "./Fields";
@@ -286,7 +287,9 @@ export function ListView(props: ListViewProps) {
           {/* Two rows at most: the title with its icon-only actions, then one quiet line. */}
           <header className="list-titlebar">
             <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
-              <span className="list-title-mark" aria-hidden="true" />
+              {!preview && !theme.occasion ? (
+                <Sticker name={formatSticker[fi.format]} size={38} className="list-format-sticker" />
+              ) : <span className="list-title-mark" aria-hidden="true" />}
               <span className="list-title-text">
                 {listInline ? (
                   <InlineEdit fields={{ intent: "edit-list" }} name="title" value={list.title} label="List title" required maxLength={140}>
@@ -330,7 +333,7 @@ export function ListView(props: ListViewProps) {
               </InlineEdit>
               <Link
                 to={`/app/lists/${list.id}/settings#details-h`}
-                className="list-desc-add hit link"
+                className="list-desc-add hit link inline-flex min-h-6 items-center"
                 onClick={(e) => {
                   e.preventDefault();
                   startInline("list-desc-ie");
@@ -1227,6 +1230,7 @@ function Suggestions({ suggestions, routines, me, shopping, guides = 0 }: { sugg
     <section aria-labelledby="sugg-h" className="untrusted grid gap-4 p-4 sm:p-6">
       <div>
         <h2 id="sugg-h" className="text-[1.15rem] font-semibold">
+          <Sticker name="suggestions" size={30} />{" "}
           {plural(suggestions.length, "suggestion")}
           {guides > 0 ? ` and ${plural(guides, "guide")} to look at` : anyRoutine ? "" : " from outside agents"}
         </h2>
@@ -1799,7 +1803,7 @@ function RoutineLine({ list, me }: { list: ListSummary; me: string | null }) {
     <ul className="mt-2 grid gap-0.5 text-[0.88rem] text-ink-3">
       {active.map((r) => (
         <li key={r.id}>
-          <Link to={`/app/lists/${list.id}/settings#routines`} className="hover:text-ink hover:underline">
+          <Link to={`/app/lists/${list.id}/settings#routines`} className="inline-block min-h-6 py-0.5 hover:text-ink hover:underline">
             {r.kind === "list_changes" ? r.schedule_text : <>{agentWroteName(r) ? `“${r.name}”` : r.name} · {r.schedule_text}</>}
             {r.key_holder && <> · {r.key_holder.handle === me ? "your" : `@${r.key_holder.handle}'s`} {r.kind === "agent_check" ? "API key" : "Exa key"}</>}
           </Link>

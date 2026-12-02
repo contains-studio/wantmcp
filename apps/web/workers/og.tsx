@@ -14,6 +14,9 @@ import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?inline";
 import inter500 from "@fontsource/inter/files/inter-latin-500-normal.woff?inline";
 import inter600 from "@fontsource/inter/files/inter-latin-600-normal.woff?inline";
+import cartSticker from "../public/stickers/shopping-lists.svg?raw";
+import taskSticker from "../public/stickers/task-lists.svg?raw";
+import researchSticker from "../public/stickers/research-lists.svg?raw";
 import openaiSvg from "../public/brands/openai-blossom-on-light.svg?raw";
 import claudeSparkSvg from "../public/brands/claude-spark.svg?raw";
 import grokBotSvg from "../public/brands/grok-bot-on-light.svg?raw";
@@ -146,11 +149,11 @@ function Frame({ children, colors = C, motif = null, brand = true }: { children:
  *  - the one thing to do, in the owner's words.
  * Nothing sits in the bottom fifth: X lays the link's title over it, and the line there was covered.
  */
-const STICKERS: Array<{ text: string; color: string; tilt: number }> = [
+const STICKERS = [
   // The home page's three (owner, 29 Nov 2026): To buy, To get done, To research.
-  { text: "TO BUY", color: "#0a6fe0", tilt: -3 },
-  { text: "TO GET DONE", color: "#17a34a", tilt: 2 },
-  { text: "TO RESEARCH", color: "#f2600c", tilt: -2 },
+  { text: "TO BUY", color: "#ffe1a1", art: svgUrl(cartSticker), tilt: -3 },
+  { text: "TO GET DONE", color: "#c2ead8", art: svgUrl(taskSticker), tilt: 2 },
+  { text: "TO RESEARCH", color: "#ffd4df", art: svgUrl(researchSticker), tilt: -2 },
 ];
 
 function HomeCard() {
@@ -170,19 +173,22 @@ function HomeCard() {
               style={{
                 display: "flex",
                 background: k.color,
-                color: "#ffffff",
-                fontSize: 40,
+                alignItems: "center",
+                gap: 10,
+                color: C.ink,
+                fontSize: 32,
                 whiteSpace: "nowrap",
                 fontWeight: 600,
                 letterSpacing: 0.5,
                 lineHeight: 1,
-                padding: "24px 30px",
+                padding: "12px 18px",
                 borderRadius: 22,
                 border: "6px solid #ffffff",
                 boxShadow: "0 8px 20px rgba(0,0,0,0.16), 0 2px 5px rgba(0,0,0,0.12)",
                 transform: `rotate(${k.tilt}deg)`,
               }}
             >
+              <img src={k.art} width={58} height={58} />
               {k.text}
             </div>
           ))}

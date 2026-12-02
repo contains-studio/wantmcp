@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /app/traffic (SPEC 23): visits, what people use The Want MCP for, and how often, for the accounts the server allows
  * (everyone else gets the normal not-found page). Calm, phone-first, zero PII, works without JavaScript, and falls
@@ -76,7 +77,7 @@ export default function Traffic({ loaderData }: Route.ComponentProps) {
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-6 px-4 pt-8 pb-16 sm:pt-10">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Traffic</h1>
+            <StickerHeading sticker="traffic" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Traffic</StickerHeading>
             <p className="mt-1 text-[0.92rem] text-ink-2">Visits, what people use The Want MCP for, and how often.</p>
           </div>
           <nav aria-label="Period" className="view-switch w-fit">

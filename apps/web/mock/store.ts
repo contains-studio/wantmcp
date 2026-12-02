@@ -1,3 +1,4 @@
+import type { UserSelf } from "../app/lib/types.ts";
 /**
  * In-memory state for the mock API. Everything resets when the process restarts.
  */
@@ -8,6 +9,8 @@ export type PriceRow = Omit<PriceObservation, "source" | "source_url" | "checked
   Partial<Pick<PriceObservation, "source" | "source_url" | "checked_at" | "in_stock" | "verified">>;
 
 export interface UserRow {
+  account_theme?: UserSelf["account_theme"];
+  appearance?: UserSelf["appearance"];
   id: string;
   /** SPEC 13.1: the hidden account holding an unclaimed list. Never shown as a person. */
   placeholder?: boolean;

@@ -84,7 +84,7 @@ test("traffic page passes WCAG 2.2 AA, overflow, and 44px touch targets on 390x8
     expect(box, `tab ${label} bounding box`).not.toBeNull();
     expect(box!.height, `tab ${label} height >= 44px`).toBeGreaterThanOrEqual(44);
   }
-  const summaries = page.locator("details > summary");
+  const summaries = page.locator("main details > summary");
   const summaryCount = await summaries.count();
   expect(summaryCount).toBe(2);
   for (let i = 0; i < summaryCount; i++) {

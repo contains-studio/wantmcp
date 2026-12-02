@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 export const CONTACT_EMAIL = "hello@wantmcp.com";
 export const EFFECTIVE_DATE = "24 November 2026";
 // The day in the US, where the owner is: dated by their calendar, not UTC's.
@@ -29,7 +30,7 @@ export function LegalPage({
     <article className="wrap prose-page max-w-2xl py-12">
       <p className="eyebrow">Effective {EFFECTIVE_DATE} · updated {updated}</p>
       {notice && <p className="mt-1 text-[0.9rem] text-ink-3">{notice}</p>}
-      <h1 className="serif mt-2 mb-6 text-[2.5rem] leading-tight sm:text-[3rem]">{title}</h1>
+      <StickerHeading sticker={title === "Privacy" ? "private-list" : "research-lists"} className="serif mt-2 mb-6 text-[2.5rem] leading-tight sm:text-[3rem]">{title}</StickerHeading>
       {children}
     </article>
   );

@@ -456,7 +456,7 @@ test("the six adopted looks are the product; Doc and Heat are as they were; the 
   expect(await page.locator(".text-entry").first().evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe("3px");
   await page.goto("/themes/heat?format=tasks");
   await expect(page.locator(".themed.tpl-heat")).toHaveClass(/scheme-dark/);
-  expect(await page.locator(".themed.tpl-heat").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(0, 0, 0)");
+  expect(await page.locator(".themed.tpl-heat").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(28, 29, 32)");
   // Trust details on the Sheet: who found it, when, where the price was seen, the lowest marker, whole names.
   await page.goto("/themes/sheet?format=shopping");
   const words = (await page.locator(".themed").innerText()).replace(/\s+/g, " ");

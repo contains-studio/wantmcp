@@ -4,14 +4,13 @@ import { createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
 
 test.beforeAll(resetMock);
 
-test("homepage promotes Wabi in hero pill & Sharing, and lists it right after Instinct in Works with", async ({ page }) => {
+test("Wabi appears with the other agents in Works with and in the sharing example", async ({ page }) => {
   await page.goto("/");
-  const pill = page.getByRole("link", { name: /New: Wabi supports custom MCP/ });
-  await expect(pill).toBeVisible();
-  await expect(pill).toHaveAttribute("href", "/connect?app=wabi");
-  expect((await pill.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-
-  const brandLinks = page.getByRole("navigation", { name: "Works with" }).locator(".marquee-list:not([aria-hidden]) a");
+  const row = page.getByRole("navigation", { name: "Works with" });
+  const wabi = row.getByRole("link", { name: "Connect Wabi", exact: true });
+  await expect(wabi).toHaveAttribute("href", "/connect?app=wabi");
+  expect((await wabi.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const brandLinks = row.locator(".marquee-list:not([aria-hidden]) a");
   await expect(brandLinks.first()).toHaveAttribute("href", "/connect?app=chatgpt");
   const ids = await brandLinks.evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).searchParams.get("app")));
   expect(ids.indexOf("instinct")).toBeGreaterThan(-1);
@@ -87,7 +86,7 @@ test("/connect/key?app=Wabi done state shows both Server URL and Wabi key", asyn
   await expect(page.getByRole("status")).toContainText(/Paste it into Wabi\s›\sProfile\s›\sConnectors\s›\sCustom MCP\./);
 });
 
-test("Wabi hero pill and /connect defaults have no accessibility violations in light and dark modes", async ({ page }) => {
+test("the homepage and Wabi connection flow pass accessibility checks in light and dark modes", async ({ page }) => {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const path of ["/", "/connect", "/connect?app=wabi"]) {

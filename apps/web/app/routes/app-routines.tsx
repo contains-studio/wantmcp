@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /app/routines (SPEC 20.3): every routine the person can change, grouped by list, one card each. Beside Lists,
  * Activity and Skills. Until routines are launched for this person (20.14's `visible`), the page doesn't exist.
@@ -76,8 +77,8 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-6 px-4 pt-8 pb-16 sm:pt-10">
-        <header className="grid gap-5">
-          <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Routines</h1>
+        <header className="book-panel book-panel-compact book-mint grid gap-5">
+          <StickerHeading sticker="routines" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Routines</StickerHeading>
           <AgentsSwitch current="routines" />
           <p className="text-[0.95rem] text-ink-2">{ROUTINES_INTRO}</p>
           {!sw.running && <p className="font-medium text-warn">{PAUSED_FOR_EVERYONE}.</p>}
