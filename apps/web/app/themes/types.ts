@@ -60,9 +60,10 @@ export type FontKey = keyof typeof FONTS;
  * of item cards that open in a panel · sheet: a comparison table per item (shopping only) ·
  * sections: an index of rows in collapsible groups, items open in a side panel ·
  * heat: full-width colour-graded bars, items open in a panel ·
- * gallery: a masonry of photo cards, one per item, items open in a panel.
+ * gallery: a masonry of photo cards, one per item, items open in a panel ·
+ * agenda: daily time-bucketed to-do cards with To Do / Calendar tabs, items open in a panel.
  */
-export type Layout = "grid" | "list" | "rows" | "board" | "sheet" | "sections" | "heat" | "gallery";
+export type Layout = "grid" | "list" | "rows" | "board" | "sheet" | "sections" | "heat" | "gallery" | "agenda";
 
 /**
  * Generic style switches defined once in app.css (`.t-<trait>`). `common` is the exception: the rules six layouts share
@@ -87,6 +88,8 @@ export interface Theme {
   scheme?: "light" | "dark";
   /** Has its own stylesheet at /theme-css/<slug>.css (public/theme-css), loaded only where the theme is used. */
   stylesheet?: boolean;
+  /** Uses its own light/dark palette by default when undressed (still overridden by occasions, presets, and custom seeds). */
+  ownPalette?: boolean;
   /** Format the theme is designed around; the gallery previews it with that format. */
   natural?: "shopping" | "tasks" | "research";
   /** Extra pairs for `pnpm check:contrast`, per mode, given the combined palette and accents. */

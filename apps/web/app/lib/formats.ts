@@ -83,7 +83,7 @@ export const FORMATS: Record<ListFormat, FormatInfo> = {
     waitingWriter: "No updates yet. Ask one of your connected agents to take this on.",
     defaultTheme: "today",
     defaultVisibility: "private",
-    suits: ["board", "sections", "today", "heat"],
+    suits: ["agenda", "board", "sections", "today", "heat"],
   },
   research: {
     format: "research",

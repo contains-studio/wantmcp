@@ -34,6 +34,21 @@ const GLYPHS: Record<string, ReactNode | ((id: string) => ReactNode)> = {
       <rect x="11" y="15.4" width="13" height="2" rx="1" />
     </>
   ),
+  // Daily agenda: serif-style date bar, two-tab pill bar, rounded card with circle checkboxes and tag pills.
+  agenda: (
+    <>
+      <rect x="3.5" y="2.2" width="14" height="2.2" rx="1" />
+      <rect className="g-box" x="3.5" y="5.7" width="25" height="3.2" rx="1.6" />
+      <rect className="g-want" x="4.1" y="6.2" width="12" height="2.2" rx="1.1" />
+      <rect className="g-box" x="3.5" y="10.4" width="25" height="9.4" rx="2" />
+      <circle className="g-box" cx="6.5" cy="13.2" r="1.2" />
+      <rect x="9.3" y="12.2" width="13" height="1.5" rx="0.75" />
+      <rect x="9.3" y="14.3" width="5" height="1.1" rx="0.55" opacity="0.45" />
+      <path className="g-rule" d="M5 16.4h22" />
+      <circle className="g-box" cx="6.5" cy="18" r="1.2" />
+      <rect x="9.3" y="17.3" width="10" height="1.5" rx="0.75" />
+    </>
+  ),
   // A written page: a heading, then lines of text.
   doc: (
     <>

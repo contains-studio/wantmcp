@@ -119,6 +119,7 @@ export interface ItemRow {
   claimed_by?: ActorRef | null;
   claimed_at?: Timestamp | null;
   completion?: Completion | null;
+  archived_at?: Timestamp | null;
   status_note?: string | null;
   status_note_at?: Timestamp | null;
   text_by?: "person" | "agent" | "outsider";

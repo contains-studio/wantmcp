@@ -68,8 +68,8 @@ export function lookColors(template: Theme, occasion: Theme | null, mode: "light
   // If either half is always dark, the look is always dark and uses the dark palette in both modes.
   const fixedDark = template.scheme === "dark" || occasion?.scheme === "dark";
   const m = fixedDark ? "dark" : mode;
-  // Layouts take the site's neutrals and accent; only an occasion brings its own palette.
-  const palette = occasion ? occasion[m] : SITE[m];
+  // Layouts take the site's neutrals and accent unless they bring their own palette; occasions, presets, and custom seeds always override.
+  const palette = occasion ? occasion[m] : template.ownPalette ? template[m] : SITE[m];
   const accents: Accents = {
     band: palette.ink,
     bandAlt: palette.ink2,

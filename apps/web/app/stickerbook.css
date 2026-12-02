@@ -245,8 +245,8 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   .mark-picker[open] .mark-trigger svg { transform: none; }
 }
 
-/* A list with a plain layout picks up the reader's palette; occasion art and gallery samples have their own colors. */
-:root:not([data-account-theme="stickerbook"]) [data-list-page].no-occ:not(.scheme-dark, .scheme-light) {
+/* A list with a plain layout picks up the reader's palette; occasion art, own-palette templates (Agenda), and gallery samples have their own colors. */
+:root:not([data-account-theme="stickerbook"]) [data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda) {
   --paper: inherit; --card: inherit; --sunk: inherit;
   --ink: inherit; --ink-2: inherit; --ink-3: inherit;
   --line: inherit; --line-strong: inherit; --want: inherit; --want-ink: inherit; --want-soft: inherit;

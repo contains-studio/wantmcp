@@ -480,6 +480,7 @@ function itemOut(i: ItemRow, c: Caller): Item {
     completion:
       i.completion ??
       (i.purchase ? { completed_at: i.purchase.purchased_at, completed_by: i.purchase.purchased_by, note: null, entry_id: i.purchase.entry_id } : null),
+    ...(i.archived_at ? { archived_at: i.archived_at } : {}),
     entry_counts: {
       listed: entries.filter((e) => e.status === "listed").length,
       suggested: writer ? entries.filter((e) => e.status === "suggested").length : 0,
@@ -1834,12 +1835,23 @@ route("POST", "/lists", ({ caller, body }) => {
   return created(listSummary(l, c));
 });
 
-route("GET", "/lists/{id}", ({ caller, params }) => {
+route("GET", "/lists/{id}", ({ caller, params, url }) => {
   const l = readableList(params[0], caller);
   const writer = canWrite(caller, l.id);
+  const statusFilter = url.searchParams.get("status");
+  const includeArchived = url.searchParams.get("include_archived") === "1" || url.searchParams.get("include_archived") === "true";
   // SPEC 16.2: an outsider's item no writer has accepted is for writers only. Spam is hidden everywhere.
-  const items = store.items.filter((i) => i.list_id === l.id && !i.spam_at && (writer || !i.pending_review)).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  if (!items.length && !writer) throw notFound("List not found");
+  // Archived items are excluded by default; returned on ?status=archived or ?include_archived=1.
+  const allVisible = store.items.filter((i) => i.list_id === l.id && !i.spam_at && (writer || !i.pending_review));
+  const items = allVisible
+    .filter((i) => {
+      const archived = i.status === "archived";
+      if (statusFilter === "archived") return archived;
+      if (statusFilter) return !archived && (i.status ?? (i.purchase ? "done" : "open")) === statusFilter;
+      return includeArchived ? true : !archived;
+    })
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!allVisible.length && !writer) throw notFound("List not found");
   const detail: ListDetail = {
     ...listSummary(l, caller),
     items: items.map((i) => ({ ...itemOut(i, caller), entries: visibleEntries(i.id, caller, true).map((e) => entryOut(e, caller)) })),
@@ -2426,12 +2438,36 @@ route("DELETE", "/items/{id}/purchase", ({ caller, params }) => {
   return itemOut(i, c);
 });
 
+route("POST", "/lists/{id}/items/archive-done", ({ caller, params }) => {
+  const l = getList(params[0]);
+  const c = requireWriter(caller, l.id);
+  const shopping = fmt(l) === "shopping";
+  const at = nowIso();
+  const archivedIds: string[] = [];
+  for (const i of store.items) {
+    if (i.list_id !== l.id || i.spam_at || i.status === "archived") continue;
+    if (openQuestion(i.id)) continue;
+    const isItemDone = shopping ? !!i.purchase : i.status === "done";
+    if (!isItemDone) continue;
+    i.status = "archived";
+    i.archived_at = at;
+    i.claimed_by = null;
+    i.claimed_at = null;
+    archivedIds.push(i.id);
+    emit("item.status_changed" as EventType, i.list_id, actorRef(c), `${WEB}/l/${i.list_id}#${i.id}`, { item: { id: i.id, url: `${WEB}/l/${i.list_id}#${i.id}`, text: i.text } });
+  }
+  if (archivedIds.length) touch(l.id);
+  return { archived: archivedIds.length, item_ids: archivedIds };
+});
+
 /** SPEC 11.3: set an item's status on any format. done on a shopping list = purchased without details. */
 route("POST", "/items/{id}/status", ({ caller, params, body }) => {
   const i = getItem(params[0]);
   const c = requireWriter(caller, i.list_id);
   const status = body.status as ItemStatus;
-  if (status !== "open" && status !== "in_progress" && status !== "done") throw invalid("status must be open, in_progress or done");
+  if (status !== "open" && status !== "in_progress" && status !== "done" && status !== "archived") {
+    throw invalid("status must be open, in_progress, done or archived");
+  }
   const note = text("note", body.note, 1000) || null;
   const entryId = body.entry_id ? String(body.entry_id) : null;
   if (entryId && !store.entries.some((e) => e.id === entryId && e.item_id === i.id && e.status === "listed")) throw invalid("That entry isn't on this item");
@@ -2447,8 +2483,11 @@ route("POST", "/items/{id}/status", ({ caller, params, body }) => {
   const sameHolder = status === "in_progress" && i.status === "in_progress" && i.claimed_by && sameActor(i.claimed_by, c);
   i.status = status;
   // The note stays until the status changes again; re-sending in_progress with a new note posts progress.
-  i.status_note = status === "done" ? null : note;
-  i.status_note_at = i.status_note ? nowIso() : null;
+  if (status !== "archived") {
+    i.archived_at = null;
+    i.status_note = status === "done" ? null : note;
+    i.status_note_at = i.status_note ? nowIso() : null;
+  }
   if (status === "open") {
     i.claimed_by = null;
     i.claimed_at = null;
@@ -2461,10 +2500,14 @@ route("POST", "/items/{id}/status", ({ caller, params, body }) => {
     }
     i.completion = null;
     if (shopping) i.purchase = null;
-  } else {
+  } else if (status === "done") {
     const at = nowIso();
     i.completion = { completed_at: at, completed_by: actorRef(c), note, entry_id: entryId };
     if (shopping) i.purchase = { purchased_at: at, purchased_by: actorRef(c), retailer: null, price: null, currency: null, entry_id: entryId };
+  } else {
+    i.archived_at = nowIso();
+    i.claimed_by = null;
+    i.claimed_at = null;
   }
   touch(i.list_id);
   emit("item.status_changed" as EventType, i.list_id, actorRef(c), `${WEB}/l/${i.list_id}#${i.id}`, { item: { id: i.id, url: `${WEB}/l/${i.list_id}#${i.id}`, text: i.text } });

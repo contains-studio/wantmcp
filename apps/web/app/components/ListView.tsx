@@ -15,9 +15,12 @@ import { CommentForm, CommentList } from "~/components/Comments";
 import { CopyButton } from "~/components/CopyButton";
 import { EntryCard } from "~/components/EntryCard";
 import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/components/EntrySheet";
+import { AgendaView } from "~/components/AgendaView";
 import { CalendarView } from "~/components/CalendarView";
 import { ItemIndex } from "~/components/ItemIndex";
+import { agendaDateHeading } from "~/lib/agenda";
 import { hasDatedItems } from "~/lib/calendar";
+import { fieldName } from "~/lib/fields";
 import { stampTzOffset } from "~/lib/due";
 import { LiveUpdates } from "~/components/LiveUpdates";
 import { PreviewContext, ReportLink, ReportMenuItem } from "~/components/Report";
@@ -112,7 +115,7 @@ export function ListView(props: ListViewProps) {
   const heldGuideCount = isWriter ? items.reduce((n, it) => n + (it.heldGuides?.length ?? 0), 0) : 0;
   const shopping = fi.format === "shopping";
   const isPrivate = visibilityOf(list) === "private";
-  const isDone = (i: ItemWithEntries) => (shopping ? !!i.purchase : i.status === "done");
+  const isDone = (i: ItemWithEntries) => (shopping ? !!i.purchase || i.status === "archived" : i.status === "done" || i.status === "archived");
   // SPEC 16.2: outsiders' items waiting for a writer to accept them. They keep their place in the list (re-sorting on
   // Accept would slide the next one under the finger), and the connect card waits until after them.
   const openHeldCount = items.filter((i) => i.pending_review && !isDone(i)).length;
@@ -143,12 +146,14 @@ export function ListView(props: ListViewProps) {
       : null;
   // The Sheet table compares prices, so it only applies to shopping lists.
   const layout: Layout = theme.layout === "sheet" && !shopping ? "list" : theme.layout;
-  // Sections, Heat and (for tasks and research) Board show a compact index; each item opens in a panel.
-  const indexKind = layout === "sections" || layout === "heat" || layout === "gallery" || (layout === "board" && !shopping) ? layout : null;
+  const isAgenda = layout === "agenda";
+  // Sections, Heat, Gallery, Agenda and (for tasks and research) Board show a compact index; each item opens in a panel.
+  const indexKind = layout === "sections" || layout === "heat" || layout === "gallery" || layout === "agenda" || (layout === "board" && !shopping) ? layout : null;
   const className = `${theme.className.replace(/\blayout-\w+\b/, `layout-${layout}`)} format-${fi.format}${indexKind ? " has-index" : ""}${previewItems ? "" : " list-page"}`;
 
   // Row 2 of the header: counts, and for anyone but the owner, whose list it is and (if over a day) its age.
   const now = useNow();
+  const hydrated = useHydrated();
   // Zero counts say nothing: they're left out.
   const meta: MetaItem[] = props.sample ? [<span className="chip">Sample</span>] : [
     // Held reports (SPEC 16.2) are counted apart, as the API does: "2 open · 1 waiting for you to accept".
@@ -241,7 +246,8 @@ export function ListView(props: ListViewProps) {
   // SPEC 30.2 phase 2: the one sheet, for the item whose values are being changed (?fields=<item> without JavaScript).
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
-  const showCalendarTab = !preview && !thumbnail && !props.sample && hasDatedItems(items, list.fields);
+  const viewingArchived = !preview && !thumbnail && !props.sample && searchParams.get("status") === "archived";
+  const showCalendarTab = !preview && !thumbnail && !props.sample && (isAgenda || hasDatedItems(items, list.fields));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
   const calMonthParam = searchParams.get("month");
   const calDayParam = searchParams.get("day");
@@ -287,11 +293,15 @@ export function ListView(props: ListViewProps) {
           {/* Two rows at most: the title with its icon-only actions, then one quiet line. */}
           <header className="list-titlebar">
             <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
-              {!preview && !theme.occasion ? (
+              {isAgenda ? null : !preview && !theme.occasion ? (
                 <Sticker name={formatSticker[fi.format]} size={38} className="list-format-sticker" />
-              ) : <span className="list-title-mark" aria-hidden="true" />}
+              ) : (
+                <span className="list-title-mark" aria-hidden="true" />
+              )}
               <span className="list-title-text">
-                {listInline ? (
+                {isAgenda ? (
+                  agendaDateHeading(now, { local: hydrated })
+                ) : listInline ? (
                   <InlineEdit fields={{ intent: "edit-list" }} name="title" value={list.title} label="List title" required maxLength={140}>
                     {(v) => v}
                   </InlineEdit>
@@ -306,6 +316,17 @@ export function ListView(props: ListViewProps) {
               </div>
             )}
           </header>
+          {isAgenda && (
+            <p className="ag-list-subtitle">
+              {listInline ? (
+                <InlineEdit fields={{ intent: "edit-list" }} name="title" value={list.title} label="List title" required maxLength={140}>
+                  {(v) => v}
+                </InlineEdit>
+              ) : (
+                list.title
+              )}
+            </p>
+          )}
           {!thumbnail && (
             <>
           {/* Each item draws its own leading dot; a dot that would start a wrapped line is clipped (app.css .meta-line). */}
@@ -321,7 +342,7 @@ export function ListView(props: ListViewProps) {
               isWriter && list.access && !preview && (list.access.people > 1 || list.access.agents > 0 || list.access.pending_invites > 0) && (
                 <WhoHasAccess counts={list.access} who={props.accessList ?? null} listId={list.id} />
               ),
-              ...meta,
+              ...(isAgenda ? (props.sample ? [<span className="chip">Sample</span>] : role !== "owner" ? [<>by {ownersText(list)}</>] : []) : meta),
             ]}
           />
           {listInline && !list.description && (
@@ -407,7 +428,7 @@ export function ListView(props: ListViewProps) {
               aria-current={!isCalendar ? "page" : undefined}
               className={`view-tab ${!isCalendar ? "is-on" : ""}`}
             >
-              List
+              {isAgenda ? "To Do" : "List"}
             </Link>
             <Link
               to="?view=calendar"
@@ -421,6 +442,15 @@ export function ListView(props: ListViewProps) {
           </nav>
         )}
 
+        {viewingArchived && (
+          <div className="ag-archived-banner flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-card px-4 py-3 text-[0.9rem]" role="status">
+            <span>Showing archived {fi.items}.</span>
+            <Link to={location.pathname} className="link font-medium">
+              Back to active list
+            </Link>
+          </div>
+        )}
+
         {isCalendar ? (
           <CalendarView
             items={items}
@@ -431,10 +461,20 @@ export function ListView(props: ListViewProps) {
           />
         ) : (
         <>
-        {isWriter && <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} />}
+        {isWriter && !viewingArchived && (
+          <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={isAgenda} fields={list.fields ?? []} />
+        )}
         {!isWriter && !preview && items.length === 0 && <p className="text-ink-3">No {fi.items} yet.</p>}
 
-        {indexKind && (
+        {isAgenda ? (
+          <AgendaView
+            items={previewItems ? items.slice(0, Math.max(previewItems, 4)) : items}
+            fi={fi}
+            isWriter={isWriter}
+            isDone={isDone}
+            thumbnail={thumbnail}
+          />
+        ) : indexKind && indexKind !== "agenda" ? (
           <ItemIndex
             kind={indexKind}
             items={previewItems ? items.slice(0, Math.max(previewItems, 4)) : items}
@@ -444,7 +484,7 @@ export function ListView(props: ListViewProps) {
             ownerHandle={list.owner_handle}
             onList={!!role}
           />
-        )}
+        ) : null}
         <div className={`items-region grid grid-cols-1 gap-8 ${indexKind ? "ix-panel" : ""}`}>
           {indexKind && <a href="#list-index" className="ix-backdrop" tabIndex={-1} aria-hidden="true" />}
         {wanted.map((item, i) => (
@@ -1079,12 +1119,16 @@ function AddItem({
   fi,
   isPrivate,
   currency: hint,
+  agenda = false,
+  fields = [],
 }: {
   listId: string;
   empty: boolean;
   fi: FormatInfo;
   isPrivate: boolean;
   currency?: string;
+  agenda?: boolean;
+  fields?: Field[];
 }) {
   const currency = useCurrency(hint);
   const hydrated = useHydrated();
@@ -1096,8 +1140,101 @@ function AddItem({
   // Details already written on the add form: no need to ask again.
   const hadDetails = useRef(false);
   useEffect(() => {
-    if (added && !hadDetails.current) setPromptFor(added);
-  }, [added]);
+    if (added && !hadDetails.current && !agenda) setPromptFor(added);
+  }, [added, agenda]);
+
+  if (agenda) {
+    const hasCategory = fields.some((f) => f.type === "choice" && f.key.toLowerCase() === "category");
+    const disclosureLabel = hasCategory
+      ? "Add due date, category & notes"
+      : fields.length > 0
+        ? "Add due date, labels & notes"
+        : "Add due date & notes";
+    const placeholder = fi.format === "tasks" ? "Add a task…" : moneyPlaceholder(fi.itemPlaceholder, currency);
+    return (
+      <section id="add-item" aria-labelledby="add-item-h" className="add-item ag-add-card scroll-mt-24">
+        <h2 id="add-item-h" className="sr-only">
+          {empty ? fi.addItemFirst : fi.addItemTitle}
+        </h2>
+        <fetcher.Form
+          method="post"
+          className="grid gap-1"
+          onSubmit={(e) => {
+            const form = e.currentTarget;
+            stampTzOffset(form);
+            const d = form.elements.namedItem("details") as HTMLTextAreaElement | null;
+            hadDetails.current = !!d?.value.trim();
+            requestAnimationFrame(() => form.reset());
+          }}
+        >
+          <input type="hidden" name="intent" value="add-item" />
+          <input type="hidden" name="list_id" value={listId} />
+          <input type="hidden" name="due_tz_offset" value={tzOffset} />
+          <div className="ag-add-row">
+            <label htmlFor="new-item" className="sr-only">
+              {fi.addItemTitle}
+            </label>
+            <input id="new-item" name="text" required maxLength={500} placeholder={placeholder} className="ag-add-input" />
+            <button className="ag-add-btn" disabled={busy}>
+              {busy ? "Adding…" : "Add"}
+            </button>
+          </div>
+          <details className="ag-add-disclosure group">
+            <summary>
+              <span>{disclosureLabel}</span>
+              <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
+                ›
+              </span>
+            </summary>
+            <div className="ag-add-extra">
+              <div className="ag-add-grid">
+                <label className="field content-start" htmlFor="new-item-due">
+                  <span className="label">Due date</span>
+                  <input id="new-item-due" name="due_at" type="date" className="input" />
+                </label>
+                <label className="field content-start" htmlFor="new-item-due-time">
+                  <span className="label">Time (optional)</span>
+                  <input id="new-item-due-time" name="due_time" type="time" className="input" />
+                </label>
+                {fields.map((f) => {
+                  const id = `new-item-field-${f.key}`;
+                  const label = fieldName(f.key);
+                  return (
+                    <label key={f.key} className="field content-start" htmlFor={id}>
+                      <span className="label">{label}</span>
+                      <input type="hidden" name={`field_type_${f.key}`} value={f.type} />
+                      {f.type === "choice" ? (
+                        <select id={id} name={`field_${f.key}`} className="select" defaultValue="">
+                          <option value="">None</option>
+                          {f.options.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : f.type === "date" ? (
+                        <input id={id} name={`field_${f.key}`} type="date" className="input" />
+                      ) : f.type === "number" ? (
+                        <input id={id} name={`field_${f.key}`} type="number" step="any" className="input" />
+                      ) : (
+                        <input id={id} name={`field_${f.key}`} type="url" placeholder="https://…" className="input" />
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+              <label className="field" htmlFor="new-item-details">
+                <span className="label">Notes</span>
+                <textarea id="new-item-details" name="details" maxLength={2000} placeholder={fi.detailsPlaceholder} className="textarea min-h-16" />
+              </label>
+            </div>
+          </details>
+        </fetcher.Form>
+        {fetcher.data?.error && <p className="form-error mt-2" role="alert">{fetcher.data.error}</p>}
+      </section>
+    );
+  }
+
   return (
     <section id="add-item" aria-labelledby="add-item-h" className={`add-item scroll-mt-24 ${empty ? "card p-5" : ""}`}>
       <h2 id="add-item-h" className={empty ? "text-xl font-semibold" : "sr-only"}>

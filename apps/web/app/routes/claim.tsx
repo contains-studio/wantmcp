@@ -199,7 +199,7 @@ function localWhen(iso: string): string {
   return `on ${at.toLocaleDateString(undefined, { weekday: "long" })} at ${time}`;
 }
 
-const TASK_STATUS: Record<string, string> = { open: "Open", in_progress: "In progress", waiting_on_owner: "Waiting on you", done: "Done" };
+const TASK_STATUS: Record<string, string> = { open: "Open", in_progress: "In progress", waiting_on_owner: "Waiting on you", done: "Done", archived: "Archived" };
 
 /** One want and what was found under it, in the list page's own product look (image, title, retailer, price). */
 type OpenQuestion = { id: string; text: string; options: string[]; item: { id: string; text: string } };

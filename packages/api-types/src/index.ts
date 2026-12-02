@@ -63,10 +63,10 @@ export interface UserSelf {
 
 export type ListFormat = "shopping" | "tasks" | "research";
 export type ListVisibility = "public" | "private";
-/** `waiting_on_owner` while the item has an open question (SPEC 12.1). */
-export type ItemStatus = "open" | "in_progress" | "waiting_on_owner" | "done";
+/** `waiting_on_owner` while the item has an open question (SPEC 12.1); `archived` once cleared from active views. */
+export type ItemStatus = "open" | "in_progress" | "waiting_on_owner" | "done" | "archived";
 /** Statuses a caller can set directly; `waiting_on_owner` comes from asking a question. */
-export type SettableItemStatus = "open" | "in_progress" | "done";
+export type SettableItemStatus = "open" | "in_progress" | "done" | "archived";
 export type PriceSource = "retailer_page" | "aggregator" | "search" | "user" | "unknown";
 /** "guide" (SPEC 20.14 item 12): a page about how to choose, on a shopping list: links: [url], no product_url, no price. */
 export type EntryKind = "product" | "update" | "answer" | "guide";
@@ -182,6 +182,8 @@ export interface Item {
   /** When the status note was written. */
   status_note_at?: Timestamp | null;
   completion: Completion | null;
+  /** When the item was moved to `archived`; null or absent otherwise. */
+  archived_at?: Timestamp | null;
   /**
    * Who wrote the item's text: a person, an agent, or (SPEC 16.2) an outsider who cannot write the list, such as a
    * feedback sender. A person editing it makes it theirs.
@@ -641,6 +643,7 @@ export interface ItemSummary {
   /** First 240 characters of `details`. */
   details_preview: string;
   status: ItemStatus;
+  archived_at?: Timestamp | null;
   due_at: Timestamp | null;
   claimed_by: ActorRef | null;
   claimed_at: Timestamp | null;

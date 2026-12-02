@@ -139,6 +139,8 @@ export function ItemStatusBar({
       </>
     );
     if (stale) tone = "chip-warn";
+  } else if (status === "archived") {
+    text = "Archived";
   } else {
     text = completion ? (
       <>
@@ -226,6 +228,7 @@ export function StatusOptions({
     ["open", "Open"],
     ["in_progress", "In progress"],
     ["done", doneWord],
+    ...(status === "archived" ? ([["archived", "Archived"]] as Array<[ItemStatus, string]>) : []),
   ];
   const current = status === "waiting_on_owner" ? null : status;
   return (

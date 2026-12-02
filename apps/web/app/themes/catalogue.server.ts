@@ -2,6 +2,7 @@
  * Every list theme. To add one: create a file in ./defs exporting a Theme, then add it here.
  * Pages never import this; loaders turn the chosen theme into a ThemeView.
  */
+import { agenda } from "./defs/agenda.ts";
 import { birthday } from "./defs/birthday.ts";
 import { blackFriday } from "./defs/black-friday.ts";
 import { board } from "./defs/board.ts";
@@ -25,7 +26,7 @@ import { decodeSeed, encodeSeed, PRESETS, seedToTheme } from "./custom.ts";
 import { lookView, type ThemeView } from "./view.ts";
 
 /** Templates: how a list is laid out. (The old Cards look, slug `default`, is retired: see resolveLook.) */
-export const TEMPLATES: Theme[] = [sheet, today, doc, board, sections, heat, tracker, gallery];
+export const TEMPLATES: Theme[] = [sheet, today, agenda, doc, board, sections, heat, tracker, gallery];
 
 /** Occasions: how a list is dressed, on any template. In calendar order from the end of November. */
 export const OCCASIONS: Theme[] = [blackFriday, cyberMonday, chanukah, christmas, kwanzaa, newYear, valentines, halloween, birthday];

@@ -47,7 +47,7 @@ const CALLS = {
     "/entries/{id}/prices", "/invites/{token}", "/claims/{claim_token}", "/unsubscribe/{token}"],
   POST: ["/auth/code", "/auth/verify", "/auth/logout", "/claims/lookup", "/claims/claim", "/invites/lookup", "/invites/accept", "/invites/{token}/accept",
     "/claims/{claim_token}", "/me/invites/{list_id}/accept", "/lists", "/lists/{id}/handover", "/lists/{id}/invites", "/lists/{id}/members", "/lists/{id}/keys",
-    "/lists/{id}/items", "/items/{id}/entries", "/items/{id}/purchase", "/items/{id}/status", "/entries/{id}/promote", "/entries/{id}/reject",
+    "/lists/{id}/items", "/lists/{id}/items/archive-done", "/items/{id}/entries", "/items/{id}/purchase", "/items/{id}/status", "/entries/{id}/promote", "/entries/{id}/reject",
     "/entries/{id}/prices", "/questions/{id}/answer", "/comments", "/reports", "/unsubscribe", "/me/skills", "/feedback", "/items/{id}/accept"],
   PATCH: ["/me", "/lists/{id}", "/items/{id}", "/entries/{id}", "/me/skills/{id}"],
   DELETE: ["/me", "/me/agent-keys/{id}", "/agents/{id}", "/lists/{id}", "/lists/{id}/members/{member_id}", "/items/{id}", "/items/{id}/purchase", "/entries/{id}", "/comments/{id}", "/me/skills/{id}"],
@@ -269,6 +269,33 @@ for (const [specPath, mockPath, paged] of ROUTES) {
     await handleMockRequest(new Request(`http://mock/v1/items/${itemId}/spam`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } }));
     console.log(`${missing.length ? "FAIL" : "ok  "} POST /items/{id}/spam: SpamResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
     if (missing.length) failures++;
+  }
+}
+
+// Non-destructive Clear done (archived status): checked once the live document has it (notes until deployed).
+{
+  const archiveOp = spec.paths["/lists/{id}/items/archive-done"]?.post;
+  if (!archiveOp) console.log("note POST /lists/{id}/items/archive-done: not in the API's document yet");
+  else {
+    const schema = ref(archiveOp.responses?.["200"]?.content?.["application/json"]?.schema);
+    const listRes = await handleMockRequest(new Request("http://mock/v1/lists", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ title: "Archive contract check", format: "tasks" }),
+    }));
+    const tmpList = await listRes.json();
+    const res = await handleMockRequest(new Request(`http://mock/v1/lists/${tmpList.id}/items/archive-done`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({}),
+    }));
+    const body = await res.json();
+    const expectedKeys = Object.keys(schema?.properties ?? {});
+    const missing = expectedKeys.filter((k) => !(k in body));
+    const extra = Object.keys(body).filter((k) => schema?.properties && !(k in schema.properties));
+    const ok = res.status === 200 && !missing.length && !extra.length;
+    console.log(`${ok ? "ok  " : "FAIL"} POST /lists/{id}/items/archive-done: archived, item_ids${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${extra.length ? ` (extra: ${extra.join(", ")})` : ""}${res.status !== 200 ? ` (HTTP ${res.status})` : ""}`);
+    if (!ok) failures++;
   }
 }
 
