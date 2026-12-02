@@ -14,7 +14,6 @@ export function MarkPalettePicker() {
   const trigger = useRef<HTMLElement>(null);
   const hoverOnly = useRef(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const submitted = useRef(false);
   const [open, setOpen] = useState(false);
   const [deviceMode, setDeviceMode] = useState<"light" | "dark">();
   const pending = fetcher.state !== "idle";
@@ -41,12 +40,6 @@ export function MarkPalettePicker() {
   }
 
   useEffect(() => {
-    if (!submitted.current || pending) return;
-    submitted.current = false;
-    if (fetcher.data?.ok) close();
-  }, [pending, fetcher.data]);
-
-  useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
       if (!details.current?.contains(e.target as Node)) close();
@@ -64,7 +57,14 @@ export function MarkPalettePicker() {
 
   return (
     <details className="mark-picker" ref={details}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onToggle={(e) => {
+        const isOpen = e.currentTarget.open;
+        setOpen(isOpen);
+        if (!isOpen) {
+          clearTimeout(leaveTimer.current);
+          hoverOnly.current = false;
+        }
+      }}
       onPointerEnter={(e) => {
         clearTimeout(leaveTimer.current);
         if (e.pointerType === "mouse" && !e.currentTarget.open) {
@@ -72,11 +72,15 @@ export function MarkPalettePicker() {
           e.currentTarget.open = true;
         }
       }}
-      onPointerLeave={() => {
-        if (!hoverOnly.current) return;
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "mouse" || !hoverOnly.current) return;
         // A diagonal path from the mark to a leaf can briefly cross the wordmark.
         leaveTimer.current = setTimeout(() => {
-          if (hoverOnly.current && !details.current?.querySelector(".mark-tray :focus")) close();
+          if (hoverOnly.current && !details.current?.querySelector(".mark-tray :focus-visible")) {
+            const activeEl = document.activeElement;
+            close();
+            if (activeEl instanceof HTMLElement && details.current?.contains(activeEl)) activeEl.blur();
+          }
         }, 240);
       }}
       onBlur={(e) => {
@@ -94,16 +98,11 @@ export function MarkPalettePicker() {
       <div className="mark-flyout" id="header-palette-options">
         <div className="mark-tray">
           <fetcher.Form method="post" action="/theme" className="mark-swatches" aria-label="Color palettes"
-            style={{ "--leaf-count": MARK_PALETTES.length } as CSSProperties}
-            onSubmit={() => {
-              submitted.current = true;
-              hoverOnly.current = false;
-              trigger.current?.focus();
-            }}>
+            style={{ "--leaf-count": MARK_PALETTES.length } as CSSProperties}>
             {MARK_PALETTES.map((p, index) => {
               const colors = accountPalette(p.theme)[p.mode];
               return (
-                <button key={p.id} type="submit" name="preset" value={p.id} disabled={pending}
+                <button key={p.id} type="submit" name="preset" value={p.id}
                   className="mark-swatch" aria-pressed={p === active}
                   style={{
                     "--order": index, "--leaf-fill": p.fill, "--leaf-ink": p.heart,

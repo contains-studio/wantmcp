@@ -87,31 +87,60 @@ test("the appearance form works without JavaScript and saved cards have no color
 test("the header palette applies immediately and survives navigation and reload @phone", async ({ page, isMobile }) => {
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "Choose a color palette" });
-  for (const [name, theme, mode, background] of [
+  const palettes = [
     ["Grape Soda", "grape-soda", "dark", "rgb(38, 19, 45)"],
     ["Cobalt", "cobalt", "dark", "rgb(16, 26, 54)"],
     ["Firefly", "firefly", "dark", "rgb(17, 41, 32)"],
     ["Aqua Splash", "aqua-splash", "light", "rgb(241, 249, 247)"],
     ["Dark", "stickerbook", "dark", "rgb(28, 29, 32)"],
     ["Light", "stickerbook", "light", "rgb(252, 248, 237)"],
-  ]) {
-    if (isMobile) await trigger.tap();
-    else await trigger.hover();
+  ] as const;
+  if (isMobile) await trigger.tap();
+  else await trigger.hover();
+  await page.locator(".mark-swatches button").last().evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))),
+  );
+  // Toggling between themes keeps the fan open until the user moves away or clicks elsewhere.
+  for (const [name, theme, mode, background] of palettes) {
     const swatch = page.getByRole("button", { name, exact: true });
-    await swatch.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
     if (isMobile) await swatch.tap();
     else await swatch.click();
-    await expect(page.locator(".mark-tray")).toBeHidden();
-    await expect(page.locator("body")).toHaveCSS("background-color", background);
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Connect" }).click();
-    await expect(page).toHaveURL(/\/connect$/);
-    await page.reload();
+    await expect(page.locator(".mark-tray")).toBeVisible();
+    await expect(swatch).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("html")).toHaveAttribute("data-account-theme", theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await expect(page.locator("body")).toHaveCSS("background-color", background);
-    await page.getByRole("link", { name: "The Want MCP, home" }).click();
-    await expect(page).toHaveURL(/\/$/);
   }
+  if (isMobile) {
+    const fan = (await page.locator(".mark-swatches").boundingBox())!;
+    await page.touchscreen.tap(Math.round(fan.x + fan.width + 24), Math.round(fan.y + 40));
+  } else {
+    await page.mouse.move(700, 400);
+  }
+  await expect(page.locator(".mark-tray")).toBeHidden();
+
+  let [finalName, finalTheme, finalMode, finalBg] = palettes[palettes.length - 1];
+  if (!isMobile) {
+    await trigger.hover();
+    await page.locator(".mark-swatches button").last().evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))),
+    );
+    [finalName, finalTheme, finalMode, finalBg] = palettes[3];
+    await page.getByRole("button", { name: finalName, exact: true }).click();
+    await expect(page.locator(".mark-tray")).toBeVisible();
+    await page.locator("main h1").first().click();
+    await expect(page.locator(".mark-tray")).toBeHidden();
+    await expect(page.locator("body")).toHaveCSS("background-color", finalBg);
+  }
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Connect" }).click();
+  await expect(page).toHaveURL(/\/connect$/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", finalTheme);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", finalMode);
+  await expect(page.locator("body")).toHaveCSS("background-color", finalBg);
+  await page.getByRole("link", { name: "The Want MCP, home" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("the keyboard palette picker saves the same preferences as Account", async ({ page, browser, baseURL }) => {
@@ -123,8 +152,15 @@ test("the keyboard palette picker saves the same preferences as Account", async 
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Light", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Grape Soda", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".mark-tray")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "grape-soda");
   await page.getByRole("button", { name: "Aqua Splash", exact: true }).focus();
   await page.keyboard.press("Space");
+  await expect(page.locator(".mark-tray")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "aqua-splash");
+  await page.keyboard.press("Escape");
   await expect(page.locator(".mark-tray")).toBeHidden();
   await expect(trigger).toBeFocused();
   const fresh = await browser.newContext({ baseURL, colorScheme: "light" });
@@ -203,20 +239,28 @@ test("opening the fan swings full-size leaves away from one stack @phone", async
   const trigger = page.getByRole("button", { name: "Choose a color palette" });
   if (isMobile) await trigger.tap();
   else await trigger.hover();
-  const positions = await page.locator(".mark-swatches").evaluate((fan) => {
+  const { revealAnimationName, leafDurations, positions } = await page.locator(".mark-swatches").evaluate((fan) => {
+    const reveal = fan.getAnimations()[0] as CSSAnimation | undefined;
     const leaves = [...fan.querySelectorAll("button")];
     const swings = leaves.map((leaf) => leaf.getAnimations()[0]!);
     swings.forEach((swing) => swing.pause());
-    return [0, 225, 1000].map((time) => {
-      swings.forEach((swing) => { swing.currentTime = time; });
-      return leaves.map((leaf) => {
-        const m = new DOMMatrix(getComputedStyle(leaf).transform);
-        return { angle: Math.atan2(m.b, m.a) * 180 / Math.PI, scale: Math.hypot(m.a, m.b) };
-      });
-    });
+    return {
+      revealAnimationName: reveal?.animationName ?? null,
+      leafDurations: swings.map((swing) => Number(swing.effect?.getTiming().duration ?? 0)),
+      positions: [0, 400, 1700].map((time) => {
+        swings.forEach((swing) => { swing.currentTime = time; });
+        return leaves.map((leaf) => {
+          const m = new DOMMatrix(getComputedStyle(leaf).transform);
+          return { angle: Math.atan2(m.b, m.a) * 180 / Math.PI, scale: Math.hypot(m.a, m.b) };
+        });
+      }),
+    };
   });
+  expect(revealAnimationName).toBe("fan-reveal");
+  for (const duration of leafDurations) expect(duration).toBeGreaterThanOrEqual(900);
   const [stack, opening, spread] = positions;
   for (const leaf of stack!) expect(leaf.angle).toBeCloseTo(83);
+  expect(opening![0]!.angle).toBeGreaterThan(25);
   expect(opening![0]!.angle).toBeLessThan(opening![1]!.angle - 5);
   expect(opening!.at(-1)!.angle).toBeCloseTo(83);
   expect(spread!.at(-1)!.angle - spread![0]!.angle).toBeCloseTo(76);

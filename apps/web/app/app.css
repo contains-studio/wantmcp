@@ -1017,6 +1017,9 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .marquee {
   --logo-fade: 4rem;
   overflow: hidden; padding-block: 0.5rem;
+}
+.marquee-fade {
+  overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, #000 var(--logo-fade), #000 calc(100% - var(--logo-fade)), transparent);
 }
 @media (max-width: 639px) { .marquee { --logo-fade: .5rem; } }
@@ -1443,13 +1446,6 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
    each its name (the biggest words in the section), one line, its list drawn as a card, and a full-width button. The
    names, lines, cards and buttons line up across the columns (a subgrid). A phone stacks them. */
 .kinds-h { position: relative; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); }
-.kinds-h::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: calc(100% + var(--sec-gap) / 2);
-  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-}
 .kind-tiles { display: grid; gap: 2.5rem; }
 .kind-tile { display: grid; grid-template-rows: auto auto 1fr auto; align-content: start; gap: 0.5rem; min-width: 0; }
 .kind-name { font-family: var(--font-display); font-size: 2.25rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
@@ -1548,8 +1544,8 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* A heading that shares its row with a quiet link: on a touch screen the link is 44px tall, taller than a phone's
    heading, which then stands a little lower in the row. */
 @media (pointer: coarse) and (max-width: 639px) { .sec-head-row { --sec-lead: 0.85rem; } }
-/* The logo row: the space under its logos inside the row. */
-.sec-tail-row { margin-bottom: -1rem; }
+/* The logo row: the space under its logos inside the row (adjusted by 2px for the bottom hairline). */
+.sec-tail-row { margin-bottom: -1.125rem; }
 
 /* Inline editing (owner, 29 Nov 2026: "all edits happen inline for owners of any list"; components/InlineEdit.tsx).
    The text stays exactly as it was; once the page is live, a tap on it turns it into a field in the same place and

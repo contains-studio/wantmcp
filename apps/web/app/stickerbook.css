@@ -141,7 +141,7 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 .mark-picker { position: relative; }
 .mark-trigger { display: grid; place-items: center; width: 44px; height: 44px; border-radius: .6rem; list-style: none; cursor: pointer; }
 .mark-trigger::-webkit-details-marker { display: none; }
-.mark-trigger svg { transition: transform 180ms ease-out; }
+.mark-trigger svg { transition: transform 360ms cubic-bezier(.22, .61, .36, 1); }
 .mark-picker[open] .mark-trigger svg { transform: rotate(-16deg) scale(1.13); }
 .mark-flyout {
   --leaf-length: clamp(16rem, 64vw, 16.25rem);
@@ -229,15 +229,21 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   pointer-events: none;
 }
 .mark-tray .form-error { position: relative; background: var(--card); border-radius: .45rem; pointer-events: auto; }
+@keyframes fan-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fan-leaf-open {
+  from { transform: rotate(var(--fold-angle)); }
+  to { transform: rotate(var(--angle)); }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .mark-picker[open] .mark-swatch {
-    animation: fan-leaf-open 600ms cubic-bezier(.35,.08,.22,1) backwards;
-    animation-delay: calc(55ms + var(--order) * 55ms);
+  .mark-picker[open] .mark-swatches {
+    animation: fan-reveal 260ms ease-out backwards;
   }
-  @keyframes fan-leaf-open {
-    from { transform: rotate(var(--fold-angle)); }
-    76% { transform: rotate(calc(var(--angle) + (var(--angle) - var(--fold-angle)) * .035)); }
-    to { transform: rotate(var(--angle)); }
+  .mark-picker[open] .mark-swatch {
+    animation: fan-leaf-open 1050ms cubic-bezier(.22, .61, .36, 1) backwards;
+    animation-delay: calc(80ms + var(--order) * 90ms);
   }
 }
 @media (prefers-reduced-motion: reduce) {

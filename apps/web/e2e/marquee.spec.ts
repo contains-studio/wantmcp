@@ -160,3 +160,31 @@ test("the row starts with ChatGPT, puts Wabi after Instinct, and ends with Codex
   expect(names.at(-2)).toBe("Codex");
   expect(names.at(-1)).toBe("Other apps");
 });
+
+test("home logos sit vertically centered between top and bottom lines @phone", async ({ page }) => {
+  for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const geom = await row(page).evaluate((nav) => {
+      const s = getComputedStyle(nav);
+      const r = nav.getBoundingClientRect();
+      const bt = parseFloat(s.borderTopWidth);
+      const bb = parseFloat(s.borderBottomWidth);
+      const innerMid = (r.top + bt + (r.bottom - bb)) / 2;
+      const list = nav.querySelector(".marquee-list:not([aria-hidden])")!;
+      const tiles = [...list.querySelectorAll<HTMLElement>(".brand-tile")].map((el) => {
+        const b = el.getBoundingClientRect();
+        return Math.abs((b.top + b.bottom) / 2 - innerMid);
+      });
+      const arts = [...list.querySelectorAll<HTMLElement>(".brand-art")].map((el) => {
+        const b = el.getBoundingClientRect();
+        return Math.abs((b.top + b.bottom) / 2 - innerMid);
+      });
+      return { bt, bb, maxTileDelta: Math.max(...tiles), maxArtDelta: Math.max(...arts) };
+    });
+    expect(geom.bt, `${width}px border-top`).toBe(1);
+    expect(geom.bb, `${width}px border-bottom`).toBe(1);
+    expect(geom.maxTileDelta, `${width}px tile centering`).toBeLessThanOrEqual(1);
+    expect(geom.maxArtDelta, `${width}px logo art centering`).toBeLessThanOrEqual(1);
+  }
+});

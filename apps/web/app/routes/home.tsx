@@ -197,10 +197,12 @@ function WorksWith() {
     </ul>
   );
   return (
-    <nav aria-label="Works with" className="marquee sec-tail-row border-t border-line">
-      <div className="marquee-track">
-        {row(false)}
-        {row(true)}
+    <nav aria-label="Works with" className="marquee sec-tail-row border-y border-line">
+      <div className="marquee-fade">
+        <div className="marquee-track">
+          {row(false)}
+          {row(true)}
+        </div>
       </div>
     </nav>
   );
@@ -372,7 +374,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
   return (
     <section aria-labelledby="routines-h">
       <div className="wrap sec grid gap-10 sm:gap-14">
-        <BigHead id="routines-h" heading="Set a routine." line="Your list keeps working while you're away. A routine never changes a list without asking." />
+        <BigHead id="routines-h" heading="Set a routine." line="Your list keeps working while you're away." />
 
         {/* Approach A (owner, 29 Nov 2026: "I like A. Keep the headlines to 2 words"): a tile per kind, its icon, two words
             and one short line. The icons are the ones the chooser and the cards use (lib/routine-icons). */}
@@ -439,7 +441,7 @@ function Preferences({ signedIn }: { signedIn: boolean }) {
         <BigHead
           id="preferences-h"
           heading="Set your preferences."
-          line="Your sizes, stores you trust, and when to ask first. Only agents you connect read them, on every list."
+          line="Your sizes, stores you trust, and when to ask first."
         />
 
         <ul className="skill-previews">

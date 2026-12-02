@@ -19,6 +19,8 @@ test("Preferences follows Routines and precedes Lists for every kind of job, wit
   expect(order).toEqual(["kinds-h", "share-h", "routines-h", "preferences-h", "jobs-h", "end-h"]);
 
   await expect(s.getByRole("heading", { level: 2 })).toHaveText("Set your preferences.");
+  await expect(s).toContainText("Your sizes, stores you trust, and when to ask first.");
+  await expect(s).not.toContainText("Only agents you connect read them, on every list.");
   await expect(s.getByRole("heading", { level: 3 })).toHaveText(["How I shop", "How to ask me things", "Gifts for my family"]);
 
   // Preview cards mirror /app/preferences starters with visual-only on/off switches; nothing inside them is interactive.
