@@ -459,7 +459,7 @@ function AddRoutineAgentForm({ f, busy, live }: { f: ReturnType<typeof useFetche
       <input type="hidden" name="intent" value="agent-key-add" />
       <label className="field">
         <span className="label">Provider</span>
-        <select name="provider" className="input min-h-11" value={provider} onChange={(e) => onProviderChange(e.target.value as RoutineAgentProvider)}>
+        <select name="provider" className="select min-h-11" value={provider} onChange={(e) => onProviderChange(e.target.value as RoutineAgentProvider)}>
           {PROVIDER_OPTIONS.map(([val, label]) => (
             <option key={val} value={val}>
               {label}
@@ -519,7 +519,7 @@ function AddRoutineAgentForm({ f, busy, live }: { f: ReturnType<typeof useFetche
       {presets && (
         <label className="field">
           <span className="label">Model</span>
-          <select name="model_preset" className="input min-h-11 font-mono" value={modelPreset} onChange={(e) => setModelPreset(e.target.value)}>
+          <select name="model_preset" className="select min-h-11 font-mono" value={modelPreset} onChange={(e) => setModelPreset(e.target.value)}>
             {presets.map((m) => (
               <option key={m} value={m}>
                 {m}

@@ -1728,7 +1728,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   };
   /** 20.5: a fixed key restarts what it blocked (a person's pause stays). */
   const lift = (userId: string) => {
-    for (const r of rs().routines) if (r.key_user_id === userId && r.blocked && ["key_missing", "key_refused", "out_of_credit"].includes(r.blocked.reason)) r.blocked = null;
+    for (const r of rs().routines) if (r.kind === "exa_search" && r.key_user_id === userId && r.blocked && ["key_missing", "key_refused", "out_of_credit"].includes(r.blocked.reason)) r.blocked = null;
   };
   route("GET", "/me/service-keys", ({ caller }) => {
     const c = keysCaller(caller);
@@ -1747,7 +1747,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     rs().keys = rs().keys.filter((k) => k.user_id !== c.user.id).concat(row);
     if (status === "ok") lift(c.user.id);
     // No credit: every routine on this key stops until a check passes (20.5).
-    else for (const r of rs().routines) if (r.key_user_id === c.user.id && !r.deleted_at && !r.blocked) r.blocked = { reason: "out_of_credit", at: h.nowIso() };
+    else for (const r of rs().routines) if (r.kind === "exa_search" && r.key_user_id === c.user.id && !r.deleted_at && !r.blocked) r.blocked = { reason: "out_of_credit", at: h.nowIso() };
     return keyOut(row, c.user.id);
   });
   route("PATCH", "/me/service-keys/exa", ({ caller, body }) => {

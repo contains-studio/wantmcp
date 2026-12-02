@@ -90,6 +90,7 @@ export function NewRoutine({
   occasions,
   taken,
   myAgents,
+  agentsUsed = false,
   agentCheckCount = 0,
   skills = [],
   fields = [],
@@ -116,6 +117,8 @@ export function NewRoutine({
   taken: RoutineKind[];
   /** The person's own agents that write this list (all of them when stateful is on; else those without an agent_check here). */
   myAgents: Array<{ id: string; name: string; kind?: AgentInfo["kind"]; provider?: RoutineAgentProvider; model?: string }>;
+  /** The person has agents on this list, but each already has its agent_check here. */
+  agentsUsed?: boolean;
   /** How many agent_check routines are already on this list (stateful allows up to 5). */
   agentCheckCount?: number;
   /** The person's enabled personal skills (only populated when stateful is on). */
@@ -465,7 +468,11 @@ export function NewRoutine({
       <KindPart>
         {myAgents.length === 0 ? (
           <div className="grid gap-2 rounded-[10px] bg-sunk p-3 text-[0.9rem] text-ink-2">
-            <p>You don't have an agent connected to this list yet. Add an API-key agent to run routines automatically, or connect an MCP agent.</p>
+            <p>
+              {agentsUsed
+                ? "Each of your agents on this list already has a check. Add another agent to make one more."
+                : "You don't have an agent connected to this list yet. Add an API-key agent to run routines automatically, or connect an MCP agent."}
+            </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Link to="/app/account#agent-keys" className="btn btn-sm btn-want">
                 Add an API-key agent

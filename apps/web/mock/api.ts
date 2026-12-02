@@ -706,8 +706,16 @@ route("POST", "/me/invites/{list_id}/accept", ({ caller, params }) => {
   if (!m) throw notFound("No pending invite for this list");
   m.user_id = c.user.id;
   m.status = "active";
+  joinAllScopeAgents(c.user.id, m.list_id);
   return listSummary(getList(m.list_id), c);
 });
+
+/** Agents that cover every list their person writes join a list that person just joined. */
+function joinAllScopeAgents(userId: string, listId: string) {
+  for (const a of store.agents) {
+    if (a.owner_id === userId && a.scope === "all" && !a.list_ids.includes(listId)) a.list_ids.push(listId);
+  }
+}
 
 route("GET", "/me/lists", ({ caller, url }) => {
   if (!caller) throw unauthorized();
@@ -2022,6 +2030,7 @@ function acceptInvite(caller: Caller, token: string) {
     // The token stays on the row so GET /invites/{token} can report "active".
     m.user_id = c.user.id;
     m.status = "active";
+    joinAllScopeAgents(c.user.id, m.list_id);
   }
   return listSummary(getList(m.list_id), c);
 }

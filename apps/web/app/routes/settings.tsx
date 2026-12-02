@@ -734,6 +734,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
                 (loaderData.routines!.sw.stateful === true || !loaderData.routines!.list.some((r) => r.kind === "agent_check" && r.settings.agent_id === a.id)),
             )
             .map((a) => ({ id: a.id, name: a.name, kind: a.kind, provider: a.provider, model: a.model }))}
+          agentsUsed={listAgents.some((a) => a.owner_handle === user?.handle)}
           listPrivate={list.visibility === "private"}
           preset={{ kind: (searchParams.get("new") as RoutineKind | null) ?? null, item: searchParams.get("item"), open: !!searchParams.get("new") }}
           open={!!result?.intent?.startsWith("routine-") || !!result?.intent?.startsWith("recipient-") || !!searchParams.get("new")}
@@ -1524,6 +1525,7 @@ function RoutinesSection({
   openWants,
   restockWants,
   myAgents,
+  agentsUsed,
   listPrivate,
   urls,
   skills,
@@ -1545,6 +1547,7 @@ function RoutinesSection({
   openWants: Array<{ id: string; text: string }>;
   restockWants: Array<{ id: string; text: string }>;
   myAgents: Array<{ id: string; name: string; kind?: AgentInfo["kind"]; provider?: RoutineAgentProvider; model?: string }>;
+  agentsUsed: boolean;
   listPrivate: boolean;
   urls: Array<{ id: string; name: string; host: string }>;
   skills: Array<{ id: string; title: string; description?: string }>;
@@ -1579,6 +1582,7 @@ function RoutinesSection({
         occasions={occasions}
         taken={taken}
         myAgents={myAgents}
+        agentsUsed={agentsUsed}
         agentCheckCount={agentCheckCount}
         skills={skills}
         fields={fields}
