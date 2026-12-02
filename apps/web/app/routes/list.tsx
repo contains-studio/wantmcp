@@ -252,7 +252,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       ? `${plural(items.length, "task")} by ${by}, with ${plural(listed.length, "update")} from AI agents${suffix}`
       : fmt === "research"
         ? `${plural(items.length, "question")} from ${by}, with ${plural(listed.length, "answer")} from AI agents${suffix}`
-        : `${plural(items.length, "thing")} ${by} wants, with ${plural(listed.length, "product")} found by AI agents${suffix}`;
+        : `${plural(items.length, "thing")} wanted by ${by}, with ${plural(listed.length, "product")} found by AI agents${suffix}`;
   const description = clip(list.description || fallbackDescription);
   const title = `${list.title} · a want list by ${by}`;
   // Designed share card; ?v changes whenever the list does, so caches never serve a stale card.
