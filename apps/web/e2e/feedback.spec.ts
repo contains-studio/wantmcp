@@ -84,6 +84,9 @@ test("signed in: the same page, one step", async ({ page }) => {
   await page.getByLabel("What happened?").fill("The share image didn't update.");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Thanks. It's on our list." })).toBeVisible();
+  const back = page.getByRole("link", { name: "Back to your lists" });
+  await expect(back).toHaveAttribute("href", "/app");
+  await expect(back).toHaveClass(/\btap-44\b/);
 });
 
 test("the limit shows the server's sentence, and what was written stays", async ({ page }) => {
@@ -194,6 +197,10 @@ test("SPEC 16.6: the thanks screen gives the report's status link; the page show
   await expect(page.getByRole("heading", { level: 1, name: "Thanks. It's on our list." })).toBeVisible();
   const link = page.getByRole("link", { name: "See what happens to it" });
   await expect(link).toHaveAttribute("href", /^\/feedback\/fbk_[A-Za-z0-9_-]+$/);
+  await expect(link).toHaveClass(/\btap-44\b/);
+  const back = page.getByRole("link", { name: "Back to The Want MCP" });
+  await expect(back).toHaveAttribute("href", "/");
+  await expect(back).toHaveClass(/\btap-44\b/);
   // The API's own status_url, as given (the mock answers with https://wantmcp.com/feedback/<id>); a reload keeps it.
   const code = page.locator("code", { hasText: /\/feedback\/fbk_/ });
   await expect(code).toHaveText(/^https:\/\/wantmcp\.com\/feedback\/fbk_[A-Za-z0-9_-]+$/);
@@ -204,7 +211,9 @@ test("SPEC 16.6: the thanks screen gives the report's status link; the page show
   await link.click();
   await expect(page.getByRole("heading", { level: 1, name: "We have it. Nobody has looked yet." })).toBeVisible();
   await expect(page.getByText(/^Something broke · sent /)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Send more feedback" })).toHaveAttribute("href", "/feedback");
+  const more = page.getByRole("link", { name: "Send more feedback" });
+  await expect(more).toHaveAttribute("href", "/feedback");
+  await expect(more).toHaveClass(/\btap-44\b/);
   expect(await page.content()).not.toContain("secret details");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
   const res = await page.request.get(page.url());

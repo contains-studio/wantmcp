@@ -239,15 +239,22 @@ export function meta({ loaderData }: Route.MetaArgs) {
     ];
   }
   const url = `${origin}/l/${list.id}`;
-  const listed = items.flatMap((i) => i.entries);
-  const description = clip(
-    list.description ||
-      `${plural(items.length, "thing")} ${list.owner_handle} wants, with ${plural(listed.length, "product")} found by AI agents: ${items
-        .slice(0, 3)
-        .map((i) => i.text)
-        .join("; ")}`,
-  );
-  const title = `${list.title} · a want list by ${ownersText(list)}`;
+  const listed = items.flatMap((i) => i.entries).filter((e) => e.kind !== "guide");
+  const by = ownersText(list);
+  const fmt = formatOf(list);
+  const preview = items
+    .slice(0, 3)
+    .map((i) => i.text)
+    .join("; ");
+  const suffix = preview ? `: ${preview}` : "";
+  const fallbackDescription =
+    fmt === "tasks"
+      ? `${plural(items.length, "task")} by ${by}, with ${plural(listed.length, "update")} from AI agents${suffix}`
+      : fmt === "research"
+        ? `${plural(items.length, "question")} from ${by}, with ${plural(listed.length, "answer")} from AI agents${suffix}`
+        : `${plural(items.length, "thing")} ${by} wants, with ${plural(listed.length, "product")} found by AI agents${suffix}`;
+  const description = clip(list.description || fallbackDescription);
+  const title = `${list.title} · a want list by ${by}`;
   // Designed share card; ?v changes whenever the list does, so caches never serve a stale card.
   const ogImage = `${origin}/og/l/${encodeURIComponent(list.id)}.png?v=${Date.parse(list.updated_at) || 0}`;
 
@@ -259,7 +266,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
     url,
     dateModified: list.updated_at,
     numberOfItems: items.length,
-    author: { "@type": "Person", name: list.owner_handle },
+    author:
+      list.owner_handles && list.owner_handles.length > 1
+        ? list.owner_handles.map((name) => ({ "@type": "Person", name }))
+        : { "@type": "Person", name: list.owner_handle },
     itemListElement: items.map((it, idx) => ({
       "@type": "ListItem",
       position: idx + 1,
@@ -270,28 +280,42 @@ export function meta({ loaderData }: Route.MetaArgs) {
             item: {
               "@type": "ItemList",
               name: it.text,
-              itemListElement: it.entries.map((e, j) => ({
-                "@type": "ListItem",
-                position: j + 1,
-                item: {
-                  "@type": "Product",
-                  name: e.title,
-                  url: e.product_url,
-                  ...(e.image_url?.startsWith("https://") ? { image: e.image_url } : {}),
-                  ...(e.current_price
-                    ? {
-                        offers: {
-                          "@type": "Offer",
-                          price: e.current_price.price,
-                          priceCurrency: e.current_price.currency,
-                          url: e.buy_url ?? e.product_url,
-                          ...(e.retailer ? { seller: { "@type": "Organization", name: e.retailer } } : {}),
-                          ...(e.deal_ends_at ? { priceValidUntil: e.deal_ends_at.slice(0, 10) } : {}),
-                        },
-                      }
-                    : {}),
-                },
-              })),
+              itemListElement: it.entries.map((e, j) => {
+                if (!e.kind || e.kind === "product") {
+                  return {
+                    "@type": "ListItem",
+                    position: j + 1,
+                    item: {
+                      "@type": "Product",
+                      name: e.title,
+                      ...(e.product_url ? { url: e.product_url } : {}),
+                      ...(e.image_url?.startsWith("https://") ? { image: e.image_url } : {}),
+                      ...(e.current_price
+                        ? {
+                            offers: {
+                              "@type": "Offer",
+                              price: e.current_price.price,
+                              priceCurrency: e.current_price.currency,
+                              url: e.buy_url ?? e.product_url,
+                              ...(e.retailer ? { seller: { "@type": "Organization", name: e.retailer } } : {}),
+                              ...(e.deal_ends_at ? { priceValidUntil: e.deal_ends_at.slice(0, 10) } : {}),
+                            },
+                          }
+                        : {}),
+                    },
+                  };
+                }
+                const entryUrl = e.product_url ?? e.links?.[0];
+                return {
+                  "@type": "ListItem",
+                  position: j + 1,
+                  item: {
+                    "@type": e.kind === "guide" ? "Article" : "Thing",
+                    name: e.title,
+                    ...(entryUrl ? { url: entryUrl } : {}),
+                  },
+                };
+              }),
             },
           }
         : {}),

@@ -55,7 +55,7 @@ export default function Explorations() {
           <p>{ESSAY.standfirst}</p>
           <p>
             {ESSAY.credit[0]}
-            <a href={ESSAY.creditHref} className="link">
+            <a href={ESSAY.creditHref} className="link tap-44 inline-block">
               {ESSAY.credit[1]}
             </a>
             {ESSAY.credit[2]}

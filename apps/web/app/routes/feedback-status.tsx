@@ -48,7 +48,7 @@ export default function FeedbackStatusPage({ loaderData }: Route.ComponentProps)
         </figure>
       )}
       <p>
-        <Link to="/feedback" className="link text-[0.92rem] text-ink-2">
+        <Link to="/feedback" className="link tap-44 inline-block text-[0.92rem] text-ink-2">
           Send more feedback
         </Link>
       </p>
