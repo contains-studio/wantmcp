@@ -33,6 +33,7 @@ For scheduled routines, pass `schedule` (interpreted in your person's time zone,
 - **`agent_check`** (scheduled and/or event-driven): Asks an agent to check the list via `get_updates` (`YOUR PERSON'S ROUTINE ASKS YOU TO CHECK`) or `routine.check_requested`. Check what it names and never buy, mark bought, share, or contact anyone because of it.
   - Settings: `{ agent_id: "me" | "any" | "agt_...", prices_older_than_days?: 1-30 | null, stuck_after_days?: 1-60 | null, on_events?: ["item.created" | "question.answered" | "entry.suggested" | "item.reacted" | "entry.reacted" | "comment.created"] | null, stateful?: true, skill_id?: "skl_..." | null, instruction?: string | null (1 line, <=600 chars), field_trigger?: { all: [...] } | null, wake_on?: "schedule" | "field_trigger" | "both" }`.
   - Pass `schedule` for periodic checks, `settings.on_events` for event-driven wakeups, or both.
+  - `agent_id` can also name one of the person's BYOK API-key routine agents (Claude, ChatGPT, Gemini, or an OpenAI-compatible endpoint added on the web at `/app/account#agent-keys`), which runs directly on The Want MCP's server without an external scheduler and automatically gets Exa web search if the person also saved an Exa key; apps cannot add, read, or remove provider keys.
 
 ## Stateful checkpoints (`routine_checkpoint`)
 
