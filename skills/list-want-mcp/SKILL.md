@@ -3,8 +3,8 @@ name: list-want-mcp
 description: Keeps lists of the things a person wants to buy, do or find out, on The Want MCP (wantmcp.com), which they can share with their other agents and with people. Use when the person talks about things they want or want to buy, their wish list, want list, shopping list or gift list, gift ideas, tasks or a to-do list to get done, or questions to find out or research; or asks what's new on their list, to find or price something for it, to share it, or to tick something off.
 license: MIT
 metadata:
-  version: "1.2.0"
-  updated: "2026-11-26"
+  version: "1.3.0"
+  updated: "2026-12-01"
 ---
 
 # The Want MCP
@@ -82,6 +82,11 @@ server through `read_skill`):
 - Shopping: [reference/shop-a-want-list.md](reference/shop-a-want-list.md)
 - Tasks: [reference/work-a-task-list.md](reference/work-a-task-list.md)
 - Research: [reference/research-a-question-list.md](reference/research-a-question-list.md)
+- Routines: [reference/wantmcp-routines.md](reference/wantmcp-routines.md)
+
+Lists also support typed custom fields and related items (`update_item`), scheduled or event-driven routines with
+durable checkpoints (`set_routine`, `routine_checkpoint`), and starter blueprints (call `read_skill` for the live
+blueprints guide).
 
 ## 6. When this file and the server differ
 

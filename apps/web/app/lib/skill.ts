@@ -13,8 +13,8 @@ export const SKILL_CLAUDE_CODE_DIR = `~/.claude/skills/${SKILL_NAME}`;
 /** For chat apps with no skills: one line for the app's memory or custom instructions. */
 export const SKILL_MEMORY_LINE = "When I talk about things I want, my wish list or gift ideas, use The Want MCP.";
 
-/** The three guides the server serves (MCP resources skill://<name>/SKILL.md, prompts, and read_skill). */
-export const GUIDES = ["shop-a-want-list", "work-a-task-list", "research-a-question-list"] as const;
+/** The guides the server serves (MCP resources skill://<name>/SKILL.md, prompts, and read_skill). */
+export const GUIDES = ["shop-a-want-list", "work-a-task-list", "research-a-question-list", "wantmcp-routines"] as const;
 
 /** First line of each generated reference file; the rest is the guide as served, without its front matter. */
 export function guideHeader(name: string): string {
