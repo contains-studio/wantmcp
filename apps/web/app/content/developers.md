@@ -350,7 +350,7 @@ It is not your app's own scheduler. The kinds:
 | `due_reminders` | Reminds the person before wants are due, and when they are overdue | a list (runs each morning) |
 | `countdown` | Counts down to a day, with the last day to order each want on a shopping list | a list (runs each morning) |
 | `restock` | After one want is bought, proposes it again for the person to add back; tells nobody | one want (`item_id`) |
-| `agent_check` | Asks one of the person's own agents (or `"any"` in a pool) to check old prices, stuck wants, list events, or field rules, with optional durable state | a list, with a schedule and/or events |
+| `agent_check` | Asks one of the person's connected MCP agents (`"me"`, `"any"`, or an agent ID) — or runs directly on The Want MCP's server using one of the person's saved **API-key routine agents** (Claude, ChatGPT, Gemini, or an OpenAI-compatible model/endpoint) — to check old prices, stuck wants, list events, or field rules, with optional durable state | a list, with a schedule and/or events |
 | `weekly_summary` | A weekly summary of the person's lists, in the app or by email | the person, on the web only |
 | `list_changes` | Sends the list's changes to the person's own URL: which things changed, or in full | a list, by the person on the web only |
 | `new_items` | Tells the people who follow it when something is added to the list: what, and by whom (not what they add themselves) | a list (runs when something is added, at most once every 15 minutes) |
@@ -368,7 +368,10 @@ It is not your app's own scheduler. The kinds:
   an app that sends it is refused); add, read or remove keys, saved URLs or other email addresses.
 - **Whose key.** An `exa_search` routine runs on its key holder's Exa key, a person on the list. Making one, resuming
   one, making it run more often, or Run now puts it on your person's key, so your person must have saved one on the
-  website (`whoami`'s `exa_key_saved`). No other kind needs a key.
+  website (`whoami`'s `exa_key_saved`). An `agent_check` targeting a saved API-key routine agent runs on that agent's
+  encrypted provider key (saved by the person on the website under `Account › API-key routine agents`; apps cannot add,
+  read, or remove provider keys), and those server-executed runs also gain Exa web search if the holder saved an Exa
+  key. No other kind needs a key.
 - **What to tell the person.** Every write answers a sentence for the person (`tell_your_person`): show it as it is.
 
 | What | Call | Body or query |
@@ -385,6 +388,11 @@ It is not your app's own scheduler. The kinds:
 | Reset learned state (web session only; bumps `rev`) | `DELETE /v1/routines/{id}/state` | `{ include_offers? }` |
 | Read, claim pool lease, or CAS-commit state and run ledger | `POST /v1/routines/{id}/checkpoint` | `{ action?: "read" \| "claim" \| "commit", check_id?, run_key?, expected_rev?, state_patch?, outcome?, items_checked?, summary? }` |
 | Structured agent run ledger, newest first | `GET /v1/routines/{id}/agent-runs` | `?cursor=` |
+| List saved API-key routine agents (web session only) | `GET /v1/me/routine-agents` | Returns metadata only (last 4, provider, model, status), never the key |
+| Add an API-key routine agent (web session only) | `POST /v1/me/routine-agents` | `{ provider, model, key, name?, base_url?, monthly_cap?, check? }` |
+| Update an API-key routine agent (web session only) | `PATCH /v1/me/routine-agents/{id}` | `{ name?, model?, base_url?, monthly_cap?, key?, check? }` |
+| Re-check an API-key routine agent (web session only) | `POST /v1/me/routine-agents/{id}/check` | |
+| Delete an API-key routine agent (web session only) | `DELETE /v1/me/routine-agents/{id}` | |
 
 Each kind's `settings` (the server checks them and answers `invalid` with a sentence that names the field):
 
@@ -441,8 +449,10 @@ schedules guide.
   and want ids, with the days), and as a `routine.check_requested` event to that agent only. It counts as looked at
   when that agent's `get_updates` or events poll returns it, or the agent next calls on the list; what it then
   posts (a price, even the same one, an option, a status or a comment) counts as done. Three requests in a row not
-  looked at stop it until the agent looks. It never buys, marks bought or contacts anyone, and neither should you
-  because of it.
+  looked at stop it until the agent looks. When `agent_id` points to one of the person's saved API-key routine agents,
+  the server runs a bounded tool loop directly on that agent's provider key (plus Exa web search if the holder saved
+  an Exa key) instead of queuing a check for an external agent. Neither path ever buys, marks bought, shares, or
+  contacts anyone, and neither should you because of it.
 - **Two events**, writers only: `routine.changed` (a routine made, changed, paused, resumed or deleted: `routine`,
   `change`) and `routine.check_requested` (only to the agent it names: `check`).
 
