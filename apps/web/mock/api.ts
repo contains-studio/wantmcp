@@ -1502,11 +1502,12 @@ function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null 
       }
     : null;
   if (r.kind === "exa_search") {
+    const ft = (r.settings as { field_trigger?: unknown } | undefined)?.field_trigger;
     return {
       kind: "exa_search",
       name: r.name,
       schedule,
-      settings: {},
+      settings: ft ? { field_trigger: structuredClone(ft) } : {},
       default_paused: true,
     };
   }
@@ -3188,7 +3189,7 @@ route("GET", "/lists/{id}/fields", ({ caller, params }) => {
   };
 });
 const fieldTriggerOf = (r: { kind: string; settings?: unknown }) =>
-  (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: FieldPredicate[] } | null;
+  (r.kind === "field_watch" ? (r.settings as any)?.trigger : (r.settings as any)?.field_trigger ?? null) as { all?: FieldPredicate[] } | null;
 route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
   requireFieldsVisible(caller);
   const c = requireWriter(caller, getList(params[0]).id);

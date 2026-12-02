@@ -936,6 +936,45 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     return deduped.length > 0 ? deduped : null;
   }
 
+  function validateDueLeadDays(raw: unknown): number[] {
+    const arr = raw === undefined ? [7, 1] : raw;
+    if (!Array.isArray(arr)) throw h.invalid("lead_days must be 1 to 6 whole numbers from 0 to 30");
+    const unique = new Set<number>();
+    for (const v of arr) {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n > 30) {
+        throw h.invalid("lead_days must be whole numbers from 0 to 30");
+      }
+      unique.add(n);
+    }
+    if (unique.size < 1 || unique.size > 6) {
+      throw h.invalid("lead_days must have 1 to 6 unique whole numbers from 0 to 30");
+    }
+    return [...unique].sort((a, b) => b - a);
+  }
+
+  function validateOptionalFieldTrigger(c: any, listId: string, raw: unknown): { all: FieldPredicate[]; cooldown_hours?: number } | null {
+    if (raw === undefined || raw === null) return null;
+    if (!routinesFor(userOf(c).email)?.field_watch) throw h.invalid("field_trigger is not enabled");
+    const ft = raw as { all?: FieldPredicate[]; cooldown_hours?: number };
+    if (!Array.isArray(ft.all) || ft.all.length < 1 || ft.all.length > 2) {
+      throw h.invalid("field_trigger.all must have 1 or 2 conditions");
+    }
+    const liveFieldsList = ((h.getList(listId).fieldDefs ?? []) as Array<{ key: string; type: FieldType; options: string[]; removed_at?: string | null }>).filter((f) => !f.removed_at);
+    for (const p of ft.all) {
+      const problem = predicateProblem(p, liveFieldsList.find((f) => f.key === p.field));
+      if (problem) throw h.invalid(problem);
+    }
+    return {
+      all: ft.all,
+      ...(typeof ft.cooldown_hours === "number" && Number.isInteger(ft.cooldown_hours) && ft.cooldown_hours > 0
+        ? { cooldown_hours: ft.cooldown_hours }
+        : {}),
+    };
+  }
+
+  const hasFieldTrigger = (r: RoutineRow) => Boolean((r.settings as { field_trigger?: unknown } | undefined)?.field_trigger);
+
   /** SPEC 26.6-26.8: target_price, countdown, due_reminders. No key; one per want or per list. */
   const NAMES: Partial<Record<RoutineKind, string>> = { due_reminders: "Remind me before things are due" };
   // restock is launched too (server 365c811).
@@ -977,8 +1016,16 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         if (!item) throw h.invalid("item_id: pick a want on this list");
         item_id = rawItem;
       }
-      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && (r.item_id ?? null) === item_id && !r.deleted_at);
-      if (dup) throw h.conflict(`Already watching this: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);
+      if (ft) st.field_trigger = ft;
+      else delete st.field_trigger;
+      const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && (r.item_id ?? null) === item_id && !r.deleted_at);
+      if (item_id || !ft) {
+        const dup = existing.find((r) => item_id ? true : !hasFieldTrigger(r));
+        if (dup) throw h.conflict(`Already watching this: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      } else if (existing.length >= 5) {
+        throw h.conflict("This list already has 5 back-in-stock routines.");
+      }
       st.unverified = st.unverified !== false;
       name = item ? `Tell me when “${item.text}” is back in stock`.slice(0, 60) : "Tell me when items are back in stock";
       start = "event";
@@ -990,8 +1037,16 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         if (!item) throw h.invalid("item_id: pick a want on this list");
         item_id = rawItem;
       }
-      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && (r.item_id ?? null) === item_id && !r.deleted_at);
-      if (dup) throw h.conflict(`Already watching this: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);
+      if (ft) st.field_trigger = ft;
+      else delete st.field_trigger;
+      const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && (r.item_id ?? null) === item_id && !r.deleted_at);
+      if (item_id || !ft) {
+        const dup = existing.find((r) => item_id ? true : !hasFieldTrigger(r));
+        if (dup) throw h.conflict(`Already watching this: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      } else if (existing.length >= 5) {
+        throw h.conflict("This list already has 5 price drop routines.");
+      }
       const validated = validatePriceDropSettings(st);
       st.drop_percent = validated.drop_percent;
       st.rise_percent = validated.rise_percent;
@@ -999,8 +1054,16 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       name = item ? `Watch price moves on “${item.text}”`.slice(0, 60) : "Watch price moves on this list";
       start = "event";
     } else if (kind === "list_watch") {
-      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
-      if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);
+      if (ft) st.field_trigger = ft;
+      else delete st.field_trigger;
+      const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
+      if (!ft) {
+        const dup = existing.find((r) => !hasFieldTrigger(r));
+        if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      } else if (existing.length >= 5) {
+        throw h.conflict("This list already has 5 activity watch routines.");
+      }
       st.events = validateListWatchEvents(st.events);
       name = `Watch activity on "${String(h.getList(listId).title).slice(0, 30)}"`.slice(0, 60);
       start = "event";
@@ -1106,16 +1169,37 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       const firstField = trig.all[0]!.field!;
       name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : `Watch ${firstField}`.slice(0, 60);
       start = "event";
-    } else {
-      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
-      if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
-    }
-    if (kind === "new_items") {
-      // SPEC 29: no settings; it starts from now, so it never tells about what was already there.
+    } else if (kind === "due_reminders") {
+      const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);
+      const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
+      if (!ft) {
+        const dup = existing.find((r) => !hasFieldTrigger(r));
+        if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      } else if (existing.length >= 5) {
+        throw h.conflict("This list already has 5 due reminder routines.");
+      }
+      st.lead_days = validateDueLeadDays(st.lead_days);
+      st.overdue = st.overdue === "off" || st.overdue === "daily" ? st.overdue : "once";
+      if (ft) st.field_trigger = ft;
+      else delete st.field_trigger;
+      start = "date";
+    } else if (kind === "new_items") {
+      const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);
+      const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
+      if (!ft) {
+        const dup = existing.find((r) => !hasFieldTrigger(r));
+        if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+      } else if (existing.length >= 5) {
+        throw h.conflict("This list already has 5 new-item routines.");
+      }
       for (const k of Object.keys(st)) delete st[k];
+      if (ft) st.field_trigger = ft;
       // As the server names it (straight quotes, the title cut at 30).
       name = `Tell me when something is added to "${String(h.getList(listId).title).slice(0, 30)}"`.slice(0, 60);
       start = "event";
+    } else {
+      const dup = rs().routines.find((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
+      if (dup) throw h.conflict(`This list already has one: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
     }
     if (kind === "countdown") {
       const occ = OCCASIONS.find((o) => o.slug === st.occasion);
@@ -1170,11 +1254,12 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (content === "full" && body.content_ack !== true) throw h.invalid('settings.content "full" sends the text of everything you tick, other people\'s wants, comments and questions included, to your URL as it happens: confirm with content_ack: true.');
     const onList = rs().routines.filter((r) => r.list_id === listId && r.kind === "list_changes" && !r.deleted_at).length;
     if (onList >= 3) throw h.invalid(`This list already sends its changes to ${onList} URLs, the most it may (routine.url.list_changes_per_list)`);
+    const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);
     const at = h.nowIso();
     const by = h.actorRef(c);
     const r: RoutineRow = {
       id: h.newId("rtn"), list_id: listId, kind: "list_changes", item_id: null,
-      settings: { endpoint_id: ep.id, types: LIST_CHANGE_TYPES.filter((t) => (types as string[]).includes(t)), content }, start: "event",
+      settings: { endpoint_id: ep.id, types: LIST_CHANGE_TYPES.filter((t) => (types as string[]).includes(t)), content, ...(ft ? { field_trigger: ft } : {}) }, start: "event",
       name: typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : "Send this list's changes to a URL", name_by: typeof body.name === "string" && body.name.trim() ? "person" : "server",
       schedule: null, paused: null, blocked: null, key_user_id: c.user.id, next_run_at: null, created: { by, at }, changed: { by, at },
       run_now_day: "", run_now_count: 0, deleted_at: null, stopped_items: [],
@@ -1256,8 +1341,14 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (kind === "weekly_summary") throw h.invalid("A weekly summary belongs to no list: make it on the Routines tab");
     if (kind === "list_changes") return h.created(out(makeListChanges(c, params[0], body), c));
     if (kind !== "exa_search") return h.created(out(makeKind(c, params[0], kind, body), c));
-    const existing = rs().routines.find((r) => r.list_id === params[0] && r.kind === "exa_search" && !r.deleted_at && r.blocked?.reason !== "by_admin");
-    if (existing) throw h.conflict(`This list already has a search routine: "${existing.name}"`, { routine: { id: existing.id, name: existing.name } });
+    const exaFt = validateOptionalFieldTrigger(c, params[0], body.settings?.field_trigger);
+    const existingExa = rs().routines.filter((r) => r.list_id === params[0] && r.kind === "exa_search" && !r.deleted_at && r.blocked?.reason !== "by_admin");
+    if (!exaFt) {
+      const dup = existingExa.find((r) => !hasFieldTrigger(r));
+      if (dup) throw h.conflict(`This list already has a search routine: "${dup.name}"`, { routine: { id: dup.id, name: dup.name } });
+    } else if (existingExa.length >= 5) {
+      throw h.conflict("This list already has 5 search routines.");
+    }
     const personAsked = askedBy(c, body);
     const user = h.userById(c.user.id);
     // The first routine carries the person's zone when none is saved (20.14 item 6).
@@ -1271,6 +1362,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       id: h.newId("rtn"),
       list_id: params[0],
       kind: "exa_search",
+      settings: exaFt ? { field_trigger: exaFt } : {},
       name,
       // The kind's default name is the server's words, whoever made it.
       name_by: typeof body.name === "string" && body.name.trim() ? (c.kind === "agent" ? "agent" : "person") : "server",
@@ -1308,9 +1400,28 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         change = "renamed";
       }
     }
-    if (body.settings && typeof body.settings === "object" && r.kind !== "exa_search") {
+    if (body.settings && typeof body.settings === "object") {
       const merged = { ...(r.settings ?? {}), ...body.settings } as Record<string, unknown>;
-      if (r.kind === "back_in_stock") {
+      const filterKinds = new Set<RoutineKind>(["due_reminders", "exa_search", "new_items", "list_watch", "price_drop", "back_in_stock", "list_changes"]);
+      if (filterKinds.has(r.kind) && "field_trigger" in body.settings && r.list_id) {
+        const ft = validateOptionalFieldTrigger(c, r.list_id, body.settings.field_trigger);
+        if (ft) {
+          merged.field_trigger = ft;
+        } else {
+          if (r.kind === "due_reminders" || r.kind === "exa_search" || r.kind === "new_items" || r.kind === "list_watch") {
+            const dup = rs().routines.find((x) => x.id !== r.id && x.list_id === r.list_id && x.kind === r.kind && !x.deleted_at && !hasFieldTrigger(x));
+            if (dup) throw h.conflict(`This list already has an all-items routine of this kind: "${dup.name}"`);
+          } else if ((r.kind === "price_drop" || r.kind === "back_in_stock") && !r.item_id) {
+            const dup = rs().routines.find((x) => x.id !== r.id && x.list_id === r.list_id && x.kind === r.kind && !x.item_id && !x.deleted_at && !hasFieldTrigger(x));
+            if (dup) throw h.conflict(`This list already has an all-items routine of this kind: "${dup.name}"`);
+          }
+          delete merged.field_trigger;
+        }
+      }
+      if (r.kind === "due_reminders") {
+        if ("lead_days" in body.settings) merged.lead_days = validateDueLeadDays(body.settings.lead_days);
+        if ("overdue" in body.settings) merged.overdue = body.settings.overdue === "off" || body.settings.overdue === "daily" ? body.settings.overdue : "once";
+      } else if (r.kind === "back_in_stock") {
         merged.unverified = merged.unverified !== false;
       } else if (r.kind === "price_drop") {
         const validated = validatePriceDropSettings(merged, true);

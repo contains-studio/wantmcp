@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { fieldName } from "~/lib/fields";
 import { MAX_IN_VALUES, opInputKind, opsForFieldType } from "~/lib/field-triggers";
-import type { Field, FieldTriggerOp } from "~/lib/types";
+import type { Field, FieldPredicate, FieldTrigger, FieldTriggerOp } from "~/lib/types";
 
 interface PredicateState {
   fieldKey: string;
@@ -28,22 +28,38 @@ function initialPredicate(fields: Field[], preferIndex = 0): PredicateState {
   };
 }
 
+function predicateToState(pred: FieldPredicate | undefined, fields: Field[], preferIndex = 0): PredicateState {
+  if (!pred) return initialPredicate(fields, preferIndex);
+  const f = fields.find((x) => x.key === pred.field) ?? fields[preferIndex] ?? fields[0];
+  const ops = f ? opsForFieldType(f.type) : [];
+  const op = ops.some((o) => o.op === pred.op) ? pred.op : (ops[0]?.op ?? pred.op);
+  return {
+    fieldKey: f?.key ?? pred.field,
+    op,
+    value: pred.value !== undefined && pred.value !== null ? String(pred.value) : f?.type === "choice" ? (f.options[0] ?? "") : "",
+    values: Array.isArray(pred.values) ? [...pred.values] : f?.type === "choice" && f.options[0] ? [f.options[0]] : [],
+    days: pred.days !== undefined && pred.days !== null ? String(pred.days) : "7",
+  };
+}
+
 export function FieldTriggerBuilder({
   fields,
   prefix,
+  initial,
   required = false,
   showCooldown = true,
   idPrefix,
 }: {
   fields: Field[];
   prefix: string;
+  initial?: FieldTrigger | null;
   required?: boolean;
   showCooldown?: boolean;
   idPrefix: string;
 }) {
-  const [p0, setP0] = useState<PredicateState>(() => initialPredicate(fields, 0));
-  const [hasSecond, setHasSecond] = useState(false);
-  const [p1, setP1] = useState<PredicateState>(() => initialPredicate(fields, fields.length > 1 ? 1 : 0));
+  const [p0, setP0] = useState<PredicateState>(() => predicateToState(initial?.all?.[0], fields, 0));
+  const [hasSecond, setHasSecond] = useState(() => Boolean(initial?.all?.[1]));
+  const [p1, setP1] = useState<PredicateState>(() => predicateToState(initial?.all?.[1], fields, fields.length > 1 ? 1 : 0));
 
   // Keep selected field keys valid if the list's fields change.
   useEffect(() => {
@@ -112,6 +128,7 @@ export function FieldTriggerBuilder({
               className="input w-24"
               min={1}
               max={720}
+              defaultValue={initial?.cooldown_hours ?? ""}
               placeholder="24"
               inputMode="numeric"
               aria-label="Cooldown hours"

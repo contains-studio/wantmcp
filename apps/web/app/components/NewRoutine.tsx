@@ -12,7 +12,7 @@
 import { ROUTINE_KINDS, RoutineIcon } from "~/lib/routine-icons";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { ScheduleFields } from "./RoutineCard";
+import { DueLeadDaysField, OptionalFieldTrigger, ScheduleFields } from "./RoutineCard";
 import { FieldTriggerBuilder } from "./FieldTriggerBuilder";
 import type { RoutineResult } from "~/lib/routines.server";
 import {
@@ -89,6 +89,7 @@ export function NewRoutine({
   restockWants,
   occasions,
   taken,
+  unfilteredTaken = [],
   myAgents,
   agentsUsed = false,
   agentCheckCount = 0,
@@ -113,8 +114,10 @@ export function NewRoutine({
   /** Wants with no restock routine yet (one per want). */
   restockWants: Want[];
   occasions: Occasion[];
-  /** Kinds already on this list that allow only one per list. */
+  /** Kinds already on this list that allow only one per list (or reached their cap). */
   taken: RoutineKind[];
+  /** Kinds that already have an unfiltered (all-items) routine on this list; new ones require a label/field rule. */
+  unfilteredTaken?: RoutineKind[];
   /** The person's own agents that write this list (all of them when stateful is on; else those without an agent_check here). */
   myAgents: Array<{ id: string; name: string; kind?: AgentInfo["kind"]; provider?: RoutineAgentProvider; model?: string }>;
   /** The person has agents on this list, but each already has its agent_check here. */
@@ -158,6 +161,7 @@ export function NewRoutine({
   const [useFieldTrigger, setUseFieldTrigger] = useState(false);
   const [acOnEvents, setAcOnEvents] = useState<string[]>([]);
   const [acUseSchedule, setAcUseSchedule] = useState(true);
+  const [resetKey, setResetKey] = useState(0);
   const defaultAgentId = stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : "";
   const [selectedAgentId, setSelectedAgentId] = useState<string>(defaultAgentId);
   const selectedAgent = myAgents.find((a) => a.id === selectedAgentId) ?? null;
@@ -179,6 +183,7 @@ export function NewRoutine({
     setUseFieldTrigger(false);
     setAcOnEvents([]);
     setAcUseSchedule(true);
+    setResetKey((n) => n + 1);
     setSelectedAgentId(stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : "");
     form.current?.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,6 +202,34 @@ export function NewRoutine({
   }, [timeZone]);
   if (offered.length === 0) return null;
   const today = (["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const)[new Date().getDay()];
+  const unfilteredHint = (k: RoutineKind): string | undefined => {
+    if (!unfilteredTaken.includes(k)) return undefined;
+    switch (k) {
+      case "due_reminders":
+        return "This list already has an all-items reminder; pick a label or field rule for this one.";
+      case "exa_search":
+        return "This list already has an all-items web search; pick a label or field rule for this one.";
+      case "new_items":
+        return "This list already has an all-items new-item alert; pick a label or field rule for this one.";
+      case "list_watch":
+        return "This list already has an all-items activity watch; pick a label or field rule for this one.";
+      default:
+        return "This list already has an all-items routine of this kind; pick a label or field rule for this one.";
+    }
+  };
+  const optionalFilter = (k: RoutineKind) =>
+    fieldWatch ? (
+      <OptionalFieldTrigger
+        key={`${k}-ft-${resetKey}`}
+        fields={fields}
+        kind={k}
+        active={kind === k}
+        forceOn={unfilteredTaken.includes(k)}
+        hint={unfilteredHint(k)}
+        idPrefix={`new-${k}-ft-${listId}`}
+        live={live}
+      />
+    ) : null;
   // Each kind's own settings, shown right under its option.
   const parts: Partial<Record<RoutineKind, React.ReactNode>> = {
     exa_search: (
@@ -212,6 +245,7 @@ export function NewRoutine({
               </p>
             )}
             <ScheduleFields initial={{ every: "week", interval: 1, days: [today], time: "09:00" }} idPrefix={`new-${listId}`} />
+            {optionalFilter("exa_search")}
             <div className="grid gap-1 rounded-[10px] bg-sunk p-3 text-[0.88rem] text-ink-2">
               <p>{EXA_NOTICE}</p>
               {country && <p>{EXA_NOTICE_COUNTRY}</p>}
@@ -273,6 +307,7 @@ export function NewRoutine({
               <input type="checkbox" name="bis_unverified" defaultChecked />
               <span>Include unverified stock reports</span>
             </label>
+            {optionalFilter("back_in_stock")}
             <p className="hint">Runs when an out-of-stock item is reported back in stock. It doesn't check shops itself.</p>
           </KindPart>
     ),
@@ -322,6 +357,7 @@ export function NewRoutine({
               <input type="checkbox" name="pd_unverified" defaultChecked />
               <span>Include unverified prices</span>
             </label>
+            {optionalFilter("price_drop")}
             <p className="hint">Set a drop percentage (5–90%), a rise percentage (5–200%), or both.</p>
           </KindPart>
     ),
@@ -336,6 +372,7 @@ export function NewRoutine({
                 </label>
               ))}
             </fieldset>
+            {optionalFilter("list_watch")}
             <p className="hint">Runs whenever one of these happens on the list.</p>
           </KindPart>
     ),
@@ -347,7 +384,7 @@ export function NewRoutine({
     due_reminders: (
           <KindPart>
             {!anyDue && <p className="text-[0.9rem] text-ink-2">No want on this list has a due date yet. It starts telling you once one does.</p>}
-            <Chips name="lead_days" legend="How long before" options={[[0, "On the day"], [1, "1 day"], [3, "3 days"], [7, "7 days"], [14, "14 days"]]} initial={[1, 7]} />
+            <DueLeadDaysField key={`dr-days-${resetKey}`} initial={[7, 1]} />
             <fieldset className="grid gap-1.5">
               <legend className="label mb-1">If it's overdue</legend>
               {(
@@ -363,6 +400,7 @@ export function NewRoutine({
                 </label>
               ))}
             </fieldset>
+            {optionalFilter("due_reminders")}
           </KindPart>
     ),
     restock: (
@@ -453,6 +491,7 @@ export function NewRoutine({
               )}
               <p>Everyone on the list sees that its changes go to your URL, but never the URL.</p>
             </div>
+            {optionalFilter("list_changes")}
           </>
         ) : (
           <p className="text-[0.9rem] text-ink-2">
@@ -639,6 +678,7 @@ export function NewRoutine({
     ),
     ...(fieldWatch
       ? {
+          new_items: <KindPart>{optionalFilter("new_items")}</KindPart>,
           field_watch: (
             <KindPart>
               <FieldTriggerBuilder
