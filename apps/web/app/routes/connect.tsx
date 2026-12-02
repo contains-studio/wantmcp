@@ -1022,9 +1022,9 @@ function AwaySection() {
         </div>
         <ul className="grid border-t border-line">
           {SCHEDULERS.map(([name, feature, href]) => (
-            <li key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line py-2 text-[0.92rem]">
+            <li key={name} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-line text-[0.92rem]">
               <span className="font-medium">{name}</span>
-              <a href={href} className="link text-ink-2" rel="noopener noreferrer">
+              <a href={href} className="link inline-flex min-h-11 items-center text-ink-2" rel="noopener noreferrer">
                 {feature}
               </a>
             </li>

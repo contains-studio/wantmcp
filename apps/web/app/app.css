@@ -563,6 +563,7 @@ button.check-toggle:hover { border-color: var(--ink); }
 
   .skip-link {
     position: absolute; left: 0.5rem; top: -4rem; z-index: 50;
+    display: inline-flex; align-items: center; min-height: var(--ctl);
     background: var(--ink); color: var(--paper); padding: 0.5rem 0.9rem; border-radius: 0.5rem; font-weight: 600;
   }
   .skip-link:focus { top: 0.5rem; }
@@ -754,7 +755,7 @@ button.check-toggle:hover { border-color: var(--ink); }
   .check { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.92rem; min-height: 1.5rem; }
   .check input { width: 1.4rem; height: 1.4rem; margin-top: 0; accent-color: var(--want); flex: none; }
   .check { align-items: center; min-height: 2.75rem; }
-  .footer-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .footer-link { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; }
   .form-error {
     border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent);
     color: var(--danger); padding: 0.6rem 0.8rem; border-radius: 0.7rem; font-size: 0.9rem;
