@@ -932,12 +932,10 @@ function AgentRow({ agent: a, own }: { agent: AgentInfo; own: boolean }) {
         </>
       }
       action={
-        isApiKey ? (
-          own ? (
-            <Link to="/app/account#agent-keys" className="link inline-flex min-h-11 items-center text-[0.88rem]">
-              Manage in Account
-            </Link>
-          ) : null
+        isApiKey && own ? (
+          <Link to="/app/account#agent-keys" className="link inline-flex min-h-11 items-center text-[0.88rem]">
+            Manage in Account
+          </Link>
         ) : (
           <RemoveInTwoSteps
             who={a.name}

@@ -710,10 +710,10 @@ route("POST", "/me/invites/{list_id}/accept", ({ caller, params }) => {
   return listSummary(getList(m.list_id), c);
 });
 
-/** Agents that cover every list their person writes join a list that person just joined. */
+/** API-key agents that cover every list their person writes join a list that person just created or joined. */
 function joinAllScopeAgents(userId: string, listId: string) {
   for (const a of store.agents) {
-    if (a.owner_id === userId && a.scope === "all" && !a.list_ids.includes(listId)) a.list_ids.push(listId);
+    if (a.owner_id === userId && a.kind === "api_key" && a.scope === "all" && !a.list_ids.includes(listId)) a.list_ids.push(listId);
   }
 }
 
@@ -1822,9 +1822,7 @@ route("POST", "/lists", ({ caller, body }) => {
   };
   store.lists.push(l);
   store.members.push({ id: newId("mem"), list_id: l.id, user_id: c.user.id, invited_email: null, role: "owner", status: "active", token: null, created_at: t });
-  for (const a of store.agents) {
-    if (a.owner_id === c.user.id && a.scope === "all" && !a.list_ids.includes(l.id)) a.list_ids.push(l.id);
-  }
+  joinAllScopeAgents(c.user.id, l.id);
   return created(listSummary(l, c));
 });
 
