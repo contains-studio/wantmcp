@@ -47,9 +47,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const user = await getUser(request);
   const t = readCookie(request, "wm_theme");
   const guestPalette = readCookie(request, "wm_palette");
-  const palette = user?.account_theme ?? (!user && isAccountTheme(guestPalette) ? guestPalette : "stickerbook");
+  const palette = user?.account_theme ?? (isAccountTheme(guestPalette) ? guestPalette : "stickerbook");
   // An exhibit frame of an exploration is shown in the appearance its essay asks for; null on every other page.
-  const theme = frameAppearance(new URL(request.url)) ?? user?.appearance ?? ((!user || !guestPalette) && isAppearanceMode(t) ? t : "system");
+  const theme = frameAppearance(new URL(request.url)) ?? user?.appearance ?? (isAppearanceMode(t) ? t : "system");
   // The cookie names a session the API no longer knows: drop it.
   const headers = !user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
   // ref: this request's reference, shown if the page turns out to be an error page.

@@ -20,14 +20,13 @@ export async function action({ request }: Route.ActionArgs) {
     } catch (err) {
       return data(formError(err), 400);
     }
-  } else {
-    // Older theme forms submit only the display mode.
-    const mode = form.get("theme");
-    const appearance = preset?.mode ?? (isAppearanceMode(mode) ? mode : "system");
-    const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
-    headers.append("Set-Cookie", `wm_theme=${appearance}${flags}`);
-    if (preset) headers.append("Set-Cookie", `wm_palette=${preset.theme}${flags}`);
   }
+  // Cookies too when signed in, so the choice survives signing out. Older theme forms submit only the display mode.
+  const mode = form.get("theme");
+  const appearance = preset?.mode ?? (isAppearanceMode(mode) ? mode : "system");
+  const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
+  headers.append("Set-Cookie", `wm_theme=${appearance}${flags}`);
+  if (preset) headers.append("Set-Cookie", `wm_palette=${preset.theme}${flags}`);
   if (isDocumentPost(request) || request.headers.get("accept")?.includes("text/html")) {
     const ref = request.headers.get("referer");
     const back = ref ? new URL(ref) : new URL("/", request.url);
