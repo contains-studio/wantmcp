@@ -4,7 +4,8 @@ Plan, phase 1 (research and design). Asked for by the owner on 2 Dec 2026: "crea
 a list.. it should parse the page content based on the list with prefilled fields and then allowing the user to edit or
 add their own information. review the best practices of the top extensions like pinterest etc".
 
-Nothing here is built yet. Phase 2 (the build) waits for a go.
+Phase 2 is built (2 Dec 2026): `apps/extension`, and the server's first-party client (SPEC 35). See section 5 for what
+was built, how to install it, and what differs from this plan.
 
 ## The recommendation, in short
 
@@ -247,3 +248,48 @@ browsing.
   Playwright with the extension loaded (Chromium, `--load-extension`) against the mock API.
 - The privacy page gains a section on the extension. The Web Store listing, its screenshots and the submission are the
   owner's call.
+
+## 5. Built (phase 2, 2 Dec 2026)
+
+![A product, light](chrome-extension/popup-product-light.png)
+![A product, dark](chrome-extension/popup-product-dark.png)
+![Saved, light](chrome-extension/popup-saved-light.png)
+![Saved, dark](chrome-extension/popup-saved-dark.png)
+![A selection on a research list, light](chrome-extension/popup-research-light.png)
+![A selection on a research list, dark](chrome-extension/popup-research-dark.png)
+![Signed out, light](chrome-extension/signin-light.png)
+![Signed out, dark](chrome-extension/signin-dark.png)
+
+These are the real popup, taken by the end-to-end test (`apps/extension/e2e`), not the mock.
+
+**Install it yourself.** `pnpm --filter @wantmcp/extension zip` makes `apps/extension/release/wantmcp-chrome-<version>.zip`.
+Unzip it, open `chrome://extensions`, turn on Developer mode, choose Load unpacked and pick the unzipped folder. Its ID is
+`nenpipoicopnphdnbbkkcckjpoaiplmb`, fixed by the manifest's `key`; the private key that matches it is kept outside every
+repo and is needed to publish updates as the same extension. Publishing to the Web Store is the owner's call.
+
+**The server side** is SPEC 35 in the server repo:
+
+- The client is `wantmcp-chrome`, pre-registered, with the one redirect `https://nenpipoicopnphdnbbkkcckjpoaiplmb.chromiumapp.org/`.
+- What the extension adds is the person's own words, credited to them. It is still listed and revocable under their agents.
+- `POST /v1/lists/{id}/items` takes `entry` on shopping lists, so a want and its product are saved in one call.
+- The consent page ticks "All my lists" for this client.
+
+There is no Client ID Metadata Document and no `/extension/oauth-client.json`.
+
+**What differs from the plan:**
+
+- Sign-in runs in the service worker, not the popup, because Chrome closes the popup when the sign-in window takes focus.
+  The popup says "Finish in the sign-in window" meanwhile.
+- A shopping save is one call with `entry`. If a server answers without the entry, the extension posts it separately, and
+  removes the want again if that fails. Either way it is both or neither, so there is no "Add without the picture" step.
+- There is a Shop field (the retailer, from the page), because the server shows it on every product.
+- No pasted-key fallback.
+- The popup's mark is the site's own tag mark, not the mock's heart.
+
+**Tests:**
+
+- `pnpm check` runs in CI with every package. It covers the typecheck, and 24 unit tests: the page reader against
+  JSON-LD, `@graph`, `ProductGroup`, `AggregateOffer`, microdata, OpenGraph-only, h1-and-price and article pages; prices
+  and addresses; sign-in; the save calls per kind; and the manifest's permissions and ID. It then does the build.
+- The `extension` CI job loads the test build into Chromium against a mock API: 9 tests, which also take these
+  screenshots.

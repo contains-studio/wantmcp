@@ -1,0 +1,116 @@
+/** The REST calls the popup makes, with the sign-in's access token, refreshed when it runs out. */
+import { expiring, refreshTokens, type AuthConfig, type Tokens } from "./auth.ts";
+
+export type ListFormat = "shopping" | "tasks" | "research";
+
+export interface ListSummary {
+  id: string;
+  url: string;
+  title: string;
+  format: ListFormat;
+  visibility: "public" | "private";
+}
+
+export interface Field {
+  key: string;
+  type: "number" | "date" | "choice" | "link";
+  options: string[];
+}
+
+export interface Item {
+  id: string;
+  list_id: string;
+  url: string;
+  text: string;
+}
+
+export interface Entry {
+  id: string;
+  item_id: string;
+  title: string;
+}
+
+export interface Who {
+  actor: { kind: string; name?: string; handle?: string };
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+  constructor(message: string, status: number, code: string, details?: Record<string, unknown>) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export interface TokenStore {
+  get(): Promise<Tokens | null>;
+  set(t: Tokens | null): Promise<void>;
+}
+
+export class Api {
+  private apiOrigin: string;
+  private auth: AuthConfig;
+  private tokens: TokenStore;
+  private fetchFn: typeof fetch;
+  constructor(apiOrigin: string, auth: AuthConfig, tokens: TokenStore, fetchFn: typeof fetch = (...a) => fetch(...a)) {
+    this.apiOrigin = apiOrigin;
+    this.auth = auth;
+    this.tokens = tokens;
+    this.fetchFn = fetchFn;
+  }
+
+  /** A token that is good for the next minute, refreshed if needed; null when signed out (or the refresh is refused). */
+  private async token(force = false): Promise<string | null> {
+    const t = await this.tokens.get();
+    if (!t) return null;
+    if (!force && !expiring(t)) return t.access_token;
+    if (!t.refresh_token) return null;
+    try {
+      const next = await refreshTokens(this.auth, t.refresh_token);
+      await this.tokens.set(next);
+      return next.access_token;
+    } catch {
+      await this.tokens.set(null);
+      return null;
+    }
+  }
+
+  async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await this.token(attempt > 0);
+      if (!token) throw new ApiError("You're signed out", 401, "signed_out");
+      const res = await this.fetchFn(`${this.apiOrigin}/v1${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      if (res.status === 401 && attempt === 0) continue;
+      const j = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: Record<string, unknown> } } | null;
+      if (!res.ok) {
+        if (res.status === 401) await this.tokens.set(null);
+        throw new ApiError(j?.error?.message ?? `Something went wrong (${res.status})`, res.status, j?.error?.code ?? "error", j?.error?.details);
+      }
+      return j as T;
+    }
+    throw new ApiError("You're signed out", 401, "signed_out");
+  }
+
+  whoami = () => this.call<Who>("GET", "/whoami");
+  lists = () => this.call<ListSummary[]>("GET", "/me/lists");
+  /** The list's own fields; none when the server doesn't show fields to this caller. */
+  fields = async (listId: string): Promise<Field[]> => {
+    try {
+      return (await this.call<{ fields: Field[] }>("GET", `/lists/${encodeURIComponent(listId)}/fields`)).fields ?? [];
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return [];
+      throw e;
+    }
+  };
+  addItem = (listId: string, body: Record<string, unknown>) => this.call<Item & { entry?: Entry }>("POST", `/lists/${encodeURIComponent(listId)}/items`, body);
+  addEntry = (itemId: string, body: Record<string, unknown>) => this.call<Entry>("POST", `/items/${encodeURIComponent(itemId)}/entries`, body);
+  deleteItem = (itemId: string) => this.call<unknown>("DELETE", `/items/${encodeURIComponent(itemId)}`);
+}

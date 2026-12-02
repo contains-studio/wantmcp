@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "The Want MCP",
+  "short_name": "Want MCP",
+  "version": "0.1.0",
+  "description": "Add what you're looking at to your lists on The Want MCP: things to buy, to get done and to research.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuBguxxsrDNSXVMTWZsJU5QD8+jFrOLfUpWMJlbAMHlpF5WE5IFwhaXH228U16l9YdlPB9nmmBqhqAIQrpyLdmt0Vn4V2iTGDnWBHk4xPx7xp/yyKzYcCaD6Wi0iXVJ599PXPZ2MZ08TZO4pYfoIctnB/CV5/aCHhgM6FXYDO/TC+K5NxIVG54FellICNV8/2Euc2J6sSXgjHAAZmkW/bl679fMDT57/iwsvqLEY5MaRPt87f2u68bwopCAbAC5e/GYsEtA6NkDB0eLnWd5P0Vvfv8FNNqfbhxeQbKi968nu5Cu71fwsBSBUAjf256T6DMB6aYwf0GSSpl58PL9QGFQIDAQAB",
+  "homepage_url": "https://wantmcp.com",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Add to The Want MCP",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "identity"],
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Add this page to a list" }
+  },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}
