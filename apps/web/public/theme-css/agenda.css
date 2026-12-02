@@ -359,9 +359,10 @@
 }
 
 .themed.tpl-agenda .ag-row {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.85rem 1rem;
 }
 
@@ -369,9 +370,85 @@
   border-top: 1px solid var(--line);
 }
 
+.themed.tpl-agenda .ag-row[data-reorder-item] {
+  -webkit-touch-callout: none;
+}
+
+.themed.tpl-agenda .ag-row[data-reorder-item] .ag-row-link {
+  -webkit-user-drag: none;
+}
+
+.themed.tpl-agenda .ag-view.is-reordering,
+.themed.tpl-agenda .ag-view.is-reordering * {
+  cursor: grabbing;
+}
+
+.themed.tpl-agenda .ag-row.is-lifted {
+  opacity: 0.35;
+}
+
+.themed.tpl-agenda .ag-row.is-drop-before::before,
+.themed.tpl-agenda .ag-row.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  height: 2px;
+  background: var(--want);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.themed.tpl-agenda .ag-row.is-drop-before::before {
+  top: 0;
+}
+
+.themed.tpl-agenda .ag-row.is-drop-after::after {
+  bottom: 0;
+}
+
+.themed.tpl-agenda .ag-drag-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.themed.tpl-agenda .ag-drag-handle:hover {
+  color: var(--ink);
+  background: var(--sunk);
+}
+
+.themed.tpl-agenda .ag-drag-handle:focus-visible {
+  outline: 2px solid var(--want);
+  outline-offset: 2px;
+  color: var(--ink);
+}
+
+.themed.tpl-agenda .ag-drag-handle:active {
+  cursor: grabbing;
+}
+
+@media (pointer: coarse) {
+  .themed.tpl-agenda .ag-drag-handle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .themed.tpl-agenda .ag-row-check {
   flex: none;
-  padding-top: 0.1rem;
+  align-self: flex-start;
+  padding-top: 0.15rem;
 }
 
 /* Circular 24px checkbox (44px touch hit target via shared rule / pseudo-element) */
@@ -471,9 +548,11 @@
   line-height: 1;
   color: var(--ink-3);
   padding-inline: 0.15rem;
+  text-decoration: none;
 }
 
-.themed.tpl-agenda .ag-row-link:hover .ag-chevron {
+.themed.tpl-agenda .ag-row:hover .ag-chevron,
+.themed.tpl-agenda .ag-chevron:hover {
   color: var(--ink);
 }
 

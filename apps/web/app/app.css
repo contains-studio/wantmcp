@@ -389,11 +389,45 @@
 .can-move [data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .can-move [data-drag] .ix-link { -webkit-user-drag: none; }
 .can-move.is-dragging, .can-move.is-dragging * { cursor: grabbing; }
+.ix-card, .ix-row { position: relative; }
 .ix-card.is-lifted, .ix-row.is-lifted { opacity: 0.35; }
+.ix-card.is-drop-before::before, .ix-card.is-drop-after::after,
+.ix-row.is-drop-before::before, .ix-row.is-drop-after::after {
+  content: ""; position: absolute; left: 0.35rem; right: 0.35rem; height: 2px; background: var(--want); pointer-events: none; z-index: 3;
+}
+.ix-card.is-drop-before::before, .ix-row.is-drop-before::before { top: -4px; }
+.ix-card.is-drop-after::after, .ix-row.is-drop-after::after { bottom: -4px; }
 .ix-ghost { position: fixed; z-index: 80; top: 0; left: 0; margin: 0; list-style: none; pointer-events: none; opacity: 0.95; box-shadow: 0 12px 32px rgb(0 0 0 / 0.28); border-radius: 12px; }
 .ix-ghost .ix-link { background: var(--card); }
 [data-drop].is-drop-over { outline: 2px solid var(--want); outline-offset: 2px; }
 .ix-jumps li.is-drop-over { outline-offset: 0; border-radius: 6px; }
+
+/* Shared vertical drag-to-reorder handle, drop indicator, and floating ghost (Agenda + flat lists). */
+.reorder-handle {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink-3); cursor: grab; touch-action: none;
+}
+.reorder-handle:hover { color: var(--ink); background: var(--sunk); }
+.reorder-handle:focus-visible { outline: 2px solid var(--want); outline-offset: 2px; color: var(--ink); }
+.reorder-handle:active { cursor: grabbing; }
+@media (pointer: coarse) {
+  .reorder-handle { min-width: 44px; min-height: 44px; }
+}
+.items-region.is-reordering, .items-region.is-reordering * { cursor: grabbing; }
+.item-section[data-reorder-item] { position: relative; }
+.item-section.is-lifted { opacity: 0.35; }
+.item-section.is-drop-before::before, .item-section.is-drop-after::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--want); pointer-events: none; z-index: 3;
+}
+.item-section.is-drop-before::before { top: -4px; }
+.item-section.is-drop-after::after { bottom: -4px; }
+.reorder-ghost {
+  position: fixed; z-index: 80; top: 0; left: 0; margin: 0; list-style: none;
+  pointer-events: none; opacity: 0.95; background: var(--card);
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.24);
+}
 
 /* SPEC 30.9: on a phone, every column one tap away, in the board's order; from 640px the columns sit side by side. */
 .ix-jumps { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 0; list-style: none; }

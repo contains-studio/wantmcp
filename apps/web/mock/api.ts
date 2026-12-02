@@ -481,6 +481,7 @@ function itemOut(i: ItemRow, c: Caller): Item {
       i.completion ??
       (i.purchase ? { completed_at: i.purchase.purchased_at, completed_by: i.purchase.purchased_by, note: null, entry_id: i.purchase.entry_id } : null),
     ...(i.archived_at ? { archived_at: i.archived_at } : {}),
+    ...(i.position != null ? { position: i.position } : {}),
     entry_counts: {
       listed: entries.filter((e) => e.status === "listed").length,
       suggested: writer ? entries.filter((e) => e.status === "suggested").length : 0,
@@ -1850,7 +1851,13 @@ route("GET", "/lists/{id}", ({ caller, params, url }) => {
       if (statusFilter) return !archived && (i.status ?? (i.purchase ? "done" : "open")) === statusFilter;
       return includeArchived ? true : !archived;
     })
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    .sort((a, b) => {
+      const aHas = a.position != null;
+      const bHas = b.position != null;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (aHas && bHas && a.position! !== b.position!) return a.position! - b.position!;
+      return a.created_at.localeCompare(b.created_at);
+    });
   if (!allVisible.length && !writer) throw notFound("List not found");
   const detail: ListDetail = {
     ...listSummary(l, caller),
@@ -2458,6 +2465,49 @@ route("POST", "/lists/{id}/items/archive-done", ({ caller, params }) => {
   }
   if (archivedIds.length) touch(l.id);
   return { archived: archivedIds.length, item_ids: archivedIds };
+});
+
+route("POST", "/lists/{id}/items/reorder", ({ caller, params, body }) => {
+  const l = getList(params[0]);
+  requireWriter(caller, l.id);
+  const raw = body.item_ids;
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 500) {
+    throw invalid("item_ids must be an array of 1 to 500 item ids");
+  }
+  const itemIds: string[] = [];
+  const seen = new Set<string>();
+  for (const id of raw) {
+    if (typeof id !== "string" || !id.trim()) throw invalid("item_ids must contain non-empty strings");
+    if (seen.has(id)) throw invalid("item_ids must not contain duplicates");
+    seen.add(id);
+    itemIds.push(id);
+  }
+  const activeItems = store.items.filter((i) => i.list_id === l.id && !i.spam_at && i.status !== "archived");
+  const byId = new Map(activeItems.map((i) => [i.id, i]));
+  const requested: ItemRow[] = [];
+  for (const id of itemIds) {
+    const item = byId.get(id);
+    if (!item) throw invalid(`Item ${id} is not an active item on this list`);
+    requested.push(item);
+  }
+  let maxPos = -1;
+  for (const i of activeItems) {
+    if (i.position != null && i.position > maxPos) maxPos = i.position;
+  }
+  const uniqueSlots = [...new Set(requested.map((i) => i.position).filter((p): p is number => p != null))].sort((a, b) => a - b);
+  const needed = itemIds.length - uniqueSlots.length;
+  const newSlots: number[] = [];
+  for (let k = 0; k < needed; k++) newSlots.push(maxPos + 1 + k);
+  const slots = [...uniqueSlots, ...newSlots].sort((a, b) => a - b);
+  let changed = false;
+  for (let k = 0; k < requested.length; k++) {
+    if (requested[k]!.position !== slots[k]) {
+      requested[k]!.position = slots[k];
+      changed = true;
+    }
+  }
+  if (changed) touch(l.id);
+  return { reordered: itemIds.length, item_ids: itemIds };
 });
 
 /** SPEC 11.3: set an item's status on any format. done on a shopping list = purchased without details. */

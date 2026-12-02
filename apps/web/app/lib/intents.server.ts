@@ -62,6 +62,33 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         const res = await api<{ archived?: number; item_ids?: string[] }>(request, `/lists/${encodeURIComponent(id)}/items/archive-done`, { method: "POST" });
         return { ok: true, intent, archivedCount: res?.archived ?? 0 };
       }
+      case "reorder-items": {
+        const id = str(form, "list_id") || listId;
+        if (!id) return data({ error: "Pick a list first", intent }, 400);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(str(form, "item_ids"));
+        } catch {
+          return data({ error: "Invalid item order", intent }, 400);
+        }
+        if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 500) {
+          return data({ error: "Invalid item order", intent }, 400);
+        }
+        const item_ids: string[] = [];
+        const seen = new Set<string>();
+        for (const raw of parsed) {
+          if (typeof raw !== "string" || !raw.trim() || seen.has(raw)) {
+            return data({ error: "Invalid item order", intent }, 400);
+          }
+          seen.add(raw);
+          item_ids.push(raw);
+        }
+        const res = await api<{ reordered?: number; item_ids?: string[] }>(request, `/lists/${encodeURIComponent(id)}/items/reorder`, {
+          method: "POST",
+          body: { item_ids },
+        });
+        return { ok: true, intent, item_ids: res?.item_ids ?? item_ids };
+      }
       case "comment": {
         const body = str(form, "body");
         if (!body) return data({ error: "Write something first" }, 400);

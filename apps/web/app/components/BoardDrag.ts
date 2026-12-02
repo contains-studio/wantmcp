@@ -9,6 +9,7 @@
  * scrolls sideways near its edges. No animation flies the card anywhere, so Reduce Motion has nothing to stop.
  */
 import { useEffect, useRef, useState } from "react";
+import { moveItemInList } from "~/lib/reorder";
 
 const HOLD_MS = 300;
 const SLOP = 8;
@@ -16,20 +17,34 @@ const EDGE = 48;
 
 export function useBoardDrag(
   root: React.RefObject<HTMLElement | null>,
-  { enabled, onDrop }: { enabled: boolean; onDrop: (itemId: string, column: string) => void },
+  {
+    enabled,
+    canCrossColumn = true,
+    onDrop,
+    onReorder,
+  }: {
+    enabled: boolean;
+    canCrossColumn?: boolean;
+    onDrop: (itemId: string, column: string) => void;
+    onReorder?: (groupKey: string, itemIds: string[]) => void;
+  },
 ) {
   const [dragging, setDragging] = useState<string | null>(null);
   const drop = useRef(onDrop);
   drop.current = onDrop;
+  const reorder = useRef(onReorder);
+  reorder.current = onReorder;
   useEffect(() => {
     if (!enabled) return;
     // The board as it is now: React may have replaced the element since this ran, so it is looked up on each press.
     let el = root.current as HTMLElement;
-    let start: { x: number; y: number; id: string; card: HTMLElement; pointer: number; touch: boolean } | null = null;
+    let start: { x: number; y: number; id: string; card: HTMLElement; sourceDrop: string | null; pointer: number; touch: boolean } | null = null;
     let held = false;
     let timer = 0;
     let ghost: HTMLElement | null = null;
     let over: HTMLElement | null = null;
+    let dropMark: { el: HTMLElement; cls: "is-drop-before" | "is-drop-after" } | null = null;
+    let pendingTargetIndex: number | null = null;
     let at = { x: 0, y: 0 };
     let offset = { x: 0, y: 0 };
     let raf = 0;
@@ -45,11 +60,58 @@ export function useBoardDrag(
       }
       return null;
     };
+    const siblingsIn = (group: HTMLElement): HTMLElement[] =>
+      Array.from(group.querySelectorAll<HTMLElement>("[data-drag]")).filter((n) => !n.classList.contains("ix-ghost"));
+    const clearDropMark = () => {
+      if (dropMark) {
+        dropMark.el.classList.remove(dropMark.cls);
+        dropMark = null;
+      }
+      pendingTargetIndex = null;
+    };
+    const setDropMark = (target: HTMLElement, cls: "is-drop-before" | "is-drop-after") => {
+      if (dropMark && dropMark.el === target && dropMark.cls === cls) return;
+      if (dropMark) dropMark.el.classList.remove(dropMark.cls);
+      dropMark = { el: target, cls };
+      target.classList.add(cls);
+    };
     const mark = (t: HTMLElement | null) => {
       if (t === over) return;
       over?.classList.remove("is-drop-over");
       over = t;
       over?.classList.add("is-drop-over");
+    };
+    const updateTarget = () => {
+      const t = targetAt(at.x, at.y);
+      if (t && start?.sourceDrop && t.dataset.drop === start.sourceDrop && reorder.current) {
+        mark(null);
+        const cards = siblingsIn(t);
+        const ids = cards.map((n) => n.dataset.drag!).filter(Boolean);
+        const fromIndex = ids.indexOf(start.id);
+        if (fromIndex === -1 || cards.length <= 1) {
+          clearDropMark();
+          return;
+        }
+        let insertAt = cards.length;
+        for (let i = 0; i < cards.length; i++) {
+          const r = cards[i]!.getBoundingClientRect();
+          if (at.y < r.top + r.height / 2) {
+            insertAt = i;
+            break;
+          }
+        }
+        if (insertAt === fromIndex || insertAt === fromIndex + 1) {
+          clearDropMark();
+          return;
+        }
+        pendingTargetIndex = insertAt > fromIndex ? insertAt - 1 : insertAt;
+        if (insertAt < cards.length) setDropMark(cards[insertAt]!, "is-drop-before");
+        else setDropMark(cards[cards.length - 1]!, "is-drop-after");
+        return;
+      }
+      clearDropMark();
+      if (t && canCrossColumn && t.dataset.drop !== start?.sourceDrop) mark(t);
+      else mark(null);
     };
     const pickUp = () => {
       if (!start) return;
@@ -60,7 +122,9 @@ export function useBoardDrag(
       offset = start.touch ? { x: at.x - box.left, y: Math.min(box.height, 120) + 28 } : { x: at.x - box.left, y: at.y - box.top };
       ghost = start.card.cloneNode(true) as HTMLElement;
       ghost.removeAttribute("id");
+      ghost.removeAttribute("data-drag");
       ghost.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      ghost.querySelectorAll("[data-drag]").forEach((n) => n.removeAttribute("data-drag"));
       ghost.classList.add("ix-ghost");
       ghost.setAttribute("aria-hidden", "true");
       ghost.style.width = `${box.width}px`;
@@ -75,7 +139,7 @@ export function useBoardDrag(
     };
     const move = () => {
       if (ghost) ghost.style.transform = `translate(${at.x - offset.x}px, ${at.y - offset.y}px)`;
-      mark(targetAt(at.x, at.y));
+      updateTarget();
     };
     // Near the board's sideways edges, the board scrolls; near the window's top or bottom, the page does.
     const edgeScroll = () => {
@@ -90,21 +154,34 @@ export function useBoardDrag(
       }
       if (at.y < EDGE) window.scrollBy(0, -12);
       else if (at.y > window.innerHeight - EDGE) window.scrollBy(0, 12);
-      mark(targetAt(at.x, at.y));
+      updateTarget();
       raf = requestAnimationFrame(edgeScroll);
     };
     const end = (commit: boolean) => {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
       if (held && start) {
+        if (commit) updateTarget();
         const t = commit ? targetAt(at.x, at.y) : null;
+        const targetIndex = commit ? pendingTargetIndex : null;
         swallowClick = true;
         setTimeout(() => (swallowClick = false), 400);
-        if (t?.dataset.drop) drop.current(start.id, t.dataset.drop);
+        if (t?.dataset.drop) {
+          if (start.sourceDrop && t.dataset.drop === start.sourceDrop) {
+            if (reorder.current && targetIndex !== null) {
+              const ids = siblingsIn(t).map((n) => n.dataset.drag!).filter(Boolean);
+              const nextIds = moveItemInList(ids, start.id, targetIndex);
+              if (nextIds.some((id, i) => id !== ids[i])) reorder.current(t.dataset.drop, nextIds);
+            }
+          } else if (canCrossColumn) {
+            drop.current(start.id, t.dataset.drop);
+          }
+        }
       }
       ghost?.remove();
       ghost = null;
       mark(null);
+      clearDropMark();
       start?.card.classList.remove("is-lifted");
       el.classList.remove("is-dragging");
       held = false;
@@ -120,8 +197,9 @@ export function useBoardDrag(
       el = board;
       // A tick box or a menu inside a row is its own control.
       if ((e.target as HTMLElement).closest("button, input, summary, [role=menu]")) return;
+      const sourceDrop = card.closest<HTMLElement>("[data-drop]")?.dataset.drop ?? null;
       at = { x: e.clientX, y: e.clientY };
-      start = { x: e.clientX, y: e.clientY, id: card.dataset.drag!, card, pointer: e.pointerId, touch: e.pointerType !== "mouse" };
+      start = { x: e.clientX, y: e.clientY, id: card.dataset.drag!, card, sourceDrop, pointer: e.pointerId, touch: e.pointerType !== "mouse" };
       if (start.touch) timer = window.setTimeout(pickUp, HOLD_MS);
     };
     const onMove = (e: PointerEvent) => {
@@ -185,6 +263,6 @@ export function useBoardDrag(
       document.removeEventListener("contextmenu", onContext);
       window.removeEventListener("keydown", onKey);
     };
-  }, [root, enabled]);
+  }, [root, enabled, canCrossColumn]);
   return dragging;
 }
