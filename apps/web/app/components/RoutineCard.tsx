@@ -20,15 +20,20 @@ import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
 import type { RoutineResult } from "~/lib/routines.server";
 import { useHydrated, useRootData } from "~/lib/hooks";
 import { InlineEdit } from "./InlineEdit";
+import { FieldTriggerBuilder } from "./FieldTriggerBuilder";
 import {
   AGENT_CHECK_EVENTS,
   AT_ONCE_KINDS,
   DEFAULT_LIST_WATCH_EVENTS,
+  DUE_LEAD_DAY_CHIPS,
+  FIELD_TRIGGER_LIST_KINDS,
+  FIELD_TRIGGER_PREFIX,
   LIST_WATCH_EVENTS,
   MOVES_TO_YOUR_KEY,
   agentWroteName,
   formatAgentCheckEvents,
   formatBackInStockSummary,
+  formatDueRemindersSummary,
   formatListWatchSummary,
   formatPriceDropSummary,
   generatedHandle,
@@ -45,11 +50,14 @@ import { formatTriggerSummary, formatWakeOn } from "~/lib/field-triggers";
 import type {
   AgentCheckSettings,
   BackInStockSettings,
+  DueRemindersSettings,
   Field,
+  FieldTrigger,
   FieldWatchSettings,
   ListWatchSettings,
   PriceDropSettings,
   Routine,
+  RoutineKind,
   Schedule,
 } from "~/lib/types";
 
@@ -86,7 +94,7 @@ export function RoutineCard({
   keyOk,
   inSettings = false,
   listPrivate = false,
-  fields: _fields,
+  fields = [],
 }: {
   routine: Routine;
   sw: RoutinesSwitch;
@@ -132,9 +140,21 @@ export function RoutineCard({
   const fwSettings = fieldWatchOn && r.kind === "field_watch" ? (r.settings as Partial<FieldWatchSettings>) : null;
   const acSettings = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
   const acEventsSummary = acSettings ? formatAgentCheckEvents(acSettings.on_events) : null;
+  const drSettings = r.kind === "due_reminders" ? (r.settings as Partial<DueRemindersSettings>) : null;
   const bisSettings = r.kind === "back_in_stock" ? (r.settings as Partial<BackInStockSettings>) : null;
   const pdSettings = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
   const lwSettings = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
+  const listFieldTrigger =
+    FIELD_TRIGGER_LIST_KINDS.has(r.kind)
+      ? ((r.settings as { field_trigger?: FieldTrigger | null } | undefined)?.field_trigger ?? null)
+      : null;
+  const canEditSettings =
+    r.kind === "due_reminders" ||
+    r.kind === "back_in_stock" ||
+    r.kind === "price_drop" ||
+    r.kind === "list_watch" ||
+    r.kind === "agent_check" ||
+    (fieldWatchOn && fields.length > 0 && (r.kind === "exa_search" || r.kind === "new_items" || r.kind === "list_changes"));
   return (
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
     <article aria-labelledby={titleId} className={inSettings ? "grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0" : "card grid gap-3 p-4 sm:p-5"} id={`routine-${r.id}`}>
@@ -162,8 +182,15 @@ export function RoutineCard({
           </h3>
           {by && <span className="chip">named by {by}</span>}
           </div>
-          {/* Where the server's name says which agent, which want or which price, it stays, small, under the kind's name. */}
-          {serverNamed && SAYS_MORE.has(r.kind) && <p className="text-[0.88rem] text-ink-2">{r.name}</p>}
+          {/* Where the server's name says which agent, which want, which price, or a label-scoped rule, keep it under the kind's name. */}
+          {serverNamed && (SAYS_MORE.has(r.kind) || (Boolean(listFieldTrigger?.all?.length) && r.name !== title)) && (
+            <p className="text-[0.88rem] text-ink-2">{r.name}</p>
+          )}
+          {listFieldTrigger?.all?.length ? (
+            <p className="text-[0.88rem] text-ink-2">
+              Only when: <span className="font-medium text-ink">{formatTriggerSummary(listFieldTrigger)}</span>
+            </p>
+          ) : null}
           </div>
         </div>
         <p className="text-[0.92rem] text-ink-2">
@@ -205,6 +232,7 @@ export function RoutineCard({
             Runs on events: <span className="font-medium text-ink">{acEventsSummary}</span>
           </p>
         ) : null}
+        {drSettings ? <p className="text-[0.88rem] text-ink-2">{formatDueRemindersSummary(drSettings)}</p> : null}
         {bisSettings ? <p className="text-[0.88rem] text-ink-2">{formatBackInStockSummary(bisSettings)}</p> : null}
         {pdSettings ? <p className="text-[0.88rem] text-ink-2">{formatPriceDropSummary(pdSettings)}</p> : null}
         {lwSettings ? <p className="text-[0.88rem] text-ink-2">{formatListWatchSummary(lwSettings)}</p> : null}
@@ -316,8 +344,8 @@ export function RoutineCard({
         {sw.stateful === true && r.state_summary && <RoutineMemory routineId={r.id} name={r.name} rev={r.state_summary.rev} />}
         {!live && <Rename f={f} routine={r} />}
         {r.schedule && <ChangeSchedule f={f} routine={r} keyOk={keyOk} schedule={r.schedule} />}
-        {(r.kind === "back_in_stock" || r.kind === "price_drop" || r.kind === "list_watch" || r.kind === "agent_check") && (
-          <ChangeSettings f={f} routine={r} />
+        {canEditSettings && (
+          <ChangeSettings f={f} routine={r} fields={fields} fieldWatch={fieldWatchOn && fields.length > 0} live={live} />
         )}
         {inSettings && exa && (
           <f.Form method="post">
@@ -594,14 +622,31 @@ function ChangeSchedule({ f, routine: r, keyOk, schedule }: { f: F; routine: Rou
   );
 }
 
-function ChangeSettings({ f, routine: r }: { f: F; routine: Routine }) {
+function ChangeSettings({
+  f,
+  routine: r,
+  fields,
+  fieldWatch,
+  live,
+}: {
+  f: F;
+  routine: Routine;
+  fields: Field[];
+  fieldWatch: boolean;
+  live: boolean;
+}) {
   const label = r.kind === "agent_check" ? "Event triggers" : "Change settings";
+  const dr = r.kind === "due_reminders" ? (r.settings as Partial<DueRemindersSettings>) : null;
   const bis = r.kind === "back_in_stock" ? (r.settings as Partial<BackInStockSettings>) : null;
   const pd = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
   const lw = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
   const ac = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
   const lwEvents = Array.isArray(lw?.events) && lw.events.length > 0 ? lw.events : DEFAULT_LIST_WATCH_EVENTS;
   const acEvents = Array.isArray(ac?.on_events) ? ac.on_events : [];
+  const existingFt = FIELD_TRIGGER_LIST_KINDS.has(r.kind)
+    ? ((r.settings as { field_trigger?: FieldTrigger | null } | undefined)?.field_trigger ?? null)
+    : null;
+  const showFieldFilter = fieldWatch && FIELD_TRIGGER_LIST_KINDS.has(r.kind);
   return (
     <details className="rt-fold">
       <summary className="textlink-btn text-[0.88rem]">
@@ -612,6 +657,26 @@ function ChangeSettings({ f, routine: r }: { f: F; routine: Routine }) {
         <input type="hidden" name="intent" value="routine-settings" />
         <input type="hidden" name="routine_id" value={r.id} />
         <input type="hidden" name="kind" value={r.kind} />
+        {r.kind === "due_reminders" && (
+          <>
+            <DueLeadDaysField initial={Array.isArray(dr?.lead_days) && dr.lead_days.length > 0 ? dr.lead_days : [7, 1]} />
+            <fieldset className="grid gap-1.5">
+              <legend className="label mb-1">If it's overdue</legend>
+              {(
+                [
+                  ["off", "Don't tell me"],
+                  ["once", "Tell me once"],
+                  ["daily", "Every day, for up to a week"],
+                ] as const
+              ).map(([v, l]) => (
+                <label key={v} className="check">
+                  <input type="radio" name="overdue" value={v} defaultChecked={(dr?.overdue ?? "once") === v} />
+                  <span>{l}</span>
+                </label>
+              ))}
+            </fieldset>
+          </>
+        )}
         {r.kind === "back_in_stock" && (
           <label className="check">
             <input type="checkbox" name="bis_unverified" defaultChecked={bis?.unverified !== false} />
@@ -679,11 +744,126 @@ function ChangeSettings({ f, routine: r }: { f: F; routine: Routine }) {
             ))}
           </fieldset>
         )}
+        {showFieldFilter && (
+          <OptionalFieldTrigger
+            fields={fields}
+            kind={r.kind}
+            active
+            idPrefix={`edit-${r.id}-ft`}
+            live={live}
+            initial={existingFt}
+            isEdit
+          />
+        )}
         <button className="btn btn-sm w-fit" disabled={f.state !== "idle"}>
           Save settings
         </button>
       </f.Form>
     </details>
+  );
+}
+
+const DUE_CHIP_SET = new Set<number>(DUE_LEAD_DAY_CHIPS.map(([v]) => v));
+
+/** Quick-pick lead-day chips (0, 1, 2, 3, 7, 14) plus optional custom days input (0..30). */
+export function DueLeadDaysField({ initial }: { initial: number[] }) {
+  const [on, setOn] = useState<number[]>(() => initial.filter((d) => DUE_CHIP_SET.has(d)));
+  const initialCustom = initial
+    .filter((d) => !DUE_CHIP_SET.has(d))
+    .sort((a, b) => b - a)
+    .join(", ");
+  return (
+    <div className="grid gap-3">
+      <fieldset className="grid gap-1.5">
+        <legend className="label mb-1">How long before</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {DUE_LEAD_DAY_CHIPS.map(([v, l]) => (
+            <label key={v} className={`swatch-option rt-day ${on.includes(v) ? "is-on" : ""}`}>
+              <input
+                type="checkbox"
+                name="lead_days"
+                value={v}
+                className="swatch-input"
+                checked={on.includes(v)}
+                onChange={(e) => setOn((xs) => (e.target.checked ? [...xs, v] : xs.filter((x) => x !== v)))}
+              />
+              {l}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="field">
+        <span className="label">Other days before (optional)</span>
+        <input
+          name="lead_days_custom"
+          type="text"
+          className="input w-full sm:w-56"
+          defaultValue={initialCustom}
+          placeholder="e.g. 5, 21"
+          autoComplete="off"
+          inputMode="text"
+        />
+        <span className="hint">Whole numbers from 0 to 30, separated by commas (up to 6 days total).</span>
+      </label>
+    </div>
+  );
+}
+
+/** Optional (or required when an unfiltered routine exists) label/field filter for list routines. */
+export function OptionalFieldTrigger({
+  fields,
+  kind,
+  active,
+  forceOn = false,
+  hint,
+  idPrefix,
+  live,
+  initial,
+  isEdit = false,
+}: {
+  fields: Field[];
+  kind: RoutineKind;
+  active: boolean;
+  forceOn?: boolean;
+  hint?: string;
+  idPrefix: string;
+  live: boolean;
+  initial?: FieldTrigger | null;
+  isEdit?: boolean;
+}) {
+  const prefix = FIELD_TRIGGER_PREFIX[kind];
+  const [checked, setChecked] = useState(() => forceOn || Boolean(initial?.all?.length));
+  useEffect(() => {
+    if (forceOn) setChecked(true);
+  }, [forceOn]);
+  if (!prefix || fields.length === 0) return null;
+  const enabled = forceOn || checked;
+  return (
+    <div className="grid gap-3 rounded-[10px] border border-line p-3">
+      {isEdit && <input type="hidden" name={`${prefix}ft_present`} value="1" />}
+      {forceOn && <input type="hidden" name={`${prefix}use_field_trigger`} value="on" />}
+      {hint && <p className="text-[0.88rem] text-ink-2">{hint}</p>}
+      <label className="check">
+        <input
+          type="checkbox"
+          name={forceOn ? undefined : `${prefix}use_field_trigger`}
+          checked={enabled}
+          disabled={forceOn}
+          onChange={(e) => setChecked(e.target.checked)}
+        />
+        <span>Only for items matching a label or field</span>
+      </label>
+      {(!live || enabled) && (
+        <FieldTriggerBuilder
+          fields={fields}
+          prefix={`${prefix}ft_`}
+          initial={initial}
+          required={live && active && enabled}
+          showCooldown={false}
+          idPrefix={idPrefix}
+        />
+      )}
+    </div>
   );
 }
 

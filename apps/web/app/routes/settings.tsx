@@ -1554,11 +1554,20 @@ function RoutinesSection({
   preset: { kind: RoutineKind | null; item: string | null; open?: boolean };
   open: boolean;
 }) {
-  // One of these per list (SPEC 26.2 item 13); target_price is one per want, handled by `wants`.
-  // new_items: one per list too (others follow it from its card); a guess ahead of the server's shapes (SPEC 29).
-  const taken = routines
-    .map((r) => r.kind)
-    .filter((k) => k === "exa_search" || k === "countdown" || k === "due_reminders" || k === "new_items" || k === "list_watch");
+  // One of these per list when field filtering isn't available; with field_watch + custom fields,
+  // multiple label-filtered routines of these kinds are allowed (up to 5 per kind).
+  const canFilterByField = sw.field_watch === true && fields.length > 0;
+  const hasTrigger = (r: Routine) => Boolean((r.settings as { field_trigger?: unknown } | undefined)?.field_trigger);
+  const multiFilterKinds: RoutineKind[] = ["due_reminders", "exa_search", "new_items", "list_watch"];
+  const taken: RoutineKind[] = [];
+  if (routines.some((r) => r.kind === "countdown")) taken.push("countdown");
+  for (const k of multiFilterKinds) {
+    const count = routines.filter((r) => r.kind === k).length;
+    if (canFilterByField ? count >= 5 : count > 0) taken.push(k);
+  }
+  const unfilteredTaken: RoutineKind[] = multiFilterKinds.filter((k) =>
+    routines.some((r) => r.kind === k && !hasTrigger(r)),
+  );
   const agentCheckCount = routines.filter((r) => r.kind === "agent_check").length;
   const desc = routines.length ? `${routines.length} routine${routines.length === 1 ? "" : "s"}` : "Things this list does for you";
   return (
@@ -1579,6 +1588,7 @@ function RoutinesSection({
         restockWants={restockWants}
         occasions={occasions}
         taken={taken}
+        unfilteredTaken={unfilteredTaken}
         myAgents={myAgents}
         agentsUsed={agentsUsed}
         agentCheckCount={agentCheckCount}

@@ -8,12 +8,16 @@ import {
   exaSystemStats,
   formatAgentCheckEvents,
   formatBackInStockSummary,
+  formatDueRemindersSummary,
   formatListWatchSummary,
   formatPriceDropSummary,
   generatedHandle,
   instructionAuthorChip,
+  kindSettings,
+  parseDueLeadDays,
   parsePriceDropSettings,
   runsPer28,
+  settingsPatchFromForm,
 } from "./routines.ts";
 
 test("a name is shown as an agent's only when the server says an agent wrote it (the default is the server's)", () => {
@@ -135,4 +139,151 @@ test("formatBackInStockSummary, formatPriceDropSummary, formatListWatchSummary, 
   assert.equal(formatAgentCheckEvents(null), null);
   assert.equal(formatAgentCheckEvents([]), null);
   assert.equal(formatAgentCheckEvents(["item.created", "question.answered"]), "New wants, Questions answered");
+});
+
+test("parseDueLeadDays validates 1-6 unique whole numbers 0..30 and combines chips + custom input", () => {
+  assert.deepEqual(parseDueLeadDays(["7", "2"], ""), { lead_days: [7, 2] });
+  assert.deepEqual(parseDueLeadDays(["7", "1"], "0, 21, 7"), { lead_days: [21, 7, 1, 0] });
+  assert.deepEqual(parseDueLeadDays([], "30 5 2"), { lead_days: [30, 5, 2] });
+  assert.ok("error" in parseDueLeadDays([], ""));
+  assert.ok("error" in parseDueLeadDays(["31"], ""));
+  assert.ok("error" in parseDueLeadDays([], "-1"));
+  assert.ok("error" in parseDueLeadDays([], "2.5"));
+  assert.ok("error" in parseDueLeadDays(["0", "1", "2", "3", "7", "14"], "21"));
+});
+
+test("formatDueRemindersSummary renders readable lead days and overdue mode", () => {
+  assert.equal(formatDueRemindersSummary({ lead_days: [2, 7], overdue: "once" }), "Reminds 7 days before, 2 days before · Overdue: once");
+  assert.equal(formatDueRemindersSummary({ lead_days: [0, 1], overdue: "daily" }), "Reminds 1 day before, on the day · Overdue: daily");
+  assert.equal(formatDueRemindersSummary({ lead_days: [14], overdue: "off" }), "Reminds 14 days before · Overdue: off");
+});
+
+test("kindSettings parses due_reminders [7, 2] with and without field_trigger and custom days", () => {
+  const form = new FormData();
+  form.append("lead_days", "7");
+  form.append("lead_days", "2");
+  form.set("overdue", "once");
+  form.set("dr_use_field_trigger", "on");
+  form.set("dr_ft_field_0", "type");
+  form.set("dr_ft_op_0", "is");
+  form.set("dr_ft_value_0", "Appointment");
+
+  assert.deepEqual(kindSettings("due_reminders", form), {
+    lead_days: [7, 2],
+    overdue: "once",
+    field_trigger: { all: [{ field: "type", op: "is", value: "Appointment" }] },
+  });
+
+  const unfiltered = new FormData();
+  unfiltered.append("lead_days", "7");
+  unfiltered.set("lead_days_custom", "21");
+  unfiltered.set("overdue", "daily");
+  assert.deepEqual(kindSettings("due_reminders", unfiltered), {
+    lead_days: [21, 7],
+    overdue: "daily",
+  });
+});
+
+test("kindSettings parses optional field_trigger on exa_search, new_items, list_watch, price_drop, back_in_stock, and list_changes", () => {
+  const cases: Array<{ kind: string; prefix: string; extra: Record<string, string | string[]>; expectedBase: Record<string, unknown> }> = [
+    { kind: "exa_search", prefix: "exa_", extra: {}, expectedBase: {} },
+    { kind: "new_items", prefix: "ni_", extra: {}, expectedBase: {} },
+    { kind: "back_in_stock", prefix: "bis_", extra: { bis_unverified: "on" }, expectedBase: { unverified: true } },
+    {
+      kind: "price_drop",
+      prefix: "pd_",
+      extra: { pd_drop_percent: "15", pd_unverified: "on" },
+      expectedBase: { drop_percent: 15, rise_percent: null, unverified: true },
+    },
+    {
+      kind: "list_watch",
+      prefix: "lw_",
+      extra: { lw_events: ["entry.listed", "comment.created"] },
+      expectedBase: { events: ["entry.listed", "comment.created"] },
+    },
+    {
+      kind: "list_changes",
+      prefix: "lc_",
+      extra: { endpoint_id: "ep_1", change_types: ["item.created"], content: "ids" },
+      expectedBase: { endpoint_id: "ep_1", types: ["item.created"], content: "ids" },
+    },
+  ];
+
+  for (const c of cases) {
+    // Without field_trigger
+    const fNo = new FormData();
+    for (const [k, v] of Object.entries(c.extra)) {
+      if (Array.isArray(v)) v.forEach((x) => fNo.append(k, x));
+      else fNo.set(k, v);
+    }
+    assert.deepEqual(kindSettings(c.kind, fNo), c.expectedBase, `${c.kind} without field_trigger`);
+
+    // With field_trigger
+    const fYes = new FormData();
+    for (const [k, v] of Object.entries(c.extra)) {
+      if (Array.isArray(v)) v.forEach((x) => fYes.append(k, x));
+      else fYes.set(k, v);
+    }
+    fYes.set(`${c.prefix}use_field_trigger`, "on");
+    fYes.set(`${c.prefix}ft_field_0`, "stage");
+    fYes.set(`${c.prefix}ft_op_0`, "is");
+    fYes.set(`${c.prefix}ft_value_0`, "Shortlist");
+    assert.deepEqual(
+      kindSettings(c.kind, fYes),
+      { ...c.expectedBase, field_trigger: { all: [{ field: "stage", op: "is", value: "Shortlist" }] } },
+      `${c.kind} with field_trigger`,
+    );
+  }
+});
+
+test("settingsPatchFromForm updates due_reminders lead_days and clears or updates field_trigger", () => {
+  // Update lead_days + set field_trigger
+  const setForm = new FormData();
+  setForm.append("lead_days", "7");
+  setForm.append("lead_days", "2");
+  setForm.set("lead_days_custom", "10");
+  setForm.set("overdue", "off");
+  setForm.set("dr_ft_present", "1");
+  setForm.set("dr_use_field_trigger", "on");
+  setForm.set("dr_ft_field_0", "type");
+  setForm.set("dr_ft_op_0", "is");
+  setForm.set("dr_ft_value_0", "Appointment");
+  assert.deepEqual(settingsPatchFromForm("due_reminders", setForm), {
+    settings: {
+      lead_days: [10, 7, 2],
+      overdue: "off",
+      field_trigger: { all: [{ field: "type", op: "is", value: "Appointment" }] },
+    },
+  });
+
+  // Uncheck filter -> explicitly sends field_trigger: null
+  const clearForm = new FormData();
+  clearForm.append("lead_days", "7");
+  clearForm.set("overdue", "once");
+  clearForm.set("dr_ft_present", "1");
+  assert.deepEqual(settingsPatchFromForm("due_reminders", clearForm), {
+    settings: {
+      lead_days: [7],
+      overdue: "once",
+      field_trigger: null,
+    },
+  });
+
+  // Without dr_ft_present -> does not touch field_trigger
+  const noFtUiForm = new FormData();
+  noFtUiForm.append("lead_days", "2");
+  noFtUiForm.set("overdue", "once");
+  assert.deepEqual(settingsPatchFromForm("due_reminders", noFtUiForm), {
+    settings: {
+      lead_days: [2],
+      overdue: "once",
+    },
+  });
+
+  // exa_search / new_items clearing field_trigger
+  const exaClear = new FormData();
+  exaClear.set("exa_ft_present", "1");
+  assert.deepEqual(settingsPatchFromForm("exa_search", exaClear), {
+    settings: { field_trigger: null },
+  });
 });

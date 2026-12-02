@@ -11,10 +11,14 @@ import {
   AGENT_CHECK_EVENT_SET,
   AT_ONCE_KINDS,
   LIST_WATCH_EVENT_SET,
+  kindSettings,
+  parseDueLeadDays,
   parsePriceDropSettings,
   routinesOn,
+  settingsPatchFromForm,
 } from "./routines";
-import { triggerFromForm } from "./field-triggers";
+
+export { kindSettings, settingsPatchFromForm };
 
 export const ROUTINE_INTENTS = new Set([
   "routine-create",
@@ -117,6 +121,10 @@ export async function routineAction(request: Request, form: FormData): Promise<R
             const events = form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e));
             if (events.length === 0) return data<RoutineResult>({ intent, error: "Choose at least one event to watch." }, 400);
           }
+          if (kind === "due_reminders") {
+            const parsed = parseDueLeadDays(form.getAll("lead_days").map(String), String(form.get("lead_days_custom") ?? ""));
+            if ("error" in parsed) return data<RoutineResult>({ intent, error: parsed.error }, 400);
+          }
           const body: Record<string, unknown> = {
             kind,
             settings: kindSettings(kind, form),
@@ -152,7 +160,12 @@ export async function routineAction(request: Request, form: FormData): Promise<R
         const schedule = form.get("every") ? scheduleFromForm(form) : undefined;
         // The first routine carries the browser's zone when the person has none saved (20.14 item 6).
         const tz = String(form.get("time_zone") ?? "");
-        const body = { kind: "exa_search", ...(schedule || tz ? { schedule: { ...(schedule ?? { every: "week" }), ...(tz ? { time_zone: tz } : {}) } } : {}) };
+        const exaSettings = kindSettings("exa_search", form);
+        const body = {
+          kind: "exa_search",
+          ...(Object.keys(exaSettings).length > 0 ? { settings: exaSettings } : {}),
+          ...(schedule || tz ? { schedule: { ...(schedule ?? { every: "week" }), ...(tz ? { time_zone: tz } : {}) } } : {}),
+        };
         const made = await api<Routine>(request, `/lists/${encodeURIComponent(listId)}/routines`, { method: "POST", body });
         return done(`Made. ${made.schedule_text}.`, made.id);
       }
@@ -166,30 +179,9 @@ export async function routineAction(request: Request, form: FormData): Promise<R
       }
       case "routine-settings": {
         const kind = String(form.get("kind") ?? "");
-        let settings: Record<string, unknown>;
-        if (kind === "back_in_stock") {
-          settings = { unverified: form.get("bis_unverified") === "on" };
-        } else if (kind === "price_drop") {
-          const parsed = parsePriceDropSettings(
-            String(form.get("pd_drop_percent") ?? ""),
-            String(form.get("pd_rise_percent") ?? ""),
-            form.get("pd_unverified") === "on",
-          );
-          if ("error" in parsed) return data<RoutineResult>({ intent, routineId: id, error: parsed.error }, 400);
-          settings = { ...parsed.settings };
-        } else if (kind === "list_watch") {
-          const events = [...new Set(form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e)))];
-          if (events.length === 0) return data<RoutineResult>({ intent, routineId: id, error: "Choose at least one event to watch." }, 400);
-          settings = { events };
-        } else if (kind === "agent_check") {
-          const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
-          if (onEvents.length === 0 && !form.get("ac_has_schedule"))
-            return data<RoutineResult>({ intent, routineId: id, error: "Choose at least one event: it has no schedule to wake it." }, 400);
-          settings = { on_events: onEvents.length > 0 ? onEvents : null };
-        } else {
-          return data<RoutineResult>({ intent, routineId: id, error: "Settings cannot be changed for this routine." }, 400);
-        }
-        await api<Routine>(request, `/routines/${r}`, { method: "PATCH", body: { settings } });
+        const parsed = settingsPatchFromForm(kind, form);
+        if ("error" in parsed) return data<RoutineResult>({ intent, routineId: id, error: parsed.error }, 400);
+        await api<Routine>(request, `/routines/${r}`, { method: "PATCH", body: { settings: parsed.settings } });
         return done("Settings saved.");
       }
       case "routine-pause":
@@ -479,89 +471,6 @@ export async function myEndpoints(request: Request): Promise<RoutineEndpoint[]> 
 
 export async function myEmailPrefs(request: Request): Promise<EmailPrefs | null> {
   return apiOptional<EmailPrefs>(request, "/me/email-prefs").catch(() => null);
-}
-
-/** A kind's own settings from its form (SPEC 26.6-26.8); the server checks them and answers in its own words. */
-export function kindSettings(kind: string, form: FormData): Record<string, unknown> {
-  const nums = (k: string) => form.getAll(k).map(Number).filter((n) => Number.isFinite(n));
-  if (kind === "target_price") {
-    const currency = String(form.get("currency") ?? "").trim();
-    return { target: String(form.get("target") ?? "").trim(), ...(currency ? { currency } : {}), unverified: form.get("unverified") === "on" };
-  }
-  if (kind === "countdown") {
-    const occasion = String(form.get("occasion") ?? "");
-    const date = String(form.get("date") ?? "");
-    const date_end = String(form.get("date_end") ?? "");
-    return {
-      ...(occasion ? { occasion } : {}),
-      ...(date ? { date } : {}),
-      ...(date_end ? { date_end } : {}),
-      milestones: nums("milestones"),
-      order_by: { on: form.get("order_by") === "on", delivery_days: Number(form.get("delivery_days") ?? 5) || 5 },
-    };
-  }
-  if (kind === "restock") {
-    const unit = form.get("after_unit") === "month" ? "month" : "week";
-    return { after: { unit, count: Number(form.get("after_count") ?? 4) || 4 } };
-  }
-  if (kind === "list_changes") {
-    // "in full" only when chosen (offered while routine.url.full is on, 26.21.7); ids otherwise.
-    return { endpoint_id: String(form.get("endpoint_id") ?? ""), types: form.getAll("change_types").map(String), content: form.get("content") === "full" ? "full" : "ids" };
-  }
-  if (kind === "field_watch") {
-    const trigger = triggerFromForm(form, "fw_");
-    const asking = form.get("fw_asking") === "on";
-    const urgency_hint = form.get("follow") === "email" && form.get("at_once") === "on" ? "at_once" : "daily";
-    return {
-      ...(trigger ? { trigger } : {}),
-      asking,
-      urgency_hint,
-    };
-  }
-  if (kind === "back_in_stock") {
-    return { unverified: form.get("bis_unverified") === "on" };
-  }
-  if (kind === "price_drop") {
-    const parsed = parsePriceDropSettings(
-      String(form.get("pd_drop_percent") ?? ""),
-      String(form.get("pd_rise_percent") ?? ""),
-      form.get("pd_unverified") === "on",
-    );
-    return "settings" in parsed ? { ...parsed.settings } : { unverified: form.get("pd_unverified") === "on" };
-  }
-  if (kind === "list_watch") {
-    const events = [...new Set(form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e)))];
-    return { events };
-  }
-  if (kind === "agent_check") {
-    // Each check is on only with its tick; its days otherwise null (SPEC 26.9).
-    const days = (on: string, n: string) => (form.get(on) === "on" ? Number(form.get(n)) : null);
-    const skillId = String(form.get("skill_id") ?? "").trim();
-    const instruction = String(form.get("instruction") ?? "").trim();
-    const useFieldTrigger = form.get("ac_use_field_trigger") === "on";
-    const fieldTrigger = useFieldTrigger ? triggerFromForm(form, "ac_ft_") : null;
-    const wakeRaw = String(form.get("ac_wake_on") ?? "both");
-    const wakeOn = wakeRaw === "field_trigger" || wakeRaw === "schedule" || wakeRaw === "both" ? wakeRaw : "both";
-    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
-    return {
-      agent_id: String(form.get("agent_id") ?? ""),
-      prices_older_than_days: days("check_prices", "prices_days"),
-      stuck_after_days: days("check_stuck", "stuck_days"),
-      ...(skillId ? { skill_id: skillId } : {}),
-      ...(instruction ? { instruction } : {}),
-      ...(fieldTrigger ? { field_trigger: fieldTrigger, wake_on: wakeOn } : {}),
-      ...(onEvents.length > 0 ? { on_events: onEvents } : {}),
-    };
-  }
-  if (kind === "weekly_summary") {
-    const chosen = form.getAll("ws_lists").map(String).filter(Boolean);
-    return { lists: form.get("ws_which") === "some" ? chosen : "all" };
-  }
-  if (kind === "due_reminders") {
-    const overdue = String(form.get("overdue") ?? "once");
-    return { lead_days: nums("lead_days"), overdue: ["off", "once", "daily"].includes(overdue) ? overdue : "once" };
-  }
-  return {};
 }
 
 let launchedSeen: { at: number; on: boolean } | null = null;

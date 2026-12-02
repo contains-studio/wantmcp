@@ -1221,6 +1221,8 @@ export interface ListChangesSettings {
   endpoint_id: string;
   types: ListChangeType[];
   content: ListChangesContent;
+  /** Optional field/label filter scoping which items trigger this routine. */
+  field_trigger?: FieldTrigger | null;
 }
 
 export type RoutineEndpointState = "unverified" | "ok" | "failing";
@@ -1351,10 +1353,24 @@ export interface TargetPriceSettings {
 
 /** SPEC 26.6: what a due_reminders routine tells, and when. */
 export interface DueRemindersSettings {
-  /** Days before the due date: any of 0 (on the day), 1, 3, 7, 14. Default [1, 7]. */
+  /** Days before the due date: 1 to 6 unique whole numbers from 0..30 (0 = on the day). Default [7, 1]. */
   lead_days: number[];
   /** Overdue wants: not at all, once, or every day for up to 7 days. Default "once". */
   overdue: "off" | "once" | "daily";
+  /** Optional field/label filter scoping which items trigger reminders. */
+  field_trigger?: FieldTrigger | null;
+}
+
+/** Settings for an exa_search routine. */
+export interface ExaSearchSettings {
+  /** Optional field/label filter scoping which items are searched. */
+  field_trigger?: FieldTrigger | null;
+}
+
+/** Settings for a new_items routine. */
+export interface NewItemsSettings {
+  /** Optional field/label filter scoping which new items trigger notices. */
+  field_trigger?: FieldTrigger | null;
 }
 
 /** SPEC 26.7: a countdown to a day (or a window of days), with order-by dates on shopping lists. */
@@ -1434,6 +1450,8 @@ export type ListWatchEvent =
 export interface BackInStockSettings {
   /** Count stock reports not checked on the store's own page. Default true. */
   unverified?: boolean;
+  /** Optional field/label filter scoping which items trigger this routine. */
+  field_trigger?: FieldTrigger | null;
 }
 
 /** Settings for a price_drop routine (optional item_id on the routine for single-want or omit for list-wide; start: "event"). */
@@ -1444,11 +1462,15 @@ export interface PriceDropSettings {
   rise_percent?: number | null;
   /** Count prices not checked on the store's own page. Default true. */
   unverified?: boolean;
+  /** Optional field/label filter scoping which items trigger this routine. */
+  field_trigger?: FieldTrigger | null;
 }
 
 /** Settings for a list_watch routine (1 to 6 events; default ["entry.listed", "item.purchased", "item.status_changed"]; start: "event"). */
 export interface ListWatchSettings {
   events?: ListWatchEvent[];
+  /** Optional field/label filter scoping which items trigger this routine. */
+  field_trigger?: FieldTrigger | null;
 }
 
 /** SPEC 26.9: which agent an agent_check asks (one of the person's own agents on the list, or "any"), and what to check. */

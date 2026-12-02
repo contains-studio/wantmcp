@@ -3181,7 +3181,7 @@ route("GET", "/lists/{id}/fields", ({ caller, params }) => {
   };
 });
 const fieldTriggerOf = (r: { kind: string; settings?: unknown }) =>
-  (r.kind === "field_watch" ? (r.settings as any)?.trigger : r.kind === "agent_check" ? (r.settings as any)?.field_trigger : null) as { all?: FieldPredicate[] } | null;
+  (r.kind === "field_watch" ? (r.settings as any)?.trigger : (r.settings as any)?.field_trigger ?? null) as { all?: FieldPredicate[] } | null;
 route("DELETE", "/lists/{id}/fields/{key}", ({ caller, params }) => {
   requireFieldsVisible(caller);
   const c = requireWriter(caller, getList(params[0]).id);

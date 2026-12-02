@@ -621,6 +621,54 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       },
     ],
   },
+  {
+    slug: "appointments",
+    version: 1,
+    source: "curated",
+    visibility: "public",
+    name: "Appointments",
+    tagline: "Keep appointments, follow-ups, calls, and errands organized with 7-day and 2-day reminders for appointments.",
+    format: "tasks",
+    theme: "board",
+    group_by: "type",
+    reactions: ["Confirmed", "Reschedule", "Cancel"],
+    fields: [
+      { key: "type", type: "choice", options: ["Appointment", "Follow-up", "Call", "Errand"] },
+      { key: "booking_link", type: "link" },
+    ],
+    routines: [
+      {
+        kind: "due_reminders",
+        name: "Remind me before appointments",
+        schedule: null,
+        settings: {
+          lead_days: [7, 2],
+          overdue: "once",
+          field_trigger: {
+            all: [{ field: "type", op: "is", value: "Appointment" }],
+          },
+        },
+      },
+    ],
+    seed_items: [
+      {
+        text: "Dentist 6-month cleaning",
+        details: "Bring updated insurance card; 24h cancellation policy.",
+        fields: {
+          type: "Appointment",
+          booking_link: "https://clinic.example.com/appointments/dentist",
+        },
+      },
+      {
+        text: "Send lab results to primary care doctor",
+        details: "Upload PDF through patient portal after bloodwork.",
+        fields: {
+          type: "Follow-up",
+          booking_link: "https://clinic.example.com/portal",
+        },
+      },
+    ],
+  },
 ];
 
 export function blueprintSummary(bp: MiniappBlueprint): MiniappBlueprintSummary {

@@ -4,14 +4,17 @@
  * here rebuilds them. A routine's name may be an agent's words (`name_by: "agent"`): it is shown as a name, in quotes
  * where it sits in a sentence, never as the site's own words.
  */
+import { triggerFromForm } from "./field-triggers.ts";
 import type {
   ActorRef,
   AgentCheckEvent,
   BackInStockSettings,
+  DueRemindersSettings,
   ListWatchEvent,
   ListWatchSettings,
   PriceDropSettings,
   Routine,
+  RoutineKind,
   RoutineRun,
   RoutineRunState,
   RoutineStateView,
@@ -347,4 +350,257 @@ export function instructionAuthorChip(by: NonNullable<RoutineStateView["instruct
   if (by === "agent") return "by agent";
   if (by === "other_member") return "by another member";
   return null;
+}
+
+/** Quick-pick lead days for due_reminders (0 = on the day, plus 1, 2, 3, 7, 14 days before). */
+export const DUE_LEAD_DAY_CHIPS: ReadonlyArray<readonly [number, string]> = [
+  [0, "On the day"],
+  [1, "1 day"],
+  [2, "2 days"],
+  [3, "3 days"],
+  [7, "7 days"],
+  [14, "14 days"],
+];
+
+/** The 7 list routine kinds that accept an optional `settings.field_trigger` filter. */
+export const FIELD_TRIGGER_LIST_KINDS: ReadonlySet<RoutineKind> = new Set([
+  "due_reminders",
+  "exa_search",
+  "new_items",
+  "list_watch",
+  "price_drop",
+  "back_in_stock",
+  "list_changes",
+]);
+
+/** Form input prefix for each of the 7 list routine kinds' optional field_trigger controls. */
+export const FIELD_TRIGGER_PREFIX: Partial<Record<RoutineKind, string>> = {
+  due_reminders: "dr_",
+  exa_search: "exa_",
+  new_items: "ni_",
+  list_watch: "lw_",
+  price_drop: "pd_",
+  back_in_stock: "bis_",
+  list_changes: "lc_",
+};
+
+/**
+ * Parse and validate `due_reminders` lead_days from quick-pick chips + optional comma/space-separated custom days.
+ * Allows 1 to 6 unique whole numbers from 0..30. Returns descending-sorted unique days.
+ */
+export function parseDueLeadDays(
+  chipValues: readonly string[],
+  customRaw = "",
+): { lead_days: number[] } | { error: string } {
+  const days = new Set<number>();
+  for (const raw of chipValues) {
+    const s = raw.trim();
+    if (!s) continue;
+    if (!/^\d+$/.test(s)) return { error: "Reminder days must be whole numbers from 0 to 30." };
+    const n = Number(s);
+    if (!Number.isInteger(n) || n < 0 || n > 30) return { error: "Reminder days must be whole numbers from 0 to 30." };
+    days.add(n);
+  }
+  const trimmed = customRaw.trim();
+  if (trimmed) {
+    for (const part of trimmed.split(/[\s,]+/).filter(Boolean)) {
+      if (!/^\d+$/.test(part)) return { error: "Custom reminder days must be whole numbers from 0 to 30." };
+      const n = Number(part);
+      if (!Number.isInteger(n) || n < 0 || n > 30) return { error: "Custom reminder days must be whole numbers from 0 to 30." };
+      days.add(n);
+    }
+  }
+  if (days.size === 0) return { error: "Pick at least one reminder day (0 to 30)." };
+  if (days.size > 6) return { error: "Choose at most 6 reminder days." };
+  return { lead_days: [...days].sort((a, b) => b - a) };
+}
+
+/** Human-readable lead days + overdue summary for a due_reminders routine card. */
+export function formatDueRemindersSummary(settings: Partial<DueRemindersSettings> | null | undefined): string {
+  const raw = Array.isArray(settings?.lead_days) && settings.lead_days.length > 0 ? settings.lead_days : [7, 1];
+  const sorted = [...new Set(raw)].sort((a, b) => b - a);
+  const parts = sorted.map((d) => (d === 0 ? "on the day" : d === 1 ? "1 day before" : `${d} days before`));
+  const overdue =
+    settings?.overdue === "off"
+      ? "Overdue: off"
+      : settings?.overdue === "daily"
+        ? "Overdue: daily"
+        : "Overdue: once";
+  return `Reminds ${parts.join(", ")} · ${overdue}`;
+}
+
+/** Parse optional `field_trigger` from form data for one of the 7 filterable list routine kinds. */
+function optionalFieldTriggerFromForm(kind: string, form: FormData) {
+  const prefix = FIELD_TRIGGER_PREFIX[kind as RoutineKind];
+  if (!prefix) return null;
+  if (form.get(`${prefix}use_field_trigger`) !== "on") return null;
+  return triggerFromForm(form, `${prefix}ft_`);
+}
+
+/**
+ * Parse `field_trigger` for a settings PATCH form when the filter UI was rendered (`${prefix}ft_present`).
+ * Returns `{ present: false }` when the UI was absent (so existing filter is left untouched),
+ * `{ present: true, field_trigger: FieldTrigger | null }` when present, or `{ error }` when checked with no valid rule.
+ */
+function patchFieldTriggerFromForm(
+  kind: string,
+  form: FormData,
+): { present: false } | { present: true; field_trigger: ReturnType<typeof triggerFromForm> } | { error: string } {
+  const prefix = FIELD_TRIGGER_PREFIX[kind as RoutineKind];
+  if (!prefix || !form.has(`${prefix}ft_present`)) return { present: false };
+  if (form.get(`${prefix}use_field_trigger`) !== "on") return { present: true, field_trigger: null };
+  const ft = triggerFromForm(form, `${prefix}ft_`);
+  if (!ft) return { error: "Pick a field rule, or uncheck the label/field filter." };
+  return { present: true, field_trigger: ft };
+}
+
+/** Parse and validate settings PATCH payload for `routine-settings` across editable routine kinds. */
+export function settingsPatchFromForm(kind: string, form: FormData): { settings: Record<string, unknown> } | { error: string } {
+  const ftPatch = patchFieldTriggerFromForm(kind, form);
+  if ("error" in ftPatch) return ftPatch;
+  const ftObj = ftPatch.present ? { field_trigger: ftPatch.field_trigger } : {};
+
+  if (kind === "due_reminders") {
+    const parsed = parseDueLeadDays(form.getAll("lead_days").map(String), String(form.get("lead_days_custom") ?? ""));
+    if ("error" in parsed) return parsed;
+    const overdue = String(form.get("overdue") ?? "once");
+    return {
+      settings: {
+        lead_days: parsed.lead_days,
+        overdue: ["off", "once", "daily"].includes(overdue) ? overdue : "once",
+        ...ftObj,
+      },
+    };
+  }
+  if (kind === "exa_search" || kind === "new_items" || kind === "list_changes") {
+    if (!ftPatch.present) return { error: "Settings cannot be changed for this routine." };
+    return { settings: { field_trigger: ftPatch.field_trigger } };
+  }
+  if (kind === "back_in_stock") {
+    return { settings: { unverified: form.get("bis_unverified") === "on", ...ftObj } };
+  }
+  if (kind === "price_drop") {
+    const parsed = parsePriceDropSettings(
+      String(form.get("pd_drop_percent") ?? ""),
+      String(form.get("pd_rise_percent") ?? ""),
+      form.get("pd_unverified") === "on",
+    );
+    if ("error" in parsed) return parsed;
+    return { settings: { ...parsed.settings, ...ftObj } };
+  }
+  if (kind === "list_watch") {
+    const events = [...new Set(form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e)))];
+    if (events.length === 0) return { error: "Choose at least one event to watch." };
+    return { settings: { events, ...ftObj } };
+  }
+  if (kind === "agent_check") {
+    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
+    if (onEvents.length === 0 && !form.get("ac_has_schedule")) {
+      return { error: "Choose at least one event: it has no schedule to wake it." };
+    }
+    return { settings: { on_events: onEvents.length > 0 ? onEvents : null } };
+  }
+  return { error: "Settings cannot be changed for this routine." };
+}
+
+/** A kind's own settings from its form (SPEC 26.6-26.8); the server checks them and answers in its own words. */
+export function kindSettings(kind: string, form: FormData): Record<string, unknown> {
+  const nums = (k: string) => form.getAll(k).map(Number).filter((n) => Number.isFinite(n));
+  const fieldTrigger = optionalFieldTriggerFromForm(kind, form);
+  const withFt = fieldTrigger ? { field_trigger: fieldTrigger } : {};
+  if (kind === "exa_search" || kind === "new_items") {
+    return { ...withFt };
+  }
+  if (kind === "target_price") {
+    const currency = String(form.get("currency") ?? "").trim();
+    return { target: String(form.get("target") ?? "").trim(), ...(currency ? { currency } : {}), unverified: form.get("unverified") === "on" };
+  }
+  if (kind === "countdown") {
+    const occasion = String(form.get("occasion") ?? "");
+    const date = String(form.get("date") ?? "");
+    const date_end = String(form.get("date_end") ?? "");
+    return {
+      ...(occasion ? { occasion } : {}),
+      ...(date ? { date } : {}),
+      ...(date_end ? { date_end } : {}),
+      milestones: nums("milestones"),
+      order_by: { on: form.get("order_by") === "on", delivery_days: Number(form.get("delivery_days") ?? 5) || 5 },
+    };
+  }
+  if (kind === "restock") {
+    const unit = form.get("after_unit") === "month" ? "month" : "week";
+    return { after: { unit, count: Number(form.get("after_count") ?? 4) || 4 } };
+  }
+  if (kind === "list_changes") {
+    // "in full" only when chosen (offered while routine.url.full is on, 26.21.7); ids otherwise.
+    return {
+      endpoint_id: String(form.get("endpoint_id") ?? ""),
+      types: form.getAll("change_types").map(String),
+      content: form.get("content") === "full" ? "full" : "ids",
+      ...withFt,
+    };
+  }
+  if (kind === "field_watch") {
+    const trigger = triggerFromForm(form, "fw_");
+    const asking = form.get("fw_asking") === "on";
+    const urgency_hint = form.get("follow") === "email" && form.get("at_once") === "on" ? "at_once" : "daily";
+    return {
+      ...(trigger ? { trigger } : {}),
+      asking,
+      urgency_hint,
+    };
+  }
+  if (kind === "back_in_stock") {
+    return { unverified: form.get("bis_unverified") === "on", ...withFt };
+  }
+  if (kind === "price_drop") {
+    const parsed = parsePriceDropSettings(
+      String(form.get("pd_drop_percent") ?? ""),
+      String(form.get("pd_rise_percent") ?? ""),
+      form.get("pd_unverified") === "on",
+    );
+    return {
+      ...("settings" in parsed ? parsed.settings : { unverified: form.get("pd_unverified") === "on" }),
+      ...withFt,
+    };
+  }
+  if (kind === "list_watch") {
+    const events = [...new Set(form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e)))];
+    return { events, ...withFt };
+  }
+  if (kind === "agent_check") {
+    // Each check is on only with its tick; its days otherwise null (SPEC 26.9).
+    const days = (on: string, n: string) => (form.get(on) === "on" ? Number(form.get(n)) : null);
+    const skillId = String(form.get("skill_id") ?? "").trim();
+    const instruction = String(form.get("instruction") ?? "").trim();
+    const useFieldTrigger = form.get("ac_use_field_trigger") === "on";
+    const fieldTrigger = useFieldTrigger ? triggerFromForm(form, "ac_ft_") : null;
+    const wakeRaw = String(form.get("ac_wake_on") ?? "both");
+    const wakeOn = wakeRaw === "field_trigger" || wakeRaw === "schedule" || wakeRaw === "both" ? wakeRaw : "both";
+    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
+    return {
+      agent_id: String(form.get("agent_id") ?? ""),
+      prices_older_than_days: days("check_prices", "prices_days"),
+      stuck_after_days: days("check_stuck", "stuck_days"),
+      ...(skillId ? { skill_id: skillId } : {}),
+      ...(instruction ? { instruction } : {}),
+      ...(fieldTrigger ? { field_trigger: fieldTrigger, wake_on: wakeOn } : {}),
+      ...(onEvents.length > 0 ? { on_events: onEvents } : {}),
+    };
+  }
+  if (kind === "weekly_summary") {
+    const chosen = form.getAll("ws_lists").map(String).filter(Boolean);
+    return { lists: form.get("ws_which") === "some" ? chosen : "all" };
+  }
+  if (kind === "due_reminders") {
+    const overdue = String(form.get("overdue") ?? "once");
+    const parsed = parseDueLeadDays(form.getAll("lead_days").map(String), String(form.get("lead_days_custom") ?? ""));
+    const lead_days = "lead_days" in parsed ? parsed.lead_days : nums("lead_days");
+    return {
+      lead_days,
+      overdue: ["off", "once", "daily"].includes(overdue) ? overdue : "once",
+      ...withFt,
+    };
+  }
+  return {};
 }
