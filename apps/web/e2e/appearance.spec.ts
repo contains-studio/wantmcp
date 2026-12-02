@@ -98,6 +98,7 @@ test("the header palette applies immediately and survives navigation and reload 
     if (isMobile) await trigger.tap();
     else await trigger.hover();
     const swatch = page.getByRole("button", { name, exact: true });
+    await swatch.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))));
     if (isMobile) await swatch.tap();
     else await swatch.click();
     await expect(page.locator(".mark-tray")).toBeHidden();

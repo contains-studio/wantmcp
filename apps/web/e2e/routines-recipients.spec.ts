@@ -55,7 +55,7 @@ test.describe.serial("other addresses", () => {
     await expect(page.locator("main")).not.toContainText("routines@example.com");
     // What No does, said before the button, in the email's words; the button as the email's link.
     await expect(page.locator("main")).toContainText("If you say no, nobody on The Want MCP can ask this address again for 90 days.");
-    await expect(page.getByRole("button")).toHaveText(["No thanks"]);
+    await expect(page.locator("main").getByRole("button")).toHaveText(["No thanks"]);
     await page.getByRole("button", { name: "No thanks" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("You said no");
     await expect(page.getByRole("status")).toContainText("nobody can ask this address again for 90 days");

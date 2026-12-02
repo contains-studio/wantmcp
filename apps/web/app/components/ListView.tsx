@@ -333,7 +333,7 @@ export function ListView(props: ListViewProps) {
               </InlineEdit>
               <Link
                 to={`/app/lists/${list.id}/settings#details-h`}
-                className="list-desc-add hit link"
+                className="list-desc-add hit link inline-flex min-h-6 items-center"
                 onClick={(e) => {
                   e.preventDefault();
                   startInline("list-desc-ie");
@@ -1803,7 +1803,7 @@ function RoutineLine({ list, me }: { list: ListSummary; me: string | null }) {
     <ul className="mt-2 grid gap-0.5 text-[0.88rem] text-ink-3">
       {active.map((r) => (
         <li key={r.id}>
-          <Link to={`/app/lists/${list.id}/settings#routines`} className="hover:text-ink hover:underline">
+          <Link to={`/app/lists/${list.id}/settings#routines`} className="inline-block min-h-6 py-0.5 hover:text-ink hover:underline">
             {r.kind === "list_changes" ? r.schedule_text : <>{agentWroteName(r) ? `“${r.name}”` : r.name} · {r.schedule_text}</>}
             {r.key_holder && <> · {r.key_holder.handle === me ? "your" : `@${r.key_holder.handle}'s`} {r.kind === "agent_check" ? "API key" : "Exa key"}</>}
           </Link>

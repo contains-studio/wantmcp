@@ -245,7 +245,7 @@ const DISPLAY_MODES: Array<[AppearanceMode, string]> = [
 ];
 
 function Appearance() {
-  const { user, theme } = useRootData();
+  const { theme, palette: rootPalette } = useRootData();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>({ key: "account-appearance" });
   const result = useActionData<typeof action>() as { intent?: string; error?: string } | undefined;
   const pending = fetcher.state !== "idle";
@@ -253,7 +253,7 @@ function Appearance() {
   const pendingMode = preset?.mode ?? fetcher.formData?.get("appearance");
   const pendingPalette = preset?.theme ?? fetcher.formData?.get("account_theme");
   const mode = pending && isAppearanceMode(pendingMode) ? pendingMode : theme;
-  const palette = pending && isAccountTheme(pendingPalette) ? pendingPalette : user?.account_theme ?? "stickerbook";
+  const palette = pending && isAccountTheme(pendingPalette) ? pendingPalette : rootPalette;
   const error = fetcher.data?.error ?? (result?.intent === "appearance" ? result.error : undefined);
   function save(field: "account_theme" | "appearance", value: AccountTheme | AppearanceMode) {
     fetcher.submit({ intent: "appearance", [field]: value }, { method: "post", flushSync: true });
