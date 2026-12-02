@@ -8,11 +8,8 @@ import { data, Form, Link, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/routine-ask";
 import { api, ApiError, formError } from "~/lib/api.server";
 import { assertSameOrigin } from "~/lib/session.server";
+import { TOKEN_PAGE_HEADERS as HEADERS, TokenShell, tokenPageMeta } from "~/lib/token-page";
 import type { RoutineAskView } from "~/lib/types";
-
-// same-origin, not no-referrer: no-referrer makes a form post send `Origin: null`, which React Router refuses. The
-// token never leaves for another site either way.
-const HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex" };
 
 /** The page and every answer to its form carry these (React Router sends a route's own headers from here only). */
 export function headers() {
@@ -20,7 +17,7 @@ export function headers() {
 }
 
 export function meta() {
-  return [{ title: "Your routine · The Want MCP" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
+  return tokenPageMeta("Your routine");
 }
 
 type Action = "keep" | "pause";
@@ -64,12 +61,12 @@ export default function RoutineAsk({ loaderData }: Route.ComponentProps) {
   const { view, action: wanted } = loaderData;
   if (!view) {
     return (
-      <Shell title="This link has expired">
+      <TokenShell title="This link has expired">
         <p className="text-ink-2">It worked until the routine's next run. You can still keep or pause it from its list.</p>
         <Link to="/app/routines" className="btn btn-want w-full sm:w-fit">
           Open your routines
         </Link>
-      </Shell>
+      </TokenShell>
     );
   }
   const name = `“${view.routine.name}”`;
@@ -78,7 +75,7 @@ export default function RoutineAsk({ loaderData }: Route.ComponentProps) {
   // After an answer, the other choice; before one, the asked one (or both).
   const offer: Action[] = done ? [done === "keep" ? "pause" : "keep"] : wanted ? [wanted] : ["keep", "pause"];
   return (
-    <Shell title={done ? (done === "keep" ? "Kept running" : "Paused") : wanted === "pause" ? `Pause ${name}?` : wanted === "keep" ? `Keep ${name} running?` : `${name}`}>
+    <TokenShell title={done ? (done === "keep" ? "Kept running" : "Paused") : wanted === "pause" ? `Pause ${name}?` : wanted === "keep" ? `Keep ${name} running?` : `${name}`}>
       <p className="text-ink-2">
         Your routine {name} on “{view.routine.list_title}” found things nobody has looked at yet.
       </p>
@@ -105,17 +102,6 @@ export default function RoutineAsk({ loaderData }: Route.ComponentProps) {
           Your routines
         </Link>
       </p>
-    </Shell>
-  );
-}
-
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="wrap grid place-items-center py-12">
-      <div className="card grid w-full max-w-md gap-4 p-6 sm:p-8">
-        <h1 className="text-[1.6rem] leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
-        {children}
-      </div>
-    </div>
+    </TokenShell>
   );
 }

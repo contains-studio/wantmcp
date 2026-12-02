@@ -139,7 +139,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
             <li>
               They come from reminders@wantmcp.com: a daily email with what your routines found, an email at once when something you are waiting
               for reaches your price, an email at once when something is added to a list you follow, the weekly summary, and three about a
-              routine itself (when your Exa key stops working, when its suggestions go unlooked at, and when your URL stops answering).
+              routine itself (when your Exa or AI agent key stops working, when its suggestions go unlooked at, and when your URL stops answering).
             </li>
             <li>
               You can stop each one from the email itself. The rest of your choices are in{" "}
@@ -214,7 +214,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
               routines that used it.
             </li>
           </ul>
-          <p className="mt-5">Everyone on a list can see its routines, whose key a search runs on and whose URL its changes go to, but never the URL itself.</p>
+          <p className="mt-5">Everyone on a list can see its routines, whose key a search or API-key agent runs on and whose URL its changes go to, but never the URL itself.</p>
           <p>What you remove or we erase (a key, a URL, an address) can stay in our database backups for up to 30 days.</p>
         </>
       )}

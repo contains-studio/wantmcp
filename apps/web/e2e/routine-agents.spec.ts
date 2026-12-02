@@ -185,6 +185,8 @@ test.describe("signed-out account hash links (routines launched)", () => {
     );
 
     await page.goto("/privacy");
+    await expect(page.locator("body")).toContainText("when your Exa or AI agent key stops working");
+    await expect(page.locator("body")).toContainText("whose key a search or API-key agent runs on");
     await expect(page.locator("li", { hasText: "You can remove the key at any time" }).getByRole("link", { name: "account page" })).toHaveAttribute(
       "href",
       "/login?next=%2Fapp%2Faccount%23keys",

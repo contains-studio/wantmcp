@@ -224,6 +224,12 @@ test("robots.txt keeps status pages out and /feedback in", async ({ request }) =
   const body = await (await request.get("/robots.txt")).text();
   expect(body).toContain("Disallow: /feedback/\n");
   expect(body).not.toMatch(/Disallow: \/feedback\n/);
+  expect(body).toContain("Disallow: /routine-asks/\n");
+  expect(body).toContain("Disallow: /routine-email-stops/\n");
+  expect(body).toContain("Disallow: /recipient-asks/\n");
+  expect(body).toContain("Disallow: /recipient-stops/\n");
+  expect(body).toContain("Disallow: /connect/key\n");
+  expect(body).not.toMatch(/^Disallow: \/connect$/m);
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).not.toContain("/feedback/");
 });
