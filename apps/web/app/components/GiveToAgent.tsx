@@ -7,7 +7,7 @@ import { BrandLogo } from "./BrandLogo";
 import { CopyButton } from "./CopyButton";
 
 /** The chat apps offered as shortcuts to their own steps on /connect. */
-const CHAT_APPS = ["chatgpt", "claude", "grok-bot", "gemini"];
+const CHAT_APPS = ["chatgpt", "claude", "grok-bot", "muse"];
 
 /**
  * The one next step after making a list: give it to an agent. Shown to the owner until an agent connects to the list
