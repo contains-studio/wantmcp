@@ -103,6 +103,7 @@ test("the header palette applies immediately and survives navigation and reload 
   // Toggling between themes keeps the fan open until the user moves away or clicks elsewhere.
   for (const [name, theme, mode, background] of palettes) {
     const swatch = page.getByRole("button", { name, exact: true });
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/theme") && r.ok());
     if (isMobile) await swatch.tap();
     else await swatch.click();
     await expect(page.locator(".mark-tray")).toBeVisible();
@@ -110,6 +111,7 @@ test("the header palette applies immediately and survives navigation and reload 
     await expect(page.locator("html")).toHaveAttribute("data-account-theme", theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await expect(page.locator("body")).toHaveCSS("background-color", background);
+    await saved;
   }
   if (isMobile) {
     const fan = (await page.locator(".mark-swatches").boundingBox())!;
@@ -126,8 +128,10 @@ test("the header palette applies immediately and survives navigation and reload 
       Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))),
     );
     [finalName, finalTheme, finalMode, finalBg] = palettes[3];
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/theme") && r.ok());
     await page.getByRole("button", { name: finalName, exact: true }).click();
     await expect(page.locator(".mark-tray")).toBeVisible();
+    await saved;
     await page.locator("main h1").first().click();
     await expect(page.locator(".mark-tray")).toBeHidden();
     await expect(page.locator("body")).toHaveCSS("background-color", finalBg);
@@ -153,13 +157,17 @@ test("the keyboard palette picker saves the same preferences as Account", async 
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Light", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Grape Soda", exact: true }).focus();
+  let saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/theme") && r.ok());
   await page.keyboard.press("Space");
   await expect(page.locator(".mark-tray")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-account-theme", "grape-soda");
+  await saved;
   await page.getByRole("button", { name: "Aqua Splash", exact: true }).focus();
+  saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.startsWith("/theme") && r.ok());
   await page.keyboard.press("Space");
   await expect(page.locator(".mark-tray")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-account-theme", "aqua-splash");
+  await saved;
   await page.keyboard.press("Escape");
   await expect(page.locator(".mark-tray")).toBeHidden();
   await expect(trigger).toBeFocused();
