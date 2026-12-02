@@ -17,6 +17,7 @@ import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/compon
 import { CalendarView } from "~/components/CalendarView";
 import { ItemIndex } from "~/components/ItemIndex";
 import { hasDatedItems } from "~/lib/calendar";
+import { stampTzOffset } from "~/lib/due";
 import { LiveUpdates } from "~/components/LiveUpdates";
 import { PreviewContext, ReportLink, ReportMenuItem } from "~/components/Report";
 import { closeMenuOf, Icon, Menu, MenuRemove, MenuSpam, MenuSub } from "~/components/Actions";
@@ -1111,6 +1112,7 @@ function AddItem({
         className={`${empty ? "mt-4" : ""} grid gap-2`}
         onSubmit={(e) => {
           const form = e.currentTarget;
+          stampTzOffset(form);
           const d = form.elements.namedItem("details") as HTMLTextAreaElement | null;
           hadDetails.current = !!d?.value.trim();
           requestAnimationFrame(() => form.reset());

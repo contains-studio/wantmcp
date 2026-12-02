@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useFetcher } from "react-router";
-import { dueDate } from "~/lib/due";
+import { dueDate, localTzOffset } from "~/lib/due";
 import { dueInputParts } from "~/lib/format";
 import { useHydrated } from "~/lib/hooks";
 import type { IntentResult } from "./WriteTools";
@@ -350,7 +350,7 @@ export function InlineDate({ id, fields, value, label, children }: { id: string;
       const curDay = sent ? sent.day : day;
       const curTime = sent ? sent.time : time;
       if (nextDay === curDay && cleanTime === curTime) return;
-      const tzOffset = cleanTime ? new Date().getTimezoneOffset() : 0;
+      const tzOffset = cleanTime ? localTzOffset(nextDay, cleanTime) : 0;
       const iso = nextDay ? dueDate(nextDay, cleanTime, tzOffset) : null;
       setSent({ day: nextDay, time: cleanTime, iso });
       if (!nextDay) setTimeDraft("");

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { useFetcher } from "react-router";
+import { stampTzOffset } from "~/lib/due";
 import { dueInputParts } from "~/lib/format";
 import type { ActorRef, Entry, Item, UserSelf } from "~/lib/types";
 import { Menu, useCloseOnDone } from "./Actions";
@@ -226,7 +227,7 @@ export function EditItem({ item, onDone, label = "What do you want?" }: { item: 
   const dueParts = dueInputParts(item.due_at, { local: hydrated });
   const tzOffset = hydrated ? String(new Date().getTimezoneOffset()) : "";
   return (
-    <fetcher.Form method="post" className="grid gap-2">
+    <fetcher.Form method="post" className="grid gap-2" onSubmit={(e) => stampTzOffset(e.currentTarget)}>
       <input type="hidden" name="intent" value="edit-item" />
       <input type="hidden" name="item_id" value={item.id} />
       <input type="hidden" name="due_tz_offset" value={tzOffset} />

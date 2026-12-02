@@ -2,6 +2,21 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
 const ISO_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/i;
 
+/** The browser's `getTimezoneOffset()` at the chosen local date and time, so DST is that day's, not today's. */
+export function localTzOffset(day: string, time?: string | null): number {
+  const dm = day.trim().match(DATE_RE);
+  if (!dm) return new Date().getTimezoneOffset();
+  const tm = (time ?? "").trim().match(TIME_RE);
+  return new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), tm ? Number(tm[1]) : 12, tm ? Number(tm[2]) : 0).getTimezoneOffset();
+}
+
+/** Fill a form's hidden `due_tz_offset` from its own `due_at` / `due_time` fields. */
+export function stampTzOffset(form: HTMLFormElement) {
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | null;
+  const out = field("due_tz_offset");
+  if (out) out.value = String(localTzOffset(field("due_at")?.value ?? "", field("due_time")?.value));
+}
+
 /**
  * Parse a due date (and optional time + browser timezone offset) into a UTC ISO 8601 string.
  *
