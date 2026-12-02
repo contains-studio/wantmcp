@@ -134,9 +134,9 @@ function Frame({ children, colors = C, motif = null }: { children: React.ReactNo
 }
 
 const FORMATS = [
-  { label: "To buy", art: svgUrl(cartSticker), paper: "#ffe1a1", tilt: -3 },
-  { label: "To get done", art: svgUrl(taskSticker), paper: "#c2ead8", tilt: 2 },
-  { label: "To research", art: svgUrl(researchSticker), paper: "#ffd4df", tilt: -2 },
+  { label: "To buy", art: svgUrl(cartSticker), paper: "#ffe1a1" },
+  { label: "To get done", art: svgUrl(taskSticker), paper: "#c2ead8" },
+  { label: "To research", art: svgUrl(researchSticker), paper: "#ffd4df" },
 ];
 
 const DOT_GRID = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="482"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#c1aed6"/></pattern></defs><rect width="1120" height="482" fill="url(#grid)"/></svg>');
@@ -156,10 +156,14 @@ function HomeCard() {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", fontFamily: "Bricolage", fontWeight: 800, fontSize: 92, lineHeight: .96, letterSpacing: -5.4 }}>
           <span>The todo list for</span><span>Agents &amp; Humans.</span>
         </div>
-        <div style={{ display: "flex", gap: 16, marginTop: 34 }}>
-          {FORMATS.map(({ label, art, paper, tilt }) => (
-            <div key={label} style={{ display: "flex", alignItems: "center", gap: 7, height: 58, padding: "0 15px 0 9px", borderRadius: 15, border: "3px solid #fffdf7", background: paper, transform: `rotate(${tilt}deg)`, fontSize: 26, fontFamily: "Bricolage", fontWeight: 800, letterSpacing: -.6 }}>
-              <img src={art} width={40} height={40} />{label}
+        <div style={{ display: "flex", gap: 18, marginTop: 34 }}>
+          {FORMATS.map(({ label, art, paper }) => (
+            <div key={label} style={{
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+              width: 306, height: 82, borderRadius: 17, border: "3px solid #fffdf7", background: paper,
+              fontSize: 36, fontFamily: "Bricolage", fontWeight: 800, letterSpacing: -.6,
+            }}>
+              <img src={art} width={58} height={58} />{label}
             </div>
           ))}
         </div>
