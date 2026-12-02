@@ -475,7 +475,7 @@ export function AcceptedAnswer({ entry }: { entry: Entry }) {
         <p className="font-display text-[1.3rem] font-bold leading-snug text-ink">{entry.title}</p>
         {entry.description && <div className="whitespace-pre-line break-words text-[1rem] leading-relaxed text-ink">{entry.description}</div>}
         <Links links={links} />
-        <p className="flex flex-wrap items-center gap-2 text-[0.8rem] text-ink-2">
+        <p className="tap-44-row flex flex-wrap items-center gap-2 text-[0.8rem] text-ink-2">
           <ActorTag actor={entry.author} compact /> <Time ts={entry.created_at} />
           <a href={`#${entry.id}`} className="link tap-44 inline-block ml-auto">
             See it with comments
