@@ -14,7 +14,6 @@ import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?inline";
 import inter500 from "@fontsource/inter/files/inter-latin-500-normal.woff?inline";
 import inter600 from "@fontsource/inter/files/inter-latin-600-normal.woff?inline";
-import bricolage800 from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff?inline";
 import cartSticker from "../public/stickers/shopping-lists.svg?raw";
 import taskSticker from "../public/stickers/task-lists.svg?raw";
 import researchSticker from "../public/stickers/research-lists.svg?raw";
@@ -48,7 +47,13 @@ const TAG_SVG =
 
 const svgUrl = (svg: string) => "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
 
-/** The share card's curated partner marks. Ratios and optical sizes preserve each vendor's artwork. */
+/**
+ * The marks on the home card, in order, without lettering (owner, 25 Nov 2026: "remove claude openclaw and
+ * cursor lettering and just make the logo marks bigger", then "instead of cursor and grok in these images use
+ * Hermes icon and Instinct Icon"). This is the owner's own selection for the share image, so it is a list of
+ * its own rather than the site's "Works with" row: Hermes Agent and Instinct are not on that row or on the
+ * connect page. `ratio` is width over height; `card` gives a white app icon an edge so it shows on the light card.
+ */
 const CARD_MARKS: Array<{ id: string; art: string; ratio: number; scale?: number; card?: boolean }> = [
   { id: "chatgpt", art: svgUrl(openaiSvg.replace('viewBox="0 0 716 716"', 'viewBox="170 170 376 376"')), ratio: 1, scale: 1.04 },
   { id: "claude", art: svgUrl(claudeSparkSvg), ratio: 1 },
@@ -60,9 +65,10 @@ const CARD_MARKS: Array<{ id: string; art: string; ratio: number; scale?: number
   { id: "gemini", art: geminiPng, ratio: 1, scale: 1.04 },
 ];
 
-function MarkRow({ size }: { size: number }) {
+/** One row of marks across the top of the card, where the product's own lockup used to be. */
+function MarkRow({ size = 80 }: { size?: number }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 22, height: size + 16 }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: size + 16 }}>
       {CARD_MARKS.map((m) => {
         const h = Math.round(size * (m.scale ?? 1));
         const w = Math.round(h * m.ratio);
@@ -86,8 +92,7 @@ function dataUrlToBuffer(dataUrl: string): ArrayBuffer {
   return out.buffer;
 }
 
-const fonts = (home: boolean) => [
-  ...(home ? [new CustomFont("Bricolage", dataUrlToBuffer(bricolage800), { weight: 800 })] : []),
+const fonts = () => [
   new CustomFont("Inter", dataUrlToBuffer(inter300), { weight: 300 }),
   new CustomFont("Inter", dataUrlToBuffer(inter400), { weight: 400 }),
   new CustomFont("Inter", dataUrlToBuffer(inter500), { weight: 500 }),
@@ -106,7 +111,7 @@ function themeColors(slug: string | null | undefined): { colors: Colors; motif: 
   return { colors, motif };
 }
 
-function Frame({ children, colors = C, motif = null }: { children: React.ReactNode; colors?: Colors; motif?: string | null }) {
+function Frame({ children, colors = C, motif = null, brand = true }: { children: React.ReactNode; colors?: Colors; motif?: string | null; brand?: boolean }) {
   const C = colors;
   return (
     <div
@@ -124,51 +129,78 @@ function Frame({ children, colors = C, motif = null }: { children: React.ReactNo
     >
       {/* the occasion's motif, if the look has one; no glows or washes */}
       {motif && <img src={motif} width={560} height={420} style={{ position: "absolute", right: 0, top: 10 }} />}
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <img src={TAG_SVG} width={48} height={48} />
-        <div style={{ display: "flex", fontSize: 32, fontWeight: 600, letterSpacing: -0.6 }}>The Want MCP</div>
-      </div>
+      {brand && (
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <img src={TAG_SVG} width={48} height={48} />
+          <div style={{ display: "flex", fontSize: 32, fontWeight: 600, letterSpacing: -0.6 }}>The Want MCP</div>
+        </div>
+      )}
       {children}
     </div>
   );
 }
 
-const FORMATS = [
-  { label: "To buy", art: svgUrl(cartSticker), paper: "#ffe1a1" },
-  { label: "To get done", art: svgUrl(taskSticker), paper: "#c2ead8" },
-  { label: "To research", art: svgUrl(researchSticker), paper: "#ffd4df" },
+/**
+ * The home card (owner, 25 Nov 2026). It exists to get a click, and the link preview prints the name, the tagline
+ * and the address under it, so the card repeats none of them and carries no logo of ours:
+ *  - the marks of the apps it works with, where our lockup used to be;
+ *  - the question, "What Do You Want?", on one line;
+ *  - the three kinds of list as stickers;
+ *  - the one thing to do, in the owner's words.
+ * Nothing sits in the bottom fifth: X lays the link's title over it, and the line there was covered.
+ */
+const STICKERS = [
+  // The home page's three (owner, 29 Nov 2026): To buy, To get done, To research.
+  { text: "TO BUY", color: "#ffe1a1", art: svgUrl(cartSticker) },
+  { text: "TO GET DONE", color: "#c2ead8", art: svgUrl(taskSticker) },
+  { text: "TO RESEARCH", color: "#ffd4df", art: svgUrl(researchSticker) },
 ];
 
-const DOT_GRID = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="482"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#c1aed6"/></pattern></defs><rect width="1120" height="482" fill="url(#grid)"/></svg>');
-
-/** Keep the headline and sticker labels clear of link-title overlays along the bottom edge. */
 function HomeCard() {
   return (
-    <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: C.paper, color: C.ink, padding: "28px 40px 34px", fontFamily: "Inter" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px", height: 64, marginBottom: 22 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "Bricolage", fontWeight: 800, fontSize: 39, letterSpacing: -2.1 }}>
-          <img src={TAG_SVG} width={52} height={52} />The Want MCP
+    <Frame brand={false}>
+      {/* Everything sits in the top four fifths: X lays the link's title over the bottom edge of the image, and
+          other apps crop it (owner's screenshot, 25 Nov 2026: the last line was covered). */}
+      <div style={{ display: "flex", flexDirection: "column", marginTop: -8 }}>
+        <MarkRow size={68} />
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 24, fontSize: 84, fontWeight: 600, letterSpacing: -2.6, lineHeight: 1.05, whiteSpace: "nowrap" }}>
+          What Do You Want?
         </div>
-        <MarkRow size={33} />
-      </div>
-      <div style={{ display: "flex", position: "relative", flex: 1, flexDirection: "column", justifyContent: "center", alignItems: "center", paddingBottom: 24, background: "#dfd0fa", borderRadius: 29, border: "2px solid #614b62", overflow: "hidden" }}>
-        <img src={DOT_GRID} width={1120} height={482} style={{ position: "absolute", top: 0, right: 0 }} />
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", fontFamily: "Bricolage", fontWeight: 800, fontSize: 92, lineHeight: .96, letterSpacing: -5.4 }}>
-          <span>The todo list for</span><span>Agents &amp; Humans.</span>
-        </div>
-        <div style={{ display: "flex", gap: 18, marginTop: 34 }}>
-          {FORMATS.map(({ label, art, paper }) => (
-            <div key={label} style={{
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
-              width: 306, height: 82, borderRadius: 17, border: "3px solid #fffdf7", background: paper,
-              fontSize: 36, fontFamily: "Bricolage", fontWeight: 800, letterSpacing: -.6,
-            }}>
-              <img src={art} width={58} height={58} />{label}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 20, marginTop: 30 }}>
+          {STICKERS.map((k) => (
+            <div
+              key={k.text}
+              style={{
+                display: "flex",
+                background: k.color,
+                alignItems: "center",
+                gap: 10,
+                color: C.ink,
+                fontSize: 32,
+                whiteSpace: "nowrap",
+                fontWeight: 600,
+                letterSpacing: 0.5,
+                lineHeight: 1,
+                padding: "12px 18px",
+                borderRadius: 22,
+                border: "6px solid #ffffff",
+                boxShadow: "0 8px 20px rgba(0,0,0,0.16), 0 2px 5px rgba(0,0,0,0.12)",
+              }}
+            >
+              <img src={k.art} width={58} height={58} />
+              {k.text}
             </div>
           ))}
         </div>
+        <div style={{ display: "flex", flexDirection: "column", marginTop: 38, alignItems: "center", gap: 4 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12, fontSize: 36, letterSpacing: -0.6 }}>
+            <span style={{ color: C.ink2, fontWeight: 400 }}>Tell your agent</span>
+            <span style={{ fontWeight: 600 }}>“set up wantmcp.com for the things I want”</span>
+          </div>
+          <div style={{ display: "flex", fontSize: 36, color: C.ink2, fontWeight: 400, letterSpacing: -0.6 }}>and it will take care of the rest.</div>
+        </div>
       </div>
-    </div>
+    </Frame>
   );
 }
 
@@ -278,7 +310,7 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
       if (list.visibility === "private") throw new Error("private list");
       element = <ListCard list={list} />;
     }
-    const image = await ImageResponse.async(element, { width: 1200, height: 630, fonts: fonts(m[1] === "home") });
+    const image = await ImageResponse.async(element, { width: 1200, height: 630, fonts: fonts() });
     const res = new Response(image.body, {
       status: 200,
       headers: {

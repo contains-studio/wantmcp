@@ -22,7 +22,7 @@ test("site shares use the same light card for readers with a dark preference", a
     const image = await page.locator('meta[property="og:image"]').getAttribute("content");
     expect(image).toMatch(/\/og\/home\.png\?v=\d+$/);
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image!);
-    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /The todo list for Agents & Humans/);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /What Do You Want\?/);
   }
   const render = await request.get(`/og/home.png?v=${Date.now()}`, { maxRedirects: 0 });
   const fallback = await request.get("/og.png");
