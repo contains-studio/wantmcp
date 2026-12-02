@@ -1,3 +1,4 @@
+import { siteShareImage } from "~/lib/share-image";
 import { StickerHeading } from "~/components/Sticker";
 import { Link, redirect } from "react-router";
 import type { Route } from "./+types/themes";
@@ -69,8 +70,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     { property: "og:title", content: "Layouts and themes" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/themes` },
-    { property: "og:image", content: `${origin}/og/home.png?v=15` },
-    { name: "twitter:card", content: "summary_large_image" },
+    ...siteShareImage(origin),
   ];
 }
 

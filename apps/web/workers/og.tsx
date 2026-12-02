@@ -8,12 +8,15 @@
  * Responses are cached in the Workers Cache API. Any error falls back to the static
  * /og.png (a saved render of the home card).
  */
+import { CAMPING_LIST_EXAMPLE } from "../app/content/camping-list";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
 import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?inline";
 import inter500 from "@fontsource/inter/files/inter-latin-500-normal.woff?inline";
 import inter600 from "@fontsource/inter/files/inter-latin-600-normal.woff?inline";
+import bricolage800 from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff?inline";
+import tentSticker from "../public/stickers/camping-tent.svg?raw";
 import cartSticker from "../public/stickers/shopping-lists.svg?raw";
 import taskSticker from "../public/stickers/task-lists.svg?raw";
 import researchSticker from "../public/stickers/research-lists.svg?raw";
@@ -47,13 +50,7 @@ const TAG_SVG =
 
 const svgUrl = (svg: string) => "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
 
-/**
- * The marks on the home card, in order, without lettering (owner, 25 Nov 2026: "remove claude openclaw and
- * cursor lettering and just make the logo marks bigger", then "instead of cursor and grok in these images use
- * Hermes icon and Instinct Icon"). This is the owner's own selection for the share image, so it is a list of
- * its own rather than the site's "Works with" row: Hermes Agent and Instinct are not on that row or on the
- * connect page. `ratio` is width over height; `card` gives a white app icon an edge so it shows on the light card.
- */
+/** The share card's curated partner marks. Ratios and optical sizes preserve each vendor's artwork. */
 const CARD_MARKS: Array<{ id: string; art: string; ratio: number; scale?: number; card?: boolean }> = [
   { id: "chatgpt", art: svgUrl(openaiSvg.replace('viewBox="0 0 716 716"', 'viewBox="170 170 376 376"')), ratio: 1, scale: 1.04 },
   { id: "claude", art: svgUrl(claudeSparkSvg), ratio: 1 },
@@ -65,10 +62,9 @@ const CARD_MARKS: Array<{ id: string; art: string; ratio: number; scale?: number
   { id: "gemini", art: geminiPng, ratio: 1, scale: 1.04 },
 ];
 
-/** One row of marks across the top of the card, where the product's own lockup used to be. */
-function MarkRow({ size = 80 }: { size?: number }) {
+function MarkRow({ size }: { size: number }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: size + 16 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 22, height: size + 16 }}>
       {CARD_MARKS.map((m) => {
         const h = Math.round(size * (m.scale ?? 1));
         const w = Math.round(h * m.ratio);
@@ -92,7 +88,8 @@ function dataUrlToBuffer(dataUrl: string): ArrayBuffer {
   return out.buffer;
 }
 
-const fonts = () => [
+const fonts = (home: boolean) => [
+  ...(home ? [new CustomFont("Bricolage", dataUrlToBuffer(bricolage800), { weight: 800 })] : []),
   new CustomFont("Inter", dataUrlToBuffer(inter300), { weight: 300 }),
   new CustomFont("Inter", dataUrlToBuffer(inter400), { weight: 400 }),
   new CustomFont("Inter", dataUrlToBuffer(inter500), { weight: 500 }),
@@ -111,7 +108,7 @@ function themeColors(slug: string | null | undefined): { colors: Colors; motif: 
   return { colors, motif };
 }
 
-function Frame({ children, colors = C, motif = null, brand = true }: { children: React.ReactNode; colors?: Colors; motif?: string | null; brand?: boolean }) {
+function Frame({ children, colors = C, motif = null }: { children: React.ReactNode; colors?: Colors; motif?: string | null }) {
   const C = colors;
   return (
     <div
@@ -129,79 +126,69 @@ function Frame({ children, colors = C, motif = null, brand = true }: { children:
     >
       {/* the occasion's motif, if the look has one; no glows or washes */}
       {motif && <img src={motif} width={560} height={420} style={{ position: "absolute", right: 0, top: 10 }} />}
-      {brand && (
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <img src={TAG_SVG} width={48} height={48} />
-          <div style={{ display: "flex", fontSize: 32, fontWeight: 600, letterSpacing: -0.6 }}>The Want MCP</div>
-        </div>
-      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <img src={TAG_SVG} width={48} height={48} />
+        <div style={{ display: "flex", fontSize: 32, fontWeight: 600, letterSpacing: -0.6 }}>The Want MCP</div>
+      </div>
       {children}
     </div>
   );
 }
 
-/**
- * The home card (owner, 25 Nov 2026). It exists to get a click, and the link preview prints the name, the tagline
- * and the address under it, so the card repeats none of them and carries no logo of ours:
- *  - the marks of the apps it works with, where our lockup used to be;
- *  - the question, "What Do You Want?", on one line;
- *  - the three kinds of list as stickers;
- *  - the one thing to do, in the owner's words.
- * Nothing sits in the bottom fifth: X lays the link's title over it, and the line there was covered.
- */
-const STICKERS = [
-  // The home page's three (owner, 29 Nov 2026): To buy, To get done, To research.
-  { text: "TO BUY", color: "#ffe1a1", art: svgUrl(cartSticker), tilt: -3 },
-  { text: "TO GET DONE", color: "#c2ead8", art: svgUrl(taskSticker), tilt: 2 },
-  { text: "TO RESEARCH", color: "#ffd4df", art: svgUrl(researchSticker), tilt: -2 },
+const FORMATS = [
+  { label: "To buy", art: svgUrl(cartSticker), paper: "#ffe1a1", tilt: -3 },
+  { label: "To get done", art: svgUrl(taskSticker), paper: "#c2ead8", tilt: 2 },
+  { label: "To research", art: svgUrl(researchSticker), paper: "#ffd4df", tilt: -2 },
 ];
 
+const DOT_GRID = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="510" height="465"><defs><pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#b6a5c9"/></pattern></defs><rect width="510" height="465" fill="url(#grid)"/></svg>');
+
+function CampingNotebook() {
+  return (
+    <div style={{ display: "flex", position: "absolute", top: 99, right: 47, width: 438, height: 225, flexDirection: "column",
+      padding: "25px 20px 20px 42px", transform: "rotate(-4deg)", background: "#fff8df", border: "2px solid #443548",
+      borderRadius: "9px 16px 16px 9px", boxShadow: "4px 6px 0 #efadbf, 6px 8px 0 #443548", color: "#35293c" }}>
+      <div style={{ position: "absolute", top: 0, bottom: 0, left: 23, width: 2, background: "#e6a2b7" }} />
+      {[33, 71, 109, 147, 185].map((top) => (
+        <div key={top} style={{ position: "absolute", left: -12, top, width: 25, height: 8, borderRadius: 6, background: "#e0d7db", border: "1.5px solid #443548" }} />
+      ))}
+      <img src={svgUrl(tentSticker)} width={96} height={96} style={{ position: "absolute", right: 9, top: -47, transform: "rotate(7deg)" }} />
+      <div style={{ display: "flex", fontFamily: "Bricolage", fontWeight: 800, fontSize: 33, letterSpacing: -1.4, marginBottom: 12 }}>Our camping list</div>
+      {CAMPING_LIST_EXAMPLE.map(({ agent, result, tabColor }) => (
+        <div key={agent} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 40, borderBottom: "1px solid #d3d2d7", fontSize: 22, fontWeight: 500 }}>
+          <span>{result}</span>
+          <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 107, height: 30, borderRadius: "3px 7px 7px 3px", background: tabColor, color: "#30242b", fontSize: 18, fontWeight: 600 }}>{agent}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Keep the headline and example above the bottom fifth, where some clients overlay the link title. */
 function HomeCard() {
   return (
-    <Frame brand={false}>
-      {/* Everything sits in the top four fifths: X lays the link's title over the bottom edge of the image, and
-          other apps crop it (owner's screenshot, 25 Nov 2026: the last line was covered). */}
-      <div style={{ display: "flex", flexDirection: "column", marginTop: -8 }}>
-        <MarkRow size={68} />
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 24, fontSize: 84, fontWeight: 600, letterSpacing: -2.6, lineHeight: 1.05, whiteSpace: "nowrap" }}>
-          What Do You Want?
+    <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: C.paper, color: C.ink, padding: "28px 40px 34px", fontFamily: "Inter" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 12px", height: 64, marginBottom: 22 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "Bricolage", fontWeight: 800, fontSize: 39, letterSpacing: -2.1 }}>
+          <img src={TAG_SVG} width={52} height={52} />The Want MCP
         </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 20, marginTop: 30 }}>
-          {STICKERS.map((k) => (
-            <div
-              key={k.text}
-              style={{
-                display: "flex",
-                background: k.color,
-                alignItems: "center",
-                gap: 10,
-                color: C.ink,
-                fontSize: 32,
-                whiteSpace: "nowrap",
-                fontWeight: 600,
-                letterSpacing: 0.5,
-                lineHeight: 1,
-                padding: "12px 18px",
-                borderRadius: 22,
-                border: "6px solid #ffffff",
-                boxShadow: "0 8px 20px rgba(0,0,0,0.16), 0 2px 5px rgba(0,0,0,0.12)",
-                transform: `rotate(${k.tilt}deg)`,
-              }}
-            >
-              <img src={k.art} width={58} height={58} />
-              {k.text}
+        <MarkRow size={33} />
+      </div>
+      <div style={{ display: "flex", position: "relative", flex: 1, flexDirection: "column", justifyContent: "center", paddingLeft: 48, background: "#dfd0fa", borderRadius: 29, border: "2px solid #614b62", overflow: "hidden" }}>
+        <img src={DOT_GRID} width={510} height={465} style={{ position: "absolute", top: 0, right: 0 }} />
+        <div style={{ display: "flex", flexDirection: "column", fontFamily: "Bricolage", fontWeight: 800, fontSize: 84, lineHeight: .95, letterSpacing: -4.7 }}>
+          <span>The todo list</span><span>for Agents</span><span>&amp; Humans.</span>
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 26 }}>
+          {FORMATS.map(({ label, art, paper, tilt }) => (
+            <div key={label} style={{ display: "flex", alignItems: "center", gap: 4, height: 42, padding: "0 10px 0 5px", borderRadius: 12, border: "3px solid #fffdf7", background: paper, transform: `rotate(${tilt}deg)`, fontSize: 19, fontFamily: "Bricolage", fontWeight: 800, letterSpacing: -.6 }}>
+              <img src={art} width={32} height={32} />{label}
             </div>
           ))}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 38, alignItems: "center", gap: 4 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12, fontSize: 36, letterSpacing: -0.6 }}>
-            <span style={{ color: C.ink2, fontWeight: 400 }}>Tell your agent</span>
-            <span style={{ fontWeight: 600 }}>“set up wantmcp.com for the things I want”</span>
-          </div>
-          <div style={{ display: "flex", fontSize: 36, color: C.ink2, fontWeight: 400, letterSpacing: -0.6 }}>and it will take care of the rest.</div>
-        </div>
+        <CampingNotebook />
       </div>
-    </Frame>
+    </div>
   );
 }
 
@@ -311,7 +298,7 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
       if (list.visibility === "private") throw new Error("private list");
       element = <ListCard list={list} />;
     }
-    const image = await ImageResponse.async(element, { width: 1200, height: 630, fonts: fonts() });
+    const image = await ImageResponse.async(element, { width: 1200, height: 630, fonts: fonts(m[1] === "home") });
     const res = new Response(image.body, {
       status: 200,
       headers: {

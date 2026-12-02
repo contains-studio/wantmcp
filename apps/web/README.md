@@ -153,7 +153,7 @@ colour, type, shape, layout and decoration, never control sizes, label placement
 `/og/home.png` and `/og/l/{id}.png` are rendered on the Worker with Satori and resvg (WASM) via
 [`@cf-wasm/og`](https://www.npmjs.com/package/@cf-wasm/og), using static Fontsource woff files, and cached with the
 Workers Cache API. On any error they redirect to the static `public/og.png`. If you change the home card in
-`workers/og.tsx`, save a fresh render over `public/og.png` and bump the `?v=` in `app/routes/home.tsx`.
+`workers/og.tsx`, save a fresh render over `public/og.png` and bump the `?v=` in `app/lib/share-image.ts`.
 
 ## Errors
 
