@@ -773,7 +773,7 @@ export function DueLeadDaysField({ initial }: { initial: number[] }) {
     .sort((a, b) => b - a)
     .join(", ");
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2">
       <fieldset className="grid gap-1.5">
         <legend className="label mb-1">How long before</legend>
         <div className="flex flex-wrap gap-1.5">
@@ -792,19 +792,22 @@ export function DueLeadDaysField({ initial }: { initial: number[] }) {
           ))}
         </div>
       </fieldset>
-      <label className="field">
-        <span className="label">Other days before (optional)</span>
-        <input
-          name="lead_days_custom"
-          type="text"
-          className="input w-full sm:w-56"
-          defaultValue={initialCustom}
-          placeholder="e.g. 5, 21"
-          autoComplete="off"
-          inputMode="text"
-        />
-        <span className="hint">Whole numbers from 0 to 30, separated by commas (up to 6 days total).</span>
-      </label>
+      <details className="rt-fold" open={Boolean(initialCustom)}>
+        <summary className="textlink-btn inline-flex min-h-11 items-center text-[0.88rem]">Other days before (optional)</summary>
+        <label className="field rt-fold-body">
+          <span className="sr-only">Other days before (optional)</span>
+          <input
+            name="lead_days_custom"
+            type="text"
+            className="input w-full sm:w-56"
+            defaultValue={initialCustom}
+            placeholder="e.g. 5, 21"
+            autoComplete="off"
+            inputMode="text"
+          />
+          <span className="hint">Whole numbers from 0 to 30, separated by commas (up to 6 days total).</span>
+        </label>
+      </details>
     </div>
   );
 }

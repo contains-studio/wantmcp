@@ -66,6 +66,7 @@ test.describe("Label-triggered routines & flexible due reminder lead days", () =
     await newForm.locator('input[name="lead_days"][value="7"]').uncheck();
     await newForm.locator('input[name="lead_days"][value="1"]').uncheck();
     await newForm.locator('input[name="lead_days"][value="2"]').check();
+    await newForm.locator("summary", { hasText: "Other days before" }).click();
     await newForm.locator('input[name="lead_days_custom"]').fill("5");
     await newForm.locator('select[name="dr_ft_field_0"]').selectOption("stage");
     await newForm.locator('select[name="dr_ft_op_0"]').selectOption("is");
@@ -80,6 +81,7 @@ test.describe("Label-triggered routines & flexible due reminder lead days", () =
 
     // 4) Edit settings on the first label-scoped card: add custom day 21 and update label to Applied
     await touringCard.locator("summary", { hasText: "Change settings" }).click();
+    await touringCard.locator("summary", { hasText: "Other days before" }).click();
     await touringCard.locator('input[name="lead_days_custom"]').fill("21");
     await touringCard.locator('select[name="dr_ft_value_0"]').selectOption("Applied");
     await touringCard.getByRole("button", { name: "Save settings" }).click();
@@ -139,7 +141,12 @@ test.describe("Label-triggered routines & flexible due reminder lead days", () =
       expect(box!.height, `chip ${i} height >= 44px`).toBeGreaterThanOrEqual(44);
     }
 
-    // Check 44px touch target on custom days input, field select, and submit button
+    // Check 44px touch target on custom days disclosure, input, field select, and submit button
+    const customSummary = section.locator("summary", { hasText: "Other days before" });
+    const summaryBox = await customSummary.boundingBox();
+    expect(summaryBox).not.toBeNull();
+    expect(summaryBox!.height).toBeGreaterThanOrEqual(44);
+    await customSummary.click();
     for (const loc of [
       section.locator('input[name="lead_days_custom"]'),
       section.locator('select[name="dr_ft_field_0"]'),
