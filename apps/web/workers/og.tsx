@@ -151,9 +151,9 @@ function Frame({ children, colors = C, motif = null, brand = true }: { children:
  */
 const STICKERS = [
   // The home page's three (owner, 29 Nov 2026): To buy, To get done, To research.
-  { text: "TO BUY", color: "#ffe1a1", art: svgUrl(cartSticker), tilt: -3 },
-  { text: "TO GET DONE", color: "#c2ead8", art: svgUrl(taskSticker), tilt: 2 },
-  { text: "TO RESEARCH", color: "#ffd4df", art: svgUrl(researchSticker), tilt: -2 },
+  { text: "TO BUY", color: "#ffe1a1", art: svgUrl(cartSticker) },
+  { text: "TO GET DONE", color: "#c2ead8", art: svgUrl(taskSticker) },
+  { text: "TO RESEARCH", color: "#ffd4df", art: svgUrl(researchSticker) },
 ];
 
 function HomeCard() {
@@ -185,7 +185,6 @@ function HomeCard() {
                 borderRadius: 22,
                 border: "6px solid #ffffff",
                 boxShadow: "0 8px 20px rgba(0,0,0,0.16), 0 2px 5px rgba(0,0,0,0.12)",
-                transform: `rotate(${k.tilt}deg)`,
               }}
             >
               <img src={k.art} width={58} height={58} />

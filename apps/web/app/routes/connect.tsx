@@ -1,3 +1,4 @@
+import { siteShareImage } from "~/lib/share-image";
 import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useState } from "react";
 import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
@@ -86,8 +87,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: "Connect an agent to The Want MCP" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/connect` },
-    { property: "og:image", content: `${origin}/og/home.png?v=15` },
-    { name: "twitter:card", content: "summary_large_image" },
+    ...siteShareImage(origin),
   ];
 }
 

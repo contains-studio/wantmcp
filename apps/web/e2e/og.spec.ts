@@ -14,6 +14,25 @@ for (const path of ["/og/home.png", "/og/l/lst_desk2026.png", "/og/for/black-fri
   });
 }
 
+test("site shares use the same light card for readers with a dark preference", async ({ request, page, baseURL }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.context().addCookies([{ name: "wm_palette", value: "cobalt", url: baseURL! }]);
+  for (const path of ["/", "/connect", "/developers", "/for", "/themes", "/themes/doc"]) {
+    await page.goto(path);
+    const image = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(image).toMatch(/\/og\/home\.png\?v=\d+$/);
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image!);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /What Do You Want\?/);
+  }
+  const render = await request.get(`/og/home.png?v=${Date.now()}`, { maxRedirects: 0 });
+  const fallback = await request.get("/og.png");
+  expect(render.status()).toBe(200);
+  expect(fallback.status()).toBe(200);
+  const image = await render.body();
+  expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630]);
+  expect(image.equals(await fallback.body())).toBe(true);
+});
+
 test("a private list gets the generic share image", async ({ request }) => {
   const res = await request.get(`/og/l/lst_tasks.png?v=${Date.now()}`, { maxRedirects: 0 });
   expect(res.status()).toBe(302);

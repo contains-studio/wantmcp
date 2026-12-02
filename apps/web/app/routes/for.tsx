@@ -1,3 +1,4 @@
+import { siteShareImage } from "~/lib/share-image";
 import { Sticker, StickerHeading, formatSticker } from "~/components/Sticker";
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
@@ -50,8 +51,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: "Lists for every kind of job" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/for` },
-    { property: "og:image", content: `${origin}/og/home.png?v=15` },
-    { name: "twitter:card", content: "summary_large_image" },
+    ...siteShareImage(origin),
   ];
 }
 

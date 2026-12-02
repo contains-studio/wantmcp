@@ -1,3 +1,4 @@
+import { siteShareImage } from "~/lib/share-image";
 import { Sticker, StickerHeading } from "~/components/Sticker";
 /**
  * /developers (SPEC 24.3): "Build with The Want MCP", the guide the MCP layer keeps in the server repo and checks against
@@ -30,7 +31,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: guide.title },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/developers` },
-    { property: "og:image", content: `${origin}/og/home.png?v=15` },
+    ...siteShareImage(origin),
   ];
 }
 
