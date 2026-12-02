@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { acceptDialogs, createList, freshEmail, MOCK_CODE, enterCode, resetMock, signIn } from "./helpers";
 
@@ -19,11 +20,24 @@ test("robots.txt allows the agent instructions", async ({ request }) => {
   expect(body).toContain("Allow: /agents.txt");
 });
 
-test("/connect: no account yet? the home page's words for an agent, and the agent instructions folded", async ({ page }) => {
+test("/connect: shows copy prompt above 'Or add the MCP directly' when signed out and signed in", async ({ page }) => {
+  const checkHeader = async () => {
+    const cover = page.locator("header.setup-cover");
+    await expect(cover.getByText("Tell your agent", { exact: true })).toBeVisible();
+    const copyPromptBtn = cover.getByRole("button", { name: /set up wantmcp\.com for keeping track of the things I want/ });
+    const mcpLabel = cover.getByText("Or add the MCP directly", { exact: true });
+    const copyUrlBtn = cover.getByRole("button", { name: "Copy server URL" });
+    await expect(copyPromptBtn).toBeVisible();
+    await expect(mcpLabel).toBeVisible();
+    await expect(copyUrlBtn).toBeVisible();
+    const promptBox = (await copyPromptBtn.boundingBox())!;
+    const labelBox = (await mcpLabel.boundingBox())!;
+    expect(labelBox.y).toBeGreaterThan(promptBox.y + promptBox.height);
+  };
+
   await page.goto("/connect");
   // The same sentence and copy button as the home page, not a jump into agent text.
-  await expect(page.getByText("No account yet? Tell your agent:")).toBeVisible();
-  await expect(page.getByRole("button", { name: /set up wantmcp\.com for keeping track of the things I want/ })).toBeVisible();
+  await checkHeader();
   await expect(page.getByRole("link", { name: "Your agent can start a list for you" })).toHaveCount(0);
   // The instructions stay in the page for agents reading it, closed for people; /llms.txt stays a visible link.
   const block = page.locator("#for-agents");
@@ -33,6 +47,15 @@ test("/connect: no account yet? the home page's words for an agent, and the agen
   await expect(block.getByText("Never type a person's email address", { exact: false })).toBeHidden();
   await block.getByText("For agents: the full instructions").click();
   await expect(block.getByText("Never type a person's email address", { exact: false })).toBeVisible();
+
+  await signIn(page, freshEmail("connect-agent-line"));
+  await page.goto("/connect");
+  await checkHeader();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length} × ${v.help} (${v.nodes[0]?.target.join(" ")})`), `signed-in /connect ${scheme}`).toEqual([]);
+  }
 });
 
 test("after keeping a list, one line says who started it, once", async ({ page }) => {

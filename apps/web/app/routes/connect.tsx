@@ -920,10 +920,10 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         </div>
         <div className="grid min-w-0 content-start gap-4">
           {/* The home page's words for an agent, with its copy button. */}
-          {!loaderData.signedIn && <AgentLine lead="No account yet? Tell your agent:" className="grid max-w-full justify-items-start gap-1.5" />}
+          <AgentLine lead="Tell your agent" className="grid max-w-full justify-items-start gap-1.5" />
           <div className="grid max-w-xl gap-1.5">
             <span id="url-l" className="label">
-              Server URL
+              Or add the MCP directly
             </span>
             <div className="flex items-stretch gap-2">
               <code aria-labelledby="url-l" className="input flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem] sm:text-[0.95rem]">

@@ -30,6 +30,8 @@ test("Routines: after Share a list, a tile per kind: its icon, two words and one
   expect(order.slice(order.indexOf("share-h"), order.indexOf("share-h") + 3)).toEqual(["share-h", "routines-h", "preferences-h"]);
   const section = page.locator("section[aria-labelledby=routines-h]");
   await expect(section.getByRole("heading", { level: 2 })).toHaveText("Set a routine.");
+  await expect(section).toContainText("Your list keeps working while you're away.");
+  await expect(section).not.toContainText("A routine never changes a list without asking.");
   // Approach A (owner, 29 Nov 2026: "Keep the headlines to 2 words. i dont like the language of having me").
   await expect(section.getByRole("heading", { level: 3 })).toHaveText(TILES.map((t) => t[0]));
   await expect(section.locator(".routine-tile-line")).toHaveText(TILES.map((t) => t[1]));
