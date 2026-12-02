@@ -1,4 +1,3 @@
-import { CAMPING_LIST_EXAMPLE } from "~/content/camping-list";
 import { siteShareImage } from "~/lib/share-image";
 import { formatSticker, Sticker } from "~/components/Sticker";
 import { BrandLogo } from "~/components/BrandLogo";
@@ -160,7 +159,11 @@ function AgentNotebook() {
         <p className="paper-title">Our camping list</p>
         <Sticker name="camping-tent" size={64} className="paper-tent" />
         <ol className="paper-results" role="list">
-          {CAMPING_LIST_EXAMPLE.map(({ agent, result }) => (
+          {[
+            ["ChatGPT", "Found 3 tents"],
+            ["Claude", "Picked the lightest"],
+            ["Muse", "Found it for $89"],
+          ].map(([agent, result]) => (
             <li key={agent}>
               <span className="paper-author" data-agent={agent}><AgentMark name={agent} />{agent}</span>
               <span className="paper-result">{result}</span>

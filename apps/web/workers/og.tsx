@@ -8,7 +8,6 @@
  * Responses are cached in the Workers Cache API. Any error falls back to the static
  * /og.png (a saved render of the home card).
  */
-import { CAMPING_LIST_EXAMPLE } from "../app/content/camping-list";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
 import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline";
@@ -16,7 +15,6 @@ import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff?inline
 import inter500 from "@fontsource/inter/files/inter-latin-500-normal.woff?inline";
 import inter600 from "@fontsource/inter/files/inter-latin-600-normal.woff?inline";
 import bricolage800 from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff?inline";
-import tentSticker from "../public/stickers/camping-tent.svg?raw";
 import cartSticker from "../public/stickers/shopping-lists.svg?raw";
 import taskSticker from "../public/stickers/task-lists.svg?raw";
 import researchSticker from "../public/stickers/research-lists.svg?raw";
@@ -141,30 +139,9 @@ const FORMATS = [
   { label: "To research", art: svgUrl(researchSticker), paper: "#ffd4df", tilt: -2 },
 ];
 
-const DOT_GRID = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="510" height="465"><defs><pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#b6a5c9"/></pattern></defs><rect width="510" height="465" fill="url(#grid)"/></svg>');
+const DOT_GRID = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="482"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#c1aed6"/></pattern></defs><rect width="1120" height="482" fill="url(#grid)"/></svg>');
 
-function CampingNotebook() {
-  return (
-    <div style={{ display: "flex", position: "absolute", top: 99, right: 47, width: 438, height: 225, flexDirection: "column",
-      padding: "25px 20px 20px 42px", transform: "rotate(-4deg)", background: "#fff8df", border: "2px solid #443548",
-      borderRadius: "9px 16px 16px 9px", boxShadow: "4px 6px 0 #efadbf, 6px 8px 0 #443548", color: "#35293c" }}>
-      <div style={{ position: "absolute", top: 0, bottom: 0, left: 23, width: 2, background: "#e6a2b7" }} />
-      {[33, 71, 109, 147, 185].map((top) => (
-        <div key={top} style={{ position: "absolute", left: -12, top, width: 25, height: 8, borderRadius: 6, background: "#e0d7db", border: "1.5px solid #443548" }} />
-      ))}
-      <img src={svgUrl(tentSticker)} width={96} height={96} style={{ position: "absolute", right: 9, top: -47, transform: "rotate(7deg)" }} />
-      <div style={{ display: "flex", fontFamily: "Bricolage", fontWeight: 800, fontSize: 33, letterSpacing: -1.4, marginBottom: 12 }}>Our camping list</div>
-      {CAMPING_LIST_EXAMPLE.map(({ agent, result, tabColor }) => (
-        <div key={agent} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 40, borderBottom: "1px solid #d3d2d7", fontSize: 22, fontWeight: 500 }}>
-          <span>{result}</span>
-          <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 107, height: 30, borderRadius: "3px 7px 7px 3px", background: tabColor, color: "#30242b", fontSize: 18, fontWeight: 600 }}>{agent}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Keep the headline and example above the bottom fifth, where some clients overlay the link title. */
+/** Keep the headline and sticker labels clear of link-title overlays along the bottom edge. */
 function HomeCard() {
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: C.paper, color: C.ink, padding: "28px 40px 34px", fontFamily: "Inter" }}>
@@ -174,19 +151,18 @@ function HomeCard() {
         </div>
         <MarkRow size={33} />
       </div>
-      <div style={{ display: "flex", position: "relative", flex: 1, flexDirection: "column", justifyContent: "center", paddingLeft: 48, background: "#dfd0fa", borderRadius: 29, border: "2px solid #614b62", overflow: "hidden" }}>
-        <img src={DOT_GRID} width={510} height={465} style={{ position: "absolute", top: 0, right: 0 }} />
-        <div style={{ display: "flex", flexDirection: "column", fontFamily: "Bricolage", fontWeight: 800, fontSize: 84, lineHeight: .95, letterSpacing: -4.7 }}>
-          <span>The todo list</span><span>for Agents</span><span>&amp; Humans.</span>
+      <div style={{ display: "flex", position: "relative", flex: 1, flexDirection: "column", justifyContent: "center", alignItems: "center", paddingBottom: 24, background: "#dfd0fa", borderRadius: 29, border: "2px solid #614b62", overflow: "hidden" }}>
+        <img src={DOT_GRID} width={1120} height={482} style={{ position: "absolute", top: 0, right: 0 }} />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", fontFamily: "Bricolage", fontWeight: 800, fontSize: 92, lineHeight: .96, letterSpacing: -5.4 }}>
+          <span>The todo list for</span><span>Agents &amp; Humans.</span>
         </div>
-        <div style={{ display: "flex", gap: 10, marginTop: 26 }}>
+        <div style={{ display: "flex", gap: 16, marginTop: 34 }}>
           {FORMATS.map(({ label, art, paper, tilt }) => (
-            <div key={label} style={{ display: "flex", alignItems: "center", gap: 4, height: 42, padding: "0 10px 0 5px", borderRadius: 12, border: "3px solid #fffdf7", background: paper, transform: `rotate(${tilt}deg)`, fontSize: 19, fontFamily: "Bricolage", fontWeight: 800, letterSpacing: -.6 }}>
-              <img src={art} width={32} height={32} />{label}
+            <div key={label} style={{ display: "flex", alignItems: "center", gap: 7, height: 58, padding: "0 15px 0 9px", borderRadius: 15, border: "3px solid #fffdf7", background: paper, transform: `rotate(${tilt}deg)`, fontSize: 26, fontFamily: "Bricolage", fontWeight: 800, letterSpacing: -.6 }}>
+              <img src={art} width={40} height={40} />{label}
             </div>
           ))}
         </div>
-        <CampingNotebook />
       </div>
     </div>
   );

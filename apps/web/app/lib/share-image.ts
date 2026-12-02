@@ -1,7 +1,7 @@
 /** One URL for every page that shares the site artwork. A new version refreshes crawler caches. */
 export function siteShareImage(origin: string) {
   const url = `${origin}/og/home.png?v=16`;
-  const alt = "The Want MCP. The todo list for Agents & Humans. ChatGPT, Claude and Muse work together on a camping list.";
+  const alt = "The Want MCP. The todo list for Agents & Humans. Three stickers read To buy, To get done, and To research.";
   return [
     { property: "og:image", content: url },
     { property: "og:image:width", content: "1200" },
