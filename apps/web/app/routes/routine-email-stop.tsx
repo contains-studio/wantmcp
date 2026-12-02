@@ -6,6 +6,7 @@
 import { data, Form, Link, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/routine-email-stop";
 import { api, ApiError, formError } from "~/lib/api.server";
+import { useRootData } from "~/lib/hooks";
 import { assertSameOrigin } from "~/lib/session.server";
 import { TOKEN_PAGE_HEADERS as HEADERS, TokenShell, tokenPageMeta } from "~/lib/token-page";
 import type { RoutineEmailStopView } from "~/lib/types";
@@ -39,6 +40,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function RoutineEmailStop({ loaderData }: Route.ComponentProps) {
+  const { user } = useRootData();
+  const notificationsHref = user ? "/app/account#notifications" : `/login?next=${encodeURIComponent("/app/account#notifications")}`;
   const result = useActionData<typeof action>() as { view?: RoutineEmailStopView; error?: string } | undefined;
   const nav = useNavigation();
   const view = result?.view ?? loaderData.view;
@@ -46,7 +49,7 @@ export default function RoutineEmailStop({ loaderData }: Route.ComponentProps) {
     return (
       <TokenShell title="This link no longer works">
         <p className="text-ink-2">You can choose which routines email you in Notifications.</p>
-        <Link to="/app/account#notifications" className="btn btn-want w-full sm:w-fit">
+        <Link to={notificationsHref} className="btn btn-want w-full sm:w-fit">
           Open Notifications
         </Link>
       </TokenShell>
@@ -74,7 +77,7 @@ export default function RoutineEmailStop({ loaderData }: Route.ComponentProps) {
         </p>
       )}
       <p className="text-[0.9rem] text-ink-3">
-        <Link to="/app/account#notifications" className="link">
+        <Link to={notificationsHref} className="link">
           Notifications
         </Link>{" "}
         has the rest of your email choices.

@@ -42,7 +42,7 @@ export default {
       {
         q: "Use a project tool when",
         rows: [
-          ["A team plans its work there", `Linear plans in [cycles](${SRC.linearCycles}), its sprints. The Want MCP has no sprints, roles, custom fields or reports.`],
+          ["A team plans its work there", `Linear plans in [cycles](${SRC.linearCycles}), its sprints. The Want MCP has no sprints, roles or reports.`],
           ["Your assistant should work on those issues", `[Linear](${SRC.linearMcp}), [Jira](${SRC.atlassianMcp}), [Asana](${SRC.asanaMcp}), [Notion](${SRC.notionMcp}) and [Trello](${SRC.trelloMcp}) each have an official MCP server.`],
         ],
       },

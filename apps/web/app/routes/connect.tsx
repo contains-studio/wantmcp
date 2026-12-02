@@ -1005,6 +1005,8 @@ function ConnectedAgentKeys({ keys, error }: { keys: AgentInfo[]; error?: string
 }
 
 function AwaySection() {
+  const { user } = useRootData();
+  const agentKeysHref = user ? "/app/account#agent-keys" : `/login?next=${encodeURIComponent("/app/account#agent-keys")}`;
   return (
     <section aria-labelledby="away-h" className="grid gap-4 lg:grid-cols-[18rem_1fr] lg:gap-10">
       <div className="grid content-start gap-2">
@@ -1033,7 +1035,7 @@ function AwaySection() {
         <p className="hint">Codex and Gemini CLI also run without you (codex exec, gemini -p); schedule them with cron.</p>
         <p className="text-[0.92rem] text-ink-2">
           Or run routines automatically without an external scheduler by adding a Claude, ChatGPT, Gemini, or OpenAI-compatible API key in{" "}
-          <Link to="/app/account#agent-keys" className="link">
+          <Link to={agentKeysHref} className="link">
             Account › API-key routine agents
           </Link>
           .

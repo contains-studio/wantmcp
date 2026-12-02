@@ -5,6 +5,7 @@ import { siteOrigin } from "~/lib/config.server";
 import { getUser } from "~/lib/auth.server";
 import { fieldsOn } from "~/lib/fields";
 import { fieldsLaunched } from "~/lib/fields.server";
+import { useRootData } from "~/lib/hooks";
 import { routinesOn } from "~/lib/routines";
 import { routinesLaunched } from "~/lib/routines.server";
 
@@ -27,6 +28,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Privacy({ loaderData }: Route.ComponentProps) {
+  const { user } = useRootData();
+  const accountHref = (hash = "") => (user ? `/app/account${hash}` : `/login?next=${encodeURIComponent(`/app/account${hash}`)}`);
   return (
     <LegalPage title="Privacy" updated={loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}>
       <p>
@@ -140,7 +143,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
             </li>
             <li>
               You can stop each one from the email itself. The rest of your choices are in{" "}
-              <Link to="/app/account#notifications" className="link">
+              <Link to={accountHref("#notifications")} className="link">
                 Notifications
               </Link>{" "}
               on your account page.
@@ -188,7 +191,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
               Encryption protects your key if our database is copied, not if our hosting account is taken over.
             </li>
             <li>
-              You can remove the key at any time, on your <Link to="/app/account#keys" className="link">account page</Link>.
+              You can remove the key at any time, on your <Link to={accountHref("#keys")} className="link">account page</Link>.
             </li>
           </ul>
           <p id="routines-api-agents" className="mt-5 scroll-mt-24">
@@ -207,7 +210,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
               Encryption protects your key if our database is copied, not if our hosting account is taken over.
             </li>
             <li>
-              Removing an API-key agent on your <Link to="/app/account#agent-keys" className="link">account page</Link> erases its key and stops
+              Removing an API-key agent on your <Link to={accountHref("#agent-keys")} className="link">account page</Link> erases its key and stops
               routines that used it.
             </li>
           </ul>
