@@ -143,3 +143,18 @@ test("agendaPillTone is deterministic in 0..5 and itemChoiceLabels puts primary 
   const item = makeItem("x", "Task", { fields: { priority: "High", category: "Errands" } });
   assert.deepEqual(itemChoiceLabels(item, [priority, CATEGORY_FIELD], "category"), ["Errands", "High"]);
 });
+
+test("filterAndGroupAgenda honors manual position priority in TODAY and THIS WEEK over due_at", () => {
+  const items = [
+    makeItem("today_1", "First added today", { due_at: "2026-12-02T23:59:59Z", position: 1 }),
+    makeItem("today_2", "Second added today (dragged to top)", { due_at: "2026-12-02T23:59:59Z", position: 0 }),
+    makeItem("today_3", "Unpositioned today", { due_at: "2026-12-02T23:59:59Z", position: null }),
+    makeItem("week_early", "Earlier in week", { due_at: "2026-12-04T23:59:59Z", position: 3 }),
+    makeItem("week_late", "Later in week (dragged above earlier)", { due_at: "2026-12-07T23:59:59Z", position: 2 }),
+  ];
+  const isDone = (i: AgendaItemLike) => i.status === "done" || i.status === "archived";
+  const res = filterAndGroupAgenda(items, { now: NOW, isDone, filter: "all" });
+  const byKey = new Map(res.groups.map((g) => [g.key, g.items.map((i) => i.id)]));
+  assert.deepEqual(byKey.get("today"), ["today_2", "today_1", "today_3"]);
+  assert.deepEqual(byKey.get("this_week"), ["week_late", "week_early"]);
+});

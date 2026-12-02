@@ -18,7 +18,9 @@ import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/compon
 import { AgendaView } from "~/components/AgendaView";
 import { CalendarView } from "~/components/CalendarView";
 import { ItemIndex } from "~/components/ItemIndex";
+import { useListReorder, type ReorderMeta } from "~/components/ListReorder";
 import { agendaDateHeading } from "~/lib/agenda";
+import { applyOptimisticOrder } from "~/lib/reorder";
 import { hasDatedItems } from "~/lib/calendar";
 import { fieldName } from "~/lib/fields";
 import { stampTzOffset } from "~/lib/due";
@@ -120,7 +122,23 @@ export function ListView(props: ListViewProps) {
   // Accept would slide the next one under the finger), and the connect card waits until after them.
   const openHeldCount = items.filter((i) => i.pending_review && !isDone(i)).length;
   const heldCount = isWriter ? (list.awaiting_review ?? openHeldCount) : 0;
-  const wanted = items.filter((i) => !isDone(i)).slice(0, previewItems ?? Infinity);
+  const [flatPendingOrders, setFlatPendingOrders] = useState<string[][]>([]);
+  const [flatReorderError, setFlatReorderError] = useState<string | null>(null);
+  const [flatAnnouncement, setFlatAnnouncement] = useState("");
+  const flatReorderFetcher = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
+  const flatReordering = useRef(false);
+  useEffect(() => {
+    if (flatReorderFetcher.state !== "idle" || !flatReordering.current || !flatReorderFetcher.data) return;
+    flatReordering.current = false;
+    if (flatReorderFetcher.data.error) setFlatReorderError(flatReorderFetcher.data.error);
+    setFlatPendingOrders([]);
+  }, [flatReorderFetcher.state, flatReorderFetcher.data]);
+
+  const effectiveItems = useMemo(
+    () => flatPendingOrders.reduce((acc, ids) => applyOptimisticOrder(acc, ids), items),
+    [items, flatPendingOrders],
+  );
+  const wanted = effectiveItems.filter((i) => !isDone(i)).slice(0, previewItems ?? Infinity);
   const openCount = Math.max(0, wanted.length - Math.min(heldCount, wanted.length));
   // Newest first, so what was just checked off sits at the top of the Done group (and isn't folded away).
   const doneAt = (i: ItemWithEntries) => i.purchase?.purchased_at ?? i.completion?.completed_at ?? "";
@@ -247,6 +265,30 @@ export function ListView(props: ListViewProps) {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const viewingArchived = !preview && !thumbnail && !props.sample && searchParams.get("status") === "archived";
+  const canReorderFlat = isWriter && !preview && !thumbnail && !props.sample && !viewingArchived && !indexKind && wanted.length > 1;
+  const flatRef = useRef<HTMLDivElement>(null);
+  const handleFlatReorder = useCallback(
+    (_groupKey: string, nextIds: string[], meta: ReorderMeta) => {
+      setFlatReorderError(null);
+      setFlatPendingOrders((prev) => [...prev, nextIds]);
+      flatReordering.current = true;
+      const moved = effectiveItems.find((i) => i.id === meta.movedId);
+      if (moved) {
+        setFlatAnnouncement(`Moved “${moved.text}” to position ${meta.toIndex + 1} of ${meta.total}`);
+      }
+      flatReorderFetcher.submit(
+        { intent: "reorder-items", item_ids: JSON.stringify(nextIds) },
+        { method: "post" },
+      );
+    },
+    [effectiveItems, flatReorderFetcher],
+  );
+  useListReorder(flatRef, {
+    enabled: canReorderFlat,
+    rowDrag: false,
+    busy: flatReorderFetcher.state !== "idle",
+    onReorder: handleFlatReorder,
+  });
   const showCalendarTab = !preview && !thumbnail && !props.sample && (isAgenda || hasDatedItems(items, list.fields));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
   const calMonthParam = searchParams.get("month");
@@ -473,6 +515,7 @@ export function ListView(props: ListViewProps) {
             isWriter={isWriter}
             isDone={isDone}
             thumbnail={thumbnail}
+            archived={viewingArchived}
           />
         ) : indexKind && indexKind !== "agenda" ? (
           <ItemIndex
@@ -485,7 +528,21 @@ export function ListView(props: ListViewProps) {
             onList={!!role}
           />
         ) : null}
-        <div className={`items-region grid grid-cols-1 gap-8 ${indexKind ? "ix-panel" : ""}`}>
+        {!indexKind && (
+          <span className="sr-only" aria-live="polite" aria-atomic="true">
+            {flatAnnouncement}
+          </span>
+        )}
+        {!indexKind && flatReorderError && (
+          <p className="form-error" role="alert">
+            {flatReorderError}
+          </p>
+        )}
+        <div
+          ref={flatRef}
+          data-reorder-group={canReorderFlat ? "wanted" : undefined}
+          className={`items-region grid grid-cols-1 gap-8 ${indexKind ? "ix-panel" : ""}`}
+        >
           {indexKind && <a href="#list-index" className="ix-backdrop" tabIndex={-1} aria-hidden="true" />}
         {wanted.map((item, i) => (
           <ItemSection
@@ -506,6 +563,7 @@ export function ListView(props: ListViewProps) {
             ownerHandle={list.owner_handle}
             listCurrency={listCurrencyHint}
             quietEmpty={nothingYet}
+            reorderable={canReorderFlat}
           />
         ))}
 
@@ -625,9 +683,11 @@ function ItemSection({
   ownerHandle,
   listCurrency,
   quietEmpty = false,
+  reorderable = false,
 }: {
   /** Nothing on the whole list yet: the list says so once, so each empty want stays silent. */
   quietEmpty?: boolean;
+  reorderable?: boolean;
   ownerHandle: string;
   listCurrency?: string;
   inPanel?: boolean;
@@ -701,9 +761,17 @@ function ItemSection({
       />
     ) : null;
   const held = !!item.pending_review;
+  const isArchived = status === "archived";
+  const showReorderHandle = reorderable && !done && !isArchived && isWriter && !inPreview;
 
   return (
-    <section id={item.id} aria-labelledby={headingId} data-status={status} className={`item-section grid scroll-mt-24 gap-3 ${done ? "is-bought" : ""}`}>
+    <section
+      id={item.id}
+      aria-labelledby={headingId}
+      data-status={status}
+      data-reorder-item={showReorderHandle ? item.id : undefined}
+      className={`item-section grid scroll-mt-24 gap-3 ${done ? "is-bought" : ""}`}
+    >
       {inPanel && (
         <a href="#list-index" className="ix-close btn-quiet justify-self-end">
           Close<span className="sr-only"> {item.text}</span>
@@ -740,6 +808,23 @@ function ItemSection({
           {/* The item's actions: at the right end of its title row. */}
           <span className="item-actions">
             {isWriter && shopping && !p && !checklist && <MarkBoughtElsewhere itemId={item.id} itemText={item.text} currency={currencyHint} />}
+            {showReorderHandle && (
+              <button
+                type="button"
+                className="reorder-handle"
+                data-reorder-handle=""
+                aria-label={`Reorder “${item.text}”`}
+              >
+                <svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true">
+                  <circle cx="4.5" cy="4" r="1.35" />
+                  <circle cx="9.5" cy="4" r="1.35" />
+                  <circle cx="4.5" cy="9" r="1.35" />
+                  <circle cx="9.5" cy="9" r="1.35" />
+                  <circle cx="4.5" cy="14" r="1.35" />
+                  <circle cx="9.5" cy="14" r="1.35" />
+                </svg>
+              </button>
+            )}
             {/* Visitors: nothing here but Report, which the list's own flag in the header covers. */}
             {isWriter && (
             <Menu label={`More actions for “${item.text.slice(0, 60)}”`}>

@@ -184,6 +184,8 @@ export interface Item {
   completion: Completion | null;
   /** When the item was moved to `archived`; null or absent otherwise. */
   archived_at?: Timestamp | null;
+  /** Manual priority order within a list (ascending); null or absent when never manually ordered. */
+  position?: number | null;
   /**
    * Who wrote the item's text: a person, an agent, or (SPEC 16.2) an outsider who cannot write the list, such as a
    * feedback sender. A person editing it makes it theirs.
@@ -644,6 +646,8 @@ export interface ItemSummary {
   details_preview: string;
   status: ItemStatus;
   archived_at?: Timestamp | null;
+  /** Manual priority order within a list (ascending); null or absent when never manually ordered. */
+  position?: number | null;
   due_at: Timestamp | null;
   claimed_by: ActorRef | null;
   claimed_at: Timestamp | null;
@@ -702,6 +706,12 @@ export interface ItemInput {
   text: string; // 1..500
   details?: string; // 0..2000
   due_at?: Timestamp | null;
+}
+
+/** POST /lists/{id}/items/reorder. */
+export interface ReorderItemsResult {
+  reordered: number;
+  item_ids: string[];
 }
 
 export interface StatusInput {

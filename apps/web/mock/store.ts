@@ -120,6 +120,7 @@ export interface ItemRow {
   claimed_at?: Timestamp | null;
   completion?: Completion | null;
   archived_at?: Timestamp | null;
+  position?: number | null;
   status_note?: string | null;
   status_note_at?: Timestamp | null;
   text_by?: "person" | "agent" | "outsider";

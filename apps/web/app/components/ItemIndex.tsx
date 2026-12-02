@@ -3,6 +3,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { useBoardDrag } from "~/components/BoardDrag";
 import { applyMove, columnMove, columnOf, moveForm, type ColumnMove } from "~/lib/board";
+import { applyOptimisticOrder } from "~/lib/reorder";
 import { PreviewContext } from "~/components/preview";
 import { DueChip } from "~/components/ItemWork";
 import { ReactionMark } from "~/components/Reactions";
@@ -46,11 +47,17 @@ export function ItemIndex({
   const { groupBy } = useContext(FieldsContext);
   // Dragging a card to another column (lib/board.ts, components/BoardDrag.ts): writers, tasks and research, on the
   // Board and Sections looks. The move shows at once; if the server refuses, the card goes back with its words.
+  // Within-group priority reordering also works on shopping Sections.
   const canMove = isWriter && !preview && fi.format !== "shopping" && (kind === "board" || kind === "sections");
+  const canReorder = isWriter && !preview && (kind === "board" || kind === "sections");
   const mover = useFetcher<{ ok?: boolean; error?: string }>();
+  const reorderer = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
   const [moves, setMoves] = useState<Record<string, ColumnMove>>({});
+  const [pendingOrders, setPendingOrders] = useState<string[][]>([]);
   const [moveError, setMoveError] = useState<string | null>(null);
+  const [reorderError, setReorderError] = useState<string | null>(null);
   const moving = useRef<string | null>(null);
+  const reordering = useRef(false);
   useEffect(() => {
     if (mover.state !== "idle" || !moving.current || !mover.data) return;
     const id = moving.current;
@@ -62,11 +69,21 @@ export function ItemIndex({
       return rest;
     });
   }, [mover.state, mover.data]);
-  items = items.map((i) => (moves[i.id] ? applyMove(i, moves[i.id]!) : i));
+  useEffect(() => {
+    if (reorderer.state !== "idle" || !reordering.current || !reorderer.data) return;
+    reordering.current = false;
+    if (reorderer.data.error) setReorderError(reorderer.data.error);
+    setPendingOrders([]);
+  }, [reorderer.state, reorderer.data]);
+  items = pendingOrders
+    .reduce((acc, ids) => applyOptimisticOrder(acc, ids), items)
+    .map((i) => (moves[i.id] ? applyMove(i, moves[i.id]!) : i));
   const boardRef = useRef<HTMLElement>(null);
   const dragging = useBoardDrag(boardRef, {
-    enabled: canMove,
+    enabled: canReorder,
+    canCrossColumn: canMove,
     onDrop: (itemId, key) => {
+      if (!canMove) return;
       const item = items.find((i) => i.id === itemId);
       const move = columnMove(key, groupBy);
       if (!item || !move || columnOf(item, groupBy) === key) return;
@@ -75,8 +92,16 @@ export function ItemIndex({
       setMoves((m) => ({ ...m, [itemId]: move }));
       mover.submit(moveForm(itemId, move), { method: "post" });
     },
+    onReorder: (_groupKey, itemIds) => {
+      setReorderError(null);
+      setPendingOrders((prev) => [...prev, itemIds]);
+      reordering.current = true;
+      reorderer.submit({ intent: "reorder-items", item_ids: JSON.stringify(itemIds) }, { method: "post" });
+    },
   });
-  const dropKey = (key: string) => (canMove && columnMove(key, groupBy) ? key : undefined);
+  const dropKey = (key: string) =>
+    canMove ? (columnMove(key, groupBy) ? key : undefined) : canReorder && key !== "waiting" ? key : undefined;
+  const dragError = moveError ?? reorderError;
   // Who added a card, only when it tells the reader something (lib/cards.ts).
   const sameAdder = oneAdder(items.map((i) => i.created_by));
   const markOf = (a: ActorRef) => adderMark(a, { ownerHandle, onList, oneAdder: sameAdder });
@@ -172,10 +197,10 @@ export function ItemIndex({
 
   if (kind === "board") {
     return (
-      <nav ref={boardRef} id={preview ? undefined : "list-index"} aria-label="Board" className={`ix ix-board scroll-mt-24 ${fieldGroups ? "is-by-field" : ""} ${canMove ? "can-move" : ""}`}>
-        {moveError && (
+      <nav ref={boardRef} id={preview ? undefined : "list-index"} aria-label="Board" className={`ix ix-board scroll-mt-24 ${fieldGroups ? "is-by-field" : ""} ${canReorder ? "can-move" : ""}`}>
+        {dragError && (
           <p className="form-error" role="alert">
-            {moveError}
+            {dragError}
           </p>
         )}
         {/* On a phone the columns scroll sideways: each one is a tap away, with its count, in the board's own order;
@@ -189,8 +214,8 @@ export function ItemIndex({
               </p>
               <ul className="ix-cards">
                 {g.items.map((item) => (
-                  <li key={item.id} data-drag={canMove ? item.id : undefined} className={`ix-card ${g.key === "done" || (fieldGroups && statusOf(item) === "done") ? "is-done" : ""}`}>
-                    <a href={`#${item.id}`} className="ix-link" draggable={canMove ? false : undefined}>
+                  <li key={item.id} data-drag={canReorder ? item.id : undefined} className={`ix-card ${g.key === "done" || (fieldGroups && statusOf(item) === "done") ? "is-done" : ""}`}>
+                    <a href={`#${item.id}`} className="ix-link" draggable={canReorder ? false : undefined}>
                       <span className="ix-title">
                         {fieldGroups && statusOf(item) === "done" && <span className="sr-only">{names.done}: </span>}
                         {item.text}
@@ -230,10 +255,10 @@ export function ItemIndex({
 
   // Sections
   return (
-    <nav ref={boardRef} id={preview ? undefined : "list-index"} aria-label={`${fi.items[0].toUpperCase()}${fi.items.slice(1)}`} className={`ix ix-sections scroll-mt-24 ${isWriter ? "" : "is-readonly"} ${canMove ? "can-move" : ""}`}>
-      {moveError && (
+    <nav ref={boardRef} id={preview ? undefined : "list-index"} aria-label={`${fi.items[0].toUpperCase()}${fi.items.slice(1)}`} className={`ix ix-sections scroll-mt-24 ${isWriter ? "" : "is-readonly"} ${canReorder ? "can-move" : ""}`}>
+      {dragError && (
         <p className="form-error" role="alert">
-          {moveError}
+          {dragError}
         </p>
       )}
       <div className="ix-table-head" aria-hidden="true">
@@ -253,7 +278,7 @@ export function ItemIndex({
               const st = statusOf(item);
               const who = item.claimed_by ?? item.completion?.completed_by ?? null;
               return (
-                <li key={item.id} data-drag={canMove ? item.id : undefined} className={`ix-row ${st === "done" ? "is-done" : ""}`}>
+                <li key={item.id} data-drag={canReorder ? item.id : undefined} className={`ix-row ${st === "done" ? "is-done" : ""}`}>
                   {/* The one-tap tick is the writer's (named "Mark “…” done" by ChecklistBox); visitors read the Status column. */}
                   {isWriter && (
                     <span className="ix-tick">
@@ -268,7 +293,7 @@ export function ItemIndex({
                       />
                     </span>
                   )}
-                  <a href={`#${item.id}`} className="ix-link" draggable={canMove ? false : undefined}>
+                  <a href={`#${item.id}`} className="ix-link" draggable={canReorder ? false : undefined}>
                     <span className="ix-title">{item.text}</span>
                     <span className="ix-meta">{countLabel(item, fi)}</span>
                     <ReactionMark reactions={item.reactions} />

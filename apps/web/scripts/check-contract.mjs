@@ -299,6 +299,29 @@ for (const [specPath, mockPath, paged] of ROUTES) {
   }
 }
 
+// Manual priority reorder: checked once the live document has it (notes until deployed).
+{
+  const reorderOp = spec.paths["/lists/{id}/items/reorder"]?.post;
+  if (!reorderOp) console.log("note POST /lists/{id}/items/reorder: not in the API's document yet");
+  else {
+    const schema = ref(reorderOp.responses?.["200"]?.content?.["application/json"]?.schema);
+    const listDetail = await call("/lists/lst_desk2026", token);
+    const ids = listDetail.items.filter((i) => i.status !== "archived").slice(0, 2).map((i) => i.id);
+    const res = await handleMockRequest(new Request("http://mock/v1/lists/lst_desk2026/items/reorder", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ item_ids: ids }),
+    }));
+    const body = await res.json();
+    const expectedKeys = Object.keys(schema?.properties ?? {});
+    const missing = expectedKeys.filter((k) => !(k in body));
+    const extra = Object.keys(body).filter((k) => schema?.properties && !(k in schema.properties));
+    const ok = res.status === 200 && !missing.length && !extra.length && body.reordered === ids.length && Array.isArray(body.item_ids);
+    console.log(`${ok ? "ok  " : "FAIL"} POST /lists/{id}/items/reorder: reordered, item_ids${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${extra.length ? ` (extra: ${extra.join(", ")})` : ""}${res.status !== 200 ? ` (HTTP ${res.status})` : ""}`);
+    if (!ok) failures++;
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} route(s) differ from the API.`);
   process.exit(1);

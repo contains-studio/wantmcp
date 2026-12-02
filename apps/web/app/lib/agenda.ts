@@ -1,11 +1,12 @@
 import { toDayKey } from "./calendar.ts";
 import { hasDueTime } from "./format.ts";
+import { compareAgendaPriority } from "./reorder.ts";
 import type { Field, FieldValue, Item } from "./types.ts";
 
 export type AgendaBucketKey = "overdue" | "today" | "tomorrow" | "this_week" | "later" | "no_date" | "done";
 export type AgendaFilter = "all" | "today" | "upcoming" | "done";
 
-export type AgendaItemLike = Pick<Item, "id" | "text" | "details" | "due_at" | "fields" | "status" | "purchase" | "completion">;
+export type AgendaItemLike = Pick<Item, "id" | "text" | "details" | "due_at" | "fields" | "status" | "purchase" | "completion" | "position">;
 
 export interface AgendaGroup<T> {
   key: AgendaBucketKey;
@@ -180,6 +181,13 @@ function dueSortMs(dueAt: string | null | undefined): number {
   return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
 }
 
+function compareDue<T extends Pick<AgendaItemLike, "due_at">>(a: T, b: T): number {
+  const am = dueSortMs(a.due_at);
+  const bm = dueSortMs(b.due_at);
+  if (am === bm) return 0;
+  return am - bm;
+}
+
 function doneAtIso(item: Pick<AgendaItemLike, "purchase" | "completion">): string {
   return item.purchase?.purchased_at ?? item.completion?.completed_at ?? "";
 }
@@ -247,9 +255,7 @@ export function filterAndGroupAgenda<T extends AgendaItemLike>(
     const sorted =
       key === "done"
         ? [...list].sort((a, b) => doneAtIso(b).localeCompare(doneAtIso(a)))
-        : key === "no_date"
-          ? list
-          : [...list].sort((a, b) => dueSortMs(a.due_at) - dueSortMs(b.due_at));
+        : [...list].sort((a, b) => compareAgendaPriority(a, b, compareDue));
     groups.push({ key, label: BUCKET_LABELS[key], items: sorted });
   }
 
