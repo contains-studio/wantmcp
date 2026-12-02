@@ -13,6 +13,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useFetcher } from "react-router";
+import { dueDate } from "~/lib/due";
+import { dueInputParts } from "~/lib/format";
 import { useHydrated } from "~/lib/hooks";
 import type { IntentResult } from "./WriteTools";
 
@@ -307,38 +309,58 @@ export function InlineEdit({ id, fields, name, value, label, multiline = false, 
 }
 
 /**
- * A due date its writer may change: the chip itself opens the date picker (an invisible date field over it), and the
- * choice saves at once. Clearing the date in the picker removes it. With no date yet, "Add a due date" in the ⋯ menu
+ * A due date (and optional time) its writer may change: the chip itself opens the date picker (an invisible date field
+ * over it), and the choice saves at once. Clearing the date in the picker removes it. Once a date is set, a quiet time
+ * control beside it lets the writer add, change or clear a time of day. With no date yet, "Add a due date" in the ⋯ menu
  * opens it (`startInline(id)`).
  */
 export function InlineDate({ id, fields, value, label, children }: { id: string; fields: Record<string, string>; value: string | null; label: string; children: (value: string | null) => ReactNode }) {
   const live = useHydrated();
   const fetcher = useFetcher<IntentResult>();
-  const day = value ? value.slice(0, 10) : "";
+  const parts = dueInputParts(value, { local: live });
+  const day = parts.date;
+  const time = parts.time;
   const [draft, setDraft] = useState(day);
+  const [timeDraft, setTimeDraft] = useState(time);
   const [adding, setAdding] = useState(false);
-  // What was sent, shown in place of the old date until the page has the new one.
-  const [sent, setSent] = useState<string | null>(null);
+  // What was sent, shown in place of the old date/time until the page has the new one.
+  const [sent, setSent] = useState<{ day: string; time: string; iso: string | null } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const timeInput = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const timeTimer = useRef<number | undefined>(undefined);
   const busy = fetcher.state !== "idle";
   const errId = useId();
-  useEffect(() => setDraft(day), [day]);
   useEffect(() => {
-    if (sent !== null && day === sent) setSent(null);
-  }, [day, sent]);
+    setDraft(day);
+    setTimeDraft(time);
+  }, [day, time]);
+  useEffect(() => {
+    if (sent !== null && day === sent.day && time === sent.time) setSent(null);
+  }, [day, time, sent]);
 
   const save = useCallback(
-    (next: string) => {
+    (nextDay: string, nextTime: string) => {
       window.clearTimeout(timer.current);
+      window.clearTimeout(timeTimer.current);
       timer.current = undefined;
-      if (next === (sent ?? day)) return;
-      setSent(next);
+      timeTimer.current = undefined;
+      const cleanTime = nextDay ? nextTime : "";
+      const curDay = sent ? sent.day : day;
+      const curTime = sent ? sent.time : time;
+      if (nextDay === curDay && cleanTime === curTime) return;
+      const tzOffset = cleanTime ? new Date().getTimezoneOffset() : 0;
+      const iso = nextDay ? dueDate(nextDay, cleanTime, tzOffset) : null;
+      setSent({ day: nextDay, time: cleanTime, iso });
+      if (!nextDay) setTimeDraft("");
       announce("Saving…");
-      fetcher.submit({ ...fields, due_at: next }, { method: "post" });
+      fetcher.submit(
+        { ...fields, due_at: nextDay, due_time: cleanTime, due_tz_offset: cleanTime ? String(tzOffset) : "" },
+        { method: "post" },
+      );
     },
-    [day, sent, fetcher, fields],
+    [day, time, sent, fetcher, fields],
   );
 
   useEffect(() => {
@@ -351,16 +373,18 @@ export function InlineDate({ id, fields, value, label, children }: { id: string;
     }
   }, [fetcher.state, fetcher.data]);
 
-  const open = useCallback(() => {
-    const el = input.current as (HTMLInputElement & { showPicker?: () => void }) | null;
+  const openPicker = useCallback((el: (HTMLInputElement & { showPicker?: () => void }) | null) => {
     if (!el) return;
     el.focus({ preventScroll: true });
     try {
       el.showPicker?.();
     } catch {
-      // Not allowed here (no tap): the focused field still takes a typed date.
+      // Not allowed here (no tap): the focused field still takes a typed value.
     }
   }, []);
+
+  const open = useCallback(() => openPicker(input.current), [openPicker]);
+  const openTime = useCallback(() => openPicker(timeInput.current), [openPicker]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -373,36 +397,80 @@ export function InlineDate({ id, fields, value, label, children }: { id: string;
     return () => el.removeEventListener("ie-start", on);
   }, [live, open]);
 
-  const shown = sent ?? day;
+  const activeDay = sent ? sent.day : day;
+  const activeTime = sent ? sent.time : time;
+  const shownIso = sent ? sent.iso : value;
+  const timeLabel = label.replace(/^Due date/i, "Due time");
+
   if (!live) return <>{children(value)}</>;
   return (
-    <span ref={wrap} id={id} className={`ie-date${busy ? " is-saving" : ""}`} hidden={!shown && !adding ? true : undefined}>
-      {shown ? children(shown === day ? value : shown) : <span className="chip">Due date</span>}
-      <input
-        ref={input}
-        type="date"
-        className="ie-date-input"
-        aria-label={label}
-        aria-invalid={fetcher.data?.error ? true : undefined}
-        aria-describedby={fetcher.data?.error ? errId : undefined}
-        value={draft}
-        onClick={open}
-        onChange={(e) => {
-          const v = e.target.value;
-          setDraft(v);
-          // Typed a digit at a time on a keyboard: wait for the whole date; a picker's choice saves within a moment.
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => save(v), 700);
-        }}
-        onBlur={() => {
-          if (timer.current !== undefined) save(draft);
-          else if (!draft && !day) setAdding(false);
-        }}
-      />
-      {fetcher.state === "idle" && fetcher.data?.error && (
-        <span id={errId} className="form-error" role="alert">
-          {fetcher.data.error}
-        </span>
+    <span ref={wrap} id={id} className="ie-date-group" hidden={!activeDay && !adding ? true : undefined}>
+      <span className={`ie-date${busy ? " is-saving" : ""}`}>
+        {activeDay ? children(shownIso) : <span className="chip">Due date</span>}
+        <input
+          ref={input}
+          type="date"
+          className="ie-date-input"
+          aria-label={label}
+          aria-invalid={fetcher.data?.error ? true : undefined}
+          aria-describedby={fetcher.data?.error ? errId : undefined}
+          value={draft}
+          onClick={open}
+          onChange={(e) => {
+            const v = e.target.value;
+            setDraft(v);
+            // Typed a digit at a time on a keyboard: wait for the whole date; a picker's choice saves within a moment.
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => save(v, timeDraft), 700);
+          }}
+          onBlur={() => {
+            if (timer.current !== undefined) save(draft, timeDraft);
+            else if (!draft && !day) setAdding(false);
+          }}
+        />
+        {fetcher.state === "idle" && fetcher.data?.error && (
+          <span id={errId} className="form-error" role="alert">
+            {fetcher.data.error}
+          </span>
+        )}
+      </span>
+      {activeDay && (
+        <>
+          <span className={`ie-time${busy ? " is-saving" : ""}`}>
+            <span className="ie-time-label">{activeTime ? "Time" : "+ Time"}</span>
+            <input
+              ref={timeInput}
+              type="time"
+              className="ie-time-input"
+              aria-label={timeLabel}
+              value={timeDraft}
+              onClick={openTime}
+              onChange={(e) => {
+                const v = e.target.value;
+                setTimeDraft(v);
+                window.clearTimeout(timeTimer.current);
+                timeTimer.current = window.setTimeout(() => save(draft || activeDay, v), 500);
+              }}
+              onBlur={() => {
+                if (timeTimer.current !== undefined) save(draft || activeDay, timeDraft);
+              }}
+            />
+          </span>
+          {activeTime && (
+            <button
+              type="button"
+              className="ie-time-clear"
+              aria-label={`Clear ${timeLabel.toLowerCase()}`}
+              disabled={busy}
+              onClick={() => {
+                setTimeDraft("");
+                save(draft || activeDay, "");
+              }}
+            >
+              ×
+            </button>
+          )}
+        </>
       )}
     </span>
   );

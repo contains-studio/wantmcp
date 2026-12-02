@@ -2,8 +2,11 @@ import { updateBody } from "./updates";
 import { data } from "react-router";
 import { api, formError } from "./api.server";
 import { detailsPatch } from "./details";
+import { dueDate } from "./due";
 import { assertSameOrigin } from "./session.server";
 import { markCommentSpam, markEntrySpam, markItemSpam } from "./spam.server";
+
+export { dueDate };
 
 const str = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -28,7 +31,7 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         const extra: Record<string, unknown> = {};
         const details = str(form, "details");
         if (details) extra.details = details;
-        const due = dueDate(str(form, "due_at"));
+        const due = dueDate(str(form, "due_at"), str(form, "due_time"), str(form, "due_tz_offset"));
         if (due) extra.due_at = due;
         const item = await api<{ id: string }>(request, `/lists/${encodeURIComponent(id)}/items`, { method: "POST", body: { text, ...extra } });
         return { ok: true, intent, itemId: item.id };
@@ -120,7 +123,7 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
           body.text = text;
         }
         if (form.has("details")) body.details = str(form, "details");
-        if (form.has("due_at")) body.due_at = dueDate(str(form, "due_at"));
+        if (form.has("due_at")) body.due_at = dueDate(str(form, "due_at"), str(form, "due_time"), str(form, "due_tz_offset"));
         if (!Object.keys(body).length) return data({ error: "Nothing to change", intent }, 400);
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body });
         return { ok: true, intent, itemId: str(form, "item_id") };
@@ -261,12 +264,6 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
   } catch (err) {
     return data({ ...formError(err), intent }, 400);
   }
-}
-
-/** A due date from a date input: end of that day, UTC. Empty clears it. */
-function dueDate(value: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  return `${value}T23:59:59Z`;
 }
 
 /** A date input (YYYY-MM-DD) as an ISO timestamp: start of day for a start, end of day for an end. */

@@ -6,7 +6,7 @@ import { ReactionRow } from "./Reactions";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { HeadingBase, headingTag } from "./preview";
 import { useFetcher } from "react-router";
-import { formatDate } from "~/lib/format";
+import { formatDateTime, formatDue, hasDueTime } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
 import { useNow, useRootData } from "~/lib/hooks";
 import type { ActorRef, Comment, Entry, ItemStatus, Question } from "~/lib/types";
@@ -29,15 +29,19 @@ export function useActorLabel() {
   return (a: ActorRef | null | undefined) => (a?.kind === "user" && me !== null && a.handle === me ? "you" : actorLabel(a));
 }
 
-/** "Due Fri 28 Nov", flagged when overdue and not done. */
+/** "Due Fri 28 Nov" (or "Due Fri 28 Nov, 2:30 PM" when timed), flagged when overdue and not done. */
 export function DueChip({ due, done }: { due: string | null | undefined; done: boolean }) {
   const now = useNow();
+  const hydrated = useHydrated();
   if (!due) return null;
   const overdue = !done && Date.parse(due) < now;
+  const timed = hasDueTime(due);
   return (
     <span className={`chip ${overdue ? "chip-warn" : ""}`}>
       {overdue ? "Overdue: " : "Due "}
-      <time dateTime={due}>{formatDate(due)}</time>
+      <time dateTime={due} title={timed ? formatDateTime(due) : undefined}>
+        {formatDue(due, { local: hydrated })}
+      </time>
     </span>
   );
 }
