@@ -1568,6 +1568,9 @@ function RoutinesSection({
   const unfilteredTaken: RoutineKind[] = multiFilterKinds.filter((k) =>
     routines.some((r) => r.kind === k && !hasTrigger(r)),
   );
+  for (const k of ["price_drop", "back_in_stock"] as const) {
+    if (routines.some((r) => r.kind === k && !r.item_id && !hasTrigger(r))) unfilteredTaken.push(k);
+  }
   const agentCheckCount = routines.filter((r) => r.kind === "agent_check").length;
   const desc = routines.length ? `${routines.length} routine${routines.length === 1 ? "" : "s"}` : "Things this list does for you";
   return (

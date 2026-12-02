@@ -1495,11 +1495,12 @@ function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null 
       }
     : null;
   if (r.kind === "exa_search") {
+    const ft = (r.settings as { field_trigger?: unknown } | undefined)?.field_trigger;
     return {
       kind: "exa_search",
       name: r.name,
       schedule,
-      settings: {},
+      settings: ft ? { field_trigger: structuredClone(ft) } : {},
       default_paused: true,
     };
   }

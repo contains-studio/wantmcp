@@ -1411,6 +1411,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
           if (r.kind === "due_reminders" || r.kind === "exa_search" || r.kind === "new_items" || r.kind === "list_watch") {
             const dup = rs().routines.find((x) => x.id !== r.id && x.list_id === r.list_id && x.kind === r.kind && !x.deleted_at && !hasFieldTrigger(x));
             if (dup) throw h.conflict(`This list already has an all-items routine of this kind: "${dup.name}"`);
+          } else if ((r.kind === "price_drop" || r.kind === "back_in_stock") && !r.item_id) {
+            const dup = rs().routines.find((x) => x.id !== r.id && x.list_id === r.list_id && x.kind === r.kind && !x.item_id && !x.deleted_at && !hasFieldTrigger(x));
+            if (dup) throw h.conflict(`This list already has an all-items routine of this kind: "${dup.name}"`);
           }
           delete merged.field_trigger;
         }
