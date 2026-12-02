@@ -146,7 +146,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
     return (
       <div className="grid gap-2">
         <p className="text-[0.92rem] text-ink-2">
-          <Link to={`/login?next=${encodeURIComponent(`/connect?app=${app}`)}`} className="link">
+          <Link to={`/login?next=${encodeURIComponent(`/connect?app=${app}`)}`} className="link tap-44 inline-block">
             Sign in to fill this in
           </Link>{" "}
           with your list and a key.
@@ -168,7 +168,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
   if (!ctx.lists.length) {
     return (
       <p className="text-ink-2">
-        <Link to="/app/new" className="link">
+        <Link to="/app/new" className="link tap-44 inline-block">
           Make a list
         </Link>{" "}
         first, then come back to give it to {agent}.
@@ -270,7 +270,7 @@ function WabiKeyBox({ ctx }: { ctx: Ctx }) {
   if (!ctx.signedIn) {
     return (
       <p className="mt-2 text-[0.92rem] text-ink-2">
-        <Link to={`/login?next=${encodeURIComponent("/connect?app=wabi")}`} className="link">
+        <Link to={`/login?next=${encodeURIComponent("/connect?app=wabi")}`} className="link tap-44 inline-block">
           Sign in to create a Wabi key
         </Link>
         , or leave <strong>API key</strong> blank and Wabi will ask you to sign in on the next page.
@@ -280,7 +280,7 @@ function WabiKeyBox({ ctx }: { ctx: Ctx }) {
   if (!ctx.lists.length) {
     return (
       <p className="mt-2 text-[0.92rem] text-ink-2">
-        <Link to="/app/new" className="link">
+        <Link to="/app/new" className="link tap-44 inline-block">
           Make a list
         </Link>{" "}
         first, then come back to create a Wabi key.
@@ -344,7 +344,7 @@ const CLIENT_LIST: Client[] = [
       <p>
         A Wabi key (<code>wk_…</code>) connects one list in one step. Leave <strong>API key (optional)</strong> blank to sign in through Wabi and tick any lists
         you want it to work on. You can revoke keys anytime in <strong>List Settings › Agents</strong>, or{" "}
-        <Link to="/connect/key?app=Wabi" className="link">
+        <Link to="/connect/key?app=Wabi" className="link tap-44 inline-block">
           make a key for Wabi
         </Link>{" "}
         directly.
@@ -724,7 +724,7 @@ const CLIENT_LIST: Client[] = [
         </Steps>
         <Shot src="/shots/msgblast-signin-mac.webp" width={760} height={320} alt="msgblast's Want MCP sign-in on Mac, with a Sign In… button and a field for a write key." caption="Sign in to pick your lists, or use one list's key." />
         <p className="text-[0.9rem] text-ink-2">
-          Or connect just one list: <Link to="/connect/key?app=msgblast" className="link">make a key for msgblast</Link>, then click <strong>Use a Write Key</strong>, paste it and click{" "}
+          Or connect just one list: <Link to="/connect/key?app=msgblast" className="link tap-44 inline-block">make a key for msgblast</Link>, then click <strong>Use a Write Key</strong>, paste it and click{" "}
           <strong>Add</strong>.
         </p>
         <h3 className="text-[1rem] font-semibold">On an iPhone: a key</h3>
@@ -733,7 +733,7 @@ const CLIENT_LIST: Client[] = [
             Open <strong>Wants</strong> from the inbox (on an iPhone that isn't paired: <strong>Open Wants</strong>).
           </li>
           <li>
-            <Link to="/connect/key?app=msgblast" className="link">
+            <Link to="/connect/key?app=msgblast" className="link tap-44 inline-block">
               Make a key for msgblast
             </Link>
             : pick the list, choose <strong>Create key</strong>, then <strong>Copy key</strong>.
@@ -806,7 +806,7 @@ function RemembersNextTime({ kind, app }: { kind: "command" | "zip" | "memory"; 
       {kind === "zip" && (
         <p>
           {lead}{" "}
-          <a href={`/skills/${SKILL_NAME}.zip`} download className="link">
+          <a href={`/skills/${SKILL_NAME}.zip`} download className="link tap-44 inline-block">
             download our skill
           </a>
           , then in Claude open <strong>Customize › Skills › + › Upload a skill</strong>. Skills need code execution on (Settings › Capabilities).
@@ -855,19 +855,26 @@ function AppLinks({ id }: { id: string }) {
   const l = LINKS[id];
   if (!l) return null;
   return (
-    <p className="app-links text-[0.85rem] text-ink-3">
-      {l.links.map(([label, url], i) => (
-        <span key={url}>
-          {i > 0 && " · "}
-          <a href={url} className="link text-ink-2" target="_blank" rel="noopener noreferrer">
-            {label}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        </span>
-      ))}
-      {l.none && <> · {l.none}</>}
-      <span className="block text-[0.78rem]">Links checked {l.checked ?? LINKS_CHECKED}.</span>
-    </p>
+    <div className="app-links grid gap-1 text-[0.85rem] text-ink-3">
+      <p className="tap-44-list flex flex-wrap items-baseline gap-x-1.5">
+        {l.links.map(([label, url], i) => (
+          <span key={url} className="inline-flex min-w-0 items-baseline gap-1.5">
+            {i > 0 && <span aria-hidden="true">·</span>}
+            <a href={url} className="link tap-44 inline-block text-ink-2" target="_blank" rel="noopener noreferrer">
+              {label}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </span>
+        ))}
+        {l.none && (
+          <span className="inline-flex min-w-0 items-baseline gap-1.5">
+            <span aria-hidden="true">·</span>
+            <span>{l.none}</span>
+          </span>
+        )}
+      </p>
+      <p className="text-[0.78rem]">Links checked {l.checked ?? LINKS_CHECKED}.</p>
+    </div>
   );
 }
 
@@ -935,14 +942,14 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
 
       {/* The same text agents read at /llms.txt and /agents.txt: folded for people, still in the page for agents reading it. */}
-      <section id="for-agents" aria-label="For agents" className="grid scroll-mt-24 gap-1 border-t border-line pt-6">
+      <section id="for-agents" aria-label="For agents" className="grid scroll-mt-24 gap-3 border-t border-line pt-6">
         <details className="group">
           <SummaryArrow>For agents: the full instructions</SummaryArrow>
           <pre className="mt-3 max-w-3xl font-sans text-[0.88rem] leading-relaxed whitespace-pre-wrap text-ink-2">{loaderData.forAgents}</pre>
         </details>
         <p className="text-[0.9rem] text-ink-3">
           Also at{" "}
-          <a href="/llms.txt" className="link">
+          <a href="/llms.txt" className="link tap-44 inline-block">
             /llms.txt
           </a>
           .
@@ -950,9 +957,9 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
       </section>
 
       {/* SPEC 24.3: one line for people building an app, not people connecting one. */}
-      <p className="-mt-8 text-[0.95rem] text-ink-2">
+      <p className="-mt-6 text-[0.95rem] text-ink-2">
         Building an app?{" "}
-        <Link to="/developers" className="link">
+        <Link to="/developers" className="link tap-44 inline-block">
           Build with The Want MCP
         </Link>
         : three ways in, the endpoints and code.
@@ -1035,7 +1042,7 @@ function AwaySection() {
         <p className="hint">Codex and Gemini CLI also run without you (codex exec, gemini -p); schedule them with cron.</p>
         <p className="text-[0.92rem] text-ink-2">
           Or run routines automatically without an external scheduler by adding a Claude, ChatGPT, Gemini, or OpenAI-compatible API key in{" "}
-          <Link to={agentKeysHref} className="link">
+          <Link to={agentKeysHref} className="link tap-44 inline-block">
             Account › API-key routine agents
           </Link>
           .
@@ -1140,15 +1147,15 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
           {(c.more || c.sources.length > 0) && (
             <details className="group">
               <SummaryArrow>Details and troubleshooting</SummaryArrow>
-              <div className="mt-3 grid gap-3 text-[0.92rem] text-ink-2">
+              <div className="mt-4 grid gap-4 text-[0.92rem] text-ink-2">
                 {c.more?.(ctx)}
                 {c.sources.length > 0 && (
-                  <p className="text-[0.8rem] text-ink-3">
-                    Source:{" "}
+                  <p className="tap-44-list flex flex-wrap items-baseline gap-x-1.5 text-[0.8rem] text-ink-3">
+                    <span>Source:</span>
                     {c.sources.map(([label, url], i) => (
-                      <span key={url}>
-                        {i > 0 && " · "}
-                        <a href={url} className="link" target="_blank" rel="noopener noreferrer">
+                      <span key={url} className="inline-flex min-w-0 items-baseline gap-1.5">
+                        {i > 0 && <span aria-hidden="true">·</span>}
+                        <a href={url} className="link tap-44 inline-block" target="_blank" rel="noopener noreferrer">
                           {label}
                         </a>
                       </span>

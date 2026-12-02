@@ -145,7 +145,7 @@ export default function TemplatesGallery({ loaderData }: Route.ComponentProps) {
           {curated.length === 0 ? (
             <p className="card px-5 py-6 text-[0.95rem] text-ink-2">
               No curated templates match this format yet.{" "}
-              <Link to="/templates" className="link">
+              <Link to="/templates" className="link tap-44 inline-block">
                 Show all templates
               </Link>
               .
@@ -173,7 +173,7 @@ function TemplateCard({ bp, custom = false }: { bp: TemplateCardItem; custom?: b
       <div className="grid gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h3 className="text-[1.1rem] leading-snug font-semibold text-ink">
-            <Link to={`/templates/${encodeURIComponent(bp.slug)}`} className="link">
+            <Link to={`/templates/${encodeURIComponent(bp.slug)}`} className="link tap-44 inline-block">
               {bp.name}
             </Link>
           </h3>
