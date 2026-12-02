@@ -248,3 +248,10 @@ test("the /for index lists the five guides at their own addresses @phone", async
   for (const p of PAGES) await expect(page.getByRole("main").locator(`a[href="${p.path}"]`)).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 2, name: "Compared with other tools" })).toBeVisible();
 });
+
+test("/compare omits the stale custom-fields claim", async ({ page }) => {
+  await page.goto("/compare");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("The Want MCP has no sprints, roles or reports.");
+  await expect(main).not.toContainText(/custom fields/i);
+});

@@ -132,3 +132,33 @@ test("API-key routine agents: iPhone 390x844 dark mode touch targets >= 44x44 an
     expect(box!.width, `control ${i} (${tag}) width`).toBeGreaterThanOrEqual(43.5);
   }
 });
+
+test.describe("signed-out account hash links (routines launched)", () => {
+  test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-routines": "launched" } });
+
+  test("signed-out /connect and /privacy preserve /app/account hash anchors across /login", async ({ page }) => {
+    await page.goto("/connect");
+    await expect(page.getByRole("link", { name: "Account › API-key routine agents" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fapp%2Faccount%23agent-keys",
+    );
+
+    await page.goto("/privacy");
+    await expect(page.locator("li", { hasText: "You can remove the key at any time" }).getByRole("link", { name: "account page" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fapp%2Faccount%23keys",
+    );
+    await expect(page.locator("li", { hasText: "Removing an API-key agent on your" }).getByRole("link", { name: "account page" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fapp%2Faccount%23agent-keys",
+    );
+    await expect(page.locator("li", { hasText: "The rest of your choices are in" }).getByRole("link", { name: "Notifications" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fapp%2Faccount%23notifications",
+    );
+
+    await signIn(page, freshEmail("connect-hash-signed-in"));
+    await page.goto("/connect");
+    await expect(page.getByRole("link", { name: "Account › API-key routine agents" })).toHaveAttribute("href", "/app/account#agent-keys");
+  });
+});
