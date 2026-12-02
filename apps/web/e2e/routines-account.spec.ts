@@ -71,7 +71,7 @@ test("Notifications: key emails off and unlooked-at emails on by default; choice
   await signIn(page, freshEmail("routines-notify"));
   await page.goto("/app/account#notifications");
   const hear = page.getByRole("region", { name: "Notifications" });
-  const key = hear.getByLabel(/Email me when my Exa key stops working/);
+  const key = hear.getByLabel(/Email me when my Exa or AI agent key stops working/);
   const unattended = hear.getByLabel(/Email me when a routine's suggestions go unlooked at/);
   await expect(key).not.toBeChecked();
   await expect(unattended).toBeChecked();

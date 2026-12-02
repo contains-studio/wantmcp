@@ -26,8 +26,8 @@ test("the chooser offers exactly the launched kinds, each saying what it does an
   await page.locator("summary", { hasText: "New routine" }).click();
   const kinds = page.getByRole("group", { name: "What should it do?" }).getByRole("radio");
   // A fresh list has no wants yet, so "at my price" has nothing to watch. Event-driven kinds (back_in_stock,
-  // price_drop, list_watch) and new_items are launched for this preview account.
-  await expect(kinds).toHaveCount(8);
+  // price_drop, list_watch), new_items, and agent_check are launched for this preview account.
+  await expect(kinds).toHaveCount(9);
   // The home page's names (owner, 29 Nov 2026), each a tile with its icon.
   await expect(page.locator(".rt-tile-name")).toHaveText([
     "Find options",
@@ -35,11 +35,12 @@ test("the chooser offers exactly the launched kinds, each saying what it does an
     "Price drops",
     "Count down",
     "Get reminders",
+    "Agent checks",
     "Get notifications",
     "Watch activity",
     "Send changes",
   ]);
-  await expect(page.locator(".rt-tile .routine-icon[aria-hidden=true]")).toHaveCount(8);
+  await expect(page.locator(".rt-tile .routine-icon[aria-hidden=true]")).toHaveCount(9);
   // A new account has no key and no URL yet: the options say what they need.
   await expect(page.getByText("Needs an Exa key of your own, about 2 cents a search")).toBeVisible();
   // Only those two say what they need; the others say nothing about keys.
@@ -214,12 +215,15 @@ for (const [agentName, every, named] of [
   });
 }
 
-test("ask my agent to check: not offered without an agent of my own on the list", async ({ page }) => {
+test("ask my agent to check: without an agent on the list, shows setup links and disables submit", async ({ page }) => {
   await signIn(page, RT);
   // Ana's birthday is Sam's list; none of my agents writes it.
   await page.goto("/app/lists/lst_rt_ana/settings#routines");
   await page.locator("summary", { hasText: "New routine" }).click();
-  await expect(page.getByRole("radio", { name: /^Agent checks/ })).toHaveCount(0);
+  await page.getByRole("radio", { name: /^Agent checks/ }).check();
+  await expect(page.getByRole("link", { name: "Add an API-key agent" })).toHaveAttribute("href", "/app/account#agent-keys");
+  await expect(page.getByRole("link", { name: "Connect an MCP agent" })).toHaveAttribute("href", "/connect");
+  await expect(page.getByRole("button", { name: "Make this routine" })).toBeDisabled();
 });
 
 test("a weekly summary: made on the Routines tab, never on a list; which lists, its day and hour, and where I see it", async ({ page }) => {
@@ -295,7 +299,7 @@ test.describe("phone", () => {
     await page.goto(`/app/lists/${id}/settings#routines`);
     await page.locator("summary", { hasText: "New routine" }).click();
     const options = page.locator("input[name=kind]");
-    await expect(options).toHaveCount(8);
+    await expect(options).toHaveCount(9);
     for (const name of [/^Count down/, /^Get reminders/, /^Find options/]) {
       await page.getByRole("radio", { name }).check();
       await expect(options).toHaveCount(1);
@@ -311,7 +315,7 @@ test.describe("phone", () => {
       // The chosen kind and the way to make it fit one 844px screen.
       expect(end!.y + end!.height - top!.y).toBeLessThan(844 - 64);
       await page.getByRole("button", { name: /^Change/ }).click();
-      await expect(options).toHaveCount(8);
+      await expect(options).toHaveCount(9);
     }
   });
 });

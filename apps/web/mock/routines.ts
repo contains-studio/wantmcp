@@ -13,6 +13,8 @@ import type {
   EmailPrefs,
   FieldPredicate,
   FieldType,
+  RoutineAgent,
+  RoutineAgentProvider,
   RoutineAgentRun,
   RoutineNameBy,
   Routine,
@@ -92,6 +94,22 @@ export interface KeyRow {
   used: number;
 }
 
+export interface RoutineAgentRow {
+  id: string;
+  user_id: string;
+  name: string;
+  provider: RoutineAgentProvider;
+  model: string;
+  base_host: string | null;
+  last4: string;
+  status: RoutineAgent["status"];
+  status_at: Timestamp;
+  monthly_cap: number;
+  used: number;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface RoutineStateRow {
   routine_id: string;
   rev: number;
@@ -107,6 +125,7 @@ export interface RoutineStore {
   runs: RunRow[];
   changes: ChangeRow[];
   keys: KeyRow[];
+  routineAgents: RoutineAgentRow[];
   emailPrefs: Map<string, EmailPrefs["kinds"] & { email_hour?: number }>;
   views: Map<string, Timestamp>;
   asks: Map<string, { routine_id: string; used: "keep" | "pause" | null }>;
@@ -162,6 +181,7 @@ export const emptyRoutineStore = (): RoutineStore => ({
   runs: [],
   changes: [],
   keys: [],
+  routineAgents: [],
   emailPrefs: new Map(),
   views: new Map(),
   asks: new Map(),
@@ -365,6 +385,7 @@ export interface RoutineCtx {
     canWrite: (c: any, listId: string) => boolean;
     /** Every agent (id, name, kind, owner_id, list_ids, last_used_at). */
     agents: () => any[];
+    removeAgent: (id: string) => void;
     actorRef: (c: any) => ActorRef;
     getList: (id: string) => any;
     userById: (id: string) => any;
@@ -528,13 +549,26 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       } else {
         const a = h.agents().find((x: any) => x.id === aid);
         if (a) {
-          const listening = a.kind === "account";
-          const hours = a.last_used_at ? Math.max(1, Math.round((Date.now() - Date.parse(a.last_used_at)) / 3_600_000)) : null;
-          const seen = hours === null ? "it hasn't been in touch yet" : `last seen ${hours} hour${hours === 1 ? "" : "s"} ago`;
-          const text = listening
-            ? `${a.name} is listening: it is told the moment this is due.`
-            : `${a.name} sees this the next time it looks (${seen}). To make it look on a schedule, set up a scheduled task in ${a.name} with the instruction on the Connect page.`;
-          routine.agent_reach = { agent: { id: a.id, name: a.name }, listening, last_seen_at: a.last_used_at ?? null, text };
+          if (a.kind === "api_key") {
+            const who = mine ? "your API key" : `@${holder?.handle ?? a.owner_handle ?? "their"}'s API key`;
+            routine.agent_reach = {
+              agent: { id: a.id, name: a.name },
+              mode: "api_key",
+              provider: a.provider,
+              model: a.model,
+              listening: true,
+              last_seen_at: a.last_used_at ?? null,
+              text: `${a.name}${a.model ? ` (${a.model})` : ""} runs automatically on ${who}.`,
+            };
+          } else {
+            const listening = a.kind === "account";
+            const hours = a.last_used_at ? Math.max(1, Math.round((Date.now() - Date.parse(a.last_used_at)) / 3_600_000)) : null;
+            const seen = hours === null ? "it hasn't been in touch yet" : `last seen ${hours} hour${hours === 1 ? "" : "s"} ago`;
+            const text = listening
+              ? `${a.name} is listening: it is told the moment this is due.`
+              : `${a.name} sees this the next time it looks (${seen}). To make it look on a schedule, set up a scheduled task in ${a.name} with the instruction on the Connect page.`;
+            routine.agent_reach = { agent: { id: a.id, name: a.name }, listening, last_seen_at: a.last_used_at ?? null, text };
+          }
         }
       }
     }
@@ -627,6 +661,10 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (r.blocked && r.kind !== "list_changes") {
       if (r.blocked.reason === "finished") return "Finished: its job is done";
       if (r.blocked.reason === "field_removed") return "Stopped: a field or label used by this rule was removed";
+      if (r.blocked.reason === "agent_gone") return "Stopped: its agent was removed";
+      if (r.blocked.reason === "key_refused") return "Stopped: its API key was refused";
+      if (r.blocked.reason === "out_of_credit") return "Stopped: its API-key account ran out of credit";
+      if (r.blocked.reason === "key_missing") return "Stopped: its API key was removed";
       return "Stopped";
     }
     const st = (r.settings ?? {}) as any;
@@ -647,6 +685,11 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     }
     if (r.kind === "agent_check") {
       const a = st.agent_id === "any" ? null : h.agents().find((x: any) => x.id === st.agent_id);
+      if (a?.kind === "api_key") {
+        const next = r.next_run_at ? `Next: ${short(r.next_run_at)}` : "";
+        if (!last?.finished_at) return next || "Not run yet";
+        return `Last ran ${short(last.finished_at)}: ${last.note ?? "checked the list"}${next ? ` · ${next}` : ""}`;
+      }
       const who = st.agent_id === "any" ? "any of your agents" : (a?.name ?? "your agent");
       return last?.finished_at ? `Waiting for ${who} to look (asked ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })})` : "Nothing asked yet";
     }
@@ -902,6 +945,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     let name = NAMES[kind] ?? kind;
     let start: RoutineStart = "date";
     let schedule: Schedule | null = null;
+    let key_user_id: string | null = null;
     if (kind === "restock") {
       item_id = String(body.item_id ?? "");
       const item = h.items().find((i: any) => i.id === item_id && i.list_id === listId);
@@ -971,6 +1015,11 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         const a = myOnList.find((x: any) => x.id === st.agent_id);
         if (!a) throw h.invalid("settings.agent_id must be one of your own agents that writes this list");
         agentLabel = a.name;
+        if (a.kind === "api_key") {
+          const ra = rs().routineAgents.find((x) => x.id === a.id);
+          if (ra && ra.status !== "ok") throw h.invalid("This API-key agent's key isn't working. Fix it on your Account page.");
+          key_user_id = c.user.id;
+        }
       }
       const existing = rs().routines.filter((r) => r.kind === kind && r.list_id === listId && !r.deleted_at);
       if (stateful) {
@@ -1089,7 +1138,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       schedule,
       paused: null,
       blocked: null,
-      key_user_id: null,
+      key_user_id,
       next_run_at: schedule ? nextRun(schedule) : null,
       created: { by, at },
       changed: { by, at },
@@ -1295,6 +1344,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (body.resume === true && (r.paused || (r.blocked && r.blocked.reason !== "by_admin"))) {
       if (r.blocked?.reason === "by_admin") throw h.forbidden("Only The Want MCP can resume this routine");
       if (r.kind === "exa_search") takeKey(c, r);
+      if (r.kind === "agent_check" && r.key_user_id) {
+        if (c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose API key it runs on can resume it.");
+      }
       // SPEC 26.21.9: only its URL holder resumes a list_changes routine; a stopped URL is asked again first.
       if (r.kind === "list_changes") {
         if (c.kind !== "user" || c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose URL it calls can resume it.");
@@ -1342,8 +1394,43 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const holderBefore = r.key_user_id;
     // Only kinds that spend money need a key (SPEC 26.2 item 6).
     if (r.kind === "exa_search") takeKey(c, r);
+    let apiKeyAgent: RoutineAgentRow | undefined;
+    if (r.kind === "agent_check" && r.key_user_id) {
+      if (c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose API key it runs on can run it.");
+      apiKeyAgent = rs().routineAgents.find((x) => x.id === (r.settings as any)?.agent_id);
+      if (apiKeyAgent && apiKeyAgent.status !== "ok") throw h.conflict("Its API key isn't working. Fix it on your Account page.");
+    }
     r.run_now_count++;
-    const run = r.kind === "exa_search" ? runOnce(r, c, "run_now") : checkOnce(r, c);
+    let run: RunRow;
+    if (r.kind === "exa_search") {
+      run = runOnce(r, c, "run_now");
+    } else if (apiKeyAgent) {
+      apiKeyAgent.used++;
+      const paired = h.agents().find((x: any) => x.id === apiKeyAgent!.id);
+      if (paired) paired.last_used_at = h.nowIso();
+      const at = h.nowIso();
+      run = {
+        id: h.newId("run"),
+        routine_id: r.id,
+        trigger: "run_now",
+        run_by: h.actorRef(c),
+        state: "ok",
+        attempts: 1,
+        queued_at: at,
+        started_at: at,
+        finished_at: at,
+        wants_searched: 0,
+        suggestions_posted: 0,
+        searches_used: 0,
+        note: `Checked with ${apiKeyAgent.name} (${apiKeyAgent.model}); nothing urgent to update.`,
+        wants_total: null,
+        current: null,
+        counts: { wants_checked: h.items().filter((i: any) => i.list_id === r.list_id && !i.pending_review).length },
+      };
+      rs().runs.push(run);
+    } else {
+      run = checkOnce(r, c);
+    }
     record(c, r, "run_now", before, personAsked, holderBefore !== r.key_user_id);
     return { queued: true, run_id: run.id };
   });
@@ -1631,7 +1718,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     monthly_cap: k.monthly_cap,
     used_this_month: k.used,
     routines: rs()
-      .routines.filter((r) => r.key_user_id === userId && !r.deleted_at && r.list_id)
+      .routines.filter((r) => r.kind === "exa_search" && r.key_user_id === userId && !r.deleted_at && r.list_id)
       .map((r) => ({ id: r.id, name: r.name, list: { id: r.list_id!, title: h.getList(r.list_id!).title } })),
   });
   const keysCaller = (caller: any) => {
@@ -1685,7 +1772,203 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   route("DELETE", "/me/service-keys/exa", ({ caller }) => {
     const c = keysCaller(caller);
     rs().keys = rs().keys.filter((k) => k.user_id !== c.user.id);
-    for (const r of rs().routines) if (r.key_user_id === c.user.id && !r.deleted_at && !r.blocked) r.blocked = { reason: "key_missing", at: h.nowIso() };
+    for (const r of rs().routines) if (r.kind === "exa_search" && r.key_user_id === c.user.id && !r.deleted_at && !r.blocked) r.blocked = { reason: "key_missing", at: h.nowIso() };
+    return h.noContent;
+  });
+
+  // ---- BYOK API-key routine agents (/me/routine-agents), web only
+  const ROUTINE_AGENT_PROVIDERS: ReadonlySet<RoutineAgentProvider> = new Set(["anthropic", "openai", "gemini", "openai_compatible"]);
+  const PROVIDER_DEFAULT_NAME: Record<RoutineAgentProvider, string> = {
+    anthropic: "Claude",
+    openai: "ChatGPT",
+    gemini: "Gemini",
+    openai_compatible: "OpenAI-compatible",
+  };
+  const routineAgentOut = (ra: RoutineAgentRow): RoutineAgent => ({
+    id: ra.id,
+    name: ra.name,
+    provider: ra.provider,
+    model: ra.model,
+    base_host: ra.base_host,
+    last4: ra.last4,
+    status: ra.status,
+    status_at: ra.status_at,
+    monthly_cap: ra.monthly_cap,
+    used_this_month: ra.used,
+    created_at: ra.created_at,
+    updated_at: ra.updated_at,
+    routines: rs()
+      .routines.filter((r) => r.kind === "agent_check" && (r.settings as any)?.agent_id === ra.id && !r.deleted_at && r.list_id)
+      .map((r) => ({ id: r.id, name: r.name, list: { id: r.list_id!, title: h.getList(r.list_id!).title } })),
+  });
+  const validateBaseUrl = (raw: unknown): string => {
+    let u: URL;
+    try {
+      u = new URL(String(raw ?? "").trim());
+    } catch {
+      throw h.invalid("base_url must be a valid https address");
+    }
+    if (u.protocol !== "https:") throw h.invalid("base_url must use https");
+    if (u.username || u.password || u.hash || /^[\d.]+$|^\[/.test(u.hostname)) {
+      throw h.invalid("base_url must be an https host name with no user, password or #fragment");
+    }
+    if (/(^|\.)wantmcp\.com$/.test(u.hostname) || u.hostname.includes("private")) {
+      throw h.invalid("base_url must point to a public API host");
+    }
+    return u.hostname;
+  };
+  const validateAgentKey = (raw: unknown): string => {
+    const key = typeof raw === "string" ? raw.trim() : "";
+    if (key.length < 8 || key.length > 300 || /\s/.test(key)) {
+      throw h.invalid("API key must be 8 to 300 characters with no spaces.");
+    }
+    return key;
+  };
+  const validateCap = (raw: unknown, fallback = 100): number => {
+    if (raw === undefined || raw === null || raw === "") return fallback;
+    const cap = Number(raw);
+    if (!Number.isInteger(cap) || cap < 10 || cap > 5000) throw h.invalid("Monthly limit must be between 10 and 5000 runs.");
+    return cap;
+  };
+  const liftRoutineAgent = (raId: string) => {
+    for (const r of rs().routines) {
+      if (r.kind === "agent_check" && (r.settings as any)?.agent_id === raId && r.blocked && ["key_missing", "key_refused", "out_of_credit"].includes(r.blocked.reason)) {
+        r.blocked = null;
+      }
+    }
+  };
+  const ownRoutineAgent = (c: any, id: string): RoutineAgentRow => {
+    const ra = rs().routineAgents.find((x) => x.id === id && x.user_id === c.user.id);
+    if (!ra) throw h.notFound("API-key agent not found");
+    return ra;
+  };
+  route("GET", "/me/routine-agents", ({ caller }) => {
+    const c = keysCaller(caller);
+    return { data: rs().routineAgents.filter((ra) => ra.user_id === c.user.id).map(routineAgentOut) };
+  });
+  route("POST", "/me/routine-agents", ({ caller, body }) => {
+    const c = keysCaller(caller);
+    const provider = String(body?.provider ?? "") as RoutineAgentProvider;
+    if (!ROUTINE_AGENT_PROVIDERS.has(provider)) throw h.invalid("provider must be anthropic, openai, gemini, or openai_compatible");
+    const model = typeof body?.model === "string" ? body.model.trim() : "";
+    if (!model || model.length > 120 || /[\r\n]/.test(model)) throw h.invalid("model is required (1 to 120 characters)");
+    const key = validateAgentKey(body?.key);
+    let base_host: string | null = null;
+    if (provider === "openai_compatible") {
+      if (!body?.base_url) throw h.invalid("base_url is required for OpenAI-compatible providers");
+      base_host = validateBaseUrl(body.base_url);
+    }
+    const monthly_cap = validateCap(body?.monthly_cap, 100);
+    const rawName = typeof body?.name === "string" ? body.name.trim() : "";
+    if (rawName.length > 40 || /[\r\n]/.test(rawName)) throw h.invalid("name must be 1 to 40 characters, one line");
+    const name = rawName || (provider === "openai_compatible" && base_host ? base_host.slice(0, 40) : PROVIDER_DEFAULT_NAME[provider]);
+    if (body?.check !== false && key.includes("bad")) {
+      throw h.invalid("The provider didn't accept that key. Check your key and model, then try again.");
+    }
+    const status: RoutineAgent["status"] = key.includes("empty") ? "out_of_credit" : "ok";
+    const at = h.nowIso();
+    const id = h.newId("agt");
+    const ra: RoutineAgentRow = {
+      id,
+      user_id: c.user.id,
+      name,
+      provider,
+      model,
+      base_host,
+      last4: key.slice(-4),
+      status,
+      status_at: at,
+      monthly_cap,
+      used: 0,
+      created_at: at,
+      updated_at: at,
+    };
+    rs().routineAgents.push(ra);
+    // Add paired agents entry so /me/agents, /lists/:id/agents, and NewRoutine pick it up immediately.
+    const writableLists = h.lists().filter((l: any) => h.canWrite(c, l.id)).map((l: any) => l.id);
+    h.agents().push({
+      id,
+      name,
+      kind: "api_key",
+      key: null,
+      list_ids: writableLists,
+      scope: "all",
+      provider,
+      model,
+      owner_id: c.user.id,
+      created_at: at,
+      last_used_at: null,
+    });
+    return h.created(routineAgentOut(ra));
+  });
+  route("PATCH", "/me/routine-agents/{id}", ({ caller, params, body }) => {
+    const c = keysCaller(caller);
+    const ra = ownRoutineAgent(c, params[0]);
+    const at = h.nowIso();
+    if (body?.name !== undefined) {
+      const name = String(body.name).trim();
+      if (!name || name.length > 40 || /[\r\n]/.test(name)) throw h.invalid("name must be 1 to 40 characters, one line");
+      ra.name = name;
+    }
+    if (body?.model !== undefined) {
+      const model = String(body.model).trim();
+      if (!model || model.length > 120 || /[\r\n]/.test(model)) throw h.invalid("model is required (1 to 120 characters)");
+      ra.model = model;
+    }
+    if (body?.base_url !== undefined) {
+      if (ra.provider !== "openai_compatible") throw h.invalid("base_url is only for OpenAI-compatible providers");
+      ra.base_host = validateBaseUrl(body.base_url);
+    }
+    if (body?.monthly_cap !== undefined) {
+      ra.monthly_cap = validateCap(body.monthly_cap, ra.monthly_cap);
+    }
+    if (body?.key !== undefined && String(body.key).trim() !== "") {
+      const key = validateAgentKey(body.key);
+      if (body?.check !== false && key.includes("bad")) {
+        throw h.invalid("The provider didn't accept that key. Check your key and model, then try again.");
+      }
+      ra.last4 = key.slice(-4);
+      ra.status = key.includes("empty") ? "out_of_credit" : "ok";
+      ra.status_at = at;
+      if (ra.status === "ok") liftRoutineAgent(ra.id);
+      else {
+        for (const r of rs().routines) {
+          if (r.kind === "agent_check" && (r.settings as any)?.agent_id === ra.id && !r.deleted_at && !r.blocked) {
+            r.blocked = { reason: "out_of_credit", at };
+          }
+        }
+      }
+    }
+    ra.updated_at = at;
+    // Update paired agent entry.
+    const paired = h.agents().find((x: any) => x.id === ra.id);
+    if (paired) {
+      paired.name = ra.name;
+      paired.model = ra.model;
+    }
+    return routineAgentOut(ra);
+  });
+  route("POST", "/me/routine-agents/{id}/check", ({ caller, params }) => {
+    const c = keysCaller(caller);
+    const ra = ownRoutineAgent(c, params[0]);
+    const at = h.nowIso();
+    ra.status = "ok";
+    ra.status_at = at;
+    ra.updated_at = at;
+    liftRoutineAgent(ra.id);
+    return routineAgentOut(ra);
+  });
+  route("DELETE", "/me/routine-agents/{id}", ({ caller, params }) => {
+    const c = keysCaller(caller);
+    const ra = ownRoutineAgent(c, params[0]);
+    rs().routineAgents = rs().routineAgents.filter((x) => x.id !== ra.id);
+    h.removeAgent(ra.id);
+    const at = h.nowIso();
+    for (const r of rs().routines) {
+      if (r.kind === "agent_check" && (r.settings as any)?.agent_id === ra.id && !r.deleted_at) {
+        r.blocked = { reason: "agent_gone", at };
+      }
+    }
     return h.noContent;
   });
 

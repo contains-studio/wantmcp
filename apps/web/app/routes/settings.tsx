@@ -14,7 +14,7 @@ import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from 
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, Field, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, MiniappBlueprint, ShareListResult, SpamBy } from "~/lib/types";
+import type { Occasion, RoutineAgentProvider, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, Field, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, MiniappBlueprint, ShareListResult, SpamBy } from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -733,7 +733,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
                 a.owner_handle === user?.handle &&
                 (loaderData.routines!.sw.stateful === true || !loaderData.routines!.list.some((r) => r.kind === "agent_check" && r.settings.agent_id === a.id)),
             )
-            .map((a) => ({ id: a.id, name: a.name }))}
+            .map((a) => ({ id: a.id, name: a.name, kind: a.kind, provider: a.provider, model: a.model }))}
           listPrivate={list.visibility === "private"}
           preset={{ kind: (searchParams.get("new") as RoutineKind | null) ?? null, item: searchParams.get("item"), open: !!searchParams.get("new") }}
           open={!!result?.intent?.startsWith("routine-") || !!result?.intent?.startsWith("recipient-") || !!searchParams.get("new")}
@@ -899,7 +899,17 @@ function agentsLine(n: number, yours: number | null): string {
  * API's rule), and the list here is already what each may see.
  */
 function AgentRow({ agent: a, own }: { agent: AgentInfo; own: boolean }) {
-  const how = a.kind === "oauth" ? "Signed in through its app" : a.kind === "account" ? "Its own account" : "With a key";
+  const isApiKey = a.kind === "api_key";
+  const how =
+    isApiKey
+      ? own
+        ? "Runs on your API key"
+        : "Runs on their API key"
+      : a.kind === "oauth"
+        ? "Signed in through its app"
+        : a.kind === "account"
+          ? "Its own account"
+          : "With a key";
   // SPEC 22: an agent on "all your lists" keeps the others (and lists made later) when it leaves this one.
   const all = a.scope === "all";
   const listOnly = !own || all || a.list_ids.length > 1;
@@ -910,18 +920,32 @@ function AgentRow({ agent: a, own }: { agent: AgentInfo; own: boolean }) {
       meta={
         <>
           {how}
-          {all && <> · All your lists</>}
+          {isApiKey && own && a.model ? (
+            <>
+              {" "}
+              · <span className="font-mono text-[0.82rem]">{a.model}</span>
+            </>
+          ) : null}
+          {all && !isApiKey && <> · All your lists</>}
           {!own && <> · added by {a.owner_handle}</>} · {a.last_used_at ? <>active <Time ts={a.last_used_at} /></> : "never used yet"}
         </>
       }
       action={
-        <RemoveInTwoSteps
-          who={a.name}
-          question={!own ? `Remove ${a.name} (added by ${a.owner_handle}) from this list?` : listOnly ? `Remove ${a.name} from this list? It keeps your other lists.` : `Remove ${a.name}? Its key stops working.`}
-          fields={{ intent: "revoke-agent", agent_id: a.id, ...(listOnly ? { scope: "list" } : {}) }}
-          // The viewer's own all-lists agent: a second, quieter way to disconnect it everywhere.
-          also={own && all ? { label: "Disconnect it from all your lists", fields: { intent: "revoke-agent", agent_id: a.id } } : undefined}
-        />
+        isApiKey ? (
+          own ? (
+            <Link to="/app/account#agent-keys" className="link inline-flex min-h-11 items-center text-[0.88rem]">
+              Manage in Account
+            </Link>
+          ) : null
+        ) : (
+          <RemoveInTwoSteps
+            who={a.name}
+            question={!own ? `Remove ${a.name} (added by ${a.owner_handle}) from this list?` : listOnly ? `Remove ${a.name} from this list? It keeps your other lists.` : `Remove ${a.name}? Its key stops working.`}
+            fields={{ intent: "revoke-agent", agent_id: a.id, ...(listOnly ? { scope: "list" } : {}) }}
+            // The viewer's own all-lists agent: a second, quieter way to disconnect it everywhere.
+            also={own && all ? { label: "Disconnect it from all your lists", fields: { intent: "revoke-agent", agent_id: a.id } } : undefined}
+          />
+        )
       }
     />
   );
@@ -1520,7 +1544,7 @@ function RoutinesSection({
   wants: Array<{ id: string; text: string }>;
   openWants: Array<{ id: string; text: string }>;
   restockWants: Array<{ id: string; text: string }>;
-  myAgents: Array<{ id: string; name: string }>;
+  myAgents: Array<{ id: string; name: string; kind?: AgentInfo["kind"]; provider?: RoutineAgentProvider; model?: string }>;
   listPrivate: boolean;
   urls: Array<{ id: string; name: string; host: string }>;
   skills: Array<{ id: string; title: string; description?: string }>;

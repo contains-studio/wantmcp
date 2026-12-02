@@ -10,9 +10,9 @@ import type { AgentInfo } from "~/lib/types";
 import { Time } from "~/components/Time";
 import { requireUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearSessionCookie } from "~/lib/session.server";
-import { ExaKeySection, Notifications, TimeZoneSection, UrlsSection } from "~/components/AccountRoutines";
+import { ExaKeySection, Notifications, RoutineAgentsSection, TimeZoneSection, UrlsSection } from "~/components/AccountRoutines";
 import { kindFlag, routinesOn } from "~/lib/routines";
-import { ACCOUNT_ROUTINE_INTENTS, accountRoutineAction, myEmailPrefs, myEndpoints, myExaKey } from "~/lib/routines.server";
+import { ACCOUNT_ROUTINE_INTENTS, accountRoutineAction, myEmailPrefs, myEndpoints, myExaKey, myRoutineAgents } from "~/lib/routines.server";
 
 export function meta() {
   return [{ title: "Account · The Want MCP" }, { name: "robots", content: "noindex" }];
@@ -36,11 +36,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   const routines = routinesOn(me)
     ? await Promise.all([
         myExaKey(request, me),
+        myRoutineAgents(request, me),
         myEmailPrefs(request),
         // SPEC 26.21.2: saved URLs, while sending a list's changes to a URL is launched for this person.
         kindFlag(routinesOn(me)?.kinds_visible, "list_changes") ? myEndpoints(request) : null,
-      ]).then(([exaKey, prefs, urls]) => ({
+      ]).then(([exaKey, routineAgents, prefs, urls]) => ({
         exaKey,
+        routineAgents,
         prefs: prefs ?? { kinds: { routine_key: false, routine_unattended: true, routine_digest: true, routine_at_once: true }, email_hour: 8, follows: [] },
         urls,
       }))
@@ -175,6 +177,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       {routines && (
         <>
           <ExaKeySection exaKey={routines.exaKey} />
+          <RoutineAgentsSection agents={routines.routineAgents} />
           <Notifications prefs={routines.prefs} urls={routines.urls ?? []} />
           {routines.urls && <UrlsSection urls={routines.urls} fullEnabled={!!routinesOn(user)?.url?.full} />}
           <TimeZoneSection saved={user.time_zone ?? null} />

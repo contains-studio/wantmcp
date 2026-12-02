@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { runEnded, runOutcome } from "~/lib/routines";
-import type { RoutineRun } from "~/lib/types";
+import type { Routine, RoutineRun } from "~/lib/types";
 
 const POLL_MS = 1500;
 const HOLD_MS = 600;
@@ -27,17 +27,30 @@ function rank(r: RoutineRun | null): number {
 
 const short = (t: string) => (t.length > 48 ? `${t.slice(0, 46).trimEnd()}…` : t);
 
-export function liveText(r: RoutineRun | null): string {
+export function liveText(r: RoutineRun | null, kind: Routine["kind"] = "exa_search"): string {
   if (!r || r.state === "queued") return "Waiting to start…";
   if (r.state === "running") {
+    if (kind !== "exa_search") return "Running…";
     // Several wants are searched at once: the text is an example of what it is on, not "the" want.
     if (r.current && r.wants_total) return `Searching ${Math.min(r.wants_searched + 1, r.wants_total)} of ${r.wants_total} wants, including “${short(r.current.text)}”`;
     return "Searching…";
   }
-  return runOutcome(r);
+  return runOutcome(r, false, kind);
 }
 
-export function LiveRunLine({ routineId, listId, runId, initial }: { routineId: string; listId: string; runId: string; initial: RoutineRun | null }) {
+export function LiveRunLine({
+  routineId,
+  listId,
+  runId,
+  initial,
+  kind = "exa_search",
+}: {
+  routineId: string;
+  listId: string;
+  runId: string;
+  initial: RoutineRun | null;
+  kind?: Routine["kind"];
+}) {
   const poll = useFetcher<RoutineRun | { throttled: true; retry_after: number }>({ key: `live-${runId}` });
   const revalidator = useRevalidator();
   const [live, setLive] = useState(false);
@@ -64,7 +77,7 @@ export function LiveRunLine({ routineId, listId, runId, initial }: { routineId: 
       const p = pending.current;
       if (!p) return;
       setShown((cur) => {
-        if (rank(p) < rank(cur) || (cur && liveText(cur) === liveText(p) && cur.state === p.state)) return cur;
+        if (rank(p) < rank(cur) || (cur && liveText(cur, kind) === liveText(p, kind) && cur.state === p.state)) return cur;
         shownAt.current = Date.now();
         return p;
       });
@@ -134,7 +147,7 @@ export function LiveRunLine({ routineId, listId, runId, initial }: { routineId: 
             .
           </>
         ) : (
-          liveText(shown)
+          liveText(shown, kind)
         )}
       </p>
       {/* Its own line, so a wrapped line never starts with a dot. */}

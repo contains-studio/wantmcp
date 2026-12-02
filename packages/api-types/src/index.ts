@@ -315,12 +315,16 @@ export interface Member {
 export interface AgentInfo {
   id: string;
   name: string;
-  /** key: a write key for one list; oauth: a connected client; account: an account key (ak_, SPEC 13.6) for every list. */
-  kind: "key" | "oauth" | "account";
+  /** key: a write key for one list; oauth: a connected client; account: an account key (ak_, SPEC 13.6) for every list; api_key: a BYOK routine agent. */
+  kind: "key" | "oauth" | "account" | "api_key";
   key_prefix: string | null;
   list_ids: string[];
   /** SPEC 22. all: every list its person writes, including lists made later (list_ids is what that covers now); lists: only list_ids. */
   scope?: "all" | "lists";
+  /** Present for api_key routine agents. */
+  provider?: RoutineAgentProvider;
+  /** Present for api_key routine agents. */
+  model?: string;
   owner_handle: string;
   created_at: Timestamp;
   last_used_at: Timestamp | null;
@@ -544,7 +548,7 @@ export interface ShareListResult {
 /** SPEC 13.7: GET /lists/{id}/access (writers only). */
 export interface ListAccess {
   people: Array<{ handle: string; role: "owner" | "member" }>;
-  agents: Array<{ id: string; name: string; kind: "key" | "oauth" | "account"; owner_handle: string }>;
+  agents: Array<{ id: string; name: string; kind: "key" | "oauth" | "account" | "api_key"; owner_handle: string }>;
   pending_invites: Array<{ id: string; email: string; invited_at: Timestamp; invited_by: ActorRef | null }>;
 }
 
@@ -1088,6 +1092,9 @@ export interface Routine {
    */
   agent_reach?: {
     agent: { id: string; name: string };
+    mode?: "api_key";
+    provider?: RoutineAgentProvider;
+    model?: string;
     listening: boolean;
     last_seen_at: Timestamp | null;
     /** The card's sentence, written on the server: "Claude is listening: …" or "Claude sees this the next time it looks (last seen 1 hour ago). …". */
@@ -1721,6 +1728,47 @@ export interface ServiceKeyInput {
   check?: boolean;
 }
 
+/** Supported providers for BYOK API-key routine agents. */
+export type RoutineAgentProvider = "anthropic" | "openai" | "gemini" | "openai_compatible";
+
+/** A saved BYOK API-key routine agent (GET /me/routine-agents). Never returns the plaintext key or full base_url. */
+export interface RoutineAgent {
+  id: string;
+  name: string;
+  provider: RoutineAgentProvider;
+  model: string;
+  base_host: string | null;
+  last4: string;
+  status: "ok" | "refused" | "out_of_credit";
+  status_at: Timestamp;
+  monthly_cap: number;
+  used_this_month: number;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+  routines: Array<{ id: string; name: string; list: { id: string; title: string } }>;
+}
+
+/** POST /me/routine-agents. */
+export interface RoutineAgentInput {
+  provider: RoutineAgentProvider;
+  model: string;
+  key: string;
+  name?: string;
+  base_url?: string | null;
+  monthly_cap?: number;
+  check?: boolean;
+}
+
+/** PATCH /me/routine-agents/{id}. */
+export interface RoutineAgentPatch {
+  name?: string;
+  model?: string;
+  base_url?: string;
+  monthly_cap?: number;
+  key?: string;
+  check?: boolean;
+}
+
 /** SPEC 20.8. */
 /**
  * SPEC 20.8 and 26.4: the person's routine email kinds, their email hour, and every routine they follow.
@@ -1878,7 +1926,7 @@ export interface NeedsYouPage {
 export interface LeaveAgent {
   id: string;
   name: string;
-  kind: "key" | "oauth" | "account";
+  kind: "key" | "oauth" | "account" | "api_key";
 }
 /** GET /v1/lists/{id}/leave: what leaving would take with it. The last owner can't (reason says what to do instead). */
 export interface LeavePreview {

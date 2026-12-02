@@ -551,7 +551,9 @@ function agentOut(a: AgentRow): AgentInfo {
     kind: a.kind,
     key_prefix: a.key ? a.key.slice(0, 7) : null,
     list_ids: a.list_ids,
-    scope: a.scope ?? (a.kind === "account" ? "all" : "lists"),
+    scope: a.scope ?? (a.kind === "account" || a.kind === "api_key" ? "all" : "lists"),
+    ...(a.provider ? { provider: a.provider } : {}),
+    ...(a.model ? { model: a.model } : {}),
     owner_handle: userById(a.owner_id).handle,
     created_at: a.created_at,
     last_used_at: a.last_used_at,
@@ -1812,6 +1814,9 @@ route("POST", "/lists", ({ caller, body }) => {
   };
   store.lists.push(l);
   store.members.push({ id: newId("mem"), list_id: l.id, user_id: c.user.id, invited_email: null, role: "owner", status: "active", token: null, created_at: t });
+  for (const a of store.agents) {
+    if (a.owner_id === c.user.id && a.scope === "all" && !a.list_ids.includes(l.id)) a.list_ids.push(l.id);
+  }
   return created(listSummary(l, c));
 });
 
@@ -2947,6 +2952,9 @@ const routineApi = registerRoutineRoutes({
     requireWriter,
     canWrite,
     agents: () => store.agents,
+    removeAgent: (id: string) => {
+      store.agents = store.agents.filter((x) => x.id !== id);
+    },
     actorRef: actorRef as never,
     getList,
     userById,

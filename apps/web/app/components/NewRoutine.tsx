@@ -29,7 +29,7 @@ import {
   PAUSED_FOR_EVERYONE,
   type RoutinesSwitch,
 } from "~/lib/routines";
-import type { Field, ListFormat, Occasion, RoutineKind } from "~/lib/types";
+import type { AgentInfo, Field, ListFormat, Occasion, RoutineAgentProvider, RoutineKind } from "~/lib/types";
 
 type Want = { id: string; text: string };
 
@@ -115,7 +115,7 @@ export function NewRoutine({
   /** Kinds already on this list that allow only one per list. */
   taken: RoutineKind[];
   /** The person's own agents that write this list (all of them when stateful is on; else those without an agent_check here). */
-  myAgents: Array<{ id: string; name: string }>;
+  myAgents: Array<{ id: string; name: string; kind?: AgentInfo["kind"]; provider?: RoutineAgentProvider; model?: string }>;
   /** How many agent_check routines are already on this list (stateful allows up to 5). */
   agentCheckCount?: number;
   /** The person's enabled personal skills (only populated when stateful is on). */
@@ -142,9 +142,7 @@ export function NewRoutine({
         : k.kind === "restock"
           ? restockWants.length === 0
           : k.kind === "agent_check"
-            ? stateful
-              ? myAgents.length === 0 || agentCheckCount >= 5
-              : myAgents.length === 0
+            ? stateful && agentCheckCount >= 5
             : k.kind === "field_watch"
               ? false
               : taken.includes(k.kind)),
@@ -157,6 +155,16 @@ export function NewRoutine({
   const [useFieldTrigger, setUseFieldTrigger] = useState(false);
   const [acOnEvents, setAcOnEvents] = useState<string[]>([]);
   const [acUseSchedule, setAcUseSchedule] = useState(true);
+  const defaultAgentId = stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : "";
+  const [selectedAgentId, setSelectedAgentId] = useState<string>(defaultAgentId);
+  const selectedAgent = myAgents.find((a) => a.id === selectedAgentId) ?? null;
+  useEffect(() => {
+    if (selectedAgentId && selectedAgentId !== "any" && !myAgents.some((a) => a.id === selectedAgentId)) {
+      setSelectedAgentId(stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : "");
+    } else if (!selectedAgentId && !stateful && myAgents.length === 1) {
+      setSelectedAgentId(myAgents[0].id);
+    }
+  }, [myAgents, selectedAgentId, stateful]);
   const selectableWants = openWants ?? wants;
   const form = useRef<HTMLFormElement>(null);
   // After a routine is made, nothing of it stays chosen: the next one starts from the choice of kinds.
@@ -168,6 +176,7 @@ export function NewRoutine({
     setUseFieldTrigger(false);
     setAcOnEvents([]);
     setAcUseSchedule(true);
+    setSelectedAgentId(stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : "");
     form.current?.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f.state, f.data]);
@@ -454,23 +463,51 @@ export function NewRoutine({
     ),
     agent_check: (
       <KindPart>
-        <label className="field">
-          <span className="label">Which agent</span>
-          <select name="agent_id" className="input" defaultValue={stateful ? "any" : myAgents.length === 1 ? myAgents[0].id : ""} required={kind === "agent_check"}>
-            {stateful ? (
-              <option value="any">Any of my agents</option>
-            ) : (
-              <option value="" disabled>
-                Choose one of your agents
-              </option>
+        {myAgents.length === 0 ? (
+          <div className="grid gap-2 rounded-[10px] bg-sunk p-3 text-[0.9rem] text-ink-2">
+            <p>You don't have an agent connected to this list yet. Add an API-key agent to run routines automatically, or connect an MCP agent.</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link to="/app/account#agent-keys" className="btn btn-sm btn-want">
+                Add an API-key agent
+              </Link>
+              <Link to="/connect" className="link inline-flex min-h-11 items-center">
+                Connect an MCP agent
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            <label className="field">
+              <span className="label">Which agent</span>
+              <select
+                name="agent_id"
+                className="input"
+                value={selectedAgentId}
+                onChange={(e) => setSelectedAgentId(e.target.value)}
+                required={kind === "agent_check"}
+              >
+                {stateful ? (
+                  <option value="any">Any of my agents</option>
+                ) : (
+                  <option value="" disabled>
+                    Choose one of your agents
+                  </option>
+                )}
+                {myAgents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.kind === "api_key" ? `${a.name}${a.model ? ` · ${a.model}` : ""} (API key)` : a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selectedAgent?.kind === "api_key" && (
+              <p className="rounded-[10px] bg-sunk p-3 text-[0.88rem] text-ink-2">
+                Runs automatically on your API key — no external scheduler needed.
+                {keyOk ? " Includes web search via your Exa key." : ""}
+              </p>
             )}
-            {myAgents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          </>
+        )}
         <fieldset className="grid gap-2">
           <legend className="label mb-1">What to check</legend>
           <DaysCheck on="check_prices" days="prices_days" label="Prices last checked more than" initial={3} max={30} />
@@ -588,7 +625,9 @@ export function NewRoutine({
         ) : (
           <p className="hint">Every Friday at 9:00, or on the events you pick. You can change it on its card.</p>
         )}
-        <p className="hint">It never buys or changes anything. It leaves your agent a note, and its card shows whether your agent is listening.</p>
+        {selectedAgent?.kind !== "api_key" && (
+          <p className="hint">It never buys or changes anything. It leaves your agent a note, and its card shows whether your agent is listening.</p>
+        )}
       </KindPart>
     ),
     ...(fieldWatch
@@ -614,6 +653,7 @@ export function NewRoutine({
   };
   const needsKey = kind === "exa_search" && !keyOk;
   const needsUrl = kind === "list_changes" && urls.length === 0;
+  const needsAgent = kind === "agent_check" && myAgents.length === 0;
   const paused = !sw.running || (kind !== null && !kindFlag(sw.kinds, kind));
   const made = f.state === "idle" && f.data?.intent === "routine-create" && !f.data.error;
   // One kind as a tile: its icon, its two-word name and line (the home page's), and, only for the two that need
@@ -721,7 +761,7 @@ export function NewRoutine({
 
         {paused && <p className="text-[0.88rem] font-medium text-warn">{PAUSED_FOR_EVERYONE}.</p>}
         {/* Without a key, the search's part says so first (with the way to add one), and Make waits for it. */}
-        <button className="btn btn-want w-full sm:w-fit" disabled={f.state !== "idle" || (live && !kind) || needsUrl || needsKey}>
+        <button className="btn btn-want w-full sm:w-fit" disabled={f.state !== "idle" || (live && !kind) || needsUrl || needsKey || needsAgent}>
           {f.state !== "idle" ? "Making…" : "Make this routine"}
         </button>
         {f.data?.intent === "routine-create" && f.data.error && (

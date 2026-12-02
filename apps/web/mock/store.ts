@@ -1,7 +1,7 @@
 /**
  * In-memory state for the mock API. Everything resets when the process restarts.
  */
-import type { ActorRef, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, PriceObservation, Purchase, Question, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
+import type { ActorRef, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, PriceObservation, Purchase, Question, RoutineAgentProvider, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
 
 /** A stored price: older rows have no provenance yet (SPEC 12.5), the API fills it in. */
 export type PriceRow = Omit<PriceObservation, "source" | "source_url" | "checked_at" | "in_stock" | "verified"> &
@@ -91,11 +91,13 @@ export interface MemberRow {
 export interface AgentRow {
   id: string;
   name: string;
-  kind: "key" | "oauth" | "account";
+  kind: "key" | "oauth" | "account" | "api_key";
   key: string | null;
   list_ids: string[];
-  /** SPEC 22: "all my lists, including new ones" (account keys are always all). */
+  /** SPEC 22: "all my lists, including new ones" (account keys and api_key agents are always all). */
   scope?: "all" | "lists";
+  provider?: RoutineAgentProvider;
+  model?: string;
   owner_id: string;
   created_at: Timestamp;
   last_used_at: Timestamp | null;

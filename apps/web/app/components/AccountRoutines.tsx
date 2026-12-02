@@ -14,7 +14,7 @@ import { Time } from "./Time";
 import { aboutHour, AT_ONCE_KINDS, AT_ONCE_SHORT, atOnceHint, browserTimeZone, keyCheckCost, routinesOn } from "~/lib/routines";
 import { useRootData } from "~/lib/hooks";
 import type { AccountRoutineResult } from "~/lib/routines.server";
-import type { EmailPrefs, RoutineEndpoint, ServiceKey } from "~/lib/types";
+import type { EmailPrefs, RoutineAgent, RoutineAgentProvider, RoutineEndpoint, ServiceKey } from "~/lib/types";
 import { CopyButton } from "./CopyButton";
 import { SAYS_MORE } from "./RoutineCard";
 
@@ -182,6 +182,430 @@ function KeyForm({ f, busy, replacing = false }: { f: ReturnType<typeof useFetch
   );
 }
 
+const AGENT_STATUS: Record<RoutineAgent["status"], string> = {
+  ok: "Working",
+  refused: "Key refused",
+  out_of_credit: "Out of credit",
+};
+
+const PROVIDER_LABELS: Record<RoutineAgentProvider, string> = {
+  anthropic: "Claude",
+  openai: "ChatGPT",
+  gemini: "Gemini",
+  openai_compatible: "OpenAI-compatible",
+};
+
+const PROVIDER_OPTIONS: ReadonlyArray<readonly [RoutineAgentProvider, string]> = [
+  ["anthropic", "Claude (Anthropic)"],
+  ["openai", "ChatGPT (OpenAI)"],
+  ["gemini", "Gemini (Google)"],
+  ["openai_compatible", "OpenAI-compatible"],
+];
+
+const MODEL_PRESETS: Record<Exclude<RoutineAgentProvider, "openai_compatible">, readonly string[]> = {
+  anthropic: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
+  openai: ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna"],
+  gemini: ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-3.8-flash"],
+};
+
+const COMPAT_PRESETS: ReadonlyArray<readonly [label: string, url: string, defaultName: string]> = [
+  ["OpenRouter", "https://openrouter.ai/api/v1", "OpenRouter"],
+  ["Groq", "https://api.groq.com/openai/v1", "Groq"],
+  ["DeepSeek", "https://api.deepseek.com/v1", "DeepSeek"],
+  ["xAI", "https://api.x.ai/v1", "xAI"],
+  ["Together", "https://api.together.xyz/v1", "Together"],
+  ["Mistral", "https://api.mistral.ai/v1", "Mistral"],
+  ["Custom", "", "OpenAI-compatible"],
+];
+
+const DEFAULT_NAMES = new Set<string>([...Object.values(PROVIDER_LABELS), ...COMPAT_PRESETS.map(([, , n]) => n), ""]);
+
+export function RoutineAgentsSection({ agents }: { agents: RoutineAgent[] }) {
+  const f = useFetcher<AccountRoutineResult>({ key: "routine-agents" });
+  const page = useActionData() as AccountRoutineResult | undefined;
+  const result = f.data ?? (page?.intent?.startsWith("agent-key-") ? page : undefined);
+  const busy = f.state !== "idle";
+  const [live, setLive] = useState(false);
+  useEffect(() => setLive(true), []);
+  const [adding, setAdding] = useState(agents.length === 0 || (result?.intent === "agent-key-add" && !!result.error));
+  const addRound = result?.intent === "agent-key-add" && result.ok ? `${agents.length}-${result.agentId ?? result.message}` : "0";
+
+  return (
+    <section aria-labelledby="routine-agents-h" id="agent-keys" className="card grid scroll-mt-24 gap-4 p-5 sm:p-6">
+      <div className="grid gap-1">
+        <h2 id="routine-agents-h" className="text-xl font-semibold">
+          API-key routine agents
+        </h2>
+        <p className="text-[0.92rem] text-ink-2">
+          Add your own API key for Claude, ChatGPT, Gemini, or any OpenAI-compatible model to run routines automatically without an external scheduler.
+          Keys are kept encrypted at rest, and these agents automatically gain web search when you also have an Exa key saved above.{" "}
+          <Link to="/privacy#routines-api-agents" className="link">
+            How we keep it
+          </Link>
+        </p>
+      </div>
+
+      {agents.length > 0 && (
+        <ul className="grid gap-4">
+          {agents.map((a) => {
+            const mine = result && result.agentId === a.id && result.intent !== "agent-key-add" ? result : undefined;
+            const updateRound = mine?.intent === "agent-key-update" && mine.ok ? `${a.updated_at}-${a.last4}` : a.id;
+            return (
+              <li key={a.id} className="grid gap-3 border-t border-line pt-4 first:border-t-0 first:pt-0">
+                <div className="grid gap-1">
+                  <p className="font-medium break-words">{a.name}</p>
+                  <p className="text-[0.9rem] text-ink-2">
+                    {PROVIDER_LABELS[a.provider]}
+                    {a.base_host ? (
+                      <>
+                        {" "}
+                        · <span className="font-mono text-[0.85rem] break-all">{a.base_host}</span>
+                      </>
+                    ) : null}{" "}
+                    · <span className="font-mono text-[0.85rem] break-all">{a.model}</span> · ending in <span className="font-mono">{a.last4}</span>
+                  </p>
+                  <p className={`text-[0.9rem] ${a.status === "ok" ? "text-ink-2" : "font-medium text-warn"}`}>
+                    {AGENT_STATUS[a.status]} · since <Time ts={a.status_at} />
+                  </p>
+                  <p className="text-[0.9rem] text-ink-2">
+                    {a.used_this_month} of {a.monthly_cap} runs used this month
+                  </p>
+                </div>
+
+                {a.routines.length > 0 ? (
+                  <div className="grid gap-1">
+                    <p className="label">Used by</p>
+                    <ul className="grid gap-1 text-[0.9rem]">
+                      {a.routines.map((r) => (
+                        <li key={r.id} className="py-1">
+                          <Link to={`/app/lists/${r.list.id}/settings#routines`} className="link">
+                            {r.name}
+                          </Link>{" "}
+                          <span className="text-ink-3">on {r.list.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-[0.9rem] text-ink-3">No routine uses it yet.</p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <f.Form method="post">
+                    <input type="hidden" name="intent" value="agent-key-check" />
+                    <input type="hidden" name="agent_id" value={a.id} />
+                    <button className={`btn btn-sm min-h-11 ${a.status === "ok" ? "btn-ghost" : "btn-want"}`} disabled={busy}>
+                      {busy && f.formData?.get("intent") === "agent-key-check" && f.formData?.get("agent_id") === a.id ? "Checking…" : "Check again"}
+                      <span className="sr-only"> {a.name}</span>
+                    </button>
+                  </f.Form>
+
+                  <details className="rt-fold">
+                    <summary className="textlink-btn inline-flex min-h-11 items-center text-[0.9rem]">
+                      Edit / replace key<span className="sr-only"> for {a.name}</span>
+                    </summary>
+                    <f.Form key={updateRound} method="post" className="rt-fold-body grid gap-3" autoComplete="off">
+                      <input type="hidden" name="intent" value="agent-key-update" />
+                      <input type="hidden" name="agent_id" value={a.id} />
+                      <label className="field">
+                        <span className="label">Agent name</span>
+                        <input name="name" className="input" maxLength={40} required defaultValue={a.name} autoComplete="off" />
+                      </label>
+                      <label className="field">
+                        <span className="label">Model ID</span>
+                        <input name="model" className="input font-mono" maxLength={120} required defaultValue={a.model} autoComplete="off" spellCheck={false} />
+                      </label>
+                      {a.provider === "openai_compatible" && (
+                        <label className="field">
+                          <span className="label">Base URL (optional)</span>
+                          <input
+                            name="base_url"
+                            type="url"
+                            className="input font-mono"
+                            inputMode="url"
+                            pattern="https://.+"
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder={a.base_host ? `https://${a.base_host}/v1` : "https://"}
+                          />
+                          <span className="hint">Leave blank to keep {a.base_host ?? "the current host"}.</span>
+                        </label>
+                      )}
+                      <label className="field">
+                        <span className="label">Monthly limit (runs)</span>
+                        <input name="monthly_cap" type="number" inputMode="numeric" min={10} max={5000} step={1} required defaultValue={a.monthly_cap} className="input w-32" />
+                      </label>
+                      <div className="field">
+                        <label htmlFor={`ra-key-${a.id}`} className="label">
+                          Replacement API key (optional)
+                        </label>
+                        <input
+                          id={`ra-key-${a.id}`}
+                          name="key"
+                          type="password"
+                          autoComplete="off"
+                          spellCheck={false}
+                          autoCapitalize="off"
+                          className="input font-mono"
+                          placeholder="Leave blank to keep current key"
+                          aria-describedby={`ra-key-hint-${a.id}`}
+                        />
+                        <p id={`ra-key-hint-${a.id}`} className="hint">
+                          Write-only: checked with the provider if filled in.
+                        </p>
+                      </div>
+                      <button className="btn btn-sm btn-want min-h-11 w-full sm:w-fit" disabled={busy}>
+                        {busy && f.formData?.get("intent") === "agent-key-update" && f.formData?.get("agent_id") === a.id ? "Saving…" : "Save changes"}
+                      </button>
+                    </f.Form>
+                  </details>
+
+                  <RemoveInTwoSteps
+                    question={a.routines.length ? `Remove “${a.name}”? The routines that use it will stop until pointed at another agent.` : `Remove “${a.name}”?`}
+                    label="Remove"
+                    confirm="Yes, remove"
+                    who={a.name}
+                    fields={{ intent: "agent-key-remove", agent_id: a.id }}
+                  />
+                </div>
+
+                {mine?.error ? (
+                  <p className="form-error" role="alert">
+                    {mine.error}
+                  </p>
+                ) : (
+                  mine?.message && (
+                    <p className="form-ok" role="status">
+                      {mine.message}
+                    </p>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <details
+        className="rt-fold"
+        open={adding || undefined}
+        onToggle={(e) => setAdding(e.currentTarget.open)}
+      >
+        <summary className={adding ? "tap-44 inline-flex min-h-11 w-fit cursor-pointer list-none items-center text-[1.05rem] font-semibold [&::-webkit-details-marker]:hidden" : "btn btn-sm min-h-11 w-fit"}>
+          Add an API-key agent
+        </summary>
+        <AddRoutineAgentForm key={addRound} f={f} busy={busy} live={live} />
+      </details>
+
+      {result?.intent === "agent-key-add" && (
+        result.error ? (
+          <p className="form-error" role="alert">
+            {result.error}
+          </p>
+        ) : result.message ? (
+          <p className="form-ok" role="status">
+            {result.message}
+          </p>
+        ) : null
+      )}
+      {result?.intent === "agent-key-remove" && (
+        result.error ? (
+          <p className="form-error" role="alert">
+            {result.error}
+          </p>
+        ) : result.message ? (
+          <p className="form-ok" role="status">
+            {result.message}
+          </p>
+        ) : null
+      )}
+    </section>
+  );
+}
+
+function AddRoutineAgentForm({ f, busy, live }: { f: ReturnType<typeof useFetcher<AccountRoutineResult>>; busy: boolean; live: boolean }) {
+  const [provider, setProvider] = useState<RoutineAgentProvider>("anthropic");
+  const [modelPreset, setModelPreset] = useState<string>(MODEL_PRESETS.anthropic[0]);
+  const [customModel, setCustomModel] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [name, setName] = useState("Claude");
+
+  const onProviderChange = (next: RoutineAgentProvider) => {
+    setProvider(next);
+    if (next === "openai_compatible") {
+      setModelPreset("__custom__");
+    } else {
+      setModelPreset(MODEL_PRESETS[next][0]);
+      setBaseUrl("");
+    }
+    if (DEFAULT_NAMES.has(name.trim())) {
+      setName(PROVIDER_LABELS[next]);
+    }
+  };
+
+  const applyCompatPreset = (url: string, defaultName: string) => {
+    setBaseUrl(url);
+    if (DEFAULT_NAMES.has(name.trim())) {
+      setName(defaultName);
+    }
+  };
+
+  const isCompat = provider === "openai_compatible";
+  const presets = isCompat ? null : MODEL_PRESETS[provider];
+  const showCustomModel = !live || isCompat || modelPreset === "__custom__";
+
+  return (
+    <f.Form method="post" className="rt-fold-body grid gap-3" autoComplete="off">
+      <input type="hidden" name="intent" value="agent-key-add" />
+      <label className="field">
+        <span className="label">Provider</span>
+        <select name="provider" className="input min-h-11" value={provider} onChange={(e) => onProviderChange(e.target.value as RoutineAgentProvider)}>
+          {PROVIDER_OPTIONS.map(([val, label]) => (
+            <option key={val} value={val}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {(!live || isCompat) && (
+        <div className="grid gap-3">
+          {live && (
+            <div className="grid gap-1.5">
+              <span className="label">Quick-fill endpoint</span>
+              <div className="flex flex-wrap gap-2">
+                {COMPAT_PRESETS.map(([label, url, defaultName]) => {
+                  const active = url ? baseUrl === url : baseUrl === "";
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      className={`btn btn-sm min-h-11 ${active ? "btn-want" : "btn-ghost"}`}
+                      onClick={() => applyCompatPreset(url, defaultName)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="ra-add-base-url" className="label">
+              Base URL {live ? "" : "(OpenAI-compatible only)"}
+            </label>
+            <input
+              id="ra-add-base-url"
+              name="base_url"
+              type="url"
+              className="input font-mono"
+              inputMode="url"
+              pattern="https://.+"
+              required={live && isCompat}
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://openrouter.ai/api/v1"
+              aria-describedby="ra-add-base-url-hint"
+            />
+            <p id="ra-add-base-url-hint" className="hint">
+              HTTPS endpoint supporting the OpenAI Chat Completions API. Only its host name is shown after saving.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {presets && (
+        <label className="field">
+          <span className="label">Model</span>
+          <select name="model_preset" className="input min-h-11 font-mono" value={modelPreset} onChange={(e) => setModelPreset(e.target.value)}>
+            {presets.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+            <option value="__custom__">Custom model ID</option>
+          </select>
+        </label>
+      )}
+
+      {showCustomModel && (
+        <label className="field">
+          <span className="label">{isCompat ? "Model ID" : "Custom model ID"}</span>
+          <input
+            name={isCompat ? "model" : "model_custom"}
+            className="input font-mono"
+            maxLength={120}
+            required={live && (isCompat || modelPreset === "__custom__")}
+            value={customModel}
+            onChange={(e) => setCustomModel(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={isCompat ? "e.g. meta-llama/llama-3.3-70b-instruct" : "Enter model ID"}
+          />
+        </label>
+      )}
+
+      <div className="field">
+        <label htmlFor="ra-add-name" className="label">
+          Agent name
+        </label>
+        <input
+          id="ra-add-name"
+          name="name"
+          className="input"
+          maxLength={40}
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="off"
+          placeholder="Claude"
+          aria-describedby="ra-add-name-hint"
+        />
+        <p id="ra-add-name-hint" className="hint">
+          Shown on lists when this agent posts or checks. Up to 40 characters.
+        </p>
+      </div>
+
+      <div className="field">
+        <label htmlFor="ra-add-key" className="label">
+          API key
+        </label>
+        <input
+          id="ra-add-key"
+          name="key"
+          type="password"
+          required
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          className="input font-mono"
+          placeholder="Paste your API key"
+          aria-describedby="ra-add-key-hint"
+        />
+        <p id="ra-add-key-hint" className="hint">
+          Write-only: checked with your provider on save, then only its last 4 characters are shown.
+        </p>
+      </div>
+
+      <label className="field">
+        <span className="label">Monthly limit (runs)</span>
+        <input name="monthly_cap" type="number" inputMode="numeric" min={10} max={5000} step={1} defaultValue={100} required className="input w-32" />
+      </label>
+
+      <label className="check">
+        <input type="checkbox" name="email_routine_key" />
+        <span>Email me when my Exa or AI agent key stops working</span>
+      </label>
+
+      <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
+        {busy && f.formData?.get("intent") === "agent-key-add" ? "Checking key…" : "Save API-key agent"}
+      </button>
+    </f.Form>
+  );
+}
+
 export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: RoutineEndpoint[] }) {
   const f = useFetcher<AccountRoutineResult>({ key: "email-prefs" });
   const sw = routinesOn(useRootData().user);
@@ -292,8 +716,8 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
         <label className="check rt-check">
           <input type="checkbox" name="routine_key" defaultChecked={prefs.kinds.routine_key} />
           <span>
-            <span className="block">Email me when my Exa key stops working</span>
-            <span className="hint">When Exa refuses it, or your Exa account runs out of credit.</span>
+            <span className="block">Email me when my Exa or AI agent key stops working</span>
+            <span className="hint">When Exa or an AI provider refuses it, or an account runs out of credit.</span>
           </span>
         </label>
         <label className="check rt-check">
