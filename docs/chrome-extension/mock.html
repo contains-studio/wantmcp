@@ -1,0 +1,173 @@
+<!doctype html>
+<!--
+  Static mock of the extension's popup, for docs/chrome-extension-plan.md. Not the extension: no script, no network.
+  Three states, 380px wide: a product on a shopping list, a selection saved to a task or research list, and saved.
+  Screenshots: node docs/chrome-extension/shoot.mjs (light and dark).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Save to list (mock)</title>
+<style>
+  :root {
+    --paper:#fbfbfd; --card:#ffffff; --sunk:#f5f5f7; --ink:#1d1d1f; --ink-2:#424245; --ink-3:#6e6e73;
+    --line:#e5e5ea; --line-strong:#86868b; --want:#0a6fe0; --want-ink:#fff; --want-soft:#eaf3fe; --deal:#187a48; --deal-soft:#e9f6ee;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --paper:#000; --card:#1c1c1e; --sunk:#111113; --ink:#f5f5f7; --ink-2:#c7c7cc; --ink-3:#a1a1a6;
+    --line:#38383a; --line-strong:#7c7c80; --want:#66adff; --want-ink:#001a38; --want-soft:#0d2440; --deal:#4cd48a; --deal-soft:#10301e;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); font-family: var(--font); color: var(--ink); padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .popup { width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 8px 28px rgb(0 0 0 / .12); }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--want); display: grid; place-items: center; }
+  .mark svg { width: 13px; height: 13px; }
+  .picker { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 14px; font-weight: 600; background: var(--sunk); }
+  .picker .kind { font-weight: 500; font-size: 12px; color: var(--ink-3); margin-left: auto; white-space: nowrap; }
+  .picker .chev { color: var(--ink-3); font-size: 11px; }
+  main { padding: 14px; display: grid; gap: 12px; }
+  .label { font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .label i { font-style: normal; font-weight: 500; color: var(--ink-3); }
+  .input, .area { width: 100%; border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 15px; color: var(--ink); background: var(--card); }
+  .area { min-height: 64px; line-height: 1.4; font-size: 14px; color: var(--ink-2); }
+  .row { display: grid; grid-template-columns: 1fr 86px; gap: 8px; }
+  .images { display: flex; gap: 8px; }
+  .img { width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--line); flex: none; position: relative; }
+  .img.on { outline: 2.5px solid var(--want); outline-offset: 1px; }
+  .img.on::after { content: "✓"; position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--want); color: var(--want-ink); font-size: 11px; display: grid; place-items: center; font-weight: 700; }
+  .img.none { display: grid; place-items: center; font-size: 11px; color: var(--ink-3); background: var(--sunk); }
+  .from { font-size: 12px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--sunk); color: var(--ink-2); border: 1px solid var(--line); }
+  .found { font-size: 11px; color: var(--deal); background: var(--deal-soft); padding: 2px 7px; border-radius: 99px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .select { appearance: none; }
+  footer { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .btn { border: 0; border-radius: 99px; padding: 10px 18px; font: inherit; font-weight: 600; font-size: 15px; background: var(--want); color: var(--want-ink); min-height: 44px; }
+  .quiet { font-size: 13px; color: var(--ink-3); margin-right: auto; }
+  .kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--ink-3); }
+  .quote { border-left: 3px solid var(--want); padding: 6px 10px; background: var(--want-soft); border-radius: 0 8px 8px 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .done { padding: 22px 16px 16px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+  .tick { width: 44px; height: 44px; border-radius: 50%; background: var(--deal-soft); color: var(--deal); display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+  .done h2 { margin: 0; font-size: 17px; }
+  .done p { margin: 0; font-size: 13px; color: var(--ink-2); }
+  .saved-card { width: 100%; display: flex; gap: 10px; text-align: left; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+  .saved-card .img { width: 48px; height: 48px; }
+  .saved-card b { font-size: 14px; display: block; }
+  .saved-card span { font-size: 12px; color: var(--ink-3); }
+  .links { display: flex; gap: 18px; font-size: 14px; }
+  .links a { color: var(--want); font-weight: 600; text-decoration: none; }
+  .lists { width: 100%; border: 1px solid var(--line); border-radius: 12px; text-align: left; overflow: hidden; }
+  .lists div { padding: 9px 12px; font-size: 14px; display: flex; justify-content: space-between; border-top: 1px solid var(--line); }
+  .lists div:first-child { border-top: 0; }
+  .lists small { color: var(--ink-3); font-size: 12px; }
+  .lists .on { background: var(--want-soft); font-weight: 600; }
+  .search { width: 100%; }
+  .cap { width: 380px; font-size: 12px; color: var(--ink-3); margin-top: 8px; }
+  .p1 { background: linear-gradient(140deg, #c9d6e3, #7d8fa3); }
+  .p2 { background: linear-gradient(140deg, #e7d9c8, #b39776); }
+  .p3 { background: linear-gradient(140deg, #d5e7d9, #7ca58a); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="mark" viewBox="0 0 24 24"><path fill="#fff" d="M12 21s-7.5-4.6-9.4-9.2C1.2 8.4 3.3 4.5 7 4.5c2 0 3.6 1.1 5 2.8 1.4-1.7 3-2.8 5-2.8 3.7 0 5.8 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></symbol></svg>
+
+<!-- 1. A product page, a shopping list: prefilled from the page's own product data, all editable. -->
+<div>
+<section class="popup" id="product" aria-label="A product, to a shopping list">
+  <header>
+    <span class="mark"><svg><use href="#mark"/></svg></span>
+    <div class="picker">Home office refresh <span class="kind">To buy</span> <span class="chev">▾</span></div>
+  </header>
+  <main>
+    <div>
+      <div class="label">What you want <span class="found">From the page</span></div>
+      <input class="input" value="27&quot; 4K USB-C monitor, 90W charging">
+    </div>
+    <div>
+      <div class="label">Picture <i>Pick one, or none</i></div>
+      <div class="images">
+        <div class="img p1 on"></div><div class="img p2"></div><div class="img p3"></div><div class="img none">None</div>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="label">Price</div><input class="input" value="649.00"></div>
+      <div><div class="label">Currency</div><input class="input" value="USD"></div>
+    </div>
+    <div class="fields">
+      <div><div class="label">Room</div><select class="input select"><option>Office</option></select></div>
+      <div><div class="label">Need by</div><input class="input" value="2026-12-18"></div>
+    </div>
+    <div>
+      <div class="label">Notes <i>Optional</i></div>
+      <textarea class="area" placeholder="Anything your agents should know">Must fit the 70cm shelf.</textarea>
+    </div>
+    <div class="from"><span class="chip">brightline.example</span> brightline.example/p/27-4k-usb-c</div>
+  </main>
+  <footer>
+    <span class="quiet"><span class="kbd">Alt</span> <span class="kbd">Shift</span> <span class="kbd">S</span></span>
+    <button class="btn">Add to list</button>
+  </footer>
+</section>
+<p class="cap">1. A product on a shopping list. Name, picture, price, currency and shop come from the page's own product data; each one can be changed. The list's own fields (Room, Need by) follow it.</p>
+</div>
+
+<!-- 2. A selection, to a research list: the words become the source's quote; the person writes the question. -->
+<div>
+<section class="popup" id="selection" aria-label="A selection, to a research list">
+  <header>
+    <span class="mark"><svg><use href="#mark"/></svg></span>
+    <div class="picker">Heat pump or boiler? <span class="kind">To research</span> <span class="chev">▾</span></div>
+  </header>
+  <main>
+    <div>
+      <div class="label">Question</div>
+      <input class="input" value="Do heat pumps work below −10°C?">
+    </div>
+    <div>
+      <div class="label">From this page <i>Your selection</i></div>
+      <div class="quote">“Modern cold-climate units keep a coefficient of performance above 2 at −15°C, though output drops…”</div>
+    </div>
+    <div>
+      <div class="label">Notes <i>Optional</i></div>
+      <textarea class="area" placeholder="What you want to find out"></textarea>
+    </div>
+    <div class="from"><span class="chip">Source</span> energy.example/guides/cold-climate-heat-pumps</div>
+  </main>
+  <footer>
+    <span class="quiet">Saved as a source on the question</span>
+    <button class="btn">Add to list</button>
+  </footer>
+</section>
+<p class="cap">2. Selected words, with the context menu “Add selection to The Want MCP”, on a research list. The list's kind decides the form: a task list asks for the task and its due date instead.</p>
+</div>
+
+<!-- 3. The list picker (searchable, last used first), and what follows Add. -->
+<div>
+<section class="popup" id="saved" aria-label="Saved">
+  <div class="done">
+    <div class="tick">✓</div>
+    <h2>Added to Home office refresh</h2>
+    <div class="saved-card"><div class="img p1"></div><div><b>27" 4K USB-C monitor, 90W charging</b><span>$649.00 · brightline.example</span></div></div>
+    <div class="links"><a href="#">View list</a><a href="#">Undo</a></div>
+    <p>Your agents see it next time they look.</p>
+  </div>
+  <footer style="display:grid;gap:8px">
+    <div class="label" style="margin:0">Add to another list</div>
+    <input class="input search" placeholder="Search your lists">
+    <div class="lists">
+      <div class="on">Home office refresh <small>last used</small></div>
+      <div>Holiday gifts <small>To buy</small></div>
+      <div>Weekend jobs <small>To get done</small></div>
+      <div>Heat pump or boiler? <small>To research</small></div>
+    </div>
+  </footer>
+</section>
+<p class="cap">3. Saved: what was added, View list and Undo. The picker under it is the same as the one in the header: search, last used first, each list with its kind.</p>
+</div>
+</body>
+</html>
