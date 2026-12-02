@@ -584,7 +584,7 @@ function ChangeSchedule({ f, routine: r, keyOk, schedule }: { f: F; routine: Rou
       <f.Form method="post" className="rt-fold-body grid gap-3">
         <input type="hidden" name="intent" value="routine-schedule" />
         <input type="hidden" name="routine_id" value={r.id} />
-        <ScheduleFields initial={schedule} idPrefix={r.id} moving={!r.uses_my_key ? (more) => (more ? (keyOk ? MOVES_TO_YOUR_KEY : "Running it more often would use your own Exa key, and you haven't saved one.") : null) : undefined} />
+        <ScheduleFields initial={schedule} idPrefix={r.id} moving={r.kind === "exa_search" && !r.uses_my_key ? (more) => (more ? (keyOk ? MOVES_TO_YOUR_KEY : "Running it more often would use your own Exa key, and you haven't saved one.") : null) : undefined} />
         <div className="flex items-center gap-3">
           <button className="btn btn-sm">Save schedule</button>
           <span className="text-[0.82rem] text-ink-3">In {zoneCity(schedule.time_zone)}</span>

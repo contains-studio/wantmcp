@@ -171,7 +171,10 @@ export function useBoardDrag(
     document.addEventListener("click", onClick, true);
     document.addEventListener("contextmenu", onContext);
     window.addEventListener("keydown", onKey);
+    const readyEl = root.current;
+    readyEl?.setAttribute("data-drag-ready", "1");
     return () => {
+      readyEl?.removeAttribute("data-drag-ready");
       end(false);
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);

@@ -26,6 +26,7 @@ test("API-key routine agents: add Claude + OpenAI-compatible, edit, check, use i
   await sec.getByLabel("Monthly limit (runs)").fill("150");
   await sec.getByRole("button", { name: "Save API-key agent" }).click();
   await expect(sec.getByRole("status")).toContainText("Saved “Claude” (key ending in 9876).");
+  await expect(sec.locator("details", { hasText: "Add an API-key agent" })).not.toHaveAttribute("open", "");
   await expect(sec).toContainText("claude-sonnet-5-5");
   await expect(sec).toContainText("ending in 9876");
   await expect(sec).toContainText("Working");
@@ -92,9 +93,49 @@ test("API-key routine agents: add Claude + OpenAI-compatible, edit, check, use i
   await card.getByRole("button", { name: /Run now/ }).click();
   await expect(card).toContainText(/Done|Checked with Claude Shopper/, { timeout: 10_000 });
 
-  // Removing the API-key agent on Account blocks the routine.
+  // Change schedule on a non-Exa routine does not show the Exa key warning.
+  const scheduleFold = card.locator("details", { hasText: "Change schedule" });
+  await scheduleFold.locator("summary", { hasText: "Change schedule" }).click();
+  await scheduleFold.locator('select[name="every"]').selectOption("day");
+  await expect(scheduleFold).not.toContainText("Exa key");
+
+  // Active routine line on the list page says "your API key" (not "your Exa key").
+  await page.goto(`/l/${listId}`);
+  const routineLink = page.locator(`a[href="/app/lists/${listId}/settings#routines"]`).filter({ hasText: "Claude Shopper" });
+  await expect(routineLink).toContainText("your API key");
+  await expect(routineLink).not.toContainText("your Exa key");
+
+  // Notifications on Account does not duplicate the server-made routine name inside .hint.
+  await page.goto("/app/account#notifications");
+  const notifSec = page.getByRole("region", { name: "Notifications" });
+  const notifRow = notifSec.getByRole("listitem").filter({ hasText: "Claude Shopper" });
+  await expect(notifRow).toBeVisible();
+  await expect(notifRow.locator(".hint")).toHaveText("Home Office");
+
+  // Out-of-credit API-key agent shows AI agent copy and #agent-keys CTA in For you, then recovers on Check again.
   await page.goto("/app/account#agent-keys");
+  const activeClaudeRow = sec.getByRole("listitem").filter({ hasText: "ending in 5555" });
+  await expect(activeClaudeRow).toContainText("Home Office");
+  await activeClaudeRow.locator("summary", { hasText: "Edit / replace key" }).click();
+  await activeClaudeRow.getByLabel("Replacement API key (optional)").fill("sk-ant-empty-credit-5555");
+  await activeClaudeRow.getByRole("button", { name: "Save changes" }).click();
+  await expect(activeClaudeRow).toContainText("Out of credit");
+
+  await page.goto("/app/needs-you");
+  const forYou = page.getByRole("region", { name: "For you" });
+  await expect(forYou).toContainText("Your AI agent account ran out of credit");
+  await expect(forYou).toContainText("1 routine is stopped");
+  await expect(forYou).not.toContainText("Your Exa");
+  const fixLink = forYou.getByRole("link", { name: "Fix your key" });
+  await expect(fixLink).toHaveAttribute("href", "/app/account#agent-keys");
+  await fixLink.click();
+
+  await expect(page).toHaveURL(/\/app\/account#agent-keys$/);
   const updatedClaudeRow = sec.getByRole("listitem").filter({ hasText: "ending in 5555" });
+  await updatedClaudeRow.getByRole("button", { name: /Check again/ }).click();
+  await expect(updatedClaudeRow).toContainText("Working");
+
+  // Removing the API-key agent on Account blocks the routine.
   await expect(updatedClaudeRow).toContainText("Home Office");
   await updatedClaudeRow.locator("summary", { hasText: /^Remove/ }).click();
   await updatedClaudeRow.getByRole("button", { name: "Yes, remove" }).click();
