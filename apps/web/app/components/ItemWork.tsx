@@ -227,7 +227,7 @@ export function StatusOptions({
     ["open", "Open"],
     ["in_progress", "In progress"],
     ["done", doneWord],
-    ...(status === "done" || status === "archived" ? ([["archived", "Archived"]] as Array<[ItemStatus, string]>) : []),
+    ...(status === "archived" ? ([["archived", "Archived"]] as Array<[ItemStatus, string]>) : []),
   ];
   const current = status === "waiting_on_owner" ? null : status;
   return (

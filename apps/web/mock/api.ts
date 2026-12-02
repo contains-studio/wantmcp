@@ -2432,7 +2432,7 @@ route("DELETE", "/items/{id}/purchase", ({ caller, params }) => {
 
 route("POST", "/lists/{id}/items/archive-done", ({ caller, params }) => {
   const l = getList(params[0]);
-  requireWriter(caller, l.id);
+  const c = requireWriter(caller, l.id);
   const shopping = fmt(l) === "shopping";
   const at = nowIso();
   const archivedIds: string[] = [];
@@ -2443,6 +2443,7 @@ route("POST", "/lists/{id}/items/archive-done", ({ caller, params }) => {
     i.status = "archived";
     i.archived_at = at;
     archivedIds.push(i.id);
+    emit("item.status_changed" as EventType, i.list_id, actorRef(c), `${WEB}/l/${i.list_id}#${i.id}`, { item: { id: i.id, url: `${WEB}/l/${i.list_id}#${i.id}`, text: i.text } });
   }
   if (archivedIds.length) touch(l.id);
   return { archived_count: archivedIds.length, archived_ids: archivedIds };

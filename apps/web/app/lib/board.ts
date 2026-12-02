@@ -43,7 +43,7 @@ export function columnOf(item: Movable, groupBy: Field | null): string {
     return n < 0 ? "fnone" : `f${n}`;
   }
   const s = item.status ?? "open";
-  return s === "in_progress" ? "working" : s === "waiting_on_owner" ? "waiting" : s === "done" ? "done" : "open";
+  return s === "in_progress" ? "working" : s === "waiting_on_owner" ? "waiting" : s === "done" || s === "archived" ? "done" : "open";
 }
 
 /** The item as it will be once moved: shown at once, before the server answers. */
