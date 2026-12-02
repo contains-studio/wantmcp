@@ -176,7 +176,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
         {statusUrl && (
           <div className="grid gap-2">
             <p className="text-ink-2">
-              <Link to={new URL(statusUrl).pathname} className="link font-medium text-ink">
+              <Link to={new URL(statusUrl).pathname} className="link tap-44 inline-block font-medium text-ink">
                 See what happens to it
               </Link>
             </p>
@@ -186,6 +186,11 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
             </div>
           </div>
         )}
+        <p className="pt-1">
+          <Link to={signedIn ? "/app" : "/"} className="link tap-44 inline-block text-[0.92rem] text-ink-2">
+            {signedIn ? "Back to your lists" : "Back to The Want MCP"}
+          </Link>
+        </p>
       </div>
     );
   }
@@ -218,7 +223,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
           </button>
           <p className="text-[0.85rem] text-ink-3">
             Wrong address or no email?{" "}
-            <Link to={about ? `/feedback?from=${encodeURIComponent(about)}` : "/feedback"} reloadDocument className="link">
+            <Link to={about ? `/feedback?from=${encodeURIComponent(about)}` : "/feedback"} reloadDocument className="link tap-44 inline-block">
               Start again
             </Link>
           </p>

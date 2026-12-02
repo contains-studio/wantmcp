@@ -134,6 +134,26 @@ test("every owner's name shows: a visitor reads both, and the share image's word
   await visitor.goto(`${new URL(page.url()).origin}/l/lst_desk2026`);
   await expect(visitor.locator("main")).toContainText("by quiet-otter-4821 and brave-heron-1207");
   await expect(visitor.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /a want list by quiet-otter-4821 and brave-heron-1207$/);
+  const deskLd = JSON.parse((await visitor.locator('script[type="application/ld+json"]').textContent()) ?? "{}");
+  expect(deskLd.author).toEqual([
+    { "@type": "Person", name: "quiet-otter-4821" },
+    { "@type": "Person", name: "brave-heron-1207" },
+  ]);
+
+  // A public multi-owner list without a custom description names both owners in meta[name="description"] and JSON-LD author.
+  const origin = new URL(page.url()).origin;
+  await page.goto(SETTINGS);
+  await openSharing(page);
+  await twoStep(page, row(page, "brave-heron-1207"), "Make owner");
+  await expect(row(page, "brave-heron-1207")).toContainText("Owner");
+  await page.request.post("/app/lists/lst_react_tasks/settings", { form: { intent: "visibility", visibility: "public" }, headers: { origin } });
+  await visitor.goto(`${origin}/l/lst_react_tasks`);
+  await expect(visitor.locator('meta[name="description"]')).toHaveAttribute("content", /quiet-otter-4821 and brave-heron-1207/);
+  const tasksLd = JSON.parse((await visitor.locator('script[type="application/ld+json"]').textContent()) ?? "{}");
+  expect(tasksLd.author).toEqual([
+    { "@type": "Person", name: "quiet-otter-4821" },
+    { "@type": "Person", name: "brave-heron-1207" },
+  ]);
 });
 
 test("Account › Notifications: emails about other owners, on by default, and off it stays", async ({ page }) => {

@@ -115,8 +115,8 @@ export default function Developers({ loaderData }: Route.ComponentProps) {
           ))}
           {guide.code && <CodeSection heading={guide.code.heading} groups={guide.code.groups} />}
           <p className="text-[0.9rem] text-ink-3">
-            Building an app and want it listed? See <a href="#being-listed-on-connect" className="link">Being listed on /connect</a>. People connect their apps at{" "}
-            <Link to="/connect" className="link">
+            Building an app and want it listed? See <a href="#being-listed-on-connect" className="link tap-44 inline-block">Being listed on /connect</a>. People connect their apps at{" "}
+            <Link to="/connect" className="link tap-44 inline-block">
               /connect
             </Link>
             .
