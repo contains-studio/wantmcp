@@ -372,6 +372,8 @@
 
 .themed.tpl-agenda .ag-row[data-reorder-item] {
   -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .themed.tpl-agenda .ag-row[data-reorder-item] .ag-row-link {

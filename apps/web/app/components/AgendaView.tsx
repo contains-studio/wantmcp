@@ -88,6 +88,7 @@ export function AgendaView({
   useListReorder(rootRef, {
     enabled: canReorder,
     rowDrag: true,
+    busy: reorderFetcher.state !== "idle",
     onReorder: handleReorder,
   });
 
@@ -221,7 +222,9 @@ export function AgendaView({
       {groups.length > 0 ? (
         <nav aria-label={`${fi.items[0].toUpperCase()}${fi.items.slice(1)}`} className="ag-groups">
           {groups.map((group) => {
-            const groupCanReorder = canReorder && group.key !== "done" && group.items.length > 1;
+            // A search or category filter hides some of the bucket, and reordering only the shown ones would sink the rest.
+            const groupCanReorder =
+              canReorder && !query.trim() && !categoryValue.trim() && group.key !== "done" && group.items.length > 1;
             return (
             <section key={group.key} className="ag-group" aria-label={`${group.label}, ${group.items.length}`}>
               <p className="ag-group-head">

@@ -286,6 +286,7 @@ export function ListView(props: ListViewProps) {
   useListReorder(flatRef, {
     enabled: canReorderFlat,
     rowDrag: false,
+    busy: flatReorderFetcher.state !== "idle",
     onReorder: handleFlatReorder,
   });
   const showCalendarTab = !preview && !thumbnail && !props.sample && (isAgenda || hasDatedItems(items, list.fields));

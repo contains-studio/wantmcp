@@ -31,16 +31,21 @@ export function useListReorder(
   {
     enabled,
     rowDrag = false,
+    busy = false,
     onReorder,
   }: {
     enabled: boolean;
     rowDrag?: boolean;
+    /** A reorder is still saving; arrow keys wait for it so they read the committed order. */
+    busy?: boolean;
     onReorder: (groupKey: string, itemIds: string[], meta: ReorderMeta) => void;
   },
 ) {
   const [dragging, setDragging] = useState<string | null>(null);
   const reorderRef = useRef(onReorder);
   reorderRef.current = onReorder;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   useEffect(() => {
     if (!enabled) return;
@@ -297,7 +302,9 @@ export function useListReorder(
       }
 
       e.preventDefault();
+      if (e.repeat || busyRef.current) return;
       const nextIds = moveItemInList(ids, movedId, toIndex);
+      busyRef.current = true;
       reorderRef.current(groupKey, nextIds, { movedId, toIndex, total: ids.length });
       requestAnimationFrame(() => {
         const selector = `[data-reorder-item="${CSS.escape(movedId)}"] [data-reorder-handle]`;
