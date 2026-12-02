@@ -67,8 +67,8 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   await expect(look.locator(".look-cap")).toHaveText("SheetPrice table");
   // Every layout is one radio with its name and a swatch; the list's own is the checked one.
   const radios = look.getByRole("group", { name: "Choose a layout" }).getByRole("radio");
-  await expect(radios).toHaveCount(8);
-  for (const name of ["Sheet", "Checklist", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
+  await expect(radios).toHaveCount(9);
+  for (const name of ["Sheet", "Checklist", "Agenda", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
     await expect(option(look, name).locator("svg.look-glyph")).toHaveCount(1);
   }
   await expect(look.getByRole("radio", { name: /^Sheet\b/ })).toBeChecked();
@@ -192,7 +192,7 @@ test("a tasks list offers only the layouts tasks lists have (no Sheet)", async (
   await signIn(page, freshEmail("look-tasks"));
   const id = await createList(page, { format: "Tasks", title: "Tasks look" });
   const look = await openLook(page, id);
-  await expect(look.locator("label.look-opt")).toHaveCount(7);
+  await expect(look.locator("label.look-opt")).toHaveCount(8);
   await expect(look.getByRole("radio", { name: /^Sheet\b/ })).toHaveCount(0);
   await expect(look.getByRole("radio", { name: /^Checklist\b/ })).toBeChecked();
 });

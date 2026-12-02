@@ -33,8 +33,34 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         if (details) extra.details = details;
         const due = dueDate(str(form, "due_at"), str(form, "due_time"), str(form, "due_tz_offset"));
         if (due) extra.due_at = due;
+        const fieldValues: Record<string, string | number> = {};
+        for (const [name, raw] of form.entries()) {
+          if (!name.startsWith("field_") || name.startsWith("field_type_")) continue;
+          const key = name.slice("field_".length);
+          const typed = typeof raw === "string" ? raw.trim() : "";
+          if (!typed) continue;
+          const kind = str(form, `field_type_${key}`);
+          const label = fieldLabel(key);
+          if (kind === "number") {
+            const n = Number(typed.replace(/[,\s]/g, "").replace(/^\$/, ""));
+            if (!Number.isFinite(n)) return data({ error: `${label} is a number`, intent }, 400);
+            fieldValues[key] = n;
+          } else if (kind === "link") {
+            if (!/^https:\/\//i.test(typed)) return data({ error: `${label}: a link starts with https://`, intent }, 400);
+            fieldValues[key] = typed;
+          } else {
+            fieldValues[key] = typed;
+          }
+        }
+        if (Object.keys(fieldValues).length) extra.fields = fieldValues;
         const item = await api<{ id: string }>(request, `/lists/${encodeURIComponent(id)}/items`, { method: "POST", body: { text, ...extra } });
         return { ok: true, intent, itemId: item.id };
+      }
+      case "clear-done": {
+        const id = str(form, "list_id") || listId;
+        if (!id) return data({ error: "Pick a list first", intent }, 400);
+        const res = await api<{ archived_count?: number }>(request, `/lists/${encodeURIComponent(id)}/items/archive-done`, { method: "POST" });
+        return { ok: true, intent, archivedCount: res?.archived_count ?? 0 };
       }
       case "comment": {
         const body = str(form, "body");
@@ -209,7 +235,7 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
       }
       case "set-status": {
         const status = str(form, "status");
-        if (!["open", "in_progress", "done"].includes(status)) return data({ error: "Unknown status", intent }, 400);
+        if (!["open", "in_progress", "done", "archived"].includes(status)) return data({ error: "Unknown status", intent }, 400);
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}/status`, {
           method: "POST",
           body: { status, note: optional(form, "note"), entry_id: optional(form, "entry_id") },

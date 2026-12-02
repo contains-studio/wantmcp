@@ -64,9 +64,12 @@ function invitationPage(invite: PendingInvite) {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const id = params.id;
+  const reqUrl = new URL(request.url);
+  const statusParam = reqUrl.searchParams.get("status");
+  const listQuery = statusParam === "archived" ? { status: "archived" } : undefined;
   let list: ListDetail;
   try {
-    list = await api<ListDetail>(request, `/lists/${encodeURIComponent(id)}`);
+    list = await api<ListDetail>(request, `/lists/${encodeURIComponent(id)}`, listQuery ? { query: listQuery } : undefined);
   } catch (err) {
     const invite = listNotFound(err) ? await invitationFor(request, id) : null;
     if (invite) return invitationPage(invite);

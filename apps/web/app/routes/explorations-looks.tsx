@@ -35,10 +35,11 @@ export function loader({ request }: Route.LoaderArgs) {
     width: q.get("width") === "desktop" ? "desktop" : "phone",
     occasion: OFFERED_OCCASIONS.find((o) => o.slug === q.get("occasion"))?.slug ?? null,
   };
+  const essaySlugs = new Set(CHAPTERS.map((c) => c.slug));
   return {
     view,
     occasions: OFFERED_OCCASIONS.map((o) => ({ slug: o.slug, name: o.name })),
-    looks: TEMPLATES.map((t) => ({ slug: t.slug, name: t.name, natural: (t.natural ?? "shopping") as ListFormat })),
+    looks: TEMPLATES.filter((t) => essaySlugs.has(t.slug)).map((t) => ({ slug: t.slug, name: t.name, natural: (t.natural ?? "shopping") as ListFormat })),
     origin: siteOrigin(request),
   };
 }

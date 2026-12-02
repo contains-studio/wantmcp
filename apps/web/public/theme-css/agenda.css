@@ -1,0 +1,515 @@
+/* Agenda: warm editorial paper, crisp white rounded cards, bold serif date headline,
+   two-tab pill bar (To Do | Calendar), filter pills, and time-bucketed task cards. */
+
+.themed.tpl-agenda {
+  background: var(--paper);
+  --ag-p0-bg: #fef3c7; --ag-p0-fg: #7c4708;
+  --ag-p1-bg: #e0f2fe; --ag-p1-fg: #0c5686;
+  --ag-p2-bg: #f3e8ff; --ag-p2-fg: #6b21a8;
+  --ag-p3-bg: #e6f4ea; --ag-p3-fg: #1e5d32;
+  --ag-p4-bg: #fce7f3; --ag-p4-fg: #9b1c5a;
+  --ag-p5-bg: #efeae0; --ag-p5-fg: #4e4940;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .themed.tpl-agenda:not(.scheme-light) {
+    --ag-p0-bg: #342713; --ag-p0-fg: #f7c96e;
+    --ag-p1-bg: #162b3b; --ag-p1-fg: #7cc8f8;
+    --ag-p2-bg: #2d1e3b; --ag-p2-fg: #d8b4fe;
+    --ag-p3-bg: #182e20; --ag-p3-fg: #84d99e;
+    --ag-p4-bg: #381c2b; --ag-p4-fg: #f79ac4;
+    --ag-p5-bg: #2c2924; --ag-p5-fg: #cfc8bc;
+  }
+}
+
+:root[data-theme="dark"] .themed.tpl-agenda:not(.scheme-light),
+.themed.tpl-agenda.scheme-dark {
+  --ag-p0-bg: #342713; --ag-p0-fg: #f7c96e;
+  --ag-p1-bg: #162b3b; --ag-p1-fg: #7cc8f8;
+  --ag-p2-bg: #2d1e3b; --ag-p2-fg: #d8b4fe;
+  --ag-p3-bg: #182e20; --ag-p3-fg: #84d99e;
+  --ag-p4-bg: #381c2b; --ag-p4-fg: #f79ac4;
+  --ag-p5-bg: #2c2924; --ag-p5-fg: #cfc8bc;
+}
+
+.themed.tpl-agenda > .wrap,
+.themed.tpl-agenda .list-hero > .wrap {
+  max-width: 46rem;
+}
+
+.themed.tpl-agenda .list-hero > .wrap {
+  padding-block: 1.5rem 0.5rem;
+}
+
+.themed.tpl-agenda > .wrap {
+  padding-block: 0.75rem 3.5rem;
+  gap: 1.25rem;
+}
+
+/* Header: bold editorial serif date at top, quiet list title underneath; no progress pie or %. */
+.themed.tpl-agenda .list-title-mark {
+  display: none;
+}
+
+.themed.tpl-agenda .list-title {
+  font-family: var(--font-occ-display, var(--font-display));
+  font-size: clamp(1.75rem, 5vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.themed.tpl-agenda .ag-list-subtitle {
+  margin-top: 0.3rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.themed.tpl-agenda .list-meta {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+/* Full-width two-tab pill bar: To Do | Calendar */
+.themed.tpl-agenda .view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  overflow: visible;
+}
+
+.themed.tpl-agenda .view-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.themed.tpl-agenda .view-tab:hover {
+  color: var(--ink);
+}
+
+.themed.tpl-agenda .view-tab.is-on {
+  background: var(--want);
+  color: var(--want-ink);
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  .themed.tpl-agenda .view-tab {
+    min-height: 44px;
+  }
+}
+
+/* Quick-add card */
+.themed.tpl-agenda .ag-add-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: none;
+}
+
+.themed.tpl-agenda .ag-add-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.625rem;
+}
+
+.themed.tpl-agenda .ag-add-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+
+.themed.tpl-agenda .ag-add-input::placeholder {
+  color: var(--ink-3);
+}
+
+.themed.tpl-agenda .ag-add-btn {
+  flex: none;
+  min-height: 44px;
+  min-width: 4.5rem;
+  padding: 0.55rem 1.25rem;
+  border-radius: 10px;
+  background: var(--want);
+  color: var(--want-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.themed.tpl-agenda .ag-add-btn:hover {
+  opacity: 0.92;
+}
+
+.themed.tpl-agenda .ag-add-disclosure {
+  margin-top: 0.35rem;
+}
+
+.themed.tpl-agenda .ag-add-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.themed.tpl-agenda .ag-add-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .themed.tpl-agenda .ag-add-disclosure > summary {
+    min-height: 44px;
+  }
+}
+
+.themed.tpl-agenda .ag-add-extra {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.themed.tpl-agenda .ag-add-grid {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+/* Agenda toolbar: filter pills + search / category / clear done */
+.themed.tpl-agenda .ag-view {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.themed.tpl-agenda .ag-toolbar {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.themed.tpl-agenda .ag-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.themed.tpl-agenda .ag-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.themed.tpl-agenda .ag-filter-pill:hover {
+  border-color: var(--line-strong);
+}
+
+.themed.tpl-agenda .ag-filter-pill.is-on {
+  background: var(--want);
+  color: var(--want-ink);
+  border-color: var(--want);
+}
+
+.themed.tpl-agenda .ag-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.themed.tpl-agenda .ag-search-wrap {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.themed.tpl-agenda .ag-search-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.themed.tpl-agenda .ag-search-input::placeholder {
+  color: var(--ink-3);
+}
+
+.themed.tpl-agenda .ag-select {
+  min-height: 40px;
+  max-width: 100%;
+  padding: 0.45rem 2rem 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.themed.tpl-agenda .ag-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.themed.tpl-agenda .ag-clear-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  .themed.tpl-agenda .ag-filter-pill,
+  .themed.tpl-agenda .ag-search-input,
+  .themed.tpl-agenda .ag-select,
+  .themed.tpl-agenda .ag-clear-btn {
+    min-height: 44px;
+  }
+}
+
+/* Time-bucketed grouped cards */
+.themed.tpl-agenda .ag-groups {
+  display: grid;
+  gap: 1.35rem;
+}
+
+.themed.tpl-agenda .ag-group {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.themed.tpl-agenda .ag-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding-inline: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.themed.tpl-agenda .ag-group-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.themed.tpl-agenda .ag-card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.themed.tpl-agenda .ag-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+}
+
+.themed.tpl-agenda .ag-row + .ag-row {
+  border-top: 1px solid var(--line);
+}
+
+.themed.tpl-agenda .ag-row-check {
+  flex: none;
+  padding-top: 0.1rem;
+}
+
+/* Circular 24px checkbox (44px touch hit target via shared rule / pseudo-element) */
+.themed.tpl-agenda .check-toggle {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.themed.tpl-agenda .check-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.themed.tpl-agenda button.check-toggle:hover {
+  border-color: var(--want);
+}
+
+.themed.tpl-agenda .ag-row-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 0%;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+  min-height: 28px;
+}
+
+.themed.tpl-agenda .ag-row-body {
+  display: grid;
+  gap: 0.35rem;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.themed.tpl-agenda .ag-row-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.themed.tpl-agenda .ag-row.is-done .ag-row-title {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.themed.tpl-agenda .ag-row-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.themed.tpl-agenda .ag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.themed.tpl-agenda .ag-due-pill {
+  background: var(--sunk);
+  color: var(--ink-2);
+}
+
+.themed.tpl-agenda .ag-due-pill.is-urgent {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.themed.tpl-agenda .ag-pill-0 { background: var(--ag-p0-bg); color: var(--ag-p0-fg); }
+.themed.tpl-agenda .ag-pill-1 { background: var(--ag-p1-bg); color: var(--ag-p1-fg); }
+.themed.tpl-agenda .ag-pill-2 { background: var(--ag-p2-bg); color: var(--ag-p2-fg); }
+.themed.tpl-agenda .ag-pill-3 { background: var(--ag-p3-bg); color: var(--ag-p3-fg); }
+.themed.tpl-agenda .ag-pill-4 { background: var(--ag-p4-bg); color: var(--ag-p4-fg); }
+.themed.tpl-agenda .ag-pill-5 { background: var(--ag-p5-bg); color: var(--ag-p5-fg); }
+
+.themed.tpl-agenda .ag-chevron {
+  flex: none;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--ink-3);
+  padding-inline: 0.15rem;
+}
+
+.themed.tpl-agenda .ag-row-link:hover .ag-chevron {
+  color: var(--ink);
+}
+
+.themed.tpl-agenda .ag-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-3);
+  font-size: 0.9375rem;
+}
+
+.themed.tpl-agenda .ag-status-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.themed.tpl-agenda .ag-archived-banner {
+  border-radius: 14px;
+}
+
+/* Detail panel (.ix-panel) inside Agenda */
+.themed.tpl-agenda .ix-panel:has(:target) {
+  background: var(--card);
+}
+
+.themed.tpl-agenda .ix-panel .item-section {
+  border-top: 0;
+  padding: 0;
+}
+
+/* CalendarView inside Agenda: inherit warm card surface */
+.themed.tpl-agenda .cal-view {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem;
+}

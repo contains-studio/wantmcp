@@ -233,7 +233,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               origin={origin}
               theme={chosen}
               preview
-              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" ? 4 : 1}
+              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" ? 4 : 1}
             />
           </div>
         </div>

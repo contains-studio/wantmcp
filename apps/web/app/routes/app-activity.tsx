@@ -283,7 +283,7 @@ function sentence(e: ActivityEvent): React.ReactNode {
     }
     case "item.status_changed": {
       const what =
-        t.status === "done" ? <>marked {quote(item)} done</> : t.status === "in_progress" ? <>started on {quote(item)}</> : t.status === "waiting_on_owner" ? <>is waiting on you about {quote(item)}</> : <>reopened {quote(item)}</>;
+        t.status === "done" ? <>marked {quote(item)} done</> : t.status === "archived" ? <>archived {quote(item)}</> : t.status === "in_progress" ? <>started on {quote(item)}</> : t.status === "waiting_on_owner" ? <>is waiting on you about {quote(item)}</> : <>reopened {quote(item)}</>;
       return (
         <>
           {what}

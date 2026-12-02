@@ -282,7 +282,7 @@ export function ItemIndex({
                     </span>
                     <span className={`ix-cell ix-due ${item.due_at ? "" : "is-empty"}`}>{item.due_at ? <DueChip due={item.due_at} done={st === "done"} /> : "–"}</span>
                     <span className="ix-cell ix-status">
-                      <span className={`ix-pill is-${st}`}>{st === "done" ? names.done : st === "in_progress" ? names.working : st === "waiting_on_owner" ? waitingName : "Open"}</span>
+                      <span className={`ix-pill is-${st}`}>{st === "done" ? names.done : st === "archived" ? "Archived" : st === "in_progress" ? names.working : st === "waiting_on_owner" ? waitingName : "Open"}</span>
                     </span>
                   </span>
                 </li>
