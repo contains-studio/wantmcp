@@ -289,12 +289,12 @@ export function StatusOptions({
 function Links({ links }: { links: string[] | undefined }) {
   if (!links?.length) return null;
   return (
-    <ul className="grid gap-1 text-[0.85rem]">
+    <ul className="tap-44-list grid gap-1 text-[0.85rem]">
       {links.map((u) => (
         <li key={u} className="flex min-w-0 items-start gap-1.5">
           <span aria-hidden="true" className="text-ink-3">↗</span>
-          {/* At least 24px to tap even when two sit close together (WCAG 2.2 target size). */}
-          <ExtLink href={u} className="link inline-block min-w-0 break-all py-0.5">
+          {/* 44px touch target on coarse pointers via .tap-44, spaced by .tap-44-list so adjacent links stay clear. */}
+          <ExtLink href={u} className="link tap-44 inline-block min-w-0 break-all py-0.5">
             {u.replace(/^https:\/\/(www\.)?/, "")}
             <span className="sr-only"> (opens in a new tab)</span>
           </ExtLink>
@@ -477,7 +477,7 @@ export function AcceptedAnswer({ entry }: { entry: Entry }) {
         <Links links={links} />
         <p className="flex flex-wrap items-center gap-2 text-[0.8rem] text-ink-2">
           <ActorTag actor={entry.author} compact /> <Time ts={entry.created_at} />
-          <a href={`#${entry.id}`} className="link ml-auto">
+          <a href={`#${entry.id}`} className="link tap-44 inline-block ml-auto">
             See it with comments
           </a>
         </p>

@@ -100,7 +100,7 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
     <article className="essay">
       <header className="wrap essay-top">
         <p className="essay-kicker">
-          <Link to="/explorations" className="link">
+          <Link to="/explorations" className="link tap-44 inline-block">
             Explorations
           </Link>{" "}
           · {ESSAY.kicker} · {ESSAY.published}
@@ -109,7 +109,7 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
         <p className="essay-standfirst">{ESSAY.standfirst}</p>
         <p className="essay-credit">
           {ESSAY.credit[0]}
-          <a href={ESSAY.creditHref} className="link">
+          <a href={ESSAY.creditHref} className="link tap-44 inline-block">
             {ESSAY.credit[1]}
           </a>
           {ESSAY.credit[2]}
@@ -261,7 +261,7 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
                     <strong>Try it.</strong>{" "}
                     {c.tryView && (
                       <>
-                        <Link to={hrefFor(view, c.tryView, `#look-${c.slug}`)} replace preventScrollReset className="link">
+                        <Link to={hrefFor(view, c.tryView, `#look-${c.slug}`)} replace preventScrollReset className="link tap-44 inline-block">
                           {c.tryLabel}
                         </Link>{c.tryIt.startsWith("With") ? ". " : " "}
                       </>
@@ -305,11 +305,11 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
 
         <p className="essay-end">
           Choose a layout for a list of your own in{" "}
-          <Link to="/themes" className="link">
+          <Link to="/themes" className="link tap-44 inline-block">
             Layouts and themes
           </Link>
           , or read{" "}
-          <Link to="/explorations" className="link">
+          <Link to="/explorations" className="link tap-44 inline-block">
             other explorations
           </Link>
           .

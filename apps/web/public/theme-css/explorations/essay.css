@@ -87,6 +87,7 @@ html:has(.ex-frame.is-head) { overflow: hidden; }
 /* The switch already says which side is showing; a side is named only when two stand beside each other. */
 .ex-side-name { display: none; font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
 .ex-open { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: 0.125rem; color: var(--ink-2); }
+@media (pointer: coarse) { .ex-open { min-width: 2.75rem; } }
 .ex.is-phone .ex-single { width: 100%; max-width: 390px; }
 .ex-figure { margin: 0; min-width: 0; }
 /* A real page at the chosen width (390 or 1280 CSS pixels), scaled down when the space is narrower, so its layout is

@@ -514,3 +514,53 @@ test("/connect scheduler links, footer links, and skip-link meet 44x44 touch tar
     await engine!.close();
   }
 });
+
+test("/connect, /themes/doc, and /explorations/redesigning-the-looks mobile links meet 44px touch targets @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const assertTap44AfterHeight = async (locator: import("@playwright/test").Locator, label: string) => {
+    const count = await locator.count();
+    expect(count, `${label}: expected at least one link`).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const el = locator.nth(i);
+      await expect(el, `${label} #${i}`).toHaveClass(/\btap-44\b/);
+      const afterH = await el.evaluate((node) => parseFloat(getComputedStyle(node, "::after").height));
+      expect(afterH, `${label} #${i} ::after height`).toBeGreaterThanOrEqual(44);
+    }
+  };
+
+  // /connect: download our skill, .app-links a, /llms.txt, Build with The Want MCP, Account › API-key routine agents
+  await page.goto("/connect");
+  const connectMain = page.getByRole("main");
+  await assertTap44AfterHeight(connectMain.locator("a", { hasText: "download our skill" }), "/connect download our skill");
+  await assertTap44AfterHeight(connectMain.locator(".app-links a"), "/connect .app-links a");
+  await assertTap44AfterHeight(connectMain.locator('a[href="/llms.txt"]'), "/connect /llms.txt");
+  await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Build with The Want MCP" }), "/connect Build with The Want MCP");
+  await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Account › API-key routine agents" }), "/connect Account › API-key routine agents");
+
+  // /themes/doc: Links source links and AcceptedAnswer "See it with comments"
+  await page.goto("/themes/doc");
+  await assertTap44AfterHeight(page.locator("ul.tap-44-list a"), "/themes/doc Links source link");
+  await assertTap44AfterHeight(page.locator(".accepted-answer a", { hasText: "See it with comments" }), "/themes/doc AcceptedAnswer See it with comments");
+
+  // /explorations/redesigning-the-looks: visible .ex-open links >= 44x44, and footer links carry .tap-44 with ::after >= 44
+  await page.goto("/explorations/redesigning-the-looks");
+  const exOpenBoxes = await page.locator("a.ex-open").evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+      })
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { text: (el.textContent ?? "").trim(), width: r.width, height: r.height };
+      }),
+  );
+  expect(exOpenBoxes.length, "/explorations/redesigning-the-looks: expected visible .ex-open links").toBeGreaterThan(0);
+  for (const link of exOpenBoxes) {
+    expect(link.width, `/explorations/redesigning-the-looks .ex-open "${link.text}" width`).toBeGreaterThanOrEqual(44);
+    expect(link.height, `/explorations/redesigning-the-looks .ex-open "${link.text}" height`).toBeGreaterThanOrEqual(44);
+  }
+  await assertTap44AfterHeight(page.locator(".essay-end a", { hasText: "Layouts and themes" }), "/explorations/redesigning-the-looks Layouts and themes");
+  await assertTap44AfterHeight(page.locator(".essay-end a", { hasText: "other explorations" }), "/explorations/redesigning-the-looks other explorations");
+});
