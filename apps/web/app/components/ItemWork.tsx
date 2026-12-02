@@ -2,6 +2,7 @@
  * Items on task and research lists (SPEC 11): status (open, in progress, done), details and due
  * dates, text entries (updates and answers with links) and accepted answers.
  */
+import { Sticker } from "./Sticker";
 import { ReactionRow } from "./Reactions";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { HeadingBase, headingTag } from "./preview";
@@ -299,8 +300,7 @@ function Links({ links }: { links: string[] | undefined }) {
     <ul className="tap-44-list grid gap-1 text-[0.85rem]">
       {links.map((u) => (
         <li key={u} className="flex min-w-0 items-start gap-1.5">
-          <span aria-hidden="true" className="text-ink-3">↗</span>
-          {/* 44px touch target on coarse pointers via .tap-44, spaced by .tap-44-list so adjacent links stay clear. */}
+          {/* Keep adjacent 44px touch targets clear of each other. */}
           <ExtLink href={u} className="link tap-44 inline-block min-w-0 break-all py-0.5">
             {u.replace(/^https:\/\/(www\.)?/, "")}
             <span className="sr-only"> (opens in a new tab)</span>
@@ -423,6 +423,7 @@ export function TextEntryCard({
       {comments.length > 0 && (
         <details className="group border-t border-line pt-2">
           <summary className="textlink-btn gap-1.5 text-[0.8rem] no-underline">
+            <Sticker name="comments" size={19} />
             <span className="underline decoration-line-strong underline-offset-[3px]">
               {comments.length === 1 ? "1 comment" : `${comments.length} comments`}
             </span>
@@ -451,6 +452,7 @@ function AcceptAnswer({ itemId, entryId }: { itemId: string; entryId: string }) 
       <input type="hidden" name="status" value="done" />
       <input type="hidden" name="entry_id" value={entryId} />
       <button className="btn-quiet" disabled={fetcher.state !== "idle"}>
+        <Sticker name="sourced-answers" size={19} />
         {fetcher.state !== "idle" ? "Saving…" : "Accept this answer"}
       </button>
     </fetcher.Form>
@@ -466,6 +468,7 @@ function DoneWith({ itemId, entryId }: { itemId: string; entryId: string }) {
       <input type="hidden" name="status" value="done" />
       <input type="hidden" name="entry_id" value={entryId} />
       <button className="btn-quiet" disabled={fetcher.state !== "idle"}>
+        <Sticker name="task-progress" size={19} />
         {fetcher.state !== "idle" ? "Saving…" : "Use this and mark done"}
       </button>
     </fetcher.Form>

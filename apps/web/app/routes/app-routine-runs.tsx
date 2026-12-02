@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /app/routines/:id/runs (SPEC 20.9): a routine's runs, newest first, ten at a time. History on a card loads it with
  * a fetcher; without JavaScript it is a page of its own. Reading it counts as the person looking (the server records a
@@ -63,7 +64,7 @@ export default function RoutineRuns({ loaderData, params }: Route.ComponentProps
         <Link to="/app/routines" className="link tap-44 inline-block w-fit text-[0.9rem] text-ink-3">
           ← Routines
         </Link>
-        <h1 className="text-[1.75rem] font-semibold tracking-[-0.02em]">History</h1>
+        <StickerHeading sticker="run-history" className="text-[1.75rem] font-semibold tracking-[-0.02em]">History</StickerHeading>
         {loaderData.name && <p className="-mt-2 text-ink-2">{loaderData.name}</p>}
         <ol className="card grid gap-0 px-5 py-2">
           {loaderData.mode === "agent"

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Weekly summary</title>
+<defs><linearGradient id="weekly-summary-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-0.06 -0.61)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="4.05" y="6.4" width="23.9" height="21.1" rx="2.9" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><path d="M4.05 12.75V9.3q0-2.9 2.9-2.9h18.1q2.9 0 2.9 2.9v3.45Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><path d="M10.05 4.2v4.55M21.95 4.2v4.55" fill="none" stroke="#96899e" stroke-width="6.7"/></g>
+  <rect x="4.05" y="6.4" width="23.9" height="21.1" rx="2.9" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><path d="M4.05 12.75V9.3q0-2.9 2.9-2.9h18.1q2.9 0 2.9 2.9v3.45Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><path d="M10.05 4.2v4.55M21.95 4.2v4.55" fill="none" stroke="#fffdf7" stroke-width="6.05"/>
+  <rect x="4.05" y="6.4" width="23.9" height="21.1" rx="2.9" fill="#fff4dc" stroke="#353047" stroke-width="1.55"/>
+<path d="M4.05 12.75V9.3q0-2.9 2.9-2.9h18.1q2.9 0 2.9 2.9v3.45Z" fill="url(#weekly-summary-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M10.05 4.2v4.55M21.95 4.2v4.55" fill="none" stroke="#353047" stroke-width="1.8"/>
+<rect x="8.3" y="19.55" width="3.1" height="4.3" rx="0.7" fill="#91dfca" stroke="#353047" stroke-width="1.05"/>
+<rect x="14.45" y="17.4" width="3.1" height="6.45" rx="0.7" fill="#91dfca" stroke="#353047" stroke-width="1.05"/>
+<rect x="20.6" y="15.35" width="3.1" height="8.5" rx="0.7" fill="#91dfca" stroke="#353047" stroke-width="1.05"/>
+</g></svg>

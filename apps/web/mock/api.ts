@@ -1,3 +1,4 @@
+import { isAccountTheme, isAppearanceMode } from "../app/themes/account.ts";
 /**
  * A mock of the Want MCP REST API (https://api.wantmcp.com/v1), in memory.
  *
@@ -563,6 +564,8 @@ function agentOut(a: AgentRow): AgentInfo {
 
 function userSelf(u: UserRow): UserSelf {
   return {
+    ...(u.account_theme && { account_theme: u.account_theme }),
+    ...(u.appearance && { appearance: u.appearance }),
     id: u.id, email: u.email, handle: u.handle, updates_opt_in: u.updates_opt_in,
     bio: u.bio ?? "", country: u.country ?? null, currency: u.currency ?? null, created_at: u.created_at,
     // SPEC 20.14: absent until routines are visible for this person (mock rule in mock/routines.ts).
@@ -647,6 +650,8 @@ route("POST", "/auth/logout", ({ req, caller }) => {
 route("GET", "/me", ({ caller }) => userSelf(requireSession(caller).user));
 route("PATCH", "/me", ({ caller, body }) => {
   const { user } = requireSession(caller);
+  if (body.account_theme !== undefined && !isAccountTheme(body.account_theme)) throw invalid("Unknown account theme");
+  if (body.appearance !== undefined && !isAppearanceMode(body.appearance)) throw invalid("Unknown appearance");
   if (body.handle !== undefined) {
     const h = text("handle", body.handle, 40, true).toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(h)) throw invalid("Handles are 3 to 40 letters, numbers and dashes");
@@ -676,6 +681,8 @@ route("PATCH", "/me", ({ caller, body }) => {
     if (v !== null && !/^[A-Z]{3}$/.test(v)) throw invalid("currency must be a three-letter ISO code like USD");
     user.currency = v;
   }
+  if (body.account_theme !== undefined) user.account_theme = body.account_theme;
+  if (body.appearance !== undefined) user.appearance = body.appearance;
   return userSelf(user);
 });
 route("DELETE", "/me", ({ caller }) => {

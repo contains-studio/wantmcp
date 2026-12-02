@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * SPEC 16.5: feedback from anyone, signed in or not. It becomes a task on our own feedback list. Signed-in people send
  * in one step; signed-out visitors verify their email with a one-time 6-digit code first (not saved with the feedback,
@@ -171,7 +172,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
     return (
       <div className="wrap grid max-w-xl gap-5 py-10 sm:py-14">
         <div role="status">
-          <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em]">Thanks. It's on our list.</h1>
+          <StickerHeading sticker="feedback" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em]">Thanks. It's on our list.</StickerHeading>
         </div>
         {statusUrl && (
           <div className="grid gap-2">
@@ -199,7 +200,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
     return (
       <div className="wrap grid max-w-xl gap-6 py-8 sm:py-14">
         <header className="grid gap-2">
-          <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Check your email</h1>
+          <StickerHeading sticker="feedback" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Check your email</StickerHeading>
           <p className="text-ink-2">
             We sent a code to <strong className="break-all text-ink">{actionData.email}</strong>. It works for {actionData.expiresInMinutes ?? 10} minutes. Enter it to send your feedback. It's sent when you've typed all six digits.
           </p>
@@ -235,7 +236,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
   return (
     <div className="wrap grid max-w-xl gap-6 py-8 sm:py-14">
       <header className="grid gap-2">
-        <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Feedback</h1>
+        <StickerHeading sticker="feedback" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Feedback</StickerHeading>
         <p className="text-ink-2">It goes on the list we work from.</p>
       </header>
       <Form method="post" className="grid gap-5">

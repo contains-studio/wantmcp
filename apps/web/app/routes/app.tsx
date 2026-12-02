@@ -1,3 +1,4 @@
+import { Sticker, StickerHeading, formatSticker } from "~/components/Sticker";
 /**
  * /app, home for signed-in people (docs/design-standards.md, "Home for signed-in people"): what
  * needs me (questions waiting), then how my lists are doing. One column, the same on every screen.
@@ -137,9 +138,9 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-8 px-4 pt-8 pb-16 sm:pt-10">
-        <header className="grid gap-5">
+        <header className="book-panel book-lilac grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Your lists</h1>
+            <StickerHeading sticker="example-lists" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Your lists</StickerHeading>
             <div className="flex flex-wrap items-center gap-2">
               {loaderData.blueprintsEnabled && (
                 <Link to="/templates" className="btn btn-ghost">
@@ -436,8 +437,9 @@ function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: 
   const fi = FORMATS[c.format];
   const progress = c.items > 0 && c.done > 0 ? c.done / c.items : 0;
   return (
-    <li className="card relative grid gap-3 p-5 sm:p-6">
+    <li className="card list-cover relative grid gap-3 p-5 sm:p-6" data-format={c.format}>
       <div className="flex items-start gap-3">
+        <Sticker name={formatSticker[c.format]} size={38} />
         <div className="min-w-0 flex-1">
           <h3 className="text-[1.2rem] leading-snug font-semibold tracking-[-0.01em]">
             {/* The title is the card's link; the controls beside it sit above the stretched area. */}

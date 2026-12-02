@@ -36,7 +36,7 @@ test.describe.serial("the email's links, signed out", () => {
     expect(res?.headers()["x-robots-tag"]).toBe("noindex");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pause “Search the web for these wants”?");
     await expect(page.locator("main")).toContainText("Your routine “Search the web for these wants” on “Kitchen” found things nobody has looked at yet.");
-    await expect(page.getByRole("button")).toHaveText(["Pause it"]);
+    await expect(page.locator("main").getByRole("button")).toHaveText(["Pause it"]);
     // Opening it changed nothing: the routine still runs.
     const view = await (await request.get("/routine-asks/ask_seed_kitchen?action=pause")).text();
     expect(view).not.toContain("Paused.");
@@ -53,12 +53,12 @@ test.describe.serial("the email's links, signed out", () => {
     await page.goto("/routine-asks/ask_seed_kitchen?action=pause");
     // The test above ended on "keep".
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kept running");
-    await expect(page.getByRole("button")).toHaveText(["Pause it instead"]);
+    await expect(page.locator("main").getByRole("button")).toHaveText(["Pause it instead"]);
   });
 
   test("no action, or an unknown one: both buttons", async ({ page }) => {
     await page.goto("/routine-asks/ask_seed_garden?action=delete");
-    await expect(page.getByRole("button")).toHaveText(["Keep it running", "Pause it"]);
+    await expect(page.locator("main").getByRole("button")).toHaveText(["Keep it running", "Pause it"]);
   });
 
   test("an expired link says so", async ({ page }) => {

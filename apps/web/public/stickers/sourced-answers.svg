@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Sourced answers</title>
+
+<g transform="translate(0.17 -1.25)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><path d="M8 5.8h16q4.25 0 4.25 4.25v9.15q0 4.25-4.25 4.25h-9.6l-6.75 4.9v-4.9q-4-.3-4-4.25v-9.15q0-4.25 4.35-4.25Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <path d="M8 5.8h16q4.25 0 4.25 4.25v9.15q0 4.25-4.25 4.25h-9.6l-6.75 4.9v-4.9q-4-.3-4-4.25v-9.15q0-4.25 4.35-4.25Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <path d="M8 5.8h16q4.25 0 4.25 4.25v9.15q0 4.25-4.25 4.25h-9.6l-6.75 4.9v-4.9q-4-.3-4-4.25v-9.15q0-4.25 4.35-4.25Z" fill="#91dfca" stroke="#353047" stroke-width="1.55"/>
+<path d="M11.65 10.1H9.05v9.1h2.6m8.65-9.1h2.6v9.1h-2.6" fill="none" stroke="#353047" stroke-width="1.5"/>
+<path d="M13.65 13.5l2.65-1.7v5.9m-2.1.15h4.15" fill="none" stroke="#353047" stroke-width="1.5"/>
+</g></svg>

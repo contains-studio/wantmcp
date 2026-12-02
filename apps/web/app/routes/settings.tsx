@@ -1,3 +1,4 @@
+import { Sticker, StickerHeading, type StickerName } from "~/components/Sticker";
 import { afterChange } from "~/lib/prg.server";
 import { data, Form, Link, redirect, useActionData, useFetcher, useNavigation, useSearchParams } from "react-router";
 import { orFallback } from "~/lib/degrade.server";
@@ -431,6 +432,19 @@ async function act({ request, params }: Route.ActionArgs) {
   }
 }
 
+const sectionStickers: Partial<Record<string, StickerName>> = {
+  "details-h": "task-lists",
+  "sharing-h": "share-invite",
+  "keys-h": "agent-keys",
+  "theme-h": "layouts-themes",
+  "fields-h": "custom-fields",
+  "reactions-h": "reactions",
+  routines: "routines",
+  "save-template-h": "templates",
+  "danger-h": "claim-handover",
+  "format-h": "layouts-themes",
+};
+
 /**
  * One settings section: a collapsed row on a phone (title and what it holds, in a few words), open on desktop. It opens
  * when its own form was just used, when the address points at it, or (desktop) from the start.
@@ -457,6 +471,7 @@ function Section({ id, title, desc, open = false, defaultClosed = false, childre
   return (
     <details className="settings-section card group" open={isOpen} onToggle={(e) => setOpen(e.currentTarget.open)} data-section={id}>
       <summary className="flex items-center gap-3 p-5 sm:p-6">
+        {sectionStickers[id] && <Sticker name={sectionStickers[id]} size={34} />}
         <span className="min-w-0 flex-1">
           <h2 id={id} className="text-xl font-semibold">
             {title}
@@ -532,7 +547,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           ← Back to the list
         </Link>
         <p className="eyebrow mt-4">List settings</p>
-        <h1 className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">{list.title}</h1>
+        <StickerHeading sticker="agent-preferences" className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">{list.title}</StickerHeading>
         {(visibilityOf(list) === "private" || !isOwner) && (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[0.88rem] text-ink-3">
             {visibilityOf(list) === "private" && <PrivateBadge bare />}
@@ -1779,7 +1794,7 @@ function FieldsControl({ list, me, groupBy, canGroup, groupNoun }: { list: Field
           {list.fields.map((f, i) => (
             <li key={f.key} className="access-row field-row">
               <span className="access-mark" aria-hidden="true">
-                <span className="field-kind-mark">{f.type === "number" ? "#" : f.type === "date" ? "◷" : f.type === "link" ? "↗" : f.type === "text" ? "T" : "≡"}</span>
+                <span className="field-kind-mark">{f.type === "number" ? "#" : f.type === "date" ? "◷" : f.type === "link" ? "URL" : f.type === "text" ? "T" : "≡"}</span>
               </span>
               <div className="min-w-0 flex-1">
                 <p className="access-name font-semibold">{fieldName(f.key)}</p>

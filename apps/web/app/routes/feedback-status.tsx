@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * SPEC 16.6: where one report stands, for whoever holds its id (the sender, or anyone they passed the link to). It
  * shows only what FeedbackStatus carries: the kind, when it arrived, its status, and our note once done. Never the
@@ -39,7 +40,7 @@ export default function FeedbackStatusPage({ loaderData }: Route.ComponentProps)
         <p className="text-ink-3">
           {kind} · sent <Time ts={s.received_at} />
         </p>
-        <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em]">{FEEDBACK_STATUS_LINE[s.status] ?? s.status}</h1>
+        <StickerHeading sticker="feedback" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em]">{FEEDBACK_STATUS_LINE[s.status] ?? s.status}</StickerHeading>
       </header>
       {s.status === "done" && s.note && (
         <figure className="grid gap-1 rounded-[14px] bg-card p-4">

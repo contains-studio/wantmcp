@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { Link, redirect } from "react-router";
 import type { Route } from "./+types/themes";
 import { ListView } from "~/components/ListView";
@@ -68,7 +69,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     { property: "og:title", content: "Layouts and themes" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/themes` },
-    { property: "og:image", content: `${origin}/og/home.png?v=14` },
+    { property: "og:image", content: `${origin}/og/home.png?v=15` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
@@ -107,8 +108,8 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
   const q = (t: string, o: string | null, param: "occasion" | "theme" = "occasion") => `?layout=${t}${o ? `&${param}=${o}` : ""}`;
   return (
     <div className="wrap grid gap-10 py-10">
-      <header className="max-w-3xl">
-        <h1 className="serif text-[2.2rem] sm:text-[2.6rem]">Layouts and themes</h1>
+      <header className="book-panel book-amber">
+        <StickerHeading sticker="layouts-themes" className="serif text-[2.2rem] sm:text-[2.6rem]">Layouts and themes</StickerHeading>
         <p className="mt-2 text-ink-2">A layout, and a theme if you like. Pick one when you start a list, or customize colors in the list's settings.</p>
       </header>
 

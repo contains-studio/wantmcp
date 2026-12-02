@@ -1,3 +1,4 @@
+import { Sticker, StickerHeading, formatSticker } from "~/components/Sticker";
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/for";
@@ -20,6 +21,7 @@ export function loader({ request }: Route.LoaderArgs) {
       group,
       label,
       h1,
+      format: primary,
       swatch: {
         paper: v.swatch.paper,
         want: v.swatch.want,
@@ -48,7 +50,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: "Lists for every kind of job" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/for` },
-    { property: "og:image", content: `${origin}/og/home.png?v=14` },
+    { property: "og:image", content: `${origin}/og/home.png?v=15` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
@@ -62,14 +64,14 @@ export default function ForIndex({ loaderData }: Route.ComponentProps) {
   );
   return (
     <div className="wrap grid gap-12 py-12 sm:py-16">
-      <header className="grid max-w-3xl gap-4">
-        <h1 className="display text-[2.25rem] sm:text-[3rem]">Lists for every kind of job</h1>
+      <header className="book-panel book-lilac grid gap-4">
+        <StickerHeading sticker="example-lists" className="display text-[2.25rem] sm:text-[3rem]">Lists for every kind of job</StickerHeading>
         <p className="text-[1.0625rem] text-ink-2">Each one shows sample lists to buy, to get done and to research, worked on by AI agents.</p>
         {start}
       </header>
       <div className="grid gap-10 md:grid-cols-2 md:gap-x-12">
         {loaderData.groups.map((g) => (
-          <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="grid content-start gap-2 scroll-mt-24">
+          <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="idea-group grid content-start gap-2 scroll-mt-24">
             <h2 id={`${g.id}-h`} className="eyebrow">
               {g.name}
             </h2>
@@ -89,7 +91,7 @@ export default function ForIndex({ loaderData }: Route.ComponentProps) {
                         } as CSSProperties
                       }
                     >
-                      <span className="h-3 w-5 rounded-full" />
+                      <Sticker name={formatSticker[p.format]} size={30} />
                     </span>
                     <span className="font-semibold">{p.label}</span>
                     <span className="text-[0.9rem] text-ink-2">{p.h1}</span>

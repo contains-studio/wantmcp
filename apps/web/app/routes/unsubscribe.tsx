@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { data, Form, useNavigation } from "react-router";
 import type { Route } from "./+types/unsubscribe";
 import { api, apiOptional } from "~/lib/api.server";
@@ -46,7 +47,7 @@ export default function Unsubscribe({ loaderData, actionData }: Route.ComponentP
       <div className="card grid w-full max-w-md justify-items-center gap-3 p-6 text-center sm:p-8">
         {!state.valid && !done ? (
           <>
-            <h1 className="text-[1.6rem] leading-tight font-semibold">This link doesn't work</h1>
+            <StickerHeading sticker="email-delivery" className="text-[1.6rem] leading-tight font-semibold">This link doesn't work</StickerHeading>
             <p className="text-ink-2">
               To stop feature emails, write to{" "}
               <a href="mailto:hello@wantmcp.com" className="link">
@@ -57,14 +58,14 @@ export default function Unsubscribe({ loaderData, actionData }: Route.ComponentP
           </>
         ) : done ? (
           <>
-            <h1 className="text-[1.6rem] leading-tight font-semibold">Done</h1>
+            <StickerHeading sticker="email-delivery" className="text-[1.6rem] leading-tight font-semibold">Done</StickerHeading>
             <p role="status" className="text-ink-2">
               {owners ? "You won't get emails about owners of your lists." : "You won't get feature emails."} You can still sign in as usual.
             </p>
           </>
         ) : (
           <>
-            <h1 className="text-[1.6rem] leading-tight font-semibold">{owners ? "Emails about owners" : "Feature emails"}</h1>
+            <StickerHeading sticker="email-delivery" className="text-[1.6rem] leading-tight font-semibold">{owners ? "Emails about owners" : "Feature emails"}</StickerHeading>
             <p className="text-ink-2">
               {owners
                 ? "Sign-in codes still come by email; this only stops emails when someone becomes an owner of one of your lists or steps down."

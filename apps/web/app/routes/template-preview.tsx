@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /templates/:slug: Live interactive preview for curated and custom templates,
  * plus inline management (rename, visibility, share link, delete) for the owner's custom templates.
@@ -254,9 +255,9 @@ export default function TemplatePreview({ loaderData }: Route.ComponentProps) {
 
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="grid gap-1.5">
-              <h1 className="text-[1.85rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.2rem]">
+              <StickerHeading sticker="templates" className="text-[1.85rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.2rem]">
                 {blueprint.name}
-              </h1>
+              </StickerHeading>
               {blueprint.tagline && (
                 <p className="max-w-2xl text-[0.98rem] text-ink-2">{blueprint.tagline}</p>
               )}

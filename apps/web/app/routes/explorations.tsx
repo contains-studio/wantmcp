@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { Link } from "react-router";
 import type { Route } from "./+types/explorations";
 import { ESSAY } from "~/explorations/looks-essay";
@@ -37,7 +38,7 @@ export const handle = { analytics: true };
 export default function Explorations() {
   return (
     <div className="wrap expl">
-      <h1 className="expl-h1">Explorations</h1>
+      <StickerHeading sticker="example-lists" className="expl-h1">Explorations</StickerHeading>
       <p className="expl-lede">
         Now and then we take one part of The Want MCP apart, try another way of making it, and write down what happened, including what we kept as it was. Each is an
         interactive essay: the examples in it are the real thing, and you can use them as you read.

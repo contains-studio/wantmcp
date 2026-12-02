@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { ExtLink } from "~/components/ExtLink";
@@ -96,7 +97,7 @@ export default function Claim({ loaderData, actionData }: Route.ComponentProps) 
                 ? `${claim.agent_name} made this list for you, from @${claim.from.handle}`
                 : `@${claim.from?.handle ?? who} made this list for you`}
         </p>
-        <h1 className="serif text-[1.75rem] leading-tight break-words sm:text-[2.1rem]">{claim.list.title}</h1>
+        <StickerHeading sticker="claim-handover" className="serif text-[1.75rem] leading-tight break-words sm:text-[2.1rem]">{claim.list.title}</StickerHeading>
         <p className="flex flex-wrap items-center gap-x-2 text-[0.9rem] text-ink-3">
           {/* Lists agents start are always private; a hand-over keeps whatever its owner chose. */}
           {claim.kind === "unclaimed" && (
@@ -321,7 +322,7 @@ function LinkGone({ signedIn, message }: { signedIn: boolean; message?: string }
   return (
     <div className="wrap grid place-items-center py-12">
       <div className="card grid w-full max-w-md justify-items-center gap-3 p-6 text-center sm:p-8">
-        <h1 className="text-[1.6rem] leading-tight font-semibold">This link doesn't work any more</h1>
+        <StickerHeading sticker="claim-handover" className="text-[1.6rem] leading-tight font-semibold">This link doesn't work any more</StickerHeading>
         <p className="text-ink-2">
           {message ||
             `Someone may have kept the list already, or the link ran out. A list an agent starts is deleted if nobody keeps it within ${UNCLAIMED_TTL_HOURS} hours.`}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Task lists</title>
+<defs><linearGradient id="task-lists-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(0.03 -0.66)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><rect x="5.2" y="5.35" width="21.6" height="23.2" rx="3" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><rect x="11" y="3.4" width="10" height="4.5" rx="1.8" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <rect x="5.2" y="5.35" width="21.6" height="23.2" rx="3" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><rect x="11" y="3.4" width="10" height="4.5" rx="1.8" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <rect x="5.2" y="5.35" width="21.6" height="23.2" rx="3" fill="#91dfca" stroke="#353047" stroke-width="1.55"/>
+<rect x="11" y="3.4" width="10" height="4.5" rx="1.8" fill="url(#task-lists-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M8.9 13.6l1.65 1.65 3.2-3.45" fill="none" stroke="#353047" stroke-width="1.6"/>
+<rect x="9.1" y="19.4" width="3.8" height="3.8" rx="0.9" fill="#fff4dc" stroke="#353047" stroke-width="1.2"/>
+<path d="M17 14.1h5.4m-5.4 7.2h5.4" fill="none" stroke="#353047" stroke-width="1.55"/>
+</g></svg>

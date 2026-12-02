@@ -1,3 +1,4 @@
+import { formatSticker, Sticker } from "~/components/Sticker";
 import { BrandLogo } from "~/components/BrandLogo";
 import { Link, redirect } from "react-router";
 import { useEffect, useRef } from "react";
@@ -46,7 +47,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Every /for page in the index, as a card in a moving row (owner, 29 Nov 2026: "make it a carousel that moves with
   // all the lists so we dont have to have a see all button"). One that is about an occasion that is over never leads
   // (the season's clock and dates, app/lib/season.ts).
-  const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).map((p) => ({ slug: p.slug, href: personaPath(p), label: p.label, card: p.card ?? "" }));
+  const jobs = passedOccasionsLast(PERSONAS.filter((p) => p.index), SEASON, now).map((p) => ({ slug: p.slug, href: personaPath(p), label: p.label, card: p.card ?? "", format: p.opens ?? "shopping" }));
   return { accountDeleted, isAbout, kinds, jobs, origin: siteOrigin(request) };
 }
 
@@ -68,7 +69,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/` },
     // Bump v when the home card design changes.
-    { property: "og:image", content: `${origin}/og/home.png?v=14` },
+    { property: "og:image", content: `${origin}/og/home.png?v=15` },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
     {
@@ -104,33 +105,22 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       )}
 
-      <section className="wrap grid justify-items-center gap-6 pt-10 pb-8 text-center sm:pt-12">
-        <h1 className="display max-w-4xl text-[2.6rem] sm:text-[3.6rem] lg:text-[4.1rem]">An MCP server for getting what you want.</h1>
-        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Link to={user ? "/app" : "/login?next=/app/new"} className="btn btn-want btn-lg">
-            {user ? "My lists" : "Start a list"}
-          </Link>
-          {/* Signed out there is no list to connect yet: one action, and "Connect" stays in the header. */}
-          {user && (
-            <Link to="/connect" className="btn btn-ghost btn-lg">
-              Connect an agent
-            </Link>
-          )}
+      <section className="wrap book-intro">
+        <div className="book-cover">
+          <div className="book-pitch">
+            <h1>The todo list for Agents & Humans.</h1>
+            <div className="mt-4 flex flex-wrap items-center gap-5">
+              <Link to={user ? "/app" : "/login?next=/app/new"} className="btn btn-want btn-lg">
+                {user ? "My lists" : "Start a list"}
+              </Link>
+              <Link to={user ? "/connect" : "/for"} className="link tap-44">
+                {user ? "Connect an agent" : "Examples"}
+              </Link>
+            </div>
+          </div>
+          <AgentNotebook />
         </div>
-        {!user && <AgentLine />}
-        <Link
-          to="/connect?app=wabi"
-          className="inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-line bg-card px-4 py-2 text-[0.9rem] text-ink transition hover:border-line-strong"
-        >
-          <span className="inline-flex h-4 w-4 flex-none items-center justify-center" aria-hidden="true">
-            <img src="/brands/wabi-mark-on-light.svg" alt="" width={16} height={16} className="brand-logo-light h-4 w-4" />
-            <img src="/brands/wabi-mark-on-dark.svg" alt="" width={16} height={16} className="brand-logo-dark h-4 w-4" />
-          </span>
-          <span>New: Wabi supports custom MCP</span>
-          <span className="font-semibold text-want">
-            Connect Wabi<span aria-hidden="true">&nbsp;›</span>
-          </span>
-        </Link>
+        {!user && <AgentLine lead="Tell your agent" className="book-connect grid min-w-0 justify-items-start gap-1" />}
       </section>
 
       <WorksWith />
@@ -165,6 +155,30 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </p>
       </section>
     </div>
+  );
+}
+
+function AgentNotebook() {
+  return (
+    <figure className="notebook-scene" aria-label="Example of three agents working on one camping list">
+      <div className="weekend-paper">
+        <div className="notebook-binding" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>
+        <p className="paper-title">Our camping list</p>
+        <Sticker name="camping-tent" size={64} className="paper-tent" />
+        <ol className="paper-results" role="list">
+          {[
+            ["ChatGPT", "Found 3 tents"],
+            ["Claude", "Picked the lightest"],
+            ["Muse", "Found it for $89"],
+          ].map(([agent, result]) => (
+            <li key={agent}>
+              <span className="paper-author" data-agent={agent}><AgentMark name={agent} />{agent}</span>
+              <span className="paper-result">{result}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </figure>
   );
 }
 
@@ -220,7 +234,7 @@ function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; 
         <div className="kind-tiles">
           {kinds.map((k, i) => (
             <div key={k.format} className="kind-tile">
-              <h3 className="kind-name">{k.title}</h3>
+              <h3 className="kind-name"><Sticker name={formatSticker[k.format]} size={46} />{k.title}</h3>
               <p className="kind-line">{k.line}</p>
               <div role="img" aria-label={k.label} className="kind-shot">
                 <ThemeThumb theme={k.theme} sample={k.picture} origin={origin} items={i === 0 ? 4 : 3} className="h-full" />
@@ -245,7 +259,7 @@ function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; 
  * for a few seconds after a finger touches it; a finger can also swipe it. With Reduce Motion it doesn't move: one
  * row, scrolled by hand, snapping to each card. Works without JavaScript (only the touch pause needs it).
  */
-function JobsMarquee({ jobs }: { jobs: Array<{ slug: string; href: string; label: string; card: string }> }) {
+function JobsMarquee({ jobs }: { jobs: Array<{ slug: string; href: string; label: string; card: string; format: ListFormat }> }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -278,9 +292,10 @@ function JobsMarquee({ jobs }: { jobs: Array<{ slug: string; href: string; label
     <ul className="jobs-row" {...(copy ? { "aria-hidden": true, inert: true } : {})}>
       {jobs.map((j) => (
         <li key={j.slug}>
-          <Link to={j.href} className="job-card" tabIndex={copy ? -1 : undefined}>
+          <Link to={j.href} className="job-card" data-format={j.format} tabIndex={copy ? -1 : undefined}>
+            <Sticker name={formatSticker[j.format]} size={35} />
             <span className="job-card-title">{j.label}</span>
-            <span className="job-card-line">{j.card}</span>
+            <span className="sr-only">{j.card}</span>
           </Link>
         </li>
       ))}

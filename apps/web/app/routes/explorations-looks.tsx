@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useRef, useState } from "react";
 import { Form, Link } from "react-router";
 import type { Route } from "./+types/explorations-looks";
@@ -106,7 +107,7 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
           </Link>{" "}
           · {ESSAY.kicker} · {ESSAY.published}
         </p>
-        <h1 className="essay-h1">{ESSAY.title}</h1>
+        <StickerHeading sticker="layouts-themes" className="essay-h1">{ESSAY.title}</StickerHeading>
         <p className="essay-standfirst">{ESSAY.standfirst}</p>
         <p className="essay-credit">
           {ESSAY.credit[0]}

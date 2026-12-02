@@ -18,8 +18,8 @@ test("header: the logo and the links sit on the same line @phone", async ({ page
       const home = header.querySelector("a[aria-label^='The Want MCP']")!;
       return {
         bar: mid(header.querySelector(".wrap")!.getBoundingClientRect()),
-        mark: mid(home.querySelector("svg")!.getBoundingClientRect()),
-        name: glyphs(home.querySelector("span span")!),
+        mark: mid(header.querySelector(".mark-trigger svg")!.getBoundingClientRect()),
+        name: glyphs(home.querySelector("span")!),
         links: [...header.querySelectorAll("nav a")].map(glyphs),
       };
     });
@@ -28,18 +28,18 @@ test("header: the logo and the links sit on the same line @phone", async ({ page
   }
 });
 
-test("home, signed out: the hero has one action, and the words to give an agent copy on a tap @phone", async ({ page, context, browserName }) => {
+test("home, signed out: the hero offers list creation and examples, and the words to give an agent copy on a tap @phone", async ({ page, context, browserName }) => {
   if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   const hero = page.locator("section", { has: page.getByRole("heading", { level: 1 }) }).first();
   await expect(hero.getByRole("link", { name: "Start a list" })).toBeVisible();
-  await expect(hero.getByRole("link", { name: /New: Wabi supports custom MCP/ })).toBeVisible();
+  await expect(hero.getByRole("link", { name: "Examples" })).toHaveAttribute("href", "/for");
   await expect(hero.getByRole("link")).toHaveCount(2);
   await expect(page.getByRole("main").getByRole("link", { name: "Connect an agent" })).toHaveCount(0);
 
   // The other way in, in the owner's words, right under the button.
   const words = "set up wantmcp.com for keeping track of the things I want";
-  await expect(hero.getByText("Or just tell your agent:")).toBeVisible();
+  await expect(hero.getByText("Tell your agent", { exact: true })).toBeVisible();
   const copy = hero.getByRole("button", { name: new RegExp(words) });
   await expect(copy).toBeVisible();
   await copy.click();

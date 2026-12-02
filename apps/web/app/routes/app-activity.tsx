@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /app/activity: everything that happened on the person's lists, newest first (GET /me/activity): finds, prices,
  * questions and answers, comments, what was added, bought or done, their own actions included. One plain sentence a
@@ -102,8 +103,8 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] grid-cols-[minmax(0,1fr)] gap-6 px-4 pt-8 pb-16 sm:pt-10">
-        <header className="grid gap-5">
-          <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Activity</h1>
+        <header className="book-panel book-panel-compact book-lilac grid gap-5">
+          <StickerHeading sticker="activity" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Activity</StickerHeading>
           <ViewSwitch current="activity" />
           {/* Says what it holds (review C1). */}
           <p className="text-[0.92rem] text-ink-2">Everything on your lists, newest first: what was found, questions and answers, comments, and what was bought or done.</p>

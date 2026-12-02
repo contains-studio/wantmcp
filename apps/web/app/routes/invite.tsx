@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { data, Form, Link, redirect, useActionData, useNavigation } from "react-router";
 import { orFallback, orUnavailable } from "~/lib/degrade.server";
 import { Unavailable } from "~/components/Unavailable";
@@ -80,7 +81,7 @@ export default function Invite({ loaderData, params }: Route.ComponentProps) {
     return (
       <div className="wrap grid place-items-center py-12">
         <div className="card grid w-full max-w-md justify-items-center gap-3 p-6 text-center sm:p-8">
-          <h1 className="text-[1.6rem] leading-tight font-semibold">This invite link doesn't work</h1>
+          <StickerHeading sticker="share-invite" className="text-[1.6rem] leading-tight font-semibold">This invite link doesn't work</StickerHeading>
           <p className="text-ink-2">It may have expired, been canceled or already used. Ask the person who sent it for a new one.</p>
           <Link to={user ? "/app/new" : "/login?next=/app/new"} className="btn btn-want mt-2">
             Start a list
@@ -109,7 +110,7 @@ export default function Invite({ loaderData, params }: Route.ComponentProps) {
 
   return (
     <InvitationFrame>
-      <h1 className="serif mt-2 text-[2rem] leading-tight">Help with “{listTitle}”</h1>
+      <StickerHeading sticker="share-invite" className="serif mt-2 text-[2rem] leading-tight">Help with “{listTitle}”</StickerHeading>
       <p className="mt-2 text-[0.92rem] text-ink-3">{sentBy(invite)}</p>
 
       {alreadyMember ? (

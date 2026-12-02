@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /app/skills (SPEC 14.4): standing instructions a person writes once ("How I shop") that every agent they connect
  * follows, on every list. Only the person writes them, only their own agents read them. Never on a public page.
@@ -150,9 +151,9 @@ export default function Skills({ loaderData, actionData }: Route.ComponentProps)
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[47.5rem] gap-6 px-4 pt-8 pb-16 sm:pt-10">
-        <header className="grid gap-5">
+        <header className="book-panel book-panel-compact book-mint grid gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Preferences</h1>
+            <StickerHeading sticker="agent-preferences" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Preferences</StickerHeading>
             {skills.length > 0 && !editor && !atCap && (
               <Link to="?new=blank" className="btn btn-want">
                 New preference

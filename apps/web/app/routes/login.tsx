@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { INVALID_EMAIL } from "~/lib/errors";
 import { useEffect, useRef } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation, useSearchParams } from "react-router";
@@ -122,8 +123,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="wrap grid place-items-center py-12">
-      <div className="card w-full max-w-md p-6 sm:p-8">
-        <h1 className="serif text-[2rem]">{onCode ? "Check your email" : claiming ? "Keep your list" : starting ? (loaderData?.occasion ? `Start your ${loaderData.occasion} list` : "Start your list") : "Sign in"}</h1>
+      <div className="card note-form w-full max-w-md p-6 sm:p-8">
+        <StickerHeading sticker={onCode ? "email-delivery" : "private-list"} className="serif text-[2rem]">{onCode ? "Check your email" : claiming ? "Keep your list" : starting ? (loaderData?.occasion ? `Start your ${loaderData.occasion} list` : "Start your list") : "Sign in"}</StickerHeading>
 
         {onCode ? (
           <Form method="post" action={action} className="mt-6 grid gap-4" key="code">

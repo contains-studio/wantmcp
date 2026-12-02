@@ -15,7 +15,7 @@
 .themed.tpl-heat .ix-bar .ix-link:focus-visible { outline-offset: -4px; outline-color: var(--occ-bar-ink); }
 .themed.tpl-heat .ix-bar .ix-title { font-size: clamp(1.15rem, 2.6vw, 1.5rem); font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
 .themed.tpl-heat .ix-bar .ix-sub { color: var(--occ-bar-ink); font-weight: 600; }
-.themed.tpl-heat .ix-bar .ix-pill { background: color-mix(in srgb, var(--occ-bar-ink) 18%, transparent); color: var(--occ-bar-ink); }
+.themed.tpl-heat .ix-bar .ix-pill { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--occ-bar-ink) 40%, transparent); color: var(--occ-bar-ink); }
 .themed.tpl-heat .ix-bar.is-done .ix-link { background: var(--card); color: var(--ink-3); }
 .themed.tpl-heat .ix-bar.is-done .ix-title { text-decoration: line-through; text-decoration-thickness: 2px; font-weight: 700; color: var(--ink-3); }
 .themed.tpl-heat .ix-bar.is-done .ix-sub { color: var(--ink-3); }

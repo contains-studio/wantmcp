@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { data, Form, Link, redirect } from "react-router";
 import { cleanRef, RefField } from "~/lib/ref";
 import type { Route } from "./+types/start";
@@ -47,7 +48,7 @@ export async function action({ request }: Route.ActionArgs) {
 export default function Start({ loaderData, actionData }: Route.ComponentProps) {
   return (
     <div className="wrap grid max-w-xl justify-items-start gap-4 py-16">
-      <h1 className="display text-[2rem] sm:text-[2.4rem]">{loaderData.title}</h1>
+      <StickerHeading sticker="new-list" className="display text-[2rem] sm:text-[2.4rem]">{loaderData.title}</StickerHeading>
       <p className="text-ink-2">A private shopping list in {loaderData.look}: only you and people you invite can see it. You can rename it and change the layout or theme later.</p>
       <Form method="post">
         <input type="hidden" name="occasion" value={loaderData.occasion} />

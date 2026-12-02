@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useState } from "react";
 import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
 import { data, Form, Link, useFetcher } from "react-router";
@@ -13,8 +14,8 @@ import { CopyButton } from "~/components/CopyButton";
 import { Time } from "~/components/Time";
 import { apiBaseUrl, mcpUrl, siteOrigin } from "~/lib/config.server";
 import { signinUrl, useRootData } from "~/lib/hooks";
-import { BRANDS, MSGBLAST_WANTS_RELEASED, msgblastNote, type Brand } from "~/lib/brands";
-import { BrandLogo } from "~/components/BrandLogo";
+import { agentMark, BRANDS, MSGBLAST_WANTS_RELEASED, msgblastNote, type Brand } from "~/lib/brands";
+import { BrandArt, BrandLogo } from "~/components/BrandLogo";
 import { AgentLine } from "~/components/AgentLine";
 import { SKILL_CLAUDE_CODE_DIR, SKILL_INSTALL, SKILL_MEMORY_LINE, SKILL_NAME } from "~/lib/skill";
 import { AgentsSwitch } from "./app";
@@ -85,7 +86,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { property: "og:title", content: "Connect an agent to The Want MCP" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/connect` },
-    { property: "og:image", content: `${origin}/og/home.png?v=14` },
+    { property: "og:image", content: `${origin}/og/home.png?v=15` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
@@ -892,7 +893,7 @@ const STATUS: Record<Client["status"], { label: string; cls: string; note?: stri
 };
 
 /** Each client's mark. Claude Code uses the Claude symbol with its name beside it, as Codex uses OpenAI's. */
-const CLAUDE_CODE: Brand = { id: "claude-code", name: "Claude Code", logo: { light: "/brands/claude-spark.svg", width: 2000, height: 2000, nameBeside: true, optical: 1.3 } };
+const CLAUDE_CODE: Brand = { id: "claude-code", name: "Claude Code", logo: { light: "/brands/claude-spark.svg", width: 2000, height: 2000, nameBeside: true } };
 function brandFor(c: Client): Brand {
   if (c.id === "claude-code") return CLAUDE_CODE;
   return BRANDS.find((x) => x.id === c.id && x.logo) ?? { id: c.id, name: c.name };
@@ -911,21 +912,25 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   const app = useChosenApp(loaderData.app);
   return (
     <div className="wrap grid gap-12 pt-10 sm:pt-14">
-      <header className="grid max-w-3xl gap-5">
-        <h1 className="display text-[2.25rem] sm:text-[2.75rem]">Connect an agent</h1>
-        {showSignedIn && <AgentsSwitch current="connect" />}
-        <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add The Want MCP to your AI app, sign in, and pick the lists it can work on.</p>
-        {/* The home page's words for an agent, with its copy button. */}
-        {!loaderData.signedIn && <AgentLine lead="No account yet? Tell your agent:" className="grid max-w-full justify-items-start gap-1.5" />}
-        <div className="grid max-w-xl gap-1.5">
-          <span id="url-l" className="label">
-            Server URL
-          </span>
-          <div className="flex items-stretch gap-2">
-            <code aria-labelledby="url-l" className="input flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem] sm:text-[0.95rem]">
-              {mcpUrl}
-            </code>
-            <CopyButton text={mcpUrl} label="Copy" ariaLabel="Copy server URL" className="btn" />
+      <header className="book-panel book-mint setup-cover">
+        <div className="grid content-start gap-4">
+          <StickerHeading sticker="connect-agent" className="display text-[2.25rem] sm:text-[2.75rem]">Connect an agent</StickerHeading>
+          {showSignedIn && <AgentsSwitch current="connect" />}
+          <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add The Want MCP to your AI app, sign in, and pick the lists it can work on.</p>
+        </div>
+        <div className="grid min-w-0 content-start gap-4">
+          {/* The home page's words for an agent, with its copy button. */}
+          {!loaderData.signedIn && <AgentLine lead="No account yet? Tell your agent:" className="grid max-w-full justify-items-start gap-1.5" />}
+          <div className="grid max-w-xl gap-1.5">
+            <span id="url-l" className="label">
+              Server URL
+            </span>
+            <div className="flex items-stretch gap-2">
+              <code aria-labelledby="url-l" className="input flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem] sm:text-[0.95rem]">
+                {mcpUrl}
+              </code>
+              <CopyButton text={mcpUrl} label="Copy" ariaLabel="Copy server URL" className="btn" />
+            </div>
           </div>
         </div>
       </header>
@@ -1091,7 +1096,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
   const status = STATUS[c.status];
   const checked = c.checked ?? CHECKED;
   const statusLabel = c.status === "confirmed" ? `Checked ${checked}` : c.status === "partial" ? `Partly checked ${checked}` : status?.label;
-  const brand = brandFor(c);
+  const mark = agentMark(c.name);
   // What to say next, in the chosen list's own terms (shopping until there is a list).
   const chosenFormat = ctx.lists.find((l) => l.id === ctx.selected)?.format ?? "shopping";
   const thenSay = (ASKS.find(([k]) => k.toLowerCase() === (chosenFormat === "tasks" ? "tasks" : chosenFormat === "research" ? "research" : "shopping")) ?? ASKS[0])[1];
@@ -1121,9 +1126,9 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
       <section id="steps" aria-labelledby="steps-h" className="grid scroll-mt-24 gap-4 lg:grid-cols-[18rem_1fr] lg:gap-10">
         <div className="grid content-start justify-items-start gap-2">
           <h2 id="steps-h" className="serif flex items-center gap-2.5 text-[1.6rem] leading-tight">
-            {brand.logo?.nameBeside && (
-              <span className="flex h-7 w-7 items-center justify-center [&_img]:!h-6 [&_img]:!w-6 [&>span]:hidden" aria-hidden="true">
-                <BrandLogo brand={brand} />
+            {mark && (
+              <span className="inline-flex items-center text-[1.5rem]" aria-hidden="true">
+                <BrandArt art={mark} />
               </span>
             )}
             {c.name}

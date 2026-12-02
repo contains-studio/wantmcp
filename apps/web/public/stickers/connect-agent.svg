@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Connect an agent</title>
+<defs><linearGradient id="connect-agent-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-0.98 0.41)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><g transform="rotate(35 16 16)"><path d="M11 12V4.4M21 12V4.4" fill="none" stroke="#96899e" stroke-width="7.65"/><path d="M16 23v5.05" fill="none" stroke="#96899e" stroke-width="7.65"/><path d="M7.15 10.8h17.7v5.6a8.85 8.85 0 0 1-17.7 0Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g></g>
+  <g transform="rotate(35 16 16)"><path d="M11 12V4.4M21 12V4.4" fill="none" stroke="#fffdf7" stroke-width="7"/><path d="M16 23v5.05" fill="none" stroke="#fffdf7" stroke-width="7"/><path d="M7.15 10.8h17.7v5.6a8.85 8.85 0 0 1-17.7 0Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/></g>
+  <g transform="rotate(35 16 16)"><path d="M11 12V4.4M21 12V4.4" fill="none" stroke="#353047" stroke-width="2.75"/>
+<path d="M16 23v5.05" fill="none" stroke="#353047" stroke-width="2.75"/>
+<path d="M7.15 10.8h17.7v5.6a8.85 8.85 0 0 1-17.7 0Z" fill="url(#connect-agent-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M7.55 14.65h16.9" fill="none" stroke="#353047" stroke-width="1.35"/></g>
+</g></svg>

@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /templates: Dark-gated templates gallery (curated + user-saved custom templates).
  * Returns 404 (private, no-store) when signed out or when `user?.routines?.blueprints !== true`.
@@ -75,22 +76,22 @@ export default function TemplatesGallery({ loaderData }: Route.ComponentProps) {
   return (
     <div className="bg-sunk">
       <div className="mx-auto grid w-full max-w-[54rem] gap-8 px-4 pt-8 pb-16 sm:pt-10">
-        <header className="grid gap-4">
-          <Link to="/app" className="link tap-44 w-fit text-[0.9rem] text-ink-3">
-            ← Your lists
-          </Link>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="grid gap-1.5">
-              <h1 className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">
-                Templates
-              </h1>
-              <p className="max-w-2xl text-[0.95rem] text-ink-2">
-                Ready-made lists with layouts, fields, reactions, and routines already wired up. Preview one or use it as a starting point.
-              </p>
-            </div>
-            <Link to="/app/new" className="btn btn-ghost">
-              Start blank
+        <header className="book-panel book-amber grid gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <Link to="/app" className="link tap-44 w-fit text-[0.9rem] text-ink-3">
+              ← Your lists
             </Link>
+            <Link to="/app/new#new-h" className="btn btn-ghost shrink-0">
+              Start a blank list
+            </Link>
+          </div>
+          <div className="grid gap-1.5">
+            <StickerHeading sticker="templates" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">
+              Templates
+            </StickerHeading>
+            <p className="max-w-2xl text-[0.95rem] text-ink-2">
+              Ready-made lists with layouts, fields, reactions, and routines already wired up. Preview one or use it as a starting point.
+            </p>
           </div>
 
           <nav aria-label="Filter templates by format">

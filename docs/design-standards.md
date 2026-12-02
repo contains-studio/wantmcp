@@ -11,33 +11,24 @@ client should have the same single source for its controls and the same two chec
 
 ## The look
 
-Friendly and calm. Soft neutrals, near-black type, round shapes and one colour, so type and
-layout do the work. Things this product does not do: gradient washes, black outlines on
-controls, tinted icon squares beside every label, extra-bold or all-caps display type, more than
-one accent, monospace labels everywhere. The tone is close to Apple's own pages, under our own
-identity: no Apple assets, icons, exact colours or page layouts.
+The web app uses the Stickerbook visual language. Warm paper, plum ink and illustrated stickers
+connect discovery, creation and everyday list work.
 
-- **Palette.** A near-white page (`--paper` `#fbfbfd`), a light grey band for alternate sections
-  and the footer (`--sunk` `#f5f5f7`), white for cards and fields (`--card`), near-black text
-  (`--ink` `#1d1d1f`), two greys (`--ink-2`, `--ink-3`), a hairline (`--line`) and a field border
-  (`--line-strong`, at least 3:1). Dark mode mirrors it: black page, `#1c1c1e` cards, `#f5f5f7` text,
-  `#38383a` hairlines.
-- **One accent.** Blue `#0a6fe0` with white text (4.8:1); dark mode `#66adff` with deep navy text
-  (7.5:1). It fills the primary action, the brand mark and the focus ring, nowhere else. It is one
-  token (`--want` in `app/app.css`, mirrored in `app/themes/site.ts`): nothing else names its value,
-  so it can change in one place. Savings green, warning amber and danger red are status colours,
-  not decoration; red appears only for destructive actions.
-- **Type.** The system face first (SF Pro on Apple devices), then Inter (variable, self-hosted).
-  Headings are semibold and a little tight; the home headline is in sentence case. Newsreader
-  belongs to the Doc layout only. JetBrains Mono only for codes, keys and coupons.
-- **Shapes.** Buttons are pills with no outline. Fields have 11px corners and a hairline border.
-  Cards and panels are white on the grey band with 18px corners, no border and at most a very soft
-  shadow (`0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .04)`). Chips are small soft pills.
-  The top bar is translucent paper with a blur and a hairline.
-- **Sections.** Pages are bands of generous vertical space (80 to 96px on desktop), alternating
-  `--paper` and `--sunk` where it helps. A content section is two columns on desktop: on the left
-  a label, a heading, one or two short lines, a few rows separated by hairlines and a button; on
-  the right a large real render of the product. On phones the columns stack.
+- **Palette.** The light page uses cream paper (`#fcf8ed`), ivory cards (`#fffdf7`) and plum
+  text (`#302436`). Dark mode uses graphite paper (`#1c1d20`), raised cards (`#292a2e`) and warm
+  text (`#f0ede5`). The site tokens live in `app/app.css` and `app/themes/site.ts`.
+- **Actions.** Use the plum primary action in light mode and the pale lilac action in dark mode.
+  Keep green, amber and red status messages identifiable by text. Preserve owners’ layout and
+  occasion choices inside lists.
+- **Type.** Bricolage Grotesque identifies the brand and section headings. Use the system face
+  and Inter for body text, Newsreader for the Doc layout and JetBrains Mono for codes and keys.
+- **Materials.** Use lilac, mint, rose and amber for paper covers. A thin edge or short offset
+  shadow distinguishes a card from the page. Pills and fields keep the shared control sizes.
+- **Stickers.** Use the SVGs in `public/stickers` beside a visible name. Match shopping, task
+  and research stickers across example cards, format pickers and saved lists. The homepage
+  can use larger artwork. Keep stickers compact around settings, prices and list entries.
+- **Sections.** Pair the homepage introduction with the notebook illustration. Preserve
+  the scrolling client logos and example cards. Let multi-column content stack on phones.
 
 ## Density
 
@@ -47,8 +38,8 @@ account) are tools, not landing pages:
 - **A list shows its work.** On a 1280 by 800 laptop screen a person sees the list header, an
   item and at least three of its products with their prices, without scrolling. On a phone, the
   first item and its first product.
-- **Headers take a few lines.** List titles are 26 to 34px. The very large light type is for the
-  home page headline only.
+- **Headers take a few lines.** List titles are 26 to 34px. Reserve oversized display type for the
+  homepage headline.
 - **Comparisons line up.** Prices, retailers and the "Lowest" marker sit in columns the eye can
   run down. Descriptions, price charts, comments and report links go behind a disclosure, never
   inline under every product.

@@ -1,3 +1,4 @@
+import { Sticker } from "~/components/Sticker";
 import { useContext } from "react";
 import { useFetcher } from "react-router";
 import { HeadingBase, headingTag } from "./preview";
@@ -117,6 +118,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
           <div className="flex flex-wrap items-center gap-2">
             {entry.coupon_code && (
               <span className="coupon">
+                <Sticker name="coupons-deals" size={23} />
                 <span className="sr-only">Coupon code </span>
                 {entry.coupon_code}
                 <CopyButton text={entry.coupon_code} label="Copy" ariaLabel={`Copy coupon code ${entry.coupon_code}`} className="textlink-btn text-[0.75rem]" />
@@ -146,7 +148,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
         <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-line pt-2">
           {entry.buy_url && (
             <ExtLink href={entry.buy_url} className="btn-quiet">
-              Buy<span className="sr-only"> {entry.title} (new tab)</span> ↗
+              Buy<span className="sr-only"> {entry.title} (new tab)</span>
             </ExtLink>
           )}
           <span className="ml-auto flex items-center gap-1">
@@ -200,6 +202,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
           {comments.length > 0 && (
             <details className="group">
               <summary className="textlink-btn gap-1.5 text-[0.8rem] no-underline">
+                <Sticker name="comments" size={19} />
                 <span className="underline decoration-line-strong underline-offset-[3px]">{plural(comments.length, "comment")}</span>
                 <span aria-hidden="true" className="inline-block w-[0.6em] text-center transition group-open:rotate-90">
                   ›
@@ -226,6 +229,7 @@ export function MarkBought({ itemId, entryId }: { itemId: string; entryId?: stri
       <input type="hidden" name="item_id" value={itemId} />
       {entryId && <input type="hidden" name="entry_id" value={entryId} />}
       <button className="btn-quiet" disabled={fetcher.state !== "idle"}>
+        <Sticker name="mark-bought" size={19} />
         {fetcher.state !== "idle" ? "Saving…" : entryId ? "Bought this" : "Mark bought"}
       </button>
     </fetcher.Form>

@@ -7,13 +7,13 @@ import type { Palette } from "./types.ts";
  */
 export const SITE: { light: Palette; dark: Palette } = {
   light: {
-    paper: "#fbfbfd", card: "#ffffff", sunk: "#f5f5f7", ink: "#1d1d1f", ink2: "#424245", ink3: "#6e6e73",
-    line: "#e5e5ea", lineStrong: "#86868b", want: "#0a6fe0", wantInk: "#ffffff", wantSoft: "#eaf3fe",
-    deal: "#187a48", dealSoft: "#e9f6ee", warn: "#8a5300", warnSoft: "#fdf3e1", danger: "#d70015",
+    paper: "#fcf8ed", card: "#fffdf7", sunk: "#f1eaf3", ink: "#302436", ink2: "#514359", ink3: "#65586a",
+    line: "#d4c8d5", lineStrong: "#84748a", want: "#47304f", wantInk: "#fffdf7", wantSoft: "#eee3f8",
+    deal: "#18683e", dealSoft: "#e9f6ee", warn: "#8a5300", warnSoft: "#fdf3e1", danger: "#a6293d",
   },
   dark: {
-    paper: "#000000", card: "#1c1c1e", sunk: "#111113", ink: "#f5f5f7", ink2: "#c7c7cc", ink3: "#a1a1a6",
-    line: "#38383a", lineStrong: "#7c7c80", want: "#66adff", wantInk: "#001a38", wantSoft: "#0d2440",
-    deal: "#4cd48a", dealSoft: "#10301e", warn: "#ffb340", warnSoft: "#33270d", danger: "#ff6961",
+    paper: "#1c1d20", card: "#292a2e", sunk: "#191a1c", ink: "#f0ede5", ink2: "#d3d1c9", ink3: "#b1afa9",
+    line: "#3e3f43", lineStrong: "#89898b", want: "#c9bdd8", wantInk: "#2b2432", wantSoft: "#39353f",
+    deal: "#92c7a5", dealSoft: "#25382c", warn: "#dbb47d", warnSoft: "#393023", danger: "#ee9994",
   },
 };

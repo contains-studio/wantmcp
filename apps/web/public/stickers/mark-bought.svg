@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Mark bought</title>
+<defs><linearGradient id="mark-bought-foil" x1="0%" y1="0%" x2="100%" y2="90%"><stop offset="0" stop-color="#ada4ed"/><stop offset="0.25" stop-color="#ace5dd"/><stop offset="0.52" stop-color="#ffebba"/><stop offset="0.78" stop-color="#f6c1dc"/><stop offset="1" stop-color="#b6adee"/></linearGradient></defs>
+<g transform="translate(-1.42 -1.28)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><path d="M6 4.4h17.5v23.2l-3-1.95-2.9 1.95-2.85-1.95-2.9 1.95-2.9-1.95L6 27.6Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/><circle cx="23.1" cy="22.4" r="6.1" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <path d="M6 4.4h17.5v23.2l-3-1.95-2.9 1.95-2.85-1.95-2.9 1.95-2.9-1.95L6 27.6Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/><circle cx="23.1" cy="22.4" r="6.1" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <path d="M6 4.4h17.5v23.2l-3-1.95-2.9 1.95-2.85-1.95-2.9 1.95-2.9-1.95L6 27.6Z" fill="#fff4dc" stroke="#353047" stroke-width="1.55"/>
+<circle cx="23.1" cy="22.4" r="6.1" fill="url(#mark-bought-foil)" stroke="#353047" stroke-width="1.55"/>
+<path d="M9.7 10.2H19m-9.3 4.3h6.3" fill="none" stroke="#353047" stroke-width="1.4"/>
+<path d="M19.8 22.4l2.15 2.1 4.55-4.7" fill="none" stroke="#353047" stroke-width="1.75"/>
+</g></svg>

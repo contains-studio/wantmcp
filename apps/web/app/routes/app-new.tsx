@@ -1,3 +1,4 @@
+import { Sticker, StickerHeading, formatSticker } from "~/components/Sticker";
 /**
  * /app/new: make a list (format, title, who can see it). After it is made, the list opens with the
  * one next step: give it to your agent (?new=1 on the list page).
@@ -158,7 +159,7 @@ export default function NewList({ loaderData }: Route.ComponentProps) {
           />
         ) : showGallery ? (
           <>
-            <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">New list</h1>
+            <StickerHeading sticker="new-list" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">New list</StickerHeading>
             <div className="grid items-start gap-6 md:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:gap-8">
               <CreateList first={loaderData.first} asSubheading error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
               <BlueprintGallery blueprints={loaderData.blueprints!} />
@@ -195,9 +196,9 @@ function CreateList({ first, asSubheading = false, error }: { first: boolean; as
           </a>
         </div>
       ) : (
-        <h1 id="new-h" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
+        <StickerHeading sticker="new-list" id="new-h" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
           New list
-        </h1>
+        </StickerHeading>
       )}
       {/* Title first and focused; the rest fits on one phone screen with Create; extras one tap away. */}
       <Form method="post" className="grid gap-4">
@@ -221,6 +222,7 @@ function CreateList({ first, asSubheading = false, error }: { first: boolean; as
             <label key={f.format} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 ${format === f.format ? "border-ink-3 bg-sunk" : "border-line"}`}>
               <input type="radio" name="format" value={f.format} checked={format === f.format} onChange={() => setFormat(f.format)} className="h-5 w-5 flex-none accent-[var(--ink)]" />
               <span className="min-w-0">
+                <Sticker name={formatSticker[f.format]} size={26} className="format-choice-sticker" />
                 <span className="font-semibold">{f.label}</span>
                 <span className="text-[0.85rem] text-ink-3"> · {f.format === "shopping" ? "things to buy" : f.format === "tasks" ? "things to get done" : "questions to answer"}</span>
               </span>
@@ -234,6 +236,7 @@ function CreateList({ first, asSubheading = false, error }: { first: boolean; as
               {/* A fixed size that never shrinks: a long line beside it used to squeeze the radio. */}
               <input type="radio" name="visibility" value={v} checked={vis === v} onChange={() => setVisibility(v)} className="h-5 w-5 flex-none accent-[var(--ink)]" />
               <span>
+                <Sticker name={v === "public" ? "public-list" : "private-list"} size={22} className="format-choice-sticker" />
                 <span className="font-semibold">{v === "public" ? "Public" : "Private"}</span>
                 <span className="text-ink-3">
                   {v === "public" ? ": anyone with the link, and it can appear in search." : ": only you and people you invite."}

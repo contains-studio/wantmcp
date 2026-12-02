@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-4 -4 40 40" role="img">
+<title>Reactions</title>
+
+<g transform="translate(-0.03 -0.33)" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(0 .85)"><path d="M16 27.8C13.7 26.2 3.2 19.3 3.2 11.7c0-4.3 3.05-7.25 6.95-7.25 2.95 0 4.8 1.65 5.85 3.5 1.05-1.85 2.9-3.5 5.85-3.5 3.9 0 6.95 2.95 6.95 7.25 0 7.6-10.5 14.5-12.8 16.1Z" fill="#96899e" stroke="#96899e" stroke-width="6.45"/></g>
+  <path d="M16 27.8C13.7 26.2 3.2 19.3 3.2 11.7c0-4.3 3.05-7.25 6.95-7.25 2.95 0 4.8 1.65 5.85 3.5 1.05-1.85 2.9-3.5 5.85-3.5 3.9 0 6.95 2.95 6.95 7.25 0 7.6-10.5 14.5-12.8 16.1Z" fill="#fffdf7" stroke="#fffdf7" stroke-width="5.8"/>
+  <path d="M16 27.8C13.7 26.2 3.2 19.3 3.2 11.7c0-4.3 3.05-7.25 6.95-7.25 2.95 0 4.8 1.65 5.85 3.5 1.05-1.85 2.9-3.5 5.85-3.5 3.9 0 6.95 2.95 6.95 7.25 0 7.6-10.5 14.5-12.8 16.1Z" fill="#ff92b4" stroke="#353047" stroke-width="1.55"/>
+<path d="M7.05 12.15c0-2.35 1.4-4.05 3.35-4.2" fill="none" stroke="#fff1e7" stroke-width="1.6"/>
+</g></svg>

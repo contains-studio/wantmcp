@@ -1,3 +1,4 @@
+import { StickerHeading } from "~/components/Sticker";
 /**
  * /app/routines/:id/state: a routine's learned memory, loaded by RoutineMemory's fold with a fetcher, and reachable
  * directly as a full page without JavaScript. Gated on routinesOn(user)?.stateful === true (404 otherwise).
@@ -68,7 +69,7 @@ export default function RoutineStatePage({ loaderData }: Route.ComponentProps) {
         <Link to="/app/routines" className="link tap-44 inline-block w-fit text-[0.9rem] text-ink-3">
           ← Routines
         </Link>
-        <h1 className="text-[1.75rem] font-semibold tracking-[-0.02em]">What this routine remembers</h1>
+        <StickerHeading sticker="agent-checks" className="text-[1.75rem] font-semibold tracking-[-0.02em]">What this routine remembers</StickerHeading>
         {loaderData.routineName && (
           <p className="-mt-2 text-ink-2">
             {loaderData.routineName}
