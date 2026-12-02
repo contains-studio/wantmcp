@@ -529,6 +529,33 @@ test("/connect, /themes/doc, and /explorations/redesigning-the-looks mobile link
     }
   };
 
+  const assertNoTapOverlap = async (locator: import("@playwright/test").Locator, label: string) => {
+    const boxes = await locator.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const after = getComputedStyle(el, "::after");
+        const ah = after.content !== "none" && after.position === "absolute" ? parseFloat(after.height) || r.height : r.height;
+        const h = Math.max(r.height, ah);
+        const cy = (r.top + r.bottom) / 2;
+        return {
+          text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+          top: cy - h / 2,
+          bottom: cy + h / 2,
+          left: r.left,
+          right: r.right,
+        };
+      }),
+    );
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        expect(ox <= 1 || oy <= 1, `${label}: "${a.text}" and "${b.text}" hit boxes overlap (ox=${ox.toFixed(1)}, oy=${oy.toFixed(1)})`).toBe(true);
+      }
+    }
+  };
+
   // /connect: download our skill, .app-links a, /llms.txt, Build with The Want MCP, Account › API-key routine agents
   await page.goto("/connect");
   const connectMain = page.getByRole("main");
@@ -538,10 +565,40 @@ test("/connect, /themes/doc, and /explorations/redesigning-the-looks mobile link
   await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Build with The Want MCP" }), "/connect Build with The Want MCP");
   await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Account › API-key routine agents" }), "/connect Account › API-key routine agents");
 
-  // /themes/doc: Links source links and AcceptedAnswer "See it with comments"
+  // /connect?app=chatgpt: .app-links a and #for-agents summary vs /llms.txt have no tap-box overlap
+  await page.goto("/connect?app=chatgpt");
+  await assertNoTapOverlap(page.locator(".app-links a"), "/connect?app=chatgpt .app-links");
+  await assertNoTapOverlap(page.locator('#for-agents summary, #for-agents a[href="/llms.txt"]'), "/connect?app=chatgpt #for-agents");
+
+  // /connect?app=codex: opened Source: links have no tap-box overlap
+  await page.goto("/connect?app=codex");
+  await page.locator("#steps details summary", { hasText: "Details and troubleshooting" }).click();
+  await assertNoTapOverlap(page.locator("#steps details a.tap-44"), "/connect?app=codex Source:");
+
+  // /themes/doc: Links source links and AcceptedAnswer "See it with comments" (with vertical clearance)
   await page.goto("/themes/doc");
   await assertTap44AfterHeight(page.locator("ul.tap-44-list a"), "/themes/doc Links source link");
   await assertTap44AfterHeight(page.locator(".accepted-answer a", { hasText: "See it with comments" }), "/themes/doc AcceptedAnswer See it with comments");
+  const acceptedClearance = await page.locator(".accepted-answer").first().evaluate((card) => {
+    const boxOf = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const after = getComputedStyle(el, "::after");
+      const ah = after.content !== "none" && after.position === "absolute" ? parseFloat(after.height) || r.height : r.height;
+      const h = Math.max(r.height, ah);
+      const cy = (r.top + r.bottom) / 2;
+      return { top: cy - h / 2, bottom: cy + h / 2 };
+    };
+    const linkBoxes = [...card.querySelectorAll("ul.tap-44-list a")].map(boxOf);
+    const commentBox = boxOf(card.querySelector("p.tap-44-row a")!);
+    return {
+      lastLinkBottom: linkBoxes[linkBoxes.length - 1].bottom,
+      commentsTop: commentBox.top,
+    };
+  });
+  expect(
+    acceptedClearance.lastLinkBottom,
+    `/themes/doc .accepted-answer last link ::after bottom (${acceptedClearance.lastLinkBottom}) vs comments ::after top (${acceptedClearance.commentsTop})`,
+  ).toBeLessThanOrEqual(acceptedClearance.commentsTop + 0.5);
 
   // /explorations/redesigning-the-looks: visible .ex-open links >= 44x44, and footer links carry .tap-44 with ::after >= 44
   await page.goto("/explorations/redesigning-the-looks");

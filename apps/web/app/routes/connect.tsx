@@ -855,19 +855,26 @@ function AppLinks({ id }: { id: string }) {
   const l = LINKS[id];
   if (!l) return null;
   return (
-    <p className="app-links text-[0.85rem] text-ink-3">
-      {l.links.map(([label, url], i) => (
-        <span key={url}>
-          {i > 0 && " · "}
-          <a href={url} className="link tap-44 inline-block text-ink-2" target="_blank" rel="noopener noreferrer">
-            {label}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        </span>
-      ))}
-      {l.none && <> · {l.none}</>}
-      <span className="block text-[0.78rem]">Links checked {l.checked ?? LINKS_CHECKED}.</span>
-    </p>
+    <div className="app-links grid gap-1 text-[0.85rem] text-ink-3">
+      <p className="tap-44-list flex flex-wrap items-baseline gap-x-1.5">
+        {l.links.map(([label, url], i) => (
+          <span key={url} className="inline-flex min-w-0 items-baseline gap-1.5">
+            {i > 0 && <span aria-hidden="true">·</span>}
+            <a href={url} className="link tap-44 inline-block text-ink-2" target="_blank" rel="noopener noreferrer">
+              {label}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </span>
+        ))}
+        {l.none && (
+          <span className="inline-flex min-w-0 items-baseline gap-1.5">
+            <span aria-hidden="true">·</span>
+            <span>{l.none}</span>
+          </span>
+        )}
+      </p>
+      <p className="text-[0.78rem]">Links checked {l.checked ?? LINKS_CHECKED}.</p>
+    </div>
   );
 }
 
@@ -935,7 +942,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
 
       {/* The same text agents read at /llms.txt and /agents.txt: folded for people, still in the page for agents reading it. */}
-      <section id="for-agents" aria-label="For agents" className="grid scroll-mt-24 gap-1 border-t border-line pt-6">
+      <section id="for-agents" aria-label="For agents" className="grid scroll-mt-24 gap-3 border-t border-line pt-6">
         <details className="group">
           <SummaryArrow>For agents: the full instructions</SummaryArrow>
           <pre className="mt-3 max-w-3xl font-sans text-[0.88rem] leading-relaxed whitespace-pre-wrap text-ink-2">{loaderData.forAgents}</pre>
@@ -950,7 +957,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
       </section>
 
       {/* SPEC 24.3: one line for people building an app, not people connecting one. */}
-      <p className="-mt-8 text-[0.95rem] text-ink-2">
+      <p className="-mt-6 text-[0.95rem] text-ink-2">
         Building an app?{" "}
         <Link to="/developers" className="link tap-44 inline-block">
           Build with The Want MCP
@@ -1140,14 +1147,14 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
           {(c.more || c.sources.length > 0) && (
             <details className="group">
               <SummaryArrow>Details and troubleshooting</SummaryArrow>
-              <div className="mt-3 grid gap-3 text-[0.92rem] text-ink-2">
+              <div className="mt-4 grid gap-4 text-[0.92rem] text-ink-2">
                 {c.more?.(ctx)}
                 {c.sources.length > 0 && (
-                  <p className="text-[0.8rem] text-ink-3">
-                    Source:{" "}
+                  <p className="tap-44-list flex flex-wrap items-baseline gap-x-1.5 text-[0.8rem] text-ink-3">
+                    <span>Source:</span>
                     {c.sources.map(([label, url], i) => (
-                      <span key={url}>
-                        {i > 0 && " · "}
+                      <span key={url} className="inline-flex min-w-0 items-baseline gap-1.5">
+                        {i > 0 && <span aria-hidden="true">·</span>}
                         <a href={url} className="link tap-44 inline-block" target="_blank" rel="noopener noreferrer">
                           {label}
                         </a>
