@@ -15,6 +15,7 @@ const column = (page: Page, name: string) => page.locator(".ix-column").filter({
 const card = (page: Page, text: string) => page.locator(".ix-card:not(.ix-ghost)").filter({ hasText: text });
 
 async function mouseDrag(page: Page, from: string, to: string) {
+  await page.locator('[data-drag-ready="1"]').waitFor();
   // The mouse doesn't scroll: the card first comes into view; the drop is in the target column at the card's height
   // (below a short column's cards still counts as that column).
   await card(page, from).scrollIntoViewIfNeeded();
@@ -39,6 +40,7 @@ async function resolveDropPoint(to: Locator | { x: number; y: number }): Promise
 
 /** A finger: down on the card, held (or not), moved to a point, lifted. Pointer events of type touch. */
 async function touchDrag(page: Page, from: string, to: Locator | { x: number; y: number }, holdMs: number) {
+  await page.locator('[data-drag-ready="1"]').waitFor();
   await card(page, from).scrollIntoViewIfNeeded();
   if (holdMs < HOLD_MS) {
     // Run the quick-swipe inside one evaluate so Node↔Browser CDP latency can't stretch the pause past HOLD_MS.

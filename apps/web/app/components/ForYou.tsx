@@ -33,10 +33,24 @@ const DID: Record<RoutineChangeKind, string> = {
   state_reset: "reset the memory of",
 };
 
-const KEY_WORDS: Partial<Record<BlockReason, string>> = {
-  key_refused: "Your Exa key stopped working",
-  out_of_credit: "Your Exa account ran out of credit",
-  key_missing: "Your Exa key was removed",
+type KeyBucket = "exa" | "agent";
+
+const KEY_WORDS: Record<KeyBucket, Partial<Record<BlockReason, string>>> = {
+  exa: {
+    key_refused: "Your Exa key stopped working",
+    out_of_credit: "Your Exa account ran out of credit",
+    key_missing: "Your Exa key was removed",
+  },
+  agent: {
+    key_refused: "Your AI agent key stopped working",
+    out_of_credit: "Your AI agent account ran out of credit",
+    key_missing: "Your AI agent key was removed",
+  },
+};
+
+const KEY_CTA: Record<KeyBucket, { to: string; label: string }> = {
+  exa: { to: "/app/account#keys", label: "Change key" },
+  agent: { to: "/app/account#agent-keys", label: "Fix your key" },
 };
 
 export function hasForYou(d: ForYouData | null): d is ForYouData {
@@ -90,9 +104,17 @@ function openPath(link: string): string {
 }
 
 export function ForYou({ data: d, waitingItems = [] }: { data: ForYouData; waitingItems?: string[] }) {
-  // Key problems on the person's own key, one line per cause.
-  const byKey = new Map<BlockReason, typeof d.blocked>();
-  for (const r of d.blocked) if (r.blocked && KEY_WORDS[r.blocked.reason] && r.uses_my_key) byKey.set(r.blocked.reason, [...(byKey.get(r.blocked.reason) ?? []), r]);
+  // Key problems on the person's own key, one line per key type and cause.
+  const byKey = new Map<string, { bucket: KeyBucket; reason: BlockReason; routines: typeof d.blocked }>();
+  for (const r of d.blocked) {
+    if (!r.blocked || !r.uses_my_key) continue;
+    const bucket: KeyBucket = r.kind === "agent_check" ? "agent" : "exa";
+    if (!KEY_WORDS[bucket][r.blocked.reason]) continue;
+    const k = `${bucket}:${r.blocked.reason}`;
+    const entry = byKey.get(k);
+    if (entry) entry.routines.push(r);
+    else byKey.set(k, { bucket, reason: r.blocked.reason, routines: [r] });
+  }
   const unattended = d.blocked.filter((r) => r.blocked?.reason === "unattended");
   // A notice about a want that is itself waiting on the person (its question is under Waiting on you) isn't said twice.
   const skip = new Set(waitingItems);
@@ -135,13 +157,13 @@ export function ForYou({ data: d, waitingItems = [] }: { data: ForYouData; waiti
       )}
       {(byKey.size > 0 || unattended.length > 0 || d.changes.length > 0) && (
         <ul className="grid gap-2">
-          {[...byKey].map(([reason, rs]) => (
-            <li key={reason} className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+          {[...byKey].map(([key, { bucket, reason, routines: rs }]) => (
+            <li key={key} className="card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
               <p className="min-w-0 text-[0.95rem]">
-                {KEY_WORDS[reason]} on <Time ts={rs[0].blocked!.at} />; {rs.length === 1 ? "1 routine is" : `${rs.length} routines are`} stopped
+                {KEY_WORDS[bucket][reason]} on <Time ts={rs[0].blocked!.at} />; {rs.length === 1 ? "1 routine is" : `${rs.length} routines are`} stopped
               </p>
-              <Link to="/app/account#keys" className="btn btn-sm btn-want">
-                Change key
+              <Link to={KEY_CTA[bucket].to} className="btn btn-sm btn-want">
+                {KEY_CTA[bucket].label}
               </Link>
             </li>
           ))}
@@ -159,7 +181,7 @@ export function ForYou({ data: d, waitingItems = [] }: { data: ForYouData; waiti
 
 function Unattended({ routine: r, keyOk }: { routine: ForYouData["blocked"][number]; keyOk: boolean }) {
   const f = useFetcher<RoutineResult>({ key: `foryou-${r.id}` });
-  const direct = r.uses_my_key && keyOk;
+  const direct = r.kind === "exa_search" ? r.uses_my_key && keyOk : !(r.kind === "agent_check" && !!r.key_holder && !r.uses_my_key);
   return (
     <li className="card grid gap-2 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

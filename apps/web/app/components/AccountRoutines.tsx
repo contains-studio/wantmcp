@@ -228,6 +228,9 @@ export function RoutineAgentsSection({ agents }: { agents: RoutineAgent[] }) {
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
   const [adding, setAdding] = useState(agents.length === 0 || (result?.intent === "agent-key-add" && !!result.error));
+  useEffect(() => {
+    if (result?.intent === "agent-key-add" && result.ok) setAdding(false);
+  }, [result]);
   const addRound = result?.intent === "agent-key-add" && result.ok ? `${agents.length}-${result.agentId ?? result.message}` : "0";
 
   return (
@@ -648,7 +651,6 @@ export function Notifications({ prefs, urls = [] }: { prefs: EmailPrefs; urls?: 
                       </span>
                       {x.routine.name_by === "server" && kindName(x.routine.kind) && SAYS_MORE.has(x.routine.kind) && <span className="block text-[0.88rem] text-ink-2">{x.routine.name}</span>}
                       <span className="hint">
-                        {x.routine.name_by === "server" && SAYS_MORE.has(x.routine.kind) && <>{x.routine.name} · </>}
                         {x.list ? (
                           <Link to={`/app/lists/${x.list.id}/settings#routines`} className="link">
                             {x.list.title}
