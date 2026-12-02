@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, webkit, type Page } from "@playwright/test";
 import { BLACK_FRIDAY_2026, createList, DEMO, freshEmail, resetMock, signIn } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
@@ -441,4 +441,76 @@ test("connect-key, preferences first-run, and EntryCard mobile links meet 44px t
   const starterBox = (await lastStarter.boundingBox())!;
   expect(blankBox.height, "/app/preferences Or start from a blank page height").toBeGreaterThanOrEqual(44);
   expect(blankBox.y, "/app/preferences Or start from a blank page must not overlap starter list").toBeGreaterThanOrEqual(starterBox.y + starterBox.height - 0.5);
+});
+
+async function assertConnectAndChromeTouchTargets(page: Page, engineLabel: string) {
+  await audit(page, "/connect");
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, `${engineLabel} /connect horizontal overflow`).toBeLessThanOrEqual(0);
+
+  // /connect AwaySection scheduler links (all 6) measure >= 44x44
+  const awayLinks = page.locator("section[aria-labelledby='away-h'] ul a");
+  await expect(awayLinks).toHaveCount(6);
+  const awayBoxes = await awayLinks.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { text: (el.textContent ?? "").trim(), width: r.width, height: r.height };
+    }),
+  );
+  for (const link of awayBoxes) {
+    expect(link.width, `${engineLabel} /connect AwaySection "${link.text}" width`).toBeGreaterThanOrEqual(44);
+    expect(link.height, `${engineLabel} /connect AwaySection "${link.text}" height`).toBeGreaterThanOrEqual(44);
+  }
+
+  // Global footer links (Connect, Ideas, Privacy, Terms, Feedback) measure >= 44x44
+  const footerLinks = page.locator("footer nav[aria-label='Footer'] a.footer-link");
+  await expect(footerLinks).toHaveCount(5);
+  const footerBoxes = await footerLinks.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { text: (el.textContent ?? "").trim(), width: r.width, height: r.height };
+    }),
+  );
+  for (const link of footerBoxes) {
+    expect(link.width, `${engineLabel} footer "${link.text}" width`).toBeGreaterThanOrEqual(44);
+    expect(link.height, `${engineLabel} footer "${link.text}" height`).toBeGreaterThanOrEqual(44);
+  }
+
+  // Global .skip-link measures >= 44x44 when focused
+  const skipLink = page.locator("a.skip-link");
+  await expect(skipLink).toHaveCount(1);
+  await skipLink.focus();
+  const skipBox = (await skipLink.boundingBox())!;
+  expect(skipBox.width, `${engineLabel} .skip-link width`).toBeGreaterThanOrEqual(44);
+  expect(skipBox.height, `${engineLabel} .skip-link height`).toBeGreaterThanOrEqual(44);
+}
+
+test("/connect scheduler links, footer links, and skip-link meet 44x44 touch targets @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await assertConnectAndChromeTouchTargets(page, "Chromium");
+});
+
+test("/connect scheduler links, footer links, and skip-link meet 44x44 touch targets in WebKit iPhone", async ({}, info) => {
+  let why = "";
+  const engine = await webkit.launch({ channel: "" }).catch((e: Error) => ((why = e.message.split("\n")[0]), null));
+  if (!engine && !/Executable doesn't exist|playwright install/i.test(why)) throw new Error(`WebKit did not start: ${why}`);
+  if (!engine && process.env.E2E_REQUIRE_WEBKIT) throw new Error(`WebKit is required here and did not start: ${why}`);
+  test.skip(!engine, "Playwright's WebKit is not installed here");
+  const ctx = await engine!.newContext({
+    baseURL: info.project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+    extraHTTPHeaders: { "x-wantmcp-check": "1" },
+  });
+  const page = await ctx.newPage();
+  try {
+    await assertConnectAndChromeTouchTargets(page, "WebKit");
+  } finally {
+    await engine!.close();
+  }
 });
