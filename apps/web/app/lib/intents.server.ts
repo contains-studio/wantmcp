@@ -59,8 +59,8 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
       case "clear-done": {
         const id = str(form, "list_id") || listId;
         if (!id) return data({ error: "Pick a list first", intent }, 400);
-        const res = await api<{ archived_count?: number }>(request, `/lists/${encodeURIComponent(id)}/items/archive-done`, { method: "POST" });
-        return { ok: true, intent, archivedCount: res?.archived_count ?? 0 };
+        const res = await api<{ archived?: number; item_ids?: string[] }>(request, `/lists/${encodeURIComponent(id)}/items/archive-done`, { method: "POST" });
+        return { ok: true, intent, archivedCount: res?.archived ?? 0 };
       }
       case "comment": {
         const body = str(form, "body");

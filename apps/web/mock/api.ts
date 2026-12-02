@@ -2445,15 +2445,18 @@ route("POST", "/lists/{id}/items/archive-done", ({ caller, params }) => {
   const archivedIds: string[] = [];
   for (const i of store.items) {
     if (i.list_id !== l.id || i.spam_at || i.status === "archived") continue;
+    if (openQuestion(i.id)) continue;
     const isItemDone = shopping ? !!i.purchase : i.status === "done";
     if (!isItemDone) continue;
     i.status = "archived";
     i.archived_at = at;
+    i.claimed_by = null;
+    i.claimed_at = null;
     archivedIds.push(i.id);
     emit("item.status_changed" as EventType, i.list_id, actorRef(c), `${WEB}/l/${i.list_id}#${i.id}`, { item: { id: i.id, url: `${WEB}/l/${i.list_id}#${i.id}`, text: i.text } });
   }
   if (archivedIds.length) touch(l.id);
-  return { archived_count: archivedIds.length, archived_ids: archivedIds };
+  return { archived: archivedIds.length, item_ids: archivedIds };
 });
 
 /** SPEC 11.3: set an item's status on any format. done on a shopping list = purchased without details. */
@@ -2502,6 +2505,8 @@ route("POST", "/items/{id}/status", ({ caller, params, body }) => {
     if (shopping) i.purchase = { purchased_at: at, purchased_by: actorRef(c), retailer: null, price: null, currency: null, entry_id: entryId };
   } else {
     i.archived_at = nowIso();
+    i.claimed_by = null;
+    i.claimed_at = null;
   }
   touch(i.list_id);
   emit("item.status_changed" as EventType, i.list_id, actorRef(c), `${WEB}/l/${i.list_id}#${i.id}`, { item: { id: i.id, url: `${WEB}/l/${i.list_id}#${i.id}`, text: i.text } });
