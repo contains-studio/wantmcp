@@ -7,7 +7,6 @@ const inkBounds: Record<string, readonly [number, number, number, number]> = {
   "/brands/grok-bot-on-light.svg": [.038, .038, .924, .924],
   "/brands/wabi-mark-on-light.svg": [0, .191, 1, .624],
   "/brands/muse-mark.svg": [0, .16, 1, .68],
-  "/brands/openclaw-on-light.svg": [.026, .084, .952, .76],
   "/brands/gemini-sparkle.svg": [.041, .041, .918, .918],
 };
 

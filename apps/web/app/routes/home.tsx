@@ -156,17 +156,17 @@ function AgentNotebook() {
     <figure className="notebook-scene" aria-label="Example of three agents working on one camping list">
       <div className="weekend-paper">
         <div className="notebook-binding" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>
-        <p className="paper-title">Our camping list</p>
+        <p className="paper-title">our camping list</p>
         <Sticker name="camping-tent" size={64} className="paper-tent" />
         <ol className="paper-results" role="list">
           {[
-            ["ChatGPT", "Found 3 tents"],
-            ["Claude", "Picked the lightest"],
-            ["Muse", "Found it for $89"],
+            ["ChatGPT", "found 3 tents."],
+            ["Claude", "picked the lightest."],
+            ["Muse", "found it for $89."],
           ].map(([agent, result]) => (
             <li key={agent}>
-              <span className="paper-author" data-agent={agent}><AgentMark name={agent} />{agent}</span>
-              <span className="paper-result">{result}</span>
+              <AgentMark name={agent} />
+              <span className="paper-result"><span className="paper-author" data-agent={agent}>{agent}</span>{" "}{result}</span>
             </li>
           ))}
         </ol>

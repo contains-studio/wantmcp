@@ -49,21 +49,31 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 .weekend-paper::after { content: ''; position: absolute; left: 36%; top: -8px; width: 48px; height: 15px; transform: rotate(5deg); background: repeating-linear-gradient(-45deg,light-dark(#ffa99e, #977968) 0 4px,light-dark(#f7bcad, #a78a75) 4px 8px); }
 .paper-title { margin: 0 2rem .45rem 0; font: 750 1.25rem/1.25 var(--font-display); }
 .paper-tent { position: absolute; top: -23px; right: 8px; width: 64px; height: auto; transform: rotate(6deg); }
-.paper-results { display: grid; margin: 0 -1.45rem 0 0; padding: 0; list-style: none; font-size: 1rem; }
-.paper-results li { display: grid; grid-template-columns: 1fr 5.7rem; align-items: center; gap: .35rem; min-height: 32px; }
-.paper-result { grid-area: 1 / 1; align-self: stretch; display: flex; align-items: center; border-bottom: 1px solid var(--notebook-rule); }
-.paper-author { grid-area: 1 / 2; display: flex; align-items: center; gap: .4em; padding: .15em .6em; border-radius: 3px 8px 8px 3px; font-size: .87em; font-weight: 650; line-height: 1.45; color: light-dark(#302c38, #f2ebdf); background: light-dark(#c2e8d5, #375045); box-shadow: 0 1px 0 color-mix(in srgb, var(--notebook-edge) 35%, transparent); }
-.paper-author[data-agent="Claude"] { background: light-dark(#ffd2af, #65483a); }
-.paper-author[data-agent="Muse"] { background: light-dark(#f0a1ab, #c38a97); color: #30242b; }
+.paper-results { margin: 0; padding: 0; list-style: none; font-size: 1.0625rem; line-height: 1.35; }
+.paper-results li {
+  display: grid; grid-template-columns: 1.5em minmax(0, 1fr); column-gap: .35em;
+  align-items: center; min-height: 32px;
+  border-block-end: 1px solid var(--notebook-rule);
+}
+.paper-author { font-weight: 600; }
+.paper-results .brand-art { justify-self: center; filter: var(--notebook-mark-filter, brightness(.8)); }
+/* Print from the same artwork on every sheet. Four palettes use light paper even in dark mode. */
+:root .paper-results .brand-logo-light { display: block; }
+:root .paper-results .brand-logo-dark { display: none; }
+:root[data-theme="dark"] { --notebook-mark-filter: brightness(0) invert(.9); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --notebook-mark-filter: brightness(0) invert(.9); }
+}
 .notebook-binding { position: absolute; inset-block: 16px; left: -13px; display: flex; flex-direction: column; justify-content: space-between; }
 .notebook-binding i { width: 25px; height: 8px; border: 1.5px solid var(--notebook-edge); border-radius: 5px; background: light-dark(#e0d7db, #a9a29a); }
 @media (min-width: 640px) and (max-width: 849px) {
+  .book-cover { grid-template-columns: .9fr 1.1fr; }
   .weekend-paper { width: calc(100% - 2.4rem); padding: .75rem .65rem .75rem 1.35rem; }
   .weekend-paper::before { left: .75rem; }
   .paper-title { font-size: 1.05rem; }
   .paper-tent { width: 46px; top: -15px; }
-  .paper-results { margin-right: -1rem; font-size: .875rem; }
-  .paper-results li { grid-template-columns: 1fr 5rem; min-height: 28px; }
+  .paper-results { font-size: 1rem; }
+  .paper-results li { min-height: 28px; }
 }
 @media (max-width: 639px) {
   .book-intro { padding-top: .75rem; padding-bottom: .5rem; }
@@ -72,12 +82,12 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   .book-pitch h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
   .book-pitch > div { margin-top: .5rem; gap: .55rem; }
   .book-pitch .btn-lg { min-height: 44px; padding-block: .45rem; }
-  .notebook-scene { min-height: 0; padding: .3rem 1.15rem .65rem; }
+  .notebook-scene { min-height: 0; padding: .3rem .5rem .65rem; }
   .weekend-paper { width: 100%; padding: .45rem .55rem .45rem 1.05rem; transform: rotate(-1deg); border-width: 1px; border-radius: 4px 8px 8px 4px; box-shadow: 2px 2px var(--notebook-spine); }
   .paper-title { margin-bottom: .15rem; font-size: .98rem; }
   .paper-tent { top: -8px; right: 9px; width: 36px; }
-  .paper-results { margin-right: -.85rem; font-size: .86rem; }
-  .paper-results li { min-height: 23px; grid-template-columns: 1fr 4.9rem; }
+  .paper-results { font-size: 1rem; }
+  .paper-results li { min-height: 24px; }
   .weekend-paper::before { left: .55rem; }
   .weekend-paper::after { width: 28px; height: 9px; top: -4px; }
   .notebook-binding { inset-block: 7px; left: -5px; }
@@ -132,6 +142,9 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 :root[data-account-theme="firefly"] {
   --notebook-paper: light-dark(#fff6d3, #fff0c4); --notebook-ink: #34432c; --notebook-rule: #d8cc9c; --notebook-edge: #64714b; --notebook-spine: #f49d71;
   --book-mint: light-dark(#d6eada, #2d5840); --book-amber: light-dark(#f7e4ae, #594521); --book-rose: light-dark(#f6ddc6, #654335); --book-edge: #82885b;
+}
+:root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"]) .weekend-paper {
+  --notebook-mark-filter: brightness(.8);
 }
 :root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"]) .weekend-paper::after {
   background: repeating-linear-gradient(-45deg, var(--notebook-spine) 0 4px, var(--notebook-paper) 4px 8px);

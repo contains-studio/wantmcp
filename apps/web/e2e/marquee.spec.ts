@@ -16,7 +16,11 @@ test("every carousel logo and standalone mark paints 20px of artwork in light an
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto("/about");
-    const brands = await row(page).locator(".marquee-list").first().evaluate(async (list) => {
+    const logoList = row(page).locator(".marquee-list").first();
+    // A 20px mascot can hide undersized lettering when both are baked into the same SVG.
+    const labelFont = await logoList.getByText("ChatGPT", { exact: true }).evaluate((el) => getComputedStyle(el).font);
+    await expect(logoList.getByText("OpenClaw", { exact: true })).toHaveCSS("font", labelFont);
+    const brands = await logoList.evaluate(async (list) => {
       const sheet = document.createElement("div");
       sheet.id = "logo-pixel-check";
       sheet.style.cssText = "display:grid;width:280px;grid-template-columns:1fr 1fr";
@@ -155,6 +159,7 @@ test("the row starts with ChatGPT, puts Wabi after Instinct, and ends with Codex
     .locator(".marquee-list:not([aria-hidden]) a")
     .evaluateAll((links) => links.map((a) => (a.getAttribute("aria-label")?.replace(/^Connect /, "") ?? a.textContent!).trim()));
   expect(names[0]).toBe("ChatGPT");
+  expect(names).not.toContain("Cursor");
   expect(names.indexOf("Instinct")).toBeGreaterThan(-1);
   expect(names.indexOf("Wabi")).toBe(names.indexOf("Instinct") + 1);
   expect(names.at(-2)).toBe("Codex");

@@ -20,15 +20,11 @@ export interface Brand {
   /** For an app: where its person pastes the key, as the sentence's end ("msgblast › Wants › Connect list"). */
   pasteInto?: string;
   /** Official mark for light backgrounds, and one for dark if the vendor provides it. */
-  logo?: {
-    light: string;
-    dark?: string;
+  logo?: BrandArtwork & {
     width: number;
     height: number;
     /** The mark doesn't spell the product's name (a company mark, a symbol, an app icon): set the name beside it. */
     nameBeside?: boolean;
-    /** The art is an app icon on its own square (often white): draw it with rounded corners and a hairline edge. */
-    tile?: boolean;
   };
 }
 
@@ -42,6 +38,12 @@ export const MSGBLAST_WANTS_RELEASED = false;
 /** The line first in msgblast's steps until then; null once released. */
 export const msgblastNote = (released: boolean) => (released ? null : "Wants arrives in msgblast 0.12.0. The download today (0.11.1) doesn't have it yet.");
 
+// Crop the mascot from the official lockup so the adjacent name can use the shared label size.
+const OPENCLAW_MARK = {
+  light: "/brands/openclaw-on-light.svg", dark: "/brands/openclaw-on-dark.svg",
+  width: 788, height: 180, bounds: [.026, .083, .191, .762],
+} as const satisfies BrandArtwork;
+
 /** In the order the owner chose: ChatGPT, Claude, Grok Bot, Muse, OpenClaw, the rest (Hermes, Hark, Instinct, Wabi), and Codex last. */
 export const BRANDS: Brand[] = [
   // OpenAI publishes only its company mark (the Blossom), so the product name goes beside it (Codex too).
@@ -49,8 +51,7 @@ export const BRANDS: Brand[] = [
   { id: "claude", name: "Claude", logo: { light: "/brands/claude-on-light.svg", dark: "/brands/claude-on-dark.svg", width: 9156, height: 2000 } },
   { id: "grok-bot", name: "Grok Bot", logo: { light: "/brands/grok-bot-on-light.svg", dark: "/brands/grok-bot-on-dark.svg", width: 100, height: 100, nameBeside: true } },
   { id: "muse", name: "Muse", logo: { light: "/brands/muse-mark.svg", width: 100, height: 100, nameBeside: true } },
-  { id: "openclaw", name: "OpenClaw", logo: { light: "/brands/openclaw-on-light.svg", dark: "/brands/openclaw-on-dark.svg", width: 788, height: 180 } },
-  { id: "cursor", name: "Cursor", logo: { light: "/brands/cursor-on-light.svg", dark: "/brands/cursor-on-dark.svg", width: 2239, height: 532 } },
+  { id: "openclaw", name: "OpenClaw", logo: { ...OPENCLAW_MARK, nameBeside: true } },
   { id: "grok", name: "Grok", logo: { light: "/brands/grok-mark.svg", width: 512, height: 512, nameBeside: true } },
   { id: "gemini", name: "Gemini", logo: { light: "/brands/gemini-sparkle.svg", width: 192, height: 192, nameBeside: true } },
   // Added at the owner's request, 25 Nov 2026. Hermes Agent documents remote MCP servers; Hark and Instinct publish
@@ -75,6 +76,7 @@ export interface BrandArtwork {
   dark?: string;
   width?: number;
   height?: number;
+  /** App icon on its own square, drawn with rounded corners and a hairline edge. */
   tile?: boolean;
   monochrome?: boolean;
   /** Compensate for pointed tips that rasterize inside the nominal bounds at small icon sizes. */
@@ -91,8 +93,7 @@ export const AGENT_MARKS: Record<string, BrandArtwork> = {
   codex: OPENAI,
   claude: { light: "/brands/claude-spark.svg" },
   "claude code": { light: "/brands/claude-spark.svg" },
-  openclaw: { light: "/brands/openclaw-on-light.svg", dark: "/brands/openclaw-on-dark.svg", width: 788, height: 180, bounds: [.026, .083, .191, .762] },
-  cursor: { light: "/brands/cursor-on-light.svg", dark: "/brands/cursor-on-dark.svg", width: 2239, height: 532, bounds: [0, 0, .209, 1] },
+  openclaw: OPENCLAW_MARK,
   "grok bot": { light: "/brands/grok-bot-on-light.svg", dark: "/brands/grok-bot-on-dark.svg" },
   grok: { light: "/brands/grok-symbol.svg", monochrome: true, tapered: true },
   muse: { light: "/brands/muse-mark.svg" },
@@ -116,7 +117,7 @@ export function clientKind(name: string): { kind: "chat" | "app"; pasteInto?: st
   const n = name.trim().toLowerCase();
   const b = BRANDS.find((x) => x.name.toLowerCase() === n);
   if (b) return { kind: b.kind ?? "chat", pasteInto: b.pasteInto };
-  // Claude Code and Hermes Agent are the same chat agents by their longer names.
-  if (n in AGENT_MARKS) return { kind: "chat" };
+  // Existing Cursor connections still use the chat prompt after its logo was retired.
+  if (n === "cursor" || n in AGENT_MARKS) return { kind: "chat" };
   return { kind: "app" };
 }
