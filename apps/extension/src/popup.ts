@@ -4,7 +4,7 @@
  */
 import { Api, ApiError, type Field, type Item, type ListFormat, type ListSummary } from "./lib/api.ts";
 import { API_ORIGIN, AUTH_ORIGIN, CLIENT_ID, SCOPE } from "./lib/config.ts";
-import { barePage, buildDraft, pictures } from "./lib/draft.ts";
+import { barePage, buildDraft, MAX_CHOSEN, pictures } from "./lib/draft.ts";
 import { problem, save, sourceLine, type Draft } from "./lib/save.ts";
 import { recentLists, takePending, tokenStore, useList, type Pending } from "./lib/store.ts";
 import type { PageData } from "./reader/types.ts";
@@ -201,21 +201,55 @@ function fieldInput(f: Field): HTMLElement {
   return h("div", { class: f.type === "link" ? "wide" : undefined }, h("label", { class: "label", for: id }, f.key), el);
 }
 
+const SHOWN_PICTURES = 10;
+
 function imagePicker(): HTMLElement {
   const pics = pictures(page, pending);
-  const row = h("div", { class: "images", role: "group", "aria-label": "Picture" });
-  const pick = (url: string) => {
-    draft!.image = url;
-    touched.add("image");
-    for (const b of row.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.url === url));
+  const d = draft!;
+  const hint = h("i", {});
+  const clear = h("button", { class: "link-btn small", type: "button" }, "Clear");
+  const grid = h("div", { class: "images", role: "group", "aria-label": "Pictures" });
+  const more = pics.length > SHOWN_PICTURES ? h("button", { class: "link-btn small", type: "button" }, `Show ${pics.length - SHOWN_PICTURES} more`) : null;
+  const sync = () => {
+    for (const b of grid.querySelectorAll<HTMLButtonElement>("button.img")) {
+      const n = d.images.indexOf(b.dataset.url!);
+      b.setAttribute("aria-pressed", String(n >= 0));
+      if (n >= 0) b.dataset.n = String(n + 1);
+      else delete b.dataset.n;
+      b.setAttribute("aria-label", `Picture ${b.dataset.i}${n === 0 ? ", the main one" : n > 0 ? `, ${n + 1} of ${d.images.length}` : ""}`);
+    }
+    hint.textContent = d.images.length ? `${d.images.length} chosen · 1 is the main one` : "Tap to choose any";
+    clear.hidden = !d.images.length;
+  };
+  const toggle = (url: string) => {
+    if (d.images.includes(url)) d.images = d.images.filter((u) => u !== url);
+    else if (d.images.length >= MAX_CHOSEN) {
+      hint.textContent = `Up to ${MAX_CHOSEN} pictures`;
+      return;
+    } else d.images = [...d.images, url];
+    touched.add("images");
+    sync();
   };
   for (const [i, url] of pics.entries()) {
-    row.append(
-      h("button", { class: "img", type: "button", "data-url": url, "aria-pressed": String(draft!.image === url), "aria-label": `Picture ${i + 1}`, onclick: () => pick(url) }, h("img", { src: url, alt: "", referrerpolicy: "no-referrer", loading: "lazy" })),
+    grid.append(
+      h(
+        "button",
+        { class: "img", type: "button", "data-url": url, "data-i": String(i + 1), hidden: i >= SHOWN_PICTURES, onclick: () => toggle(url) },
+        h("img", { src: url, alt: "", referrerpolicy: "no-referrer", loading: "lazy", onerror: (e: Event) => ((e.target as HTMLElement).closest("button")!.hidden = true) }),
+      ),
     );
   }
-  row.append(h("button", { class: "img none", type: "button", "data-url": "", "aria-pressed": String(!draft!.image), onclick: () => pick("") }, "None"));
-  return row;
+  clear.addEventListener("click", () => {
+    d.images = [];
+    touched.add("images");
+    sync();
+  });
+  more?.addEventListener("click", () => {
+    for (const b of grid.querySelectorAll<HTMLButtonElement>("button.img")) b.hidden = false;
+    more.remove();
+  });
+  sync();
+  return h("div", {}, h("div", { class: "label" }, h("span", {}, "Pictures"), h("span", { class: "label-end" }, hint, clear)), grid, more);
 }
 
 function header(): HTMLElement {
@@ -297,7 +331,7 @@ function renderForm() {
     ),
   );
   if (d.format === "shopping") {
-    if (pictures(page, pending).length) body.push(h("div", {}, h("div", { class: "label" }, "Picture", h("i", {}, "Pick one, or none")), imagePicker()));
+    if (pictures(page, pending).length) body.push(imagePicker());
     body.push(
       h(
         "div",
@@ -405,7 +439,7 @@ function renderSaved(l: ListSummary, item: Item, d: Draft) {
       h(
         "div",
         { class: "saved-card" },
-        d.image ? h("img", { class: "thumb", src: d.image, alt: "", referrerpolicy: "no-referrer" }) : null,
+        d.images[0] ? h("img", { class: "thumb", src: d.images[0], alt: "", referrerpolicy: "no-referrer" }) : null,
         h("div", {}, h("b", {}, item.text), sub ? h("span", {}, sub) : null),
       ),
       h(

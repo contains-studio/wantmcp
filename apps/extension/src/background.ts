@@ -8,37 +8,46 @@ import { setPending, tokenStore, type Pending } from "./lib/store.ts";
 
 const auth = (): AuthConfig => ({ authOrigin: AUTH_ORIGIN, clientId: CLIENT_ID, scope: SCOPE, redirectUri: chrome.identity.getRedirectURL() });
 
-const MENUS: Array<{ id: Pending["what"]; title: string }> = [
-  { id: "selection", title: "Add selection to The Want MCP" },
-  { id: "image", title: "Add this image to The Want MCP" },
-  { id: "link", title: "Add this link to The Want MCP" },
+// The page item shows anywhere, so the extension is there even where a shop covers its photos with a zoom or carousel
+// layer (a right-click there is on the layer, not on an image).
+const MENUS: Array<{ id: Pending["what"]; title: string; contexts: [`${chrome.contextMenus.ContextType}`] }> = [
+  { id: "page", title: "Add this page to The Want MCP", contexts: ["page"] },
+  { id: "selection", title: "Add selection to The Want MCP", contexts: ["selection"] },
+  { id: "image", title: "Add this image to The Want MCP", contexts: ["image"] },
+  { id: "link", title: "Add this link to The Want MCP", contexts: ["link"] },
 ];
 
-chrome.runtime.onInstalled.addListener(() => {
+function makeMenus() {
   chrome.contextMenus.removeAll(() => {
-    // Each item's id is also the one context it shows in.
-    for (const m of MENUS) chrome.contextMenus.create({ id: m.id, title: m.title, contexts: [m.id] });
+    for (const m of MENUS) chrome.contextMenus.create({ id: m.id, title: m.title, contexts: m.contexts });
   });
-});
+}
+chrome.runtime.onInstalled.addListener(makeMenus);
+chrome.runtime.onStartup.addListener(makeMenus);
 
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+/** The last right-click, for the popup it opens (read once, by message); storage holds it too, for the window fallback. */
+let lastPending: Pending | null = null;
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
-  const what = info.menuItemId as Pending["what"];
-  await setPending({
-    what,
+  const pending: Pending = {
+    what: info.menuItemId as Pending["what"],
     tabId: tab.id,
     selection: info.selectionText,
     imageUrl: info.srcUrl,
     linkUrl: info.linkUrl,
     linkText: (info as { linkText?: string }).linkText,
     at: Date.now(),
-  });
-  try {
-    await chrome.action.openPopup();
-  } catch {
-    // Before Chrome 127, or with no focused window: the same popup in a small window, for that tab.
-    await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?tab=${tab.id}`), type: "popup", width: 400, height: 660 });
-  }
+  };
+  lastPending = pending;
+  // Chrome opens the popup only during the click itself, so nothing is awaited before asking.
+  chrome.action
+    .openPopup()
+    .catch(() =>
+      // Before Chrome 127, or with no focused window: the same popup in a small window, for that tab.
+      chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?tab=${tab.id}`), type: "popup", width: 420, height: 680 }),
+    );
+  setPending(pending);
 });
 
 async function signIn(): Promise<{ ok: true } | { ok: false; error: string; cancelled: boolean }> {
@@ -69,6 +78,12 @@ chrome.runtime.onMessage.addListener((msg: { type?: string }, sender, reply) => 
   if (msg.type === "sign-in") {
     signIn().then(reply);
     return true;
+  }
+  if (msg.type === "take-pending") {
+    const p = lastPending && Date.now() - lastPending.at < 60_000 ? lastPending : null;
+    lastPending = null;
+    reply(p);
+    return false;
   }
   if (msg.type === "sign-out") {
     signOut().then(() => reply({ ok: true }));

@@ -147,6 +147,8 @@ export interface EntryRow {
   links?: string[];
   buy_url: string | null;
   image_url: string | null;
+  /** SPEC 35.6: up to 8 more pictures after image_url. */
+  images?: string[];
   retailer: string;
   coupon_code: string | null;
   deal_starts_at: Timestamp | null;

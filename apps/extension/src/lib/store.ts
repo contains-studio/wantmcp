@@ -27,7 +27,7 @@ export async function useList(id: string): Promise<void> {
 }
 
 export interface Pending {
-  what: "selection" | "image" | "link";
+  what: "page" | "selection" | "image" | "link";
   tabId: number;
   selection?: string;
   imageUrl?: string;
@@ -42,7 +42,9 @@ export async function setPending(p: Pending): Promise<void> {
 
 /** The right-click's request, if it was made in the last minute; cleared once read. */
 export async function takePending(): Promise<Pending | null> {
-  const p = (await chrome.storage.session.get(PENDING))[PENDING] as Pending | undefined;
+  const fromWorker = (await chrome.runtime.sendMessage({ type: "take-pending" }).catch(() => null)) as Pending | null;
+  const stored = (await chrome.storage.session.get(PENDING))[PENDING] as Pending | undefined;
   await chrome.storage.session.remove(PENDING);
+  const p = fromWorker ?? stored;
   return p && Date.now() - p.at < 60_000 ? p : null;
 }

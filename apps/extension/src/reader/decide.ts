@@ -6,7 +6,7 @@ import { parseBlock, productFromJsonLd } from "./jsonld.ts";
 import { amountIn, currencyIn, structuredAmount } from "./price.ts";
 import type { Signals } from "./signals.ts";
 import { MAX_IMAGES, type PageData, type ProductData, type ProductSource } from "./types.ts";
-import { cleanUrl, imageUrl, siteOf } from "./url.ts";
+import { cleanUrl, imageUrl, photoKey, siteOf } from "./url.ts";
 
 interface Candidate {
   source: ProductSource;
@@ -55,6 +55,20 @@ function candidates(s: Signals): Candidate[] {
   return out;
 }
 
+/** https pictures in the order given, each photo once (the first size seen wins), up to MAX_IMAGES. */
+function photos(raw: string[], base: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const r of raw) {
+    const u = imageUrl(r, base);
+    if (!u || seen.has(photoKey(u))) continue;
+    seen.add(photoKey(u));
+    out.push(u);
+    if (out.length >= MAX_IMAGES) break;
+  }
+  return out;
+}
+
 /** Product details, or null when nothing on the page says it is a product. */
 export function productOf(s: Signals): ProductData | null {
   const all = candidates(s);
@@ -63,11 +77,7 @@ export function productOf(s: Signals): ProductData | null {
   // The price and its currency come together, from one source.
   const priced = all.find((c) => c.price);
   const first = all.find((c) => c.name || c.price);
-  const images: string[] = [];
-  for (const c of all) for (const i of c.images) {
-    const u = imageUrl(i, s.href);
-    if (u && !images.includes(u)) images.push(u);
-  }
+  const images = photos(all.flatMap((c) => c.images), s.href);
   const url = all.map((c) => (c.url ? cleanUrl(c.url, s.href) : "")).find(Boolean) ?? "";
   return {
     name: named?.name ?? "",
@@ -85,11 +95,7 @@ export function decide(s: Signals): PageData {
   const canonical = s.canonical ? cleanUrl(s.canonical, s.href) : "";
   const url = canonical || cleanUrl(s.href);
   const product = productOf(s);
-  const images: string[] = [...(product?.images ?? [])];
-  for (const i of s.images) {
-    const u = imageUrl(i, s.href);
-    if (u && !images.includes(u)) images.push(u);
-  }
+  const images = photos([...(product?.images ?? []), ...s.images], s.href);
   const site = (s.meta["og:site_name"] ?? "").trim() || siteOf(url || s.href);
   if (product && !product.retailer) product.retailer = site;
   return {

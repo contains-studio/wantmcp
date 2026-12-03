@@ -19,13 +19,13 @@ const now = new Date("2026-12-02T22:00:00Z");
 
 test("shopping: the want and its product, a price left as read says it came from the page", () => {
   const d = buildDraft("shopping", product, null);
-  assert.deepEqual([d.text, d.price, d.currency, d.image, d.retailer, d.productUrl], ["Arc lamp", "49.99", "USD", "https://cdn.example/a.jpg", "Brightline", "https://shop.example/p/lamp"]);
+  assert.deepEqual([d.text, d.price, d.currency, d.images, d.retailer, d.productUrl], ["Arc lamp", "49.99", "USD", ["https://cdn.example/a.jpg"], "Brightline", "https://shop.example/p/lamp"]);
   assert.deepEqual(itemBody(d, []), { text: "Arc lamp" });
   assert.deepEqual(entryBody(d, now), {
     title: "Arc lamp", product_url: "https://shop.example/p/lamp", retailer: "Brightline", image_url: "https://cdn.example/a.jpg",
     price: "49.99", currency: "USD", price_source: "retailer_page", price_source_url: "https://shop.example/p/lamp", price_checked_at: "2026-12-02T22:00:00.000Z",
   });
-  const edited: Draft = { ...d, price: "45.00", image: "", notes: "Must fit the shelf" };
+  const edited: Draft = { ...d, price: "45.00", images: [], notes: "Must fit the shelf" };
   assert.deepEqual(itemBody(edited, []), { text: "Arc lamp", details: "Must fit the shelf" });
   const e = entryBody(edited, now);
   assert.equal(e.price_source, "user");
@@ -47,12 +47,20 @@ test("research: the person writes the question; the selection and its page go in
 
 test("a right-clicked link is about the linked page: its address and words, nothing read from this page", () => {
   const d = buildDraft("shopping", product, { what: "link", tabId: 1, linkUrl: "https://other.example/p/chair?utm_source=x", linkText: "Oak chair", at: 0 });
-  assert.deepEqual([d.text, d.productUrl, d.price, d.image, d.retailer], ["Oak chair", "https://other.example/p/chair", "", "", "other.example"]);
+  assert.deepEqual([d.text, d.productUrl, d.price, d.images, d.retailer], ["Oak chair", "https://other.example/p/chair", "", [], "other.example"]);
 });
 
-test("a right-clicked image is the picture", () => {
-  const d = buildDraft("shopping", product, { what: "image", tabId: 1, imageUrl: "https://cdn.example/b.jpg", at: 0 });
-  assert.equal(d.image, "https://cdn.example/b.jpg");
+test("pictures: the product's own ticked at the start, a right-clicked one first; the first is the main one", () => {
+  const clicked = buildDraft("shopping", product, { what: "image", tabId: 1, imageUrl: "https://cdn.example/b.jpg", at: 0 });
+  assert.deepEqual(clicked.images, ["https://cdn.example/b.jpg", "https://cdn.example/a.jpg"]);
+  const e = entryBody(clicked, now);
+  assert.equal(e.image_url, "https://cdn.example/b.jpg");
+  assert.deepEqual(e.images, ["https://cdn.example/a.jpg"]);
+  const noData = buildDraft("shopping", { ...product, product: { ...product.product!, images: [] } }, null);
+  assert.deepEqual(noData.images, ["https://cdn.example/a.jpg"], "without product data, the page's first picture");
+  assert.equal(entryBody({ ...noData, images: [] }, now).images, undefined);
+  const many = { ...noData, images: Array.from({ length: 12 }, (_, i) => `https://cdn.example/${i}.jpg`) };
+  assert.equal((entryBody(many, now).images as string[]).length, 8, "the main one and 8 more, the server's limit");
 });
 
 test("the list's own fields: typed values sent by kind, empty ones left out, a bad number named", () => {

@@ -32,8 +32,8 @@ export interface PageData {
   lang: string;
   /** Product details when the page describes one. */
   product: ProductData | null;
-  /** Pictures to choose from: the product's first, then the page's large ones; up to 8, https only. */
+  /** Pictures to choose from: the product's first, then the page's; up to MAX_IMAGES, https only, each photo once. */
   images: string[];
 }
 
-export const MAX_IMAGES = 8;
+export const MAX_IMAGES = 16;

@@ -15,13 +15,25 @@ export function barePage(url: string, title: string): PageData {
   return { url: clean, title, site, selection: "", lang: "", product: null, images: [] };
 }
 
+/** At most this many pictures go with a product: its main one and 8 more (the server's limit, SPEC 35.6). */
+export const MAX_CHOSEN = 9;
+
 /** The pictures to choose from: the right-clicked one first, then the page's. */
 export function pictures(page: PageData, pending: Pending | null): string[] {
   const out: string[] = [];
   const img = pending?.what === "image" && pending.imageUrl?.startsWith("https://") ? pending.imageUrl : "";
   if (img) out.push(img);
   for (const i of page.images) if (!out.includes(i)) out.push(i);
-  return out.slice(0, 7);
+  return out.slice(0, 16);
+}
+
+/** Ticked at the start: the right-clicked picture, then the product's own (from its data); else the page's first. */
+export function chosenAtStart(page: PageData, pending: Pending | null): string[] {
+  const pics = pictures(page, pending);
+  const clicked = pending?.what === "image" && pics[0] === pending.imageUrl ? [pics[0]!] : [];
+  const product = (page.product?.images ?? []).filter((u) => pics.includes(u));
+  const chosen = [...new Set([...clicked, ...product])];
+  return (chosen.length ? chosen : pics.slice(0, 1)).slice(0, MAX_CHOSEN);
 }
 
 export function buildDraft(format: ListFormat, page: PageData, pending: Pending | null): Draft {
@@ -39,7 +51,7 @@ export function buildDraft(format: ListFormat, page: PageData, pending: Pending 
     due: "",
     price: "",
     currency: "",
-    image: "",
+    images: [],
     retailer: "",
     productUrl: "",
     pagePrice: "",
@@ -49,7 +61,6 @@ export function buildDraft(format: ListFormat, page: PageData, pending: Pending 
     fields: {},
   };
   if (format === "shopping") {
-    const pics = link ? [] : pictures(page, pending);
     return {
       ...base,
       text: product?.name || p.title,
@@ -58,7 +69,7 @@ export function buildDraft(format: ListFormat, page: PageData, pending: Pending 
       currency: product?.currency ?? "",
       pagePrice: product?.price ?? "",
       pageCurrency: product?.currency ?? "",
-      image: pics[0] ?? "",
+      images: link ? [] : chosenAtStart(page, pending),
       retailer: product?.retailer || p.site,
       productUrl: product?.url || pageUrl,
     };

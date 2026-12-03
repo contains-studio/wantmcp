@@ -293,3 +293,17 @@ There is no Client ID Metadata Document and no `/extension/oauth-client.json`.
   and addresses; sign-in; the save calls per kind; and the manifest's permissions and ID. It then does the build.
 - The `extension` CI job loads the test build into Chromium against a mock API: 9 tests, which also take these
   screenshots.
+
+**Pictures and right-click (owner, 2 Dec 2026, from a try on an REI product page).**
+
+- **Pictures:** the popup offers up to 16 of the page's pictures. That covers gallery slides and thumbnails (by their
+  real size), lazy-load attributes, the largest `srcset` size and `<picture>` sources. Each photo appears once, whatever
+  size the page asked for. You tick or untick any of them; ticked ones show their order, and 1 is the main picture.
+- **What's ticked at the start:** the product's own pictures from its data, with a right-clicked picture first. Up to 9
+  go with the product: the server keeps the main one as `image_url` and up to 8 more as `images` (SPEC 35.6). The
+  website shows them as thumbnails under the main picture.
+- **Right-click:** "Add this page to The Want MCP" now shows anywhere on a page. Shops cover their photos with zoom or
+  carousel layers, so a right-click there isn't on an image, and before there was no item to choose.
+- **Opening the popup:** the popup is asked for during the click itself, before anything is saved. Chrome refuses it
+  afterwards, which is why it sometimes didn't open.
+

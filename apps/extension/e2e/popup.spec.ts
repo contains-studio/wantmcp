@@ -112,7 +112,10 @@ test("a product page on a shopping list: read, edited, added in one call, then u
   await expect(p.getByLabel("Price")).toHaveValue("189.00");
   await expect(p.getByLabel("Currency")).toHaveValue("USD");
   await expect(p.getByLabel("Shop")).toHaveValue("Brightline");
-  await expect(p.getByRole("button", { name: "Picture 1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(p.getByRole("button", { name: "Picture 1, the main one" })).toHaveAttribute("aria-pressed", "true");
+  await expect(p.getByRole("button", { name: /^Picture 2, 2 of 2/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(p.getByRole("button", { name: "Picture 3" })).toHaveAttribute("aria-pressed", "false");
+  await expect(p.getByText("2 chosen · 1 is the main one")).toBeVisible();
   await expect(p.getByLabel("Room")).toBeVisible();
   await expect(p.locator(".from .url")).toHaveText("shop.example/p/arc-lamp");
   await p.getByLabel("Room").selectOption("Office");
@@ -135,6 +138,7 @@ test("a product page on a shopping list: read, edited, added in one call, then u
       product_url: "https://shop.example/p/arc-lamp",
       retailer: "Brightline",
       image_url: "https://cdn.example/lamp-1.png",
+      images: ["https://cdn.example/lamp-2.png"],
       price: "189.00",
       currency: "USD",
       price_source: "retailer_page",
@@ -175,12 +179,37 @@ test("microdata, a British price, and the picture chosen by hand", async () => {
   await expect(p.getByLabel("What you want")).toHaveValue("Steel kettle, 1.7L");
   await expect(p.getByLabel("Price")).toHaveValue("39.00");
   await expect(p.getByLabel("Currency")).toHaveValue("GBP");
-  await p.getByRole("button", { name: "None" }).click();
+  await p.getByRole("button", { name: "Clear" }).click();
+  await expect(p.getByText("Tap to choose any")).toBeVisible();
   await p.getByRole("button", { name: "Add to list" }).click();
   await expect(p.getByRole("heading", { name: /^Added to/ })).toBeVisible();
   const entry = (posted(/items$/)[0]!.body as { entry: Record<string, unknown> }).entry;
   expect(entry.image_url).toBeUndefined();
+  expect(entry.images).toBeUndefined();
   expect(entry.product_url).toBe("https://kettles.example/p/kettle");
+});
+
+test("pictures: tick and untick any; the first ticked is the main one", async () => {
+  await signIn();
+  const { tabId } = await tabFor("https://shop.example/p/arc-lamp");
+  const p = await popup(tabId);
+  await p.getByRole("button", { name: "Picture 3" }).click();
+  await p.getByRole("button", { name: "Picture 1, the main one" }).click();
+  await expect(p.getByText("2 chosen · 1 is the main one")).toBeVisible();
+  await expect(p.getByRole("button", { name: "Picture 2, the main one" })).toBeVisible();
+  await p.getByRole("button", { name: "Add to list" }).click();
+  await expect(p.getByRole("heading", { name: "Added to Home office refresh" })).toBeVisible();
+  const entry = (posted(/items$/)[0]!.body as { entry: Record<string, unknown> }).entry;
+  expect([entry.image_url, entry.images]).toEqual(["https://cdn.example/lamp-2.png", ["https://cdn.example/lamp-3.png"]]);
+});
+
+test("a right-clicked picture comes first, with the product's own after it", async () => {
+  await signIn();
+  const { tabId } = await tabFor("https://shop.example/p/arc-lamp");
+  await sw.evaluate((id) => chrome.storage.session.set({ pending: { what: "image", tabId: id, imageUrl: "https://cdn.example/lamp-3.png", at: Date.now() } }), tabId);
+  const p = await popup(tabId);
+  await expect(p.getByRole("button", { name: "Picture 1, the main one" }).locator("img")).toHaveAttribute("src", "https://cdn.example/lamp-3.png");
+  await expect(p.getByText("3 chosen · 1 is the main one")).toBeVisible();
 });
 
 test("a selection on a research list: the person's question, the quote and its page in the details", async () => {

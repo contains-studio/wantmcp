@@ -92,6 +92,29 @@ test("an article is not a product; the canonical address wins and loses its trac
   assert.equal(d.site, "news.example");
 });
 
+test("pictures: the product's first, then the page's, each photo once whatever size it was asked for", () => {
+  const d = decide(
+    sig({
+      jsonld: [JSON.stringify({ "@type": "Product", name: "Board", image: ["https://cdn.example/board.jpg?wid=1200", "https://cdn.example/board-back.jpg"], offers: { price: "599", priceCurrency: "USD" } })],
+      images: [
+        "https://cdn.example/board.jpg?wid=60&hei=45",
+        "https://cdn.example/board-back_200x.jpg",
+        "https://cdn.example/board-side.jpg",
+        "https://cdn.example/img?id=1&w=300",
+        "https://cdn.example/img?id=2&w=300",
+        "http://cdn.example/insecure.jpg",
+      ],
+    }),
+  );
+  assert.deepEqual(d.images, [
+    "https://cdn.example/board.jpg?wid=1200",
+    "https://cdn.example/board-back.jpg",
+    "https://cdn.example/board-side.jpg",
+    "https://cdn.example/img?id=1&w=300",
+    "https://cdn.example/img?id=2&w=300",
+  ]);
+});
+
 test("a page that isn't https has no address to save", () => {
   assert.equal(decide(sig({ href: "http://plain.example/x" })).url, "");
 });

@@ -14,7 +14,8 @@ export interface Draft {
   /** Shopping. */
   price: string;
   currency: string;
-  image: string;
+  /** The pictures ticked, in order: the first is the main one. */
+  images: string[];
   retailer: string;
   productUrl: string;
   /** The price and currency as the page gave them, to tell a read price from one the person typed. */
@@ -81,7 +82,9 @@ export function priceIsFromPage(d: Draft): boolean {
 export function entryBody(d: Draft, now = new Date()): Record<string, unknown> {
   const e: Record<string, unknown> = { title: clip(d.text.trim(), TITLE_MAX), product_url: d.productUrl };
   if (d.retailer.trim()) e.retailer = clip(d.retailer.trim(), RETAILER_MAX);
-  if (d.image) e.image_url = d.image;
+  const [main, ...more] = d.images.slice(0, 9);
+  if (main) e.image_url = main;
+  if (more.length) e.images = more;
   const price = d.price.trim().replace(/,/g, "");
   if (price) {
     e.price = price;

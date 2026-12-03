@@ -24,7 +24,7 @@ export interface Signals {
   /** og:*, product:*, twitter:image, by property or name. */
   meta: Record<string, string>;
   h1: string;
-  /** Large images (200×200 or more as shown), in page order, resolved. */
+  /** The page's photos, in page order, as written (resolved by `decide`). */
   images: string[];
   /** Short texts near the h1 that look like a price, struck-through ones left out. */
   priceTexts: string[];
@@ -88,14 +88,41 @@ function priceTexts(h1: Element | null): string[] {
   return out;
 }
 
-function largeImages(doc: Document): string[] {
+/** The largest candidate in a srcset ("a.jpg 400w, b.jpg 1200w" → b.jpg). */
+function largestInSrcset(srcset: string | null): string {
+  let best = "";
+  let size = -1;
+  for (const part of (srcset ?? "").split(/,\s+(?=\S)/)) {
+    const [url, d] = part.trim().split(/\s+/);
+    const n = parseFloat(d ?? "1") * (d?.endsWith("x") ? 1000 : 1);
+    if (url && n > size) [best, size] = [url, n];
+  }
+  return best;
+}
+
+const LAZY = ["data-zoom-image", "data-zoom-src", "data-large", "data-large-image", "data-full", "data-src", "data-lazy-src", "data-original"];
+const NOT_A_PHOTO = /(^data:|\.svg(\?|$)|sprite|logo|icon|badge|spinner|placeholder|pixel|1x1|blank\.)/i;
+
+/**
+ * Pictures of the page, in page order: images shown or loaded at 200×200 or more (gallery slides that are hidden, and
+ * thumbnails whose full size is larger, count too), the largest size a srcset offers, and lazy-load attributes.
+ */
+function pageImages(doc: Document): string[] {
   const out: string[] = [];
+  const add = (u: string | null | undefined) => {
+    const s = (u ?? "").trim();
+    if (s && !NOT_A_PHOTO.test(s) && !out.includes(s)) out.push(s);
+  };
   for (const img of doc.images) {
     const r = img.getBoundingClientRect();
-    if (r.width < 200 || r.height < 200) continue;
-    const src = img.currentSrc || img.src;
-    if (src && !out.includes(src)) out.push(src);
-    if (out.length >= 12) break;
+    const big = (r.width >= 200 && r.height >= 200) || (img.naturalWidth >= 200 && img.naturalHeight >= 200);
+    const lazy = LAZY.map((a) => img.getAttribute(a)).find(Boolean);
+    const set = largestInSrcset(img.getAttribute("srcset") ?? img.getAttribute("data-srcset"));
+    const source = largestInSrcset(img.closest("picture")?.querySelector("source[srcset]")?.getAttribute("srcset") ?? null);
+    if (!big && !lazy && !set) continue;
+    if (r.width > 0 && r.width < 40 && !lazy && !set) continue;
+    add(lazy || set || source || img.currentSrc || img.src);
+    if (out.length >= 40) break;
   }
   return out;
 }
@@ -118,7 +145,7 @@ export function collect(doc: Document, selection: string): Signals {
     microdata: microdata(doc),
     meta,
     h1: text(h1),
-    images: largeImages(doc),
+    images: pageImages(doc),
     priceTexts: priceTexts(h1),
   };
 }
