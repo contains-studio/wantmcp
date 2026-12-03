@@ -87,6 +87,8 @@ export interface ListSummary {
   allow_outside_suggestions: boolean;
   /** Owner-picked theme slug (^[a-z0-9][a-z0-9-]{0,39}$); null means the default look. The web app owns the catalogue. */
   theme: string | null;
+  /** Public URL returning resolved machine-readable theme tokens (colors, fonts, layout, light/dark) as JSON. Absent from older API builds. */
+  theme_url?: string;
   /** SPEC 11.1. Default 'shopping'. Changeable by the owner only while the list has no items. */
   format: ListFormat;
   /** SPEC 11.2. A private list is readable only by its writers; to everyone else it does not exist. */

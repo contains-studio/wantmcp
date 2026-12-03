@@ -7,15 +7,13 @@ import { StickerHeading } from "~/components/Sticker";
  * page doesn't know shows no row (app/lib/activity.ts). Filter by list with one row of chips.
  */
 import { afterChange } from "~/lib/prg.server";
-import { orFallback, orUnavailable } from "~/lib/degrade.server";
+import { orUnavailable } from "~/lib/degrade.server";
 import { data, Link } from "react-router";
 import type { Route } from "./+types/app-activity";
-import { ActorTag } from "~/components/ActorTag";
 import { ForYou, hasForYou, type ForYouData } from "~/components/ForYou";
 import { LiveUpdates } from "~/components/LiveUpdates";
 import { Time } from "~/components/Time";
 import { api, apiOptional } from "~/lib/api.server";
-import { loadCards } from "~/lib/app-home.server";
 import { requireUser } from "~/lib/auth.server";
 import { formatMoney } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
@@ -61,13 +59,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   const chips = [...lists].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((l) => ({ id: l.id, title: l.title }));
   // Each list's own words for a burst ("12 products", "3 questions").
   const formats = Object.fromEntries(lists.map((l) => [l.id, l.format ?? "shopping"])) as Record<string, ListFormat>;
-  // What agents say they are doing now (status_note), on the first page only.
-  const working = cursor
-    ? []
-    : (await orFallback(loadCards(request, []), [], "/app/activity"))
-        .filter((c) => c.note && (!listId || c.id === listId))
-        .map((c) => ({ listId: c.id, listTitle: c.title, ...c.note! }))
-        .sort((a, b) => b.at.localeCompare(a.at));
   return data(
     {
       chips,
@@ -75,7 +66,6 @@ export async function loader({ request }: Route.LoaderArgs) {
       listId,
       cursor,
       feed,
-      working,
       feedUnavailable,
       forYou: forYouData?.forYou ?? null,
       waitingItems: forYouData?.waitingItems ?? [],
@@ -92,7 +82,7 @@ async function act({ request }: Route.ActionArgs) {
 }
 
 export default function Activity({ loaderData }: Route.ComponentProps) {
-  const { chips, formats, listId, cursor, feed, working, feedUnavailable, forYou, waitingItems } = loaderData;
+  const { chips, formats, listId, cursor, feed, feedUnavailable, forYou, waitingItems } = loaderData;
   const q = (id: string | null, c?: string | null) => {
     const p = new URLSearchParams();
     if (id) p.set("list", id);
@@ -125,31 +115,6 @@ export default function Activity({ loaderData }: Route.ComponentProps) {
         )}
 
         {hasForYou(forYou) && <ForYou data={forYou} waitingItems={waitingItems} />}
-
-        {working.length > 0 && (
-          <section aria-labelledby="working-h" className="grid gap-2">
-            <h2 id="working-h" className="text-[0.95rem] font-semibold text-ink-2">
-              Working now
-            </h2>
-            <ul className="card grid divide-y divide-line p-0">
-              {working.map((w) => (
-                <li key={w.anchor} className="px-5 py-4">
-                  <p className="leading-snug">
-                    <ActorTag actor={w.actor} compact /> <span className="text-ink-2">on</span>{" "}
-                    <Link to={`/l/${w.listId}#${w.anchor}`} className="link font-medium">
-                      {w.item}
-                    </Link>
-                  </p>
-                  <p className="mt-0.5 whitespace-pre-line text-ink-2">“{w.text}”</p>
-                  <p className="mt-0.5 text-[0.85rem] text-ink-3">
-                    {w.listTitle} · {w.timed ? "" : "in progress since "}
-                    <Time ts={w.at} />
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         {feedUnavailable ? (
           <p role="alert" className="card px-5 py-4 text-[0.95rem]">

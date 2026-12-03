@@ -31,26 +31,25 @@ export function useListReorder(
   {
     enabled,
     rowDrag = false,
-    busy = false,
     onReorder,
   }: {
     enabled: boolean;
     rowDrag?: boolean;
-    /** A reorder is still saving; arrow keys wait for it so they read the committed order. */
-    busy?: boolean;
     onReorder: (groupKey: string, itemIds: string[], meta: ReorderMeta) => void;
   },
 ) {
   const [dragging, setDragging] = useState<string | null>(null);
   const reorderRef = useRef(onReorder);
   reorderRef.current = onReorder;
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
 
   useEffect(() => {
     if (!enabled) return;
 
     let el = root.current;
+    const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+    const latestByGroup = new Map<string, { domIds: string[]; nextIds: string[]; at: number }>();
+    const observer = el ? new MutationObserver(() => latestByGroup.clear()) : null;
+    observer?.observe(el!, { childList: true, subtree: true });
     let start: {
       x: number;
       y: number;
@@ -176,6 +175,7 @@ export function useListReorder(
         setTimeout(() => (swallowClick = false), 400);
 
         if (targetIndex !== null) {
+          latestByGroup.delete(groupKey);
           const ids = groupItemsOf(group).map((n) => n.dataset.reorderItem!).filter(Boolean);
           const nextIds = moveItemInList(ids, movedId, targetIndex);
           if (nextIds.some((id, i) => id !== ids[i])) {
@@ -291,7 +291,12 @@ export function useListReorder(
       if (!movedId || !groupKey) return;
 
       const items = groupItemsOf(group);
-      const ids = items.map((n) => n.dataset.reorderItem!).filter(Boolean);
+      const domIds = items.map((n) => n.dataset.reorderItem!).filter(Boolean);
+      const cached = latestByGroup.get(groupKey);
+      const now = performance.now();
+      const useCached = cached && now - cached.at < 500 && sameIds(cached.domIds, domIds);
+      if (cached && !useCached) latestByGroup.delete(groupKey);
+      const ids = useCached ? cached.nextIds : domIds;
       const fromIndex = ids.indexOf(movedId);
       if (fromIndex === -1 || ids.length <= 1) return;
 
@@ -302,9 +307,9 @@ export function useListReorder(
       }
 
       e.preventDefault();
-      if (e.repeat || busyRef.current) return;
+      if (e.repeat) return;
       const nextIds = moveItemInList(ids, movedId, toIndex);
-      busyRef.current = true;
+      latestByGroup.set(groupKey, { domIds, nextIds, at: now });
       reorderRef.current(groupKey, nextIds, { movedId, toIndex, total: ids.length });
       requestAnimationFrame(() => {
         const selector = `[data-reorder-item="${CSS.escape(movedId)}"] [data-reorder-handle]`;
@@ -325,6 +330,8 @@ export function useListReorder(
     readyEl?.setAttribute("data-reorder-ready", "1");
 
     return () => {
+      observer?.disconnect();
+      latestByGroup.clear();
       readyEl?.removeAttribute("data-reorder-ready");
       end(false);
       document.removeEventListener("pointerdown", onDown);

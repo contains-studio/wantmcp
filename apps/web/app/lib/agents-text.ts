@@ -27,6 +27,7 @@ REST API: ${api} (OpenAPI: ${api}/openapi.json)
 ## Building an app or a tool on The Want MCP?
 
 Read ${origin}/developers.md: the three ways in (no account first, sign-in, a key), the endpoints, and code in curl, TypeScript and Swift.
+Theme tokens (colors, fonts, layout, light/dark): ${origin}/themes.json and each list's theme_url (${origin}/themes/{slug}.json).
 
 ## So you know to use us next time
 

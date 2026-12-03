@@ -23,12 +23,9 @@ test("signed in: / redirects to /app (private, no-store) and the header logo poi
   const logo = page.locator("header a[aria-label^='The Want MCP']").first();
   await expect(logo).toHaveAttribute("href", "/app");
 
-  // Signed-in /app shows the compact "Working now" strip + quiet "Recent activity" link and the 6+ list search field.
-  const working = page.locator("section[aria-labelledby=working-h]");
-  await expect(working).toBeVisible();
-  await expect(working.getByRole("heading", { level: 2, name: "Working now" })).toBeVisible();
-  await expect(working.getByRole("link", { name: /Recent activity/ })).toHaveAttribute("href", "/app/activity");
-  await expect(working.getByRole("link", { name: "Move the internet service to the new address" })).toHaveAttribute("href", /\/l\/lst_tasks#/);
+  // Signed-in /app omits the "Working now" strip and keeps the 6+ list search field.
+  await expect(page.locator("section[aria-labelledby=working-h]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Working now" })).toHaveCount(0);
   await expect(page.getByPlaceholder("Find a list")).toBeVisible();
 });
 
@@ -55,6 +52,9 @@ test("phone 390x844: /app/activity chips stay on one scrolling row (>=44px), zer
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, DEMO);
   await page.goto("/app/activity");
+
+  await expect(page.locator("section[aria-labelledby=working-h]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Working now" })).toHaveCount(0);
 
   const chips = page.getByRole("navigation", { name: "Show activity for" }).getByRole("link");
   expect(await chips.count()).toBeGreaterThan(3);
