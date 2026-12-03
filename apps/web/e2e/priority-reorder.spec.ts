@@ -8,10 +8,11 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 function isoDayOffset(days: number): string {
-  const d = new Date(Date.now() + days * 86_400_000);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
@@ -156,6 +157,30 @@ test("Agenda: keyboard ArrowUp / ArrowDown on drag handle reorders, keeps focus,
 
   await page.reload();
   await expect(page.locator('ul[data-reorder-group="today"] .ag-row-title')).toHaveText(["Alpha task", "Gamma task", "Beta task"]);
+
+  // Two rapid back-to-back ArrowUp presses without waiting for revalidation in between.
+  await page.locator('[data-reorder-ready="1"]').waitFor();
+  await todayGroup.getByRole("button", { name: "Reorder “Beta task”" }).focus();
+  const betaId = await todayGroup.locator("[data-reorder-item]", { hasText: "Beta task" }).getAttribute("data-reorder-item");
+  const rapidUp = page.waitForResponse((r) => {
+    if (r.request().method() !== "POST" || !r.url().includes("/l/") || !r.ok()) return false;
+    const raw = new URLSearchParams(r.request().postData() ?? "").get("item_ids");
+    if (!raw) return false;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed) && parsed[0] === betaId;
+    } catch {
+      return false;
+    }
+  });
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await rapidUp;
+  await expect(todayGroup.locator(".ag-row-title")).toHaveText(["Beta task", "Alpha task", "Gamma task"]);
+  await expect(todayGroup.getByRole("button", { name: "Reorder “Beta task”" })).toBeFocused();
+
+  await page.reload();
+  await expect(page.locator('ul[data-reorder-group="today"] .ag-row-title')).toHaveText(["Beta task", "Alpha task", "Gamma task"]);
 });
 
 test("Agenda: single-item section, DONE section, and signed-out visitor show 0 drag handles; Clear done still archives", async ({ page, browser }) => {

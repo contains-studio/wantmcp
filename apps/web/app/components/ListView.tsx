@@ -122,21 +122,22 @@ export function ListView(props: ListViewProps) {
   // Accept would slide the next one under the finger), and the connect card waits until after them.
   const openHeldCount = items.filter((i) => i.pending_review && !isDone(i)).length;
   const heldCount = isWriter ? (list.awaiting_review ?? openHeldCount) : 0;
-  const [flatPendingOrders, setFlatPendingOrders] = useState<string[][]>([]);
+  const [flatPendingOrder, setFlatPendingOrder] = useState<string[] | null>(null);
   const [flatReorderError, setFlatReorderError] = useState<string | null>(null);
   const [flatAnnouncement, setFlatAnnouncement] = useState("");
   const flatReorderFetcher = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
-  const flatReordering = useRef(false);
+  const flatInFlightRef = useRef<string[] | null>(null);
   useEffect(() => {
-    if (flatReorderFetcher.state !== "idle" || !flatReordering.current || !flatReorderFetcher.data) return;
-    flatReordering.current = false;
-    if (flatReorderFetcher.data.error) setFlatReorderError(flatReorderFetcher.data.error);
-    setFlatPendingOrders([]);
+    if (flatReorderFetcher.state !== "idle" || !flatInFlightRef.current) return;
+    const done = flatInFlightRef.current;
+    flatInFlightRef.current = null;
+    if (flatReorderFetcher.data?.error) setFlatReorderError(flatReorderFetcher.data.error);
+    setFlatPendingOrder((prev) => (prev === done ? null : prev));
   }, [flatReorderFetcher.state, flatReorderFetcher.data]);
 
   const effectiveItems = useMemo(
-    () => flatPendingOrders.reduce((acc, ids) => applyOptimisticOrder(acc, ids), items),
-    [items, flatPendingOrders],
+    () => (flatPendingOrder ? applyOptimisticOrder(items, flatPendingOrder) : items),
+    [items, flatPendingOrder],
   );
   const wanted = effectiveItems.filter((i) => !isDone(i)).slice(0, previewItems ?? Infinity);
   const openCount = Math.max(0, wanted.length - Math.min(heldCount, wanted.length));
@@ -270,8 +271,8 @@ export function ListView(props: ListViewProps) {
   const handleFlatReorder = useCallback(
     (_groupKey: string, nextIds: string[], meta: ReorderMeta) => {
       setFlatReorderError(null);
-      setFlatPendingOrders((prev) => [...prev, nextIds]);
-      flatReordering.current = true;
+      flatInFlightRef.current = nextIds;
+      setFlatPendingOrder(nextIds);
       const moved = effectiveItems.find((i) => i.id === meta.movedId);
       if (moved) {
         setFlatAnnouncement(`Moved “${moved.text}” to position ${meta.toIndex + 1} of ${meta.total}`);
@@ -286,7 +287,6 @@ export function ListView(props: ListViewProps) {
   useListReorder(flatRef, {
     enabled: canReorderFlat,
     rowDrag: false,
-    busy: flatReorderFetcher.state !== "idle",
     onReorder: handleFlatReorder,
   });
   const showCalendarTab = !preview && !thumbnail && !props.sample && (isAgenda || hasDatedItems(items, list.fields));
