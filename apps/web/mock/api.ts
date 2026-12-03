@@ -278,6 +278,17 @@ function commentOut(cm: CommentRow): Comment {
   return rest;
 }
 
+function listThemeUrl(l: ListRow, c: Caller): string {
+  const format = fmt(l);
+  const slug = l.theme || (format === "tasks" ? "today" : format === "research" ? "doc" : "sheet");
+  const params = new URLSearchParams({ format });
+  if (c) {
+    if (c.user.account_theme && c.user.account_theme !== "stickerbook") params.set("palette", c.user.account_theme);
+    if (c.user.appearance && c.user.appearance !== "system") params.set("mode", c.user.appearance);
+  }
+  return `${WEB}/themes/${encodeURIComponent(slug)}.json?${params.toString()}`;
+}
+
 function listSummary(l: ListRow, c: Caller): ListSummary {
   const owner = userById(l.owner_id);
   const out: ListSummary = {
@@ -292,6 +303,7 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
     awaiting_review: canWrite(c, l.id) ? store.items.filter((i) => i.list_id === l.id && !i.spam_at && i.pending_review && !isClosedItem(i)).length : 0,
     allow_outside_suggestions: l.allow_outside_suggestions,
     theme: l.theme ?? null,
+    theme_url: listThemeUrl(l, c),
     format: fmt(l),
     visibility: vis(l),
     created_at: l.created_at,
