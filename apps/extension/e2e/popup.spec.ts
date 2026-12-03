@@ -3,7 +3,7 @@
  * from fixtures at their https addresses. The popup is opened as a page for the tab it reads (popup.html?tab=…, the
  * same page the right-click opens when Chrome can't open the popup itself).
  */
-import { chromium, expect, test, type BrowserContext, type Page, type Worker } from "@playwright/test";
+import { chromium, expect, test, type BrowserContext, type Page, type Route, type Worker } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -274,4 +274,38 @@ test("a refused refresh signs out and says so", async () => {
   const p = await popup(tabId);
   await expect(p.getByRole("button", { name: "Sign in" })).toBeVisible();
   expect(await sw.evaluate(async () => (await chrome.storage.local.get("tokens")).tokens)).toBeUndefined();
+});
+
+test("broken pictures are hidden, stay hidden after Show more, and are dropped on save", async () => {
+  await signIn();
+  const extraImgs = Array.from({ length: 9 }, (_, i) => `<img src="https://cdn.example/extra-${i + 3}.png" width="400" height="400">`).join("");
+  const html = `<!doctype html><html lang="en-US"><head><title>Broken photo test</title>
+<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: "Desk tray",
+    image: ["https://cdn.example/broken-1.png", "https://cdn.example/good-2.png"],
+    offers: { "@type": "Offer", price: "45.00", priceCurrency: "USD" },
+  })}</script></head><body><h1>Desk tray</h1>${extraImgs}</body></html>`;
+  const pageRoute = (r: Route) => r.fulfill({ contentType: "text/html; charset=utf-8", body: html });
+  const brokenImgRoute = (r: Route) => r.fulfill({ status: 404 });
+  await context.route("https://shop.example/p/broken-photo", pageRoute);
+  await context.route("https://cdn.example/broken-1.png", brokenImgRoute);
+  try {
+    const { tabId } = await tabFor("https://shop.example/p/broken-photo");
+    const p = await popup(tabId);
+    await expect(p.locator('button.img[data-url="https://cdn.example/broken-1.png"]')).toBeHidden();
+    await expect(p.getByText("1 chosen · 1 is the main one")).toBeVisible();
+    await expect(p.getByRole("button", { name: "Picture 2, the main one" })).toBeVisible();
+    await p.getByRole("button", { name: "Show 1 more" }).click();
+    await expect(p.locator('button.img[data-url="https://cdn.example/broken-1.png"]')).toBeHidden();
+    await p.getByRole("button", { name: "Add to list" }).click();
+    await expect(p.getByRole("heading", { name: "Added to Home office refresh" })).toBeVisible();
+    const entry = (posted(/items$/)[0]!.body as { entry: Record<string, unknown> }).entry;
+    expect(entry.image_url).toBe("https://cdn.example/good-2.png");
+    expect(entry.images).toBeUndefined();
+  } finally {
+    await context.unroute("https://cdn.example/broken-1.png", brokenImgRoute);
+    await context.unroute("https://shop.example/p/broken-photo", pageRoute);
+  }
 });

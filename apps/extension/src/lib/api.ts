@@ -1,5 +1,5 @@
 /** The REST calls the popup makes, with the sign-in's access token, refreshed when it runs out. */
-import { expiring, refreshTokens, type AuthConfig, type Tokens } from "./auth.ts";
+import { AuthError, expiring, refreshTokens, type AuthConfig, type Tokens } from "./auth.ts";
 
 export type ListFormat = "shopping" | "tasks" | "research";
 
@@ -56,6 +56,7 @@ export class Api {
   private auth: AuthConfig;
   private tokens: TokenStore;
   private fetchFn: typeof fetch;
+  private refreshing: Promise<string | null> | null = null;
   constructor(apiOrigin: string, auth: AuthConfig, tokens: TokenStore, fetchFn: typeof fetch = (...a) => fetch(...a)) {
     this.apiOrigin = apiOrigin;
     this.auth = auth;
@@ -64,31 +65,46 @@ export class Api {
   }
 
   /** A token that is good for the next minute, refreshed if needed; null when signed out (or the refresh is refused). */
-  private async token(force = false): Promise<string | null> {
+  private async token(failedToken?: string): Promise<string | null> {
     const t = await this.tokens.get();
     if (!t) return null;
-    if (!force && !expiring(t)) return t.access_token;
+    if (t.access_token !== failedToken && !expiring(t)) return t.access_token;
     if (!t.refresh_token) return null;
-    try {
-      const next = await refreshTokens(this.auth, t.refresh_token);
-      await this.tokens.set(next);
-      return next.access_token;
-    } catch {
-      await this.tokens.set(null);
-      return null;
+    if (!this.refreshing) {
+      this.refreshing = (async () => {
+        try {
+          const next = await refreshTokens({ ...this.auth, fetch: this.auth.fetch ?? this.fetchFn }, t.refresh_token);
+          await this.tokens.set(next);
+          return next.access_token;
+        } catch (e) {
+          // Only clear stored sign-in when the server explicitly rejects the grant/client (4xx); keep tokens across transient 5xx/offline failures.
+          if (e instanceof AuthError && e.status !== undefined && e.status >= 400 && e.status < 500) {
+            await this.tokens.set(null);
+            return null;
+          }
+          throw e;
+        } finally {
+          this.refreshing = null;
+        }
+      })();
     }
+    return this.refreshing;
   }
 
   async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    let failedToken: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const token = await this.token(attempt > 0);
+      const token = await this.token(failedToken);
       if (!token) throw new ApiError("You're signed out", 401, "signed_out");
       const res = await this.fetchFn(`${this.apiOrigin}/v1${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
-      if (res.status === 401 && attempt === 0) continue;
+      if (res.status === 401 && attempt === 0) {
+        failedToken = token;
+        continue;
+      }
       const j = (await res.json().catch(() => null)) as { error?: { code: string; message: string; details?: Record<string, unknown> } } | null;
       if (!res.ok) {
         if (res.status === 401) await this.tokens.set(null);

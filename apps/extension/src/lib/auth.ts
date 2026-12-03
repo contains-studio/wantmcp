@@ -49,9 +49,11 @@ export function authorizeUrl(c: AuthConfig, p: { challenge: string; state: strin
 
 export class AuthError extends Error {
   readonly code: "cancelled" | "denied" | "state" | "server";
-  constructor(message: string, code: AuthError["code"] = "server") {
+  readonly status?: number;
+  constructor(message: string, code: AuthError["code"] = "server", status?: number) {
     super(message);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -77,7 +79,7 @@ async function tokenCall(c: AuthConfig, body: Record<string, string>, now: numbe
     body: new URLSearchParams({ ...body, client_id: c.clientId, resource: resourceOf(c.authOrigin) }),
   });
   const j = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string };
-  if (!res.ok || !j.access_token) throw new AuthError(j.error_description || j.error || `Sign-in failed (${res.status})`, "server");
+  if (!res.ok || !j.access_token) throw new AuthError(j.error_description || j.error || `Sign-in failed (${res.status})`, "server", res.status);
   return { access_token: j.access_token, refresh_token: j.refresh_token ?? body.refresh_token ?? "", expires_at: now + (j.expires_in ?? 3600) * 1000 };
 }
 

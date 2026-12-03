@@ -12,12 +12,13 @@ export function ProductPhotos({ main, more = [], alt, eager = false }: { main: s
   const all = [...new Set([main, ...more].filter((u): u is string => !!u))];
   const [shown, setShown] = useState(0);
   if (all.length <= 1) return <ProductImage src={main ?? all[0] ?? null} alt={alt} eager={eager} />;
+  const active = shown < all.length ? shown : 0;
   return (
     <div className="product-photos">
-      <ProductImage key={all[shown]} src={all[shown]!} alt={alt} eager={eager} />
+      <ProductImage key={all[active]} src={all[active]!} alt={alt} eager={eager} />
       <div className="photo-thumbs" role="group" aria-label={`${all.length} pictures`}>
         {all.map((u, i) => (
-          <button key={u} type="button" aria-pressed={i === shown} aria-label={`Picture ${i + 1} of ${all.length}`} onClick={() => setShown(i)}>
+          <button key={u} type="button" aria-pressed={i === active} aria-label={`Picture ${i + 1} of ${all.length}`} onClick={() => setShown(i)}>
             <img src={u} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={44} height={44} />
           </button>
         ))}

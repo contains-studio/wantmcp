@@ -231,13 +231,24 @@ function imagePicker(): HTMLElement {
     sync();
   };
   for (const [i, url] of pics.entries()) {
-    grid.append(
-      h(
-        "button",
-        { class: "img", type: "button", "data-url": url, "data-i": String(i + 1), hidden: i >= SHOWN_PICTURES, onclick: () => toggle(url) },
-        h("img", { src: url, alt: "", referrerpolicy: "no-referrer", loading: "lazy", onerror: (e: Event) => ((e.target as HTMLElement).closest("button")!.hidden = true) }),
-      ),
+    const btn = h("button", { class: "img", type: "button", "data-url": url, "data-i": String(i + 1), hidden: i >= SHOWN_PICTURES, onclick: () => toggle(url) });
+    btn.append(
+      h("img", {
+        src: url,
+        alt: "",
+        referrerpolicy: "no-referrer",
+        loading: "lazy",
+        onerror: () => {
+          btn.dataset.broken = "1";
+          btn.hidden = true;
+          if (d.images.includes(url)) {
+            d.images = d.images.filter((u) => u !== url);
+            sync();
+          }
+        },
+      }),
     );
+    grid.append(btn);
   }
   clear.addEventListener("click", () => {
     d.images = [];
@@ -245,7 +256,9 @@ function imagePicker(): HTMLElement {
     sync();
   });
   more?.addEventListener("click", () => {
-    for (const b of grid.querySelectorAll<HTMLButtonElement>("button.img")) b.hidden = false;
+    for (const b of grid.querySelectorAll<HTMLButtonElement>("button.img")) {
+      if (!b.dataset.broken) b.hidden = false;
+    }
     more.remove();
   });
   sync();
