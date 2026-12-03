@@ -50,45 +50,68 @@ export function AgendaView({
   const [categoryValue, setCategoryValue] = useState("");
 
   const reorderFetcher = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
-  const [pendingOrders, setPendingOrders] = useState<string[][]>([]);
+  const [pendingOrders, setPendingOrders] = useState<Record<string, string[]>>({});
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
-  const reordering = useRef(false);
+  const inFlightRef = useRef<{ groupKey: string; ids: string[] } | null>(null);
+  const queuedRef = useRef<Map<string, string[]>>(new Map());
+  const submitRef = useRef(reorderFetcher.submit);
+  submitRef.current = reorderFetcher.submit;
+
+  const submitReorder = useCallback((groupKey: string, ids: string[]) => {
+    inFlightRef.current = { groupKey, ids };
+    submitRef.current(
+      { intent: "reorder-items", item_ids: JSON.stringify(ids) },
+      { method: "post" },
+    );
+  }, []);
 
   useEffect(() => {
-    if (reorderFetcher.state !== "idle" || !reordering.current || !reorderFetcher.data) return;
-    reordering.current = false;
-    if (reorderFetcher.data.error) setReorderError(reorderFetcher.data.error);
-    setPendingOrders([]);
-  }, [reorderFetcher.state, reorderFetcher.data]);
+    if (reorderFetcher.state !== "idle" || !inFlightRef.current) return;
+    const done = inFlightRef.current;
+    inFlightRef.current = null;
+    if (reorderFetcher.data?.error) setReorderError(reorderFetcher.data.error);
+    setPendingOrders((prev) => {
+      if (prev[done.groupKey] !== done.ids) return prev;
+      const next = { ...prev };
+      delete next[done.groupKey];
+      return next;
+    });
+    const nextQueued = queuedRef.current.entries().next();
+    if (!nextQueued.done) {
+      const [nextGroup, nextIds] = nextQueued.value;
+      queuedRef.current.delete(nextGroup);
+      submitReorder(nextGroup, nextIds);
+    }
+  }, [reorderFetcher.state, reorderFetcher.data, submitReorder]);
 
   const effectiveItems = useMemo(
-    () => pendingOrders.reduce((acc, ids) => applyOptimisticOrder(acc, ids), items),
+    () => Object.values(pendingOrders).reduce((acc, ids) => applyOptimisticOrder(acc, ids), items),
     [items, pendingOrders],
   );
 
   const rootRef = useRef<HTMLDivElement>(null);
   const handleReorder = useCallback(
-    (_groupKey: string, nextIds: string[], meta: ReorderMeta) => {
+    (groupKey: string, nextIds: string[], meta: ReorderMeta) => {
       setReorderError(null);
-      setPendingOrders((prev) => [...prev, nextIds]);
-      reordering.current = true;
+      setPendingOrders((prev) => ({ ...prev, [groupKey]: nextIds }));
       const moved = effectiveItems.find((i) => i.id === meta.movedId);
       if (moved) {
         setLiveAnnouncement(`Moved “${moved.text}” to position ${meta.toIndex + 1} of ${meta.total}`);
       }
-      reorderFetcher.submit(
-        { intent: "reorder-items", item_ids: JSON.stringify(nextIds) },
-        { method: "post" },
-      );
+      if (reorderFetcher.state === "submitting" && inFlightRef.current && inFlightRef.current.groupKey !== groupKey) {
+        queuedRef.current.set(groupKey, nextIds);
+        return;
+      }
+      queuedRef.current.delete(groupKey);
+      submitReorder(groupKey, nextIds);
     },
-    [effectiveItems, reorderFetcher],
+    [effectiveItems, reorderFetcher.state, submitReorder],
   );
 
   useListReorder(rootRef, {
     enabled: canReorder,
     rowDrag: true,
-    busy: reorderFetcher.state !== "idle",
     onReorder: handleReorder,
   });
 
