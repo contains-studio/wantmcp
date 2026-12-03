@@ -45,6 +45,9 @@ jobs:
     container: &browser_container
       image: mcr.microsoft.com/playwright:v${{ needs.check.outputs.playwright_version }}-noble
       options: --ipc=host
+      env:
+        # Bind the mock dev server to the same localhost family used by Node's HTTP client.
+        NODE_OPTIONS: --dns-result-order=ipv4first
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -102,7 +105,7 @@ jobs:
         run: |
           node scripts/ensure-dev-vars.mjs
           node node_modules/@react-router/dev/bin.cjs dev --port 5181 --strictPort > dev.log 2>&1 &
-          for _ in $(seq 1 90); do curl -s -o /dev/null -H "x-wantmcp-check: 1" http://localhost:5181/ && exit 0; sleep 2; done
+          for _ in $(seq 1 90); do curl -4fs -o /dev/null -H "x-wantmcp-check: 1" http://localhost:5181/ && exit 0; sleep 2; done
           cat dev.log; exit 1
       - name: Accessibility, every page and look, both schemes (check:a11y, part ${{ matrix.part }} of 3)
         run: CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')" node scripts/check-a11y.mjs http://localhost:5181 --themes --part=${{ matrix.part }}/3
