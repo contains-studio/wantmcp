@@ -101,7 +101,7 @@ describe("hasDueTime & formatting", () => {
     assert.equal(formatDueTime("2026-12-15T23:59:59Z"), "");
     assert.match(formatDueTime("2026-12-15T14:30:00Z"), /2:30\s*PM/i);
     assert.match(formatDue("2026-12-15T14:30:00Z"), /15 Dec.*2:30\s*PM/i);
-    assert.doesNotMatch(formatDue("2026-12-15T23:59:59Z"), /PM|AM/);
+    assert.equal(formatDue("2026-12-15T23:59:59Z"), "Tue 15 Dec");
     assert.deepEqual(dueInputParts("2026-12-15T23:59:59Z"), { date: "2026-12-15", time: "" });
     assert.deepEqual(dueInputParts("2026-12-15T14:30:00Z"), { date: "2026-12-15", time: "14:30" });
   });
