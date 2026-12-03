@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   check:
+    outputs:
+      playwright_version: ${{ steps.playwright.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -22,6 +24,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Read the installed Playwright version for the browser runners
+        id: playwright
+        working-directory: apps/web
+        run: node -p "'version=' + require('@playwright/test/package.json').version" >> "$GITHUB_OUTPUT"
       - name: Typecheck, unit tests and contrast check (every workspace package)
         run: pnpm check
       - name: Build the web app
@@ -33,7 +39,15 @@ jobs:
   # review-fixes) and ran about 7 minutes; with 6 the heaviest holds about 4 minutes of tests. A shard's limit still
   # catches a hang.
   e2e:
+    needs: check
     runs-on: ubuntu-latest
+    # The version-matched image ships the browsers, fonts and shared libraries together.
+    container: &browser_container
+      image: mcr.microsoft.com/playwright:v${{ needs.check.outputs.playwright_version }}-noble
+      options: --ipc=host
+      env:
+        # Bind the mock dev server to the same localhost family used by Node's HTTP client.
+        NODE_OPTIONS: --dns-result-order=ipv4first
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -50,8 +64,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium for Playwright
-        run: pnpm exec playwright install --with-deps chromium
       # The suite starts the dev server against the in-process mock API (.dev.vars.example).
       - name: End-to-end tests, desktop and phone, with an axe pass
         run: pnpm test:e2e --shard=${{ matrix.shard }}/6
@@ -70,7 +82,9 @@ jobs:
   # check:a11y's sweep is split over three jobs (--part), each with its own dev server, so the whole sweep still runs
   # on every push without making the run longer than the e2e shards; part 1 also runs check:private.
   live-checks:
+    needs: check
     runs-on: ubuntu-latest
+    container: *browser_container
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -87,13 +101,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
       - name: Start the dev server on the mock
         run: |
           node scripts/ensure-dev-vars.mjs
           node node_modules/@react-router/dev/bin.cjs dev --port 5181 --strictPort > dev.log 2>&1 &
-          for i in $(seq 1 90); do curl -s -o /dev/null -H "x-wantmcp-check: 1" http://localhost:5181/ && exit 0; sleep 2; done
+          for _ in $(seq 1 90); do curl -4fs -o /dev/null -H "x-wantmcp-check: 1" http://localhost:5181/ && exit 0; sleep 2; done
           cat dev.log; exit 1
       - name: Accessibility, every page and look, both schemes (check:a11y, part ${{ matrix.part }} of 3)
         run: CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')" node scripts/check-a11y.mjs http://localhost:5181 --themes --part=${{ matrix.part }}/3
@@ -101,10 +113,11 @@ jobs:
         if: matrix.part == 1
         run: node scripts/check-private.mjs http://localhost:5181
 
-  # The one check of the looks in WebKit at phone width (the owner's phone is an iPhone). The e2e jobs install
-  # Chromium only, where it skips itself; here WebKit is installed and a missing WebKit fails instead of skipping.
+  # This dedicated iPhone-width pass requires WebKit and fails if it cannot launch.
   webkit:
+    needs: check
     runs-on: ubuntu-latest
+    container: *browser_container
     timeout-minutes: 12
     defaults:
       run:
@@ -117,7 +130,5 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install Chromium and WebKit
-        run: pnpm exec playwright install --with-deps chromium webkit
       - name: The looks, and where links into a page land, in WebKit as on an iPhone
         run: E2E_REQUIRE_WEBKIT=1 pnpm test:e2e e2e/explorations.spec.ts e2e/anchors.spec.ts e2e/list-bar.spec.ts -g "the same in WebKit"

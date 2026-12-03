@@ -59,8 +59,11 @@ export function formatDateTime(ts: Timestamp): string {
   );
 }
 
-export function formatDate(ts: Timestamp): string {
-  return new Date(ts).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+export function formatDate(ts: Timestamp, opts: { local?: boolean } = {}): string {
+  // ICU versions differ on the comma after the weekday. Keep the first paint identical in WebKit and the Worker.
+  return new Date(ts).toLocaleDateString("en-GB", {
+    weekday: "short", day: "numeric", month: "short", ...(opts.local ? {} : { timeZone: "UTC" }),
+  }).replace(",", "");
 }
 
 const DATE_ONLY_SENTINEL = /T(?:23:59:59|00:00:00)(?:\.000)?Z$/i;
@@ -92,15 +95,12 @@ export function formatDueTime(ts: Timestamp, opts: { local?: boolean } = {}): st
 }
 
 /**
- * Due date (and time when explicit): "Tue, 15 Dec" for date-only, "Tue, 15 Dec, 2:30 PM" when timed.
+ * Due date (and time when explicit): "Tue 15 Dec" for date-only, "Tue 15 Dec, 2:30 PM" when timed.
  * Pass `{ local: true }` only after hydration so SSR and client initial render always match.
  */
 export function formatDue(ts: Timestamp, opts: { local?: boolean } = {}): string {
   if (!hasDueTime(ts)) return formatDate(ts);
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return formatDate(ts);
-  const tz = opts.local ? {} : { timeZone: "UTC" as const };
-  const datePart = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...tz });
+  const datePart = formatDate(ts, opts);
   const timePart = formatDueTime(ts, opts);
   return timePart ? `${datePart}, ${timePart}` : datePart;
 }
