@@ -99,14 +99,14 @@ export function AgendaView({
       if (moved) {
         setLiveAnnouncement(`Moved “${moved.text}” to position ${meta.toIndex + 1} of ${meta.total}`);
       }
-      if (reorderFetcher.state === "submitting" && inFlightRef.current && inFlightRef.current.groupKey !== groupKey) {
+      if (inFlightRef.current && inFlightRef.current.groupKey !== groupKey) {
         queuedRef.current.set(groupKey, nextIds);
         return;
       }
       queuedRef.current.delete(groupKey);
       submitReorder(groupKey, nextIds);
     },
-    [effectiveItems, reorderFetcher.state, submitReorder],
+    [effectiveItems, submitReorder],
   );
 
   useListReorder(rootRef, {
