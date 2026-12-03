@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clientKind, liveBrands, MSGBLAST_WANTS_RELEASED, msgblastNote } from "./brands.ts";
+import { agentMark, clientKind, liveBrands, MSGBLAST_WANTS_RELEASED, msgblastNote } from "./brands.ts";
 
 /** Owner, 27 Nov 2026: one constant flips msgblast from "not out yet" to "out" the day 0.12.0 ships. */
 test("before msgblast 0.12.0: the note leads its steps, and it is not in the home row", () => {
@@ -24,4 +24,10 @@ test("an app takes a plain key; a chat agent, the prompt; a typed name, the key"
   assert.equal(clientKind("Claude").kind, "chat");
   assert.equal(clientKind("claude code").kind, "chat");
   assert.equal(clientKind("Pantry Pal").kind, "app");
+});
+
+test("Cursor keeps its chat setup without appearing in logo rows or agent marks", () => {
+  assert.equal(clientKind("Cursor").kind, "chat");
+  assert.equal(agentMark("Cursor"), null);
+  assert.ok(!liveBrands(true).some((brand) => brand.id === "cursor"));
 });
