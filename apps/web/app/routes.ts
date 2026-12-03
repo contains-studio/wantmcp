@@ -38,6 +38,7 @@ export default [
   route("connect/key", "routes/connect-key.tsx"),
   route("developers", "routes/developers.tsx"),
   route("developers.md", "routes/developers-md.ts"),
+  route("themes.json", "routes/themes-json.ts"),
   route("themes", "routes/themes.tsx"),
   route("templates", "routes/templates.tsx"),
   route("templates/:slug", "routes/template-preview.tsx"),
@@ -47,6 +48,7 @@ export default [
   route("explorations/redesigning-the-looks/frame/:version/:slug", "routes/explorations-looks-frame.tsx"),
   // The comparison's first address, from before it was an essay.
   route("themes/compare/*", "routes/redirects.ts", { id: "redirect-compare" }),
+  route("themes/:slug.json", "routes/theme-json.ts"),
   route("themes/:slug", "routes/theme-preview.tsx"),
   route("for", "routes/for.tsx"),
   route("start", "routes/start.tsx"),
