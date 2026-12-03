@@ -61,11 +61,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   const q = (url.searchParams.get("q") ?? "").trim();
   const flash = readFlash(request);
-  // Active agent status notes across lists, newest first (compact "Working now" strip).
-  const working = cards
-    .filter((c) => c.note)
-    .map((c) => ({ listId: c.id, listTitle: c.title, ...c.note! }))
-    .sort((a, b) => b.at.localeCompare(a.at));
   return data(
     {
       bio: user.bio ?? null,
@@ -76,7 +71,6 @@ export async function loader({ request }: Route.LoaderArgs) {
       waiting: waiting.questions,
       waitingTotal: waiting.count,
       needsTotal: needs?.total ?? null,
-      working,
       showAllQuestions: url.searchParams.get("questions") === "all",
       hasAgent: agents.length > 0,
       // Per list: whether one of the person's own agents on it has ever connected (review A3).
@@ -120,7 +114,7 @@ async function act({ request }: Route.ActionArgs) {
 }
 
 export default function AppHome({ loaderData }: Route.ComponentProps) {
-  const { cards, listCount, q, invites, waiting, waitingTotal, showAllQuestions, hasAgent, bio, needsTotal, working } = loaderData;
+  const { cards, listCount, q, invites, waiting, waitingTotal, showAllQuestions, hasAgent, bio, needsTotal } = loaderData;
   const firstRun = listCount === 0 || !hasAgent;
   // Answers are confirmed here: the answered card itself leaves the page once the question is gone.
   const [announce, setAnnounce] = useState(loaderData.flash ?? "");
@@ -177,40 +171,6 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
         )}
         {firstRun && !loaderData.listsError && (
           <FirstRun hasList={listCount > 0} hasItem={cards.some((c) => c.items + c.held > 0)} hasAgent={hasAgent} firstListId={cards[0]?.id ?? null} needsBio={!bio} />
-        )}
-
-        {working.length > 0 && !q && (
-          <section aria-labelledby="working-h" className="grid gap-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="working-h" className="text-[0.95rem] font-semibold text-ink-2">
-                Working now
-              </h2>
-              <Link to="/app/activity" className="hit link text-[0.88rem] font-medium text-ink-2">
-                Recent activity<span aria-hidden="true">&nbsp;›</span>
-              </Link>
-            </div>
-            <ul className="card grid divide-y divide-line p-0">
-              {working.slice(0, 3).map((w) => (
-                <li key={w.anchor} className="px-5 py-3.5 text-[0.92rem]">
-                  <p className="flex items-baseline gap-2 leading-snug">
-                    <span className="min-w-0 flex-1">
-                      <ActorTag actor={w.actor} compact /> <span className="text-ink-2">on</span>{" "}
-                      <Link to={`/l/${w.listId}#${w.anchor}`} className="link font-medium text-ink">
-                        {w.item}
-                      </Link>
-                      <span className="text-ink-2">: </span>
-                      <span className="text-ink">“{cutAtWord(w.text, 90)}”</span>
-                    </span>
-                    {w.timed && (
-                      <span className="flex-none text-[0.82rem] text-ink-3">
-                        <Time ts={w.at} />
-                      </span>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
         )}
 
         {listCount > 0 && (
