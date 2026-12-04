@@ -71,6 +71,7 @@ export function useEntryFiles(entry: Target, canWrite: boolean) {
     });
     // A refusal is read and done with: the next try clears it.
     setSending((all) => [...all.filter((s) => !s.error), ...queue.map((q) => q.row)]);
+    const added: number[] = [];
     await Promise.all(
       queue
         .filter((q) => !q.row.error)
@@ -79,11 +80,17 @@ export function useEntryFiles(entry: Target, canWrite: boolean) {
           patch(row.key, { cancel: up.cancel });
           const error = await up.done;
           if (error) return patch(row.key, { error, cancel: undefined });
-          // The row stays until the page has the file, so it never blinks away.
-          await revalidator.revalidate();
-          drop(row.key);
+          added.push(row.key);
         }),
     );
+    if (!added.length) return;
+    // The rows stay until the page has the files, so they never blink away. One reload for the whole batch: a second
+    // one would interrupt the first.
+    try {
+      await revalidator.revalidate();
+    } finally {
+      setSending((all) => all.filter((s) => !added.includes(s.key)));
+    }
   }
 
   const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
@@ -161,7 +168,9 @@ export function EntryFiles({ files, className = "" }: { files: Files; className?
           ref={files.input}
           type="file"
           multiple
-          hidden
+          // Rendered, not display:none: Safari won't open the picker for a file input that isn't.
+          className="sr-only"
+          tabIndex={-1}
           accept={FILE_ACCEPT}
           aria-label={`Add files to “${files.entry.title}”`}
           onChange={(e) => {
@@ -206,7 +215,7 @@ export function EntryFiles({ files, className = "" }: { files: Files; className?
               ))}
             </ul>
           )}
-          {files.writer && !files.full && (
+          {files.writer && live && !files.full && (
             <button type="button" className="add-link" onClick={files.pick}>
               <span aria-hidden="true">+</span> Add a file
             </button>
