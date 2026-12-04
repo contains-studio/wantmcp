@@ -27,6 +27,9 @@ const KINDS: Array<[type: string, word: string, endings: string[]]> = [
 /** For the file picker. Naming JPEG (and not HEIC) makes an iPhone hand over its photos as JPEG. */
 export const FILE_ACCEPT = KINDS.flatMap(([type, , endings]) => [type, ...endings.map((e) => `.${e}`)]).join(",");
 
+/** Shown in place of "Add a file" once an entry holds all it can, so the missing button has a reason. */
+export const FILE_FULL_NOTE = `${MAX_FILES} files is the most that fit here. Remove one to add another.`;
+
 export const FILE_ERRORS = {
   kind: "That kind of file can't be added. Use a PDF, picture, text, CSV, Word or Excel file.",
   mismatch: "That file can't be read: what's inside doesn't match its name.",

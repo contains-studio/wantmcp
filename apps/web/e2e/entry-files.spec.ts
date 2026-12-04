@@ -70,6 +70,15 @@ test("each refusal is one plain sentence, and the entry carries on", async ({ pa
   await says("There are already 5 files here. Remove one to add another.");
   await expect(card.getByRole("list", { name: "Files", exact: true }).getByRole("link")).toHaveCount(5);
   await expect(card.getByRole("button", { name: "Add a file" })).toHaveCount(0);
+  // Once the refusal is dismissed, the missing button still has a reason; it goes when there is room again.
+  const note = card.getByText("5 files is the most that fit here. Remove one to add another.");
+  await expect(note).toHaveCount(0);
+  await card.getByRole("button", { name: "Dismiss 6.txt" }).click();
+  await expect(note).toBeVisible();
+  await card.getByRole("button", { name: "Remove 1.txt" }).click();
+  await page.getByRole("button", { name: "Remove file" }).click();
+  await expect(note).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Add a file" })).toBeVisible();
 });
 
 test("a file of 10 MB dropped on the entry is added whole", async ({ page }) => {

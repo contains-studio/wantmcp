@@ -5,7 +5,7 @@
  */
 import { useContext, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { FILE_ACCEPT, FILE_ERRORS, fileKind, fileProblem, fileSize, fileType, MAX_FILES } from "~/lib/files";
+import { FILE_ACCEPT, FILE_ERRORS, FILE_FULL_NOTE, fileKind, fileProblem, fileSize, fileType, MAX_FILES } from "~/lib/files";
 import { NETWORK_MESSAGE } from "~/lib/errors";
 import { useHydrated } from "~/lib/hooks";
 import type { Attachment, Entry } from "~/lib/types";
@@ -216,6 +216,8 @@ export function EntryFiles({ files, className = "" }: { files: Files; className?
               <span aria-hidden="true">+</span> Add a file
             </button>
           )}
+          {/* Full: say why there is no way to add, unless a refused file is already saying it. */}
+          {files.writer && files.full && !files.sending.some((s) => s.error === FILE_ERRORS.full) && <p className="hint py-1">{FILE_FULL_NOTE}</p>}
         </div>
       )}
     </>
