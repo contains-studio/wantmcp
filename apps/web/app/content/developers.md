@@ -222,7 +222,7 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 | Post an entry (a product, update or answer) | `POST /v1/items/{id}/entries` | `{ title, product_url, retailer, price?, currency?, price_source?, description?, image_url? }` |
 | Upload a file attachment to an entry (writers only) | `POST /v1/entries/{id}/attachments` | `multipart/form-data` (`file` field) or raw binary body with `Content-Type` + `X-Filename` (or `?filename=`); max 10 MB, 5/entry |
 | Mint a single-use 10-minute PUT upload URL (writers only) | `POST /v1/entries/{id}/attachments/upload-url` | `{ filename, content_type, size_bytes? }` -> `{ attachment_id, upload_url, method, headers, expires_at, max_bytes }` |
-| Complete a signed upload URL | `PUT /v1/attachments/upload/{token}` | Raw file bytes matching `Content-Type` (no `Authorization` header; max 10 MB) |
+| Complete a signed upload URL | `PUT /v1/attachments/upload/{token}` or `POST /v1/attachments/upload/{token}` | Raw file bytes matching `Content-Type`, or `POST` `multipart/form-data` (`file` field); accepted on both `mcp.wantmcp.com` and `api.wantmcp.com` (no `Authorization` header; max 10 MB) |
 | Download an entry attachment | `GET /v1/attachments/{id}` | `?inline=1` renders PDF or raster images inline; 404 for unauthorized private lists |
 | Remove an attachment (uploader, entry author or owner) | `DELETE /v1/attachments/{id}` | |
 | A new price | `POST /v1/entries/{id}/prices` | `{ price, currency, source?, note? }` |
