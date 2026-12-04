@@ -12,11 +12,11 @@ const text = (name: string, body = "hello") => ({ name, mimeType: "text/plain", 
 /** The first entry on a list that can take a file. Its picker is there once the page is live. */
 async function firstEntry(page: Page, list = "lst_tasks") {
   await page.goto(`/l/${list}`);
-  const input = page.locator('article input[type="file"][hidden]').first();
+  const input = page.locator('article input[type="file"][multiple]').first();
   await expect(input).toBeAttached();
   const id = (await input.evaluate((el) => el.closest("article")!.id))!;
   await page.goto(`/l/${list}#${id}`);
-  const add = page.locator(`article#${id} input[type="file"][hidden]`);
+  const add = page.locator(`article#${id} input[type="file"][multiple]`);
   await expect(add).toBeAttached();
   return { id, card: page.locator(`article#${id}`), add };
 }
@@ -124,7 +124,7 @@ test("a public list's visitor can open its files and change nothing", async ({ p
   await signIn(page, DEMO);
   await page.goto("/l/lst_desk2026");
   const card = page.locator("article.entry-card").first();
-  await card.locator('input[type="file"][hidden]').setInputFiles(PDF);
+  await card.locator('input[type="file"][multiple]').setInputFiles(PDF);
   await expect(card.locator(".file-row a")).toHaveCount(1);
 
   const context = await browser.newContext({ extraHTTPHeaders: { "x-wantmcp-check": "1" } });
@@ -157,6 +157,7 @@ test("without JavaScript a file is added by a plain form, and a refusal has a wa
   await add(PDF);
   await expect(page).toHaveURL(new RegExp(`/l/lst_tasks#${id}$`));
   await expect(entry.getByRole("link", { name: PDF.name })).toBeVisible();
+  await expect(entry.locator(".entry-files").getByRole("button", { name: "Add a file" })).toHaveCount(0);
   await add({ ...PDF, buffer: Buffer.from("not a pdf") });
   await expect(page.getByRole("heading")).toHaveText("That file can't be read: what's inside doesn't match its name.");
   await page.getByRole("link", { name: "Back to the list" }).click();

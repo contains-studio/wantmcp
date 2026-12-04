@@ -51,6 +51,7 @@ export function useEntryFiles(entry: Target, canWrite: boolean) {
   const writer = canWrite && !preview;
   const input = useRef<HTMLInputElement>(null);
   const next = useRef(0);
+  const refreshed = useRef(Promise.resolve());
   const [rows, setSending] = useState<Sending[]>([]);
   const [over, setOver] = useState(false);
   const revalidator = useRevalidator();
@@ -79,8 +80,10 @@ export function useEntryFiles(entry: Target, canWrite: boolean) {
           patch(row.key, { cancel: up.cancel });
           const error = await up.done;
           if (error) return patch(row.key, { error, cancel: undefined });
-          // The row stays until the page has the file, so it never blinks away.
-          await revalidator.revalidate();
+          // The row stays until the page has the file, so it never blinks away. One refresh at a time: each starts after
+          // its own file is saved, so it always brings it.
+          refreshed.current = refreshed.current.then(() => revalidator.revalidate()).catch(() => {});
+          await refreshed.current;
           drop(row.key);
         }),
     );
@@ -161,9 +164,11 @@ export function EntryFiles({ files, className = "" }: { files: Files; className?
           ref={files.input}
           type="file"
           multiple
-          hidden
+          // Out of sight, not display: none, which some versions of Safari won't open a picker for.
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
           accept={FILE_ACCEPT}
-          aria-label={`Add files to “${files.entry.title}”`}
           onChange={(e) => {
             const picked = [...(e.currentTarget.files ?? [])];
             e.currentTarget.value = ""; // the same file can be picked again
@@ -206,7 +211,7 @@ export function EntryFiles({ files, className = "" }: { files: Files; className?
               ))}
             </ul>
           )}
-          {files.writer && !files.full && (
+          {files.writer && live && !files.full && (
             <button type="button" className="add-link" onClick={files.pick}>
               <span aria-hidden="true">+</span> Add a file
             </button>
