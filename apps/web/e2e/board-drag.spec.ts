@@ -178,3 +178,33 @@ test.describe("without JavaScript", () => {
     await expect(column(page, "Done").locator(".ix-card").filter({ hasText: "Oakline Kitchens" })).toHaveCount(1);
   });
 });
+
+test("board auto-expands with wide windows and has no horizontal scrollbar on 3 or 5 columns", async ({ page }) => {
+  await signIn(page, DEMO);
+
+  // Default 3-column status board at 1280px and 1800px
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(REMODEL);
+  const cols = page.locator(".ix-columns");
+  await expect(cols).toBeVisible();
+  expect(await cols.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1800, height: 900 });
+  expect(await cols.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await cols.boundingBox())!.width).toBeGreaterThan(1650);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // 5-column stage board at 1280px and 1800px
+  const origin = new URL(page.url()).origin;
+  await page.goto("/app/lists/lst_remodel/settings");
+  await page.request.post("/app/lists/lst_remodel/settings", { form: { intent: "group-by", group_by: "stage" }, headers: { origin } });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(REMODEL);
+  expect(await cols.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 1800, height: 900 });
+  expect(await cols.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await cols.boundingBox())!.width).toBeGreaterThan(1650);
+});

@@ -1,7 +1,7 @@
 /* Board: kanban on a calm ground. Columns are quiet wells with a count; cards are white; the status is
    drawn before each column's name. No backdrop gradient: the cards are the colour. */
 .themed.tpl-board { --well: var(--sunk); background: var(--paper); }
-.themed.tpl-board > .wrap, .themed.tpl-board .list-hero > .wrap { max-width: 96rem; }
+.themed.tpl-board > .wrap, .themed.tpl-board .list-hero > .wrap { max-width: none; }
 
 /* Status columns (tasks, research). */
 .themed.tpl-board .ix-columns { gap: 0.75rem; }
