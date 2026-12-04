@@ -1,6 +1,6 @@
 import { ReactionRow } from "./Reactions";
 import { Fragment, useMemo } from "react";
-import { dealState, discountPercent, formatDateTime, formatMoney, timeAgo } from "~/lib/format";
+import { dealState, discountPercent, formatDateTime, formatMoney, plural, timeAgo } from "~/lib/format";
 import { useNow } from "~/lib/hooks";
 import { checkedAt, isFresh, LOWEST_VERIFIED_NOTE, lowestLabel, SOURCE_LABEL } from "~/lib/prices";
 import type { Entry } from "~/lib/types";
@@ -190,6 +190,7 @@ export function EntrySheet({
                           Code <code className="font-semibold text-ink-2">{e.coupon_code}</code>
                         </span>
                       ),
+                      !!e.attachments?.length && <span key="files">{plural(e.attachments.length, "file")}</span>,
                       deal && (
                         <span key="deal" className="text-ink-2">
                           {deal.label}

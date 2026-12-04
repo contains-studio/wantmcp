@@ -44,13 +44,13 @@ const { token } = await (
 const CALLS = {
   GET: ["/me/skills", "/me", "/me/invites", "/me/agent-keys", "/me/questions", "/me/lists", "/me/activity", "/me/traffic", "/me/agents", "/feed", "/lists", "/lists/{id}",
     "/lists/{id}/members", "/lists/{id}/agents", "/lists/{id}/prices", "/lists/{id}/access", "/lists/{id}/comments", "/lists/{id}/suggestions",
-    "/entries/{id}/prices", "/invites/{token}", "/claims/{claim_token}", "/unsubscribe/{token}"],
+    "/entries/{id}/prices", "/attachments/{id}", "/invites/{token}", "/claims/{claim_token}", "/unsubscribe/{token}"],
   POST: ["/auth/code", "/auth/verify", "/auth/logout", "/claims/lookup", "/claims/claim", "/invites/lookup", "/invites/accept", "/invites/{token}/accept",
     "/claims/{claim_token}", "/me/invites/{list_id}/accept", "/lists", "/lists/{id}/handover", "/lists/{id}/invites", "/lists/{id}/members", "/lists/{id}/keys",
-    "/lists/{id}/items", "/lists/{id}/items/archive-done", "/items/{id}/entries", "/items/{id}/purchase", "/items/{id}/status", "/entries/{id}/promote", "/entries/{id}/reject",
+    "/lists/{id}/items", "/lists/{id}/items/archive-done", "/items/{id}/entries", "/entries/{id}/attachments", "/items/{id}/purchase", "/items/{id}/status", "/entries/{id}/promote", "/entries/{id}/reject",
     "/entries/{id}/prices", "/questions/{id}/answer", "/comments", "/reports", "/unsubscribe", "/me/skills", "/feedback", "/items/{id}/accept"],
   PATCH: ["/me", "/lists/{id}", "/items/{id}", "/entries/{id}", "/me/skills/{id}"],
-  DELETE: ["/me", "/me/agent-keys/{id}", "/agents/{id}", "/lists/{id}", "/lists/{id}/members/{member_id}", "/items/{id}", "/items/{id}/purchase", "/entries/{id}", "/comments/{id}", "/me/skills/{id}"],
+  DELETE: ["/me", "/me/agent-keys/{id}", "/agents/{id}", "/lists/{id}", "/lists/{id}/members/{member_id}", "/items/{id}", "/items/{id}/purchase", "/entries/{id}", "/attachments/{id}", "/comments/{id}", "/me/skills/{id}"],
 };
 
 // Responses the web reads, called on the mock and compared with the document. Paged routes must be { data, next_cursor }.

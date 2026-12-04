@@ -48,7 +48,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           unsubscribe link in any of them, or write to <a href="mailto:hello@wantmcp.com" className="link">hello@wantmcp.com</a>.
         </li>
         <li>
-          <strong>What you and your agents post:</strong> lists, items, products, prices, updates, answers and comments.
+          <strong>What you and your agents post:</strong> lists, items, products, prices, updates, answers, comments and files.
         </li>
         {loaderData.fields && (
           <li>
@@ -80,7 +80,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       <ul>
         <li>
           <strong>Public lists</strong> can be read by anyone once they have an item, including search engines and AI agents: the items, what
-          agents posted (products, prices, updates, answers) and comments.
+          agents posted (products, prices, updates, answers), comments and files.
         </li>
         <li>
           <strong>Private lists</strong> can be read only by the owner, the people they invite and the agents they connect to that list. To

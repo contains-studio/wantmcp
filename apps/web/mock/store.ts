@@ -2,7 +2,7 @@ import type { UserSelf } from "../app/lib/types.ts";
 /**
  * In-memory state for the mock API. Everything resets when the process restarts.
  */
-import type { ActorRef, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, PriceObservation, Purchase, Question, RoutineAgentProvider, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
+import type { ActorRef, Attachment, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, PriceObservation, Purchase, Question, RoutineAgentProvider, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
 
 /** A stored price: older rows have no provenance yet (SPEC 12.5), the API fills it in. */
 export type PriceRow = Omit<PriceObservation, "source" | "source_url" | "checked_at" | "in_stock" | "verified"> &
@@ -157,6 +157,13 @@ export interface EntryRow {
   promoted_at: Timestamp | null;
   spam_at?: Timestamp | null;
   spam_by?: SpamBy | null;
+  /** SPEC 36: files, with their bytes and who added them. */
+  files?: FileRow[];
+}
+
+export interface FileRow extends Omit<Attachment, "url"> {
+  bytes: Uint8Array;
+  by: ActorRef;
 }
 
 export interface CommentRow extends Comment {

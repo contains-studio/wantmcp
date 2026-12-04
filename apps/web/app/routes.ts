@@ -67,6 +67,9 @@ export default [
   route("live", "routes/live.ts"),
   route("waiting", "routes/waiting.ts"),
   route("l/:id/comments", "routes/list-comments.ts"),
+  // Files on an entry (SPEC 36): opened and added with the person's own access, streamed through.
+  route("l/:id/files/:fileId", "routes/file.ts"),
+  route("l/:id/entries/:entryId/files", "routes/entry-files.ts"),
   route("sitemap.xml", "routes/sitemap.ts"),
   route("robots.txt", "routes/robots.ts"),
   route("llms.txt", "routes/llms.ts", { id: "llms-txt" }),

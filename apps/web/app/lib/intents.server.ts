@@ -1,8 +1,9 @@
 import { updateBody } from "./updates";
 import { data } from "react-router";
-import { api, formError } from "./api.server";
+import { api, ApiError, formError } from "./api.server";
 import { detailsPatch } from "./details";
 import { dueDate } from "./due";
+import { fileError } from "./files";
 import { assertSameOrigin } from "./session.server";
 import { markCommentSpam, markEntrySpam, markItemSpam } from "./spam.server";
 
@@ -145,6 +146,15 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         return { ok: true, intent };
       case "delete-entry":
         await api(request, `/entries/${encodeURIComponent(str(form, "entry_id"))}`, { method: "DELETE" });
+        return { ok: true, intent };
+      case "delete-file":
+        try {
+          await api(request, `/attachments/${encodeURIComponent(str(form, "file_id"))}`, { method: "DELETE" });
+        } catch (err) {
+          // Already gone (another tab, another person) is what was asked for.
+          if (!(err instanceof ApiError)) throw err;
+          if (err.status !== 404) return data({ error: fileError(err), intent }, 400);
+        }
         return { ok: true, intent };
       case "react": {
         // SPEC 28.3: one of the list's labels, or empty to clear. The item to come back to without JavaScript.

@@ -14,6 +14,7 @@ import type { ActorRef, Comment, Entry, ItemStatus, Question } from "~/lib/types
 import { ActorTag } from "./ActorTag";
 import { CommentForm, CommentList } from "./Comments";
 import { ExtLink, Linkify } from "./ExtLink";
+import { AddFileMenuItem, EntryFiles, useEntryFiles } from "./EntryFiles";
 import { closeMenuOf, Menu, MenuRemove, MenuSpam, MenuSub, useCloseOnDone } from "./Actions";
 import { PreviewContext, ReportMenuItem } from "./Report";
 import { Time } from "./Time";
@@ -347,8 +348,9 @@ export function TextEntryCard({
   const asComment = fi.format === "tasks" && entry.author.kind === "user";
   const text = asComment ? updateText(entry) : "";
   const extraLinks = asComment ? links.filter((u) => !text.includes(u)) : links;
+  const files = useEntryFiles(entry, canWrite);
   return (
-    <article id={entry.id} aria-labelledby={titleId} className={`text-entry card grid scroll-mt-24 gap-3 p-4 sm:p-5 ${accepted ? "ring-2 ring-deal" : ""} ${asComment ? "is-comment" : ""}`}>
+    <article {...files.dropProps} id={entry.id} aria-labelledby={titleId} className={`text-entry card grid scroll-mt-24 gap-3 p-4 sm:p-5 ${accepted ? "ring-2 ring-deal" : ""} ${asComment ? "is-comment" : ""}`}>
       {asComment ? (
         <p id={titleId} className="entry-body whitespace-pre-line break-words text-[0.95rem] leading-relaxed text-ink">
           {inline ? (
@@ -385,6 +387,7 @@ export function TextEntryCard({
         </>
       )}
       <Links links={extraLinks} />
+      <EntryFiles files={files} />
       <div className="entry-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78rem] text-ink-3">
         <ActorTag actor={entry.author} />
         <Time ts={entry.created_at} />
@@ -397,6 +400,7 @@ export function TextEntryCard({
                 <CommentForm targetType="entry" targetId={entry.id} label={`Comment on this ${fi.entry}`} />
               </MenuSub>
             )}
+            <AddFileMenuItem files={files} />
             {canEdit && !live && (
               <MenuSub label={`Edit ${fi.entry}`}>
                 {asComment ? <UpdateComposer itemId={entry.item_id} entry={entry} /> : <TextEntryForm itemId={entry.item_id} fi={fi} entry={entry} />}
@@ -488,7 +492,7 @@ export function AcceptedAnswer({ entry }: { entry: Entry }) {
         <p className="tap-44-row flex flex-wrap items-center gap-2 text-[0.8rem] text-ink-2">
           <ActorTag actor={entry.author} compact /> <Time ts={entry.created_at} />
           <a href={`#${entry.id}`} className="link tap-44 inline-block ml-auto">
-            See it with comments
+            {entry.attachments?.length ? "See its files and comments" : "See it with comments"}
           </a>
         </p>
       </div>
