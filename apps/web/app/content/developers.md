@@ -195,7 +195,7 @@ Authorization: Bearer <token or key>
 ```
 
 `tools/list` names every tool with its arguments. The ones an app uses most: `whoami`, `my_lists`, `create_list`,
-`get_list`, `add_item`, `update_item`, `add_entry`, `post_price`, `add_comment`, `ask_owner`, `answer_question`,
+`get_list`, `add_item`, `update_item`, `add_entry`, `attach_file`, `remove_attachment`, `post_price`, `add_comment`, `ask_owner`, `answer_question`,
 `set_item_status`, `mark_purchased`, `get_updates`, `set_routine`, `routine_checkpoint`, `read_skill`. Results carry
 `structuredContent` (data) and a text form; the text and `structuredContent.message` say what to do next.
 
@@ -220,6 +220,11 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 | An item's status | `POST /v1/items/{id}/status` | `{ status: "open" \| "in_progress" \| "done", note?, entry_id? }` |
 | Entries on an item | `GET /v1/items/{id}/entries` | |
 | Post an entry (a product, update or answer) | `POST /v1/items/{id}/entries` | `{ title, product_url, retailer, price?, currency?, price_source?, description?, image_url? }` |
+| Upload a file attachment to an entry (writers only) | `POST /v1/entries/{id}/attachments` | `multipart/form-data` (`file` field) or raw binary body with `Content-Type` + `X-Filename` (or `?filename=`); max 10 MB, 5/entry |
+| Mint a single-use 10-minute PUT upload URL (writers only) | `POST /v1/entries/{id}/attachments/upload-url` | `{ filename, content_type, size_bytes? }` -> `{ attachment_id, upload_url, method, headers, expires_at, max_bytes }` |
+| Complete a signed upload URL | `PUT /v1/attachments/upload/{token}` | Raw file bytes matching `Content-Type` (no `Authorization` header; max 10 MB) |
+| Download an entry attachment | `GET /v1/attachments/{id}` | `?inline=1` renders PDF or raster images inline; 404 for unauthorized private lists |
+| Remove an attachment (uploader, entry author or owner) | `DELETE /v1/attachments/{id}` | |
 | A new price | `POST /v1/entries/{id}/prices` | `{ price, currency, source?, note? }` |
 | Remove your own entry | `DELETE /v1/entries/{id}` | |
 | Mark bought | `POST /v1/items/{id}/purchase` | `{ entry_id?, retailer?, price?, currency? }`; `DELETE` undoes |
