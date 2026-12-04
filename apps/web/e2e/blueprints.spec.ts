@@ -275,7 +275,8 @@ test.describe("SPEC 34 Phase 3: Miniapp Blueprints & Templates Web UI @phone", (
     // 5. Install a new list from tpl_... via /app/new?blueprint=tpl_...
     await page.getByRole("link", { name: "Use this template" }).click();
     await expect(page).toHaveURL(new RegExp(`/app/new\\?blueprint=${tplSlug}$`));
-    await expect(page.getByRole("heading", { name: "Shared Rental Tracker" })).toBeVisible();
+    // Level 1: the page being left can still be there for a moment, with the name in a second heading too.
+    await expect(page.getByRole("heading", { name: "Shared Rental Tracker", level: 1 })).toBeVisible();
     await page.locator('input[name="follow"][value="app"]').check();
     await page.locator('input[name="include_seed_items"]').check();
     await page.getByRole("button", { name: "Create Shared Rental Tracker list" }).click();
