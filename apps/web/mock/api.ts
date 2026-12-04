@@ -11,7 +11,7 @@ import { isAccountTheme, isAppearanceMode } from "../app/themes/account.ts";
  * Sign-in: any email, code 123456.
  */
 import type { LeavePreview, LeaveResult, ListSpam, MiniappBlueprint, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
-  ActivityEvent, ActorRef, AgentInfo, BlueprintInstallOptions, BlueprintInstallResult, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
+  ActivityEvent, ActorRef, AgentInfo, Attachment, BlueprintInstallOptions, BlueprintInstallResult, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, TrafficReport, TrafficUsage, UserSelf, WantEvent, FieldPredicate,
 } from "../app/lib/types.ts";
 import { HANDOVER_TTL_DAYS, UNCLAIMED_TTL_HOURS } from "../app/lib/claims.ts";
@@ -20,7 +20,7 @@ import { MOCK_BLUEPRINTS, blueprintNeedsFollow, blueprintSummary, findBlueprint 
 import { seedStore } from "./seed.ts";
 import { emptyRoutineStore, nextRun, normaliseSchedule, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineRow, type RoutineStore } from "./routines.ts";
 import { seedRoutines } from "./seed-routines.ts";
-import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type CustomTemplateRow, type FieldDefRow, type SkillRow, type EntryRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
+import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type CustomTemplateRow, type FieldDefRow, type SkillRow, type EntryRow, type FileRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
 export const MOCK_LOGIN_CODE = "123456";
 const WEB = "https://wantmcp.com";
@@ -459,8 +459,12 @@ function entryOut(e: EntryRow, c: Caller = null): Entry {
     updated_at: e.updated_at,
     promoted_by: e.promoted_by,
     promoted_at: e.promoted_at,
+    ...(e.files?.length ? { attachments: e.files.map(fileOut) } : {}),
   };
 }
+
+/** SPEC 36: a file as the API gives it. Its address is the real API's: the web never sends anyone there. */
+const fileOut = ({ bytes: _b, by: _by, ...f }: FileRow): Attachment => ({ ...f, url: `https://api.wantmcp.com/v1/attachments/${f.id}` });
 
 function openQuestion(itemId: string): Question | null {
   return store.questions.find((q) => q.item_id === itemId && !q.answer) ?? null;
@@ -2843,6 +2847,65 @@ route("GET", "/lists/{id}/suggestions", ({ caller, params, url }) => {
   return paginate(rows, url.searchParams.get("cursor"));
 });
 
+// ---- SPEC 36: files on entries. The server's order of checks and its words, which the web turns into plain ones.
+const FILE_STARTS: Record<string, number[] | null> = {
+  "application/pdf": [0x25, 0x50, 0x44, 0x46, 0x2d], "image/jpeg": [0xff, 0xd8, 0xff], "image/png": [0x89, 0x50, 0x4e, 0x47], "image/gif": [0x47, 0x49, 0x46],
+  "image/webp": [0x52, 0x49, 0x46, 0x46], "text/plain": null, "text/markdown": null, "text/csv": null,
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [0x50, 0x4b, 3, 4],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [0x50, 0x4b, 3, 4],
+};
+route("POST", "/entries/{id}/attachments", async ({ req, caller, params }) => {
+  if (!caller) throw unauthorized();
+  const form = await req.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!form || !file || typeof file === "string") throw invalid('Multipart upload requires a "file" field');
+  const MAX = 10 * 1024 * 1024;
+  if (file.size > MAX) throw invalid("Attachment exceeds the 10 MB limit");
+  const e = getEntry(params[0]);
+  const c = requireWriter(caller, e.list_id);
+  const filename = (String(form.get("filename") ?? "") || file.name).replace(/[/\\]/g, "").replace(/^\.+/, "").trim();
+  if (!filename) throw invalid("filename must be 1 to 160 characters");
+  if ([...filename].length > 160) throw invalid("filename must be at most 160 characters");
+  const content_type = (String(form.get("content_type") ?? "") || file.type).split(";")[0].trim().toLowerCase();
+  if (!(content_type in FILE_STARTS)) throw invalid(`Unsupported content_type "${content_type}". Allowed: PDF, JPEG, PNG, WebP, GIF, plain text, Markdown, CSV, DOCX, XLSX.`);
+  // Lets contributors and tests see what a server without file storage answers.
+  if (filename === "storage-off.txt") throw new HttpError(503, "unavailable", "File attachments are not enabled on this server");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!bytes.length) throw invalid("Attachment file is empty");
+  if (!(FILE_STARTS[content_type] ?? []).every((b, i) => bytes[i] === b)) throw invalid(`File contents do not match declared content_type "${content_type}"`);
+  if ((e.files?.length ?? 0) >= 5) throw new HttpError(429, "rate_limited", "An entry can hold at most 5 attachments; remove one to attach another");
+  const used = store.entries.flatMap((x) => x.files ?? []).filter((f) => f.by.kind === "user" && f.by.handle === c.user.handle).reduce((n, f) => n + f.size_bytes, 0);
+  if (used + bytes.length > 10 * MAX) throw new HttpError(429, "rate_limited", "Storage quota reached (100 MB per account); remove an existing attachment to upload more");
+  const row: FileRow = { id: newId("att"), filename, content_type, size_bytes: bytes.length, created_at: nowIso(), bytes, by: actorRef(c) };
+  (e.files ??= []).push(row);
+  touch(e.list_id);
+  return created(fileOut(row));
+});
+function getFile(id: string): { e: EntryRow; f: FileRow } {
+  const e = store.entries.find((x) => isLiveEntry(x) && x.files?.some((f) => f.id === id));
+  if (!e) throw notFound("Attachment not found");
+  return { e, f: e.files!.find((f) => f.id === id)! };
+}
+route("GET", "/attachments/{id}", ({ caller, params }) => {
+  const { e, f } = getFile(params[0]);
+  if ((!isPublic(e.list_id) || e.status !== "listed") && !canWrite(caller, e.list_id)) throw notFound("Attachment not found");
+  return new Response(f.bytes as Uint8Array<ArrayBuffer>, {
+    headers: {
+      "content-type": f.content_type, "content-length": String(f.size_bytes), "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, no-store",
+      "content-disposition": `attachment; filename="${f.filename.replace(/[^\x20-\x7e]|["\\;]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(f.filename)}`,
+    },
+  });
+});
+route("DELETE", "/attachments/{id}", ({ caller, params }) => {
+  if (!caller) throw unauthorized();
+  const { e, f } = getFile(params[0]);
+  const c = requireWriter(caller, e.list_id);
+  if (!ownsContent(f.by, c) && !ownsContent(e.author, c) && roleOf(c, e.list_id) !== "owner") throw forbidden("Only the uploader, the entry author, or the list owner can remove this attachment");
+  e.files = e.files!.filter((x) => x !== f);
+  return { deleted: true, id: f.id, entry_id: e.id };
+});
+
 // prices
 route("GET", "/entries/{id}/prices", ({ params, caller }) => {
   const e = getEntry(params[0]);
@@ -3107,7 +3170,7 @@ export async function handleMockRequest(req: Request): Promise<Response> {
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";
   try {
     let body: Record<string, unknown> = {};
-    if (req.method !== "GET" && req.method !== "HEAD") {
+    if (req.method !== "GET" && req.method !== "HEAD" && !(req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
       const raw = await req.text();
       if (raw) {
         try {

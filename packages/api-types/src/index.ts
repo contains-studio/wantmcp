@@ -243,6 +243,16 @@ export interface Question {
   } | null;
 }
 
+/** SPEC 36: a file added to an entry. `url` needs the same access as the list. */
+export interface Attachment {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  url: string;
+  created_at: Timestamp;
+}
+
 export interface Entry {
   id: string;
   item_id: string;
@@ -275,6 +285,8 @@ export interface Entry {
   promoted_at: Timestamp | null;
   /** SPEC 28.4: writers only, as on Item. */
   reactions?: Reaction[];
+  /** SPEC 36: the files on this entry, oldest first; absent when there are none. */
+  attachments?: Attachment[];
 }
 
 /**

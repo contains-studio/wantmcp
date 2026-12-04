@@ -46,6 +46,51 @@ export async function send(req: Request): Promise<Response> {
   return fetch(req);
 }
 
+/** Who is asking, as every call to the API says it: their session as a bearer token, and their address. */
+function callerHeaders(request: Request, token: string | null, ref?: string | null): Headers {
+  const headers = new Headers();
+  // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
+  if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-routines")) headers.set("x-wantmcp-routines", request.headers.get("x-wantmcp-routines")!);
+  if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  // The API trusts the forwarded client address (for rate limits) only alongside the
+  // proxy secret, which is a Worker secret and never reaches the browser.
+  const ip = request.headers.get("cf-connecting-ip");
+  const secret = proxySecret();
+  if (ip && secret) {
+    headers.set("x-forwarded-for", ip);
+    headers.set("x-wantmcp-proxy-secret", secret);
+    if (ref && /^[a-z0-9-]{1,24}$/.test(ref)) headers.set("x-want-ref", ref);
+  }
+  return headers;
+}
+
+/**
+ * A call whose body is a file, in or out: the bytes stream through this Worker and are never held in it. Returns the
+ * API's response as it is, except that a failure throws ApiError. A download with a stale session is tried again
+ * signed out, as `api` does, so a public list's files still open.
+ */
+export async function apiFile(request: Request, path: string, upload?: { body: ReadableStream<Uint8Array>; contentType: string }): Promise<Response> {
+  const base = apiBaseUrl();
+  const call = (token: string | null) => {
+    const headers = callerHeaders(request, token);
+    if (upload) headers.set("content-type", upload.contentType);
+    const init: RequestInit & { duplex?: "half" } = upload ? { method: "POST", body: upload.body, duplex: "half" } : {};
+    return send(new Request((base === "mock" ? "http://mock/v1" : base) + path, { ...init, headers }));
+  };
+  const token = getSessionToken(request);
+  let res: Response;
+  try {
+    res = await call(token);
+    if (res.status === 401 && token && !upload) res = await call(null);
+  } catch {
+    throw new ApiError(503, "network", "We couldn't reach the Want MCP API. Try again in a moment.");
+  }
+  if (res.ok) return res;
+  const err = ((await res.json().catch(() => null)) as ApiErrorBody | null)?.error;
+  throw new ApiError(res.status, (err?.code as string | undefined) ?? "internal", err?.message ?? `API error ${res.status}`, err?.details);
+}
+
 /**
  * Call the REST API from a loader or action. The caller's session cookie is forwarded
  * as a bearer token. Throws ApiError on non-2xx responses.
@@ -56,22 +101,10 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
   for (const [k, v] of Object.entries(init.query ?? {})) {
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
-  const headers = new Headers({ accept: "application/json" });
-  // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
-  if (base === "mock" && request.headers.get("x-wantmcp-routines")) headers.set("x-wantmcp-routines", request.headers.get("x-wantmcp-routines")!);
-  if (base === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
   const token = init.anonymous ? null : init.token !== undefined ? init.token : getSessionToken(request);
-  if (token) headers.set("authorization", `Bearer ${token}`);
+  const headers = callerHeaders(request, token, init.ref);
+  headers.set("accept", "application/json");
   if (init.body !== undefined) headers.set("content-type", "application/json");
-  // The API trusts the forwarded client address (for rate limits) only alongside the
-  // proxy secret, which is a Worker secret and never reaches the browser.
-  const ip = request.headers.get("cf-connecting-ip");
-  const secret = proxySecret();
-  if (ip && secret) {
-    headers.set("x-forwarded-for", ip);
-    headers.set("x-wantmcp-proxy-secret", secret);
-    if (init.ref && /^[a-z0-9-]{1,24}$/.test(init.ref)) headers.set("x-want-ref", init.ref);
-  }
 
   let res: Response;
   try {

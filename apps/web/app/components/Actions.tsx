@@ -26,6 +26,9 @@ const ICONS = {
     fill: true,
   },
   flag: { d: "M3.5 14V2.5M3.5 3h8l-1.8 3 1.8 3h-8", fill: false },
+  close: { d: "M4 4l8 8M12 4l-8 8", fill: false },
+  // A sheet of paper with its corner folded.
+  file: { d: "M9 1.75H4.5A1.25 1.25 0 0 0 3.25 3v10a1.25 1.25 0 0 0 1.25 1.25h7A1.25 1.25 0 0 0 12.75 13V5.5L9 1.75V5.5h3.75", fill: false },
   plus: { d: "M8 3v10M3 8h10", fill: false },
 } as const;
 

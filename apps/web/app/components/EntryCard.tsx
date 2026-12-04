@@ -17,6 +17,7 @@ import { ReportMenuItem } from "./Report";
 import { Menu, MenuRemove, MenuSpam, MenuSub } from "./Actions";
 import { Provenance } from "./Provenance";
 import { Time } from "./Time";
+import { AddFileMenuItem, EntryFiles, useEntryFiles } from "./EntryFiles";
 import { EntryForm, PostPrice } from "./WriteTools";
 
 export function PriceBlock({ price, size = "lg" }: { price: PriceObservation | null; size?: "lg" | "md" }) {
@@ -75,8 +76,10 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
   const cur = entry.current_price;
   const titleId = `${entry.id}-title${anchor ? "" : "-detail"}`;
   const H3 = headingTag(useContext(HeadingBase), 2);
+  const files = useEntryFiles(entry, canWrite);
   return (
     <article
+      {...files.dropProps}
       id={anchor ? entry.id : undefined}
       aria-labelledby={titleId}
       // Opened under a row (anchor off), the photo stays about 200px beside the details on a wide screen, so the price and
@@ -164,6 +167,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
                   <CommentForm targetType="entry" targetId={entry.id} label="Comment on this product" />
                 </MenuSub>
               )}
+              <AddFileMenuItem files={files} />
               {canEdit && (
                 <MenuSub label="Edit product">
                   <EntryForm itemId={entry.item_id} entry={entry} />
@@ -183,6 +187,9 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
           </span>
         </div>
       </div>
+
+      {/* Under the whole card, away from the product's picture. */}
+      <EntryFiles files={files} className={`col-span-2 ${anchor ? "sm:col-span-1 sm:mx-4 sm:mb-3" : ""}`} />
 
       {((prices && prices.length > 1) || comments.length > 0) && (
         <div className={`entry-tools col-span-2 grid gap-1 border-t border-line pt-2 ${anchor ? "sm:col-span-1 sm:mx-4 sm:mb-4" : ""}`}>
