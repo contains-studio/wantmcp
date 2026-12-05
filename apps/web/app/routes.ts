@@ -7,6 +7,8 @@ export default [
   route("l/:id", "routes/list.tsx"),
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),
+  route("oauth/continue", "routes/oauth-continue.ts"),
+  route("oauth/accept", "routes/oauth-accept.ts"),
   route("app", "routes/app.tsx"),
   route("app/account", "routes/account.tsx"),
   route("app/new", "routes/app-new.tsx"),

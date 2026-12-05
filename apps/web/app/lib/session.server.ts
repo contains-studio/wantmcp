@@ -37,6 +37,19 @@ export function sessionCookie(request: Request, token: string): string {
   return `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE}${secureFlag(request)}`;
 }
 
+/** Server SPEC 37.2: the browser's half of a pass from the OAuth pages, so a pass only works in the browser that asked. */
+const ACCEPT = "wm_accept";
+export function acceptStateCookie(request: Request, state: string): string {
+  return `${ACCEPT}=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=300${secureFlag(request)}`;
+}
+export function clearAcceptStateCookie(request: Request): string {
+  return `${ACCEPT}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
+}
+export function acceptState(request: Request): string | null {
+  const s = readCookie(request, ACCEPT);
+  return s && /^[A-Za-z0-9_-]{16,128}$/.test(s) ? s : null;
+}
+
 export function clearSessionCookie(request: Request): string {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
 }
