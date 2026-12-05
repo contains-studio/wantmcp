@@ -85,3 +85,21 @@ test("concurrent calls while expiring share a single refresh request", async () 
   assert.equal(store.current()?.access_token, "fresh");
   assert.equal(store.current()?.refresh_token, "r2");
 });
+
+test("two popups (two Api instances on one store) refresh once: the second finds the first one's token", async () => {
+  const store = memoryStore({ access_token: "old", refresh_token: "r1", expires_at: 0 });
+  let refreshes = 0;
+  const fetchFn: typeof fetch = async (url) => {
+    if (String(url) === "https://mcp.example/oauth/token") {
+      refreshes += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(JSON.stringify({ access_token: `fresh${refreshes}`, refresh_token: `r${refreshes + 1}`, expires_in: 3600 }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const a = new Api("https://api.example", auth, store, fetchFn);
+  const b = new Api("https://api.example", auth, store, fetchFn);
+  await Promise.all([a.lists(), b.lists()]);
+  assert.equal(refreshes, 1, "a second refresh with r1 would make the stored r2 stale");
+  assert.equal(store.current()?.refresh_token, "r2");
+});

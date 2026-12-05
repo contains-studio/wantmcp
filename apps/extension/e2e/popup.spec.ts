@@ -63,7 +63,7 @@ test.afterAll(async () => {
 
 test.beforeEach(async () => {
   mock.reset();
-  await sw.evaluate(() => chrome.storage.local.clear());
+  await sw.evaluate(() => Promise.all([chrome.storage.local.clear(), chrome.storage.session.clear()]));
 });
 
 const signIn = (expiresIn = 3600_000) =>
@@ -255,6 +255,27 @@ test("switching lists: search, the form follows the kind, what was typed stays",
   await expect(p.getByRole("heading", { name: "Added to Weekend jobs" })).toBeVisible();
   expect(posted(/lst_jobs\/items$/)[0]!.body).toEqual({ text: "A survey", details: "https://energy.example/guides/cold", due_at: "2026-12-12T23:59:59Z" });
   expect(await sw.evaluate(async () => (await chrome.storage.local.get("recentLists")).recentLists)).toEqual(["lst_jobs"]);
+});
+
+test("reopened while the sign-in window is open: it says to finish there, and carries on once signed in", async () => {
+  await sw.evaluate(() => chrome.storage.session.set({ signin: { state: "pending", at: Date.now() } }));
+  const { tabId } = await tabFor("https://shop.example/p/arc-lamp");
+  const p = await popup(tabId);
+  await expect(p.getByRole("heading", { name: "Finish signing in" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Start again" })).toBeVisible();
+  await p.locator("body").screenshot({ path: join(shots, "signin-waiting-light.png") });
+  // The service worker stores the tokens when the window finishes; the popup moves on without a click.
+  await signIn();
+  await expect(p.getByLabel("What you want")).toHaveValue("Arc floor lamp, matte black");
+});
+
+test("a sign-in that failed while the popup was closed is explained when it opens", async () => {
+  await sw.evaluate(() => chrome.storage.session.set({ signin: { state: "failed", error: "Sign-in was closed before it finished", at: Date.now() } }));
+  const { tabId } = await tabFor("https://shop.example/p/arc-lamp");
+  const p = await popup(tabId);
+  await expect(p.getByRole("alert")).toHaveText("Sign-in was closed before it finished");
+  await expect(p.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await sw.evaluate(async () => (await chrome.storage.session.get("signin")).signin)).toBeUndefined();
 });
 
 test("an expired access token is refreshed once, then used", async () => {

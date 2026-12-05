@@ -71,9 +71,15 @@ export class Api {
     if (t.access_token !== failedToken && !expiring(t)) return t.access_token;
     if (!t.refresh_token) return null;
     if (!this.refreshing) {
-      this.refreshing = (async () => {
+      // One refresh at a time across the popup and the service worker too: the server rotates refresh tokens, so a second
+      // refresh with the same one would leave a stale token stored. Inside the lock, someone else may already have done it.
+      this.refreshing = withLock("wantmcp-refresh", async () => {
         try {
-          const next = await refreshTokens({ ...this.auth, fetch: this.auth.fetch ?? this.fetchFn }, t.refresh_token);
+          const now = await this.tokens.get();
+          if (!now) return null;
+          if (now.access_token !== t.access_token && !expiring(now)) return now.access_token;
+          if (!now.refresh_token) return null;
+          const next = await refreshTokens({ ...this.auth, fetch: this.auth.fetch ?? this.fetchFn }, now.refresh_token);
           await this.tokens.set(next);
           return next.access_token;
         } catch (e) {
@@ -86,7 +92,7 @@ export class Api {
         } finally {
           this.refreshing = null;
         }
-      })();
+      });
     }
     return this.refreshing;
   }
@@ -129,4 +135,15 @@ export class Api {
   addItem = (listId: string, body: Record<string, unknown>) => this.call<Item & { entry?: Entry }>("POST", `/lists/${encodeURIComponent(listId)}/items`, body);
   addEntry = (itemId: string, body: Record<string, unknown>) => this.call<Entry>("POST", `/items/${encodeURIComponent(itemId)}/entries`, body);
   deleteItem = (itemId: string) => this.call<unknown>("DELETE", `/items/${encodeURIComponent(itemId)}`);
+}
+
+const queues = new Map<string, Promise<unknown>>();
+
+/** Runs `fn` alone across the extension's pages and service worker (Web Locks); within this context where they don't exist. */
+function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  if (locks) return locks.request(name, fn) as Promise<T>;
+  const run = (queues.get(name) ?? Promise.resolve()).then(fn, fn);
+  queues.set(name, run.catch(() => undefined));
+  return run;
 }

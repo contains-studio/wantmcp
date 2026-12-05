@@ -26,6 +26,21 @@ export async function useList(id: string): Promise<void> {
   await chrome.storage.local.set({ [RECENT]: now });
 }
 
+/** A sign-in the service worker is running, or how the last one ended: the popup is closed while it happens. */
+export type SignIn = { state: "pending"; at: number } | { state: "failed"; error: string; at: number };
+const SIGNIN = "signin";
+
+export async function setSignIn(s: SignIn | null): Promise<void> {
+  if (s) await chrome.storage.session.set({ [SIGNIN]: s });
+  else await chrome.storage.session.remove(SIGNIN);
+}
+
+/** The sign-in in progress (for up to ten minutes) or its failure; null when there is neither. */
+export async function getSignIn(): Promise<SignIn | null> {
+  const s = (await chrome.storage.session.get(SIGNIN))[SIGNIN] as SignIn | undefined;
+  return s && Date.now() - s.at < 10 * 60_000 ? s : null;
+}
+
 export interface Pending {
   what: "page" | "selection" | "image" | "link";
   tabId: number;

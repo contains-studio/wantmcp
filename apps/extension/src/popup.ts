@@ -6,7 +6,7 @@ import { Api, ApiError, type Field, type Item, type ListFormat, type ListSummary
 import { API_ORIGIN, AUTH_ORIGIN, CLIENT_ID, SCOPE } from "./lib/config.ts";
 import { barePage, buildDraft, MAX_CHOSEN, pictures } from "./lib/draft.ts";
 import { problem, save, sourceLine, type Draft } from "./lib/save.ts";
-import { recentLists, takePending, tokenStore, useList, type Pending } from "./lib/store.ts";
+import { getSignIn, recentLists, setSignIn, takePending, tokenStore, useList, type Pending } from "./lib/store.ts";
 import type { PageData } from "./reader/types.ts";
 
 const KIND: Record<ListFormat, string> = { shopping: "To buy", tasks: "To get done", research: "To research" };
@@ -79,34 +79,45 @@ async function readPage(id: number): Promise<PageData> {
 
 // ---------- screens ----------
 
+let onSignInScreen = false;
+
+async function beginSignIn() {
+  renderSignIn({ busy: true });
+  const r = (await chrome.runtime.sendMessage({ type: "sign-in" })) as { ok: boolean; error?: string };
+  if (r?.ok) await start();
+  else {
+    await setSignIn(null);
+    renderSignIn({ error: r?.error ?? "Sign-in didn't finish" });
+  }
+}
+
 function renderSignIn(state: { busy?: boolean; error?: string } = {}) {
+  onSignInScreen = true;
   app.replaceChildren(
     h(
       "section",
       { class: "signin" },
       mark(),
-      h("h1", {}, "Add to your lists"),
-      h("p", {}, "Save what you're looking at to The Want MCP. It reads a page only when you click it."),
-      state.error ? h("div", { class: "notice err", role: "alert" }, state.error) : null,
+      h("h1", {}, state.busy ? "Finish signing in" : "Add to your lists"),
       h(
-        "button",
-        {
-          class: "btn wide",
-          type: "button",
-          disabled: state.busy,
-          onclick: async () => {
-            renderSignIn({ busy: true });
-            const r = (await chrome.runtime.sendMessage({ type: "sign-in" })) as { ok: boolean; error?: string };
-            if (r?.ok) await start();
-            else renderSignIn({ error: r?.error ?? "Sign-in didn't finish" });
-          },
-        },
-        state.busy ? "Finish in the sign-in window" : "Sign in",
+        "p",
+        {},
+        state.busy
+          ? "Finish in the window that opened, then choose Allow. This carries on by itself."
+          : "Save what you're looking at to The Want MCP. It reads a page only when you click it.",
       ),
+      state.error ? h("div", { class: "notice err", role: "alert" }, state.error) : null,
+      h("button", { class: "btn wide", type: "button", disabled: state.busy, onclick: beginSignIn }, state.busy ? "Waiting for the sign-in window" : "Sign in"),
+      state.busy ? h("button", { class: "link-btn", type: "button", onclick: beginSignIn }, "Start again") : null,
       h("small", {}, "Nothing about your browsing is sent. ", h("a", { href: `${WEB}/privacy#chrome-extension`, target: "_blank", rel: "noopener" }, "Privacy")),
     ),
   );
 }
+
+// A sign-in finishing in its window (the service worker stores the tokens) moves this popup on, whatever it shows.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.tokens?.newValue && onSignInScreen) start();
+});
 
 function renderMessage(title: string, body: string, action?: { label: string; run: () => void }) {
   app.replaceChildren(
@@ -486,8 +497,17 @@ function renderSaved(l: ListSummary, item: Item, d: Draft) {
 // ---------- start ----------
 
 async function start() {
+  onSignInScreen = false;
   app.replaceChildren(h("p", { class: "loading" }, "Reading this page"));
-  if (!(await tokenStore.get())) return renderSignIn();
+  if (!(await tokenStore.get())) {
+    const s = await getSignIn();
+    if (s?.state === "pending") return renderSignIn({ busy: true });
+    if (s?.state === "failed") {
+      await setSignIn(null);
+      return renderSignIn({ error: s.error });
+    }
+    return renderSignIn();
+  }
   const reading = tabId === null ? Promise.resolve(page) : readPage(tabId);
   let fetched: ListSummary[];
   try {

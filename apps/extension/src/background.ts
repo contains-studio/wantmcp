@@ -4,7 +4,7 @@
  */
 import { AuthError, authorizeUrl, codeFrom, exchangeCode, pkce, randomString, revoke, type AuthConfig } from "./lib/auth.ts";
 import { AUTH_ORIGIN, CLIENT_ID, SCOPE } from "./lib/config.ts";
-import { setPending, tokenStore, type Pending } from "./lib/store.ts";
+import { setPending, setSignIn, tokenStore, type Pending } from "./lib/store.ts";
 
 const auth = (): AuthConfig => ({ authOrigin: AUTH_ORIGIN, clientId: CLIENT_ID, scope: SCOPE, redirectUri: chrome.identity.getRedirectURL() });
 
@@ -54,16 +54,21 @@ async function signIn(): Promise<{ ok: true } | { ok: false; error: string; canc
   const c = auth();
   const { verifier, challenge } = await pkce();
   const state = randomString(16);
+  await setSignIn({ state: "pending", at: Date.now() });
   try {
     const back = await chrome.identity.launchWebAuthFlow({ url: authorizeUrl(c, { challenge, state }), interactive: true });
     if (!back) throw new AuthError("Sign-in didn't finish", "cancelled");
     await tokenStore.set(await exchangeCode(c, codeFrom(back, c, state), verifier));
+    await setSignIn(null);
     return { ok: true };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     // Chrome says "The user did not approve access." when the window is closed.
     const cancelled = (e instanceof AuthError && (e.code === "cancelled" || e.code === "denied")) || /did not approve|closed/i.test(msg);
-    return { ok: false, error: cancelled ? "Sign-in was closed before it finished" : msg, cancelled };
+    const error = cancelled ? "Sign-in was closed before it finished" : msg;
+    // The popup is usually closed by now: it shows this when it opens next.
+    await setSignIn({ state: "failed", error, at: Date.now() });
+    return { ok: false, error, cancelled };
   }
 }
 
