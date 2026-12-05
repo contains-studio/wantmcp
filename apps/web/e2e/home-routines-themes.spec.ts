@@ -130,7 +130,7 @@ test("Layouts and themes are linked from a quiet footnote on home and shown in f
   await atTime(page, "2026-12-01T09:00:00-08:00");
   await page.goto("/themes");
   await expect(page.locator("#tpl-h")).toHaveText("Choose a layout");
-  await expect(page.locator("section[aria-labelledby=tpl-h] a.stretched-link")).toHaveCount(9);
+  await expect(page.locator("section[aria-labelledby=tpl-h] a.stretched-link")).toHaveCount(10);
   await expect(page.locator("#occ-h")).toHaveText("Add a theme");
   expect(await themesOrder()).toEqual(["chanukah", "christmas", "kwanzaa", "new-year", "birthday", "black-friday", "cyber-monday"]);
   await atTime(page, "2026-11-27T09:00:00-08:00");

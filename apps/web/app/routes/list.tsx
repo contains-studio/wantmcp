@@ -12,7 +12,7 @@ import { clip, plural } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { assertSameOrigin, clearKeptCookie, dismissedHandoffs, dismissHandoffCookie, getSessionToken, readKept } from "~/lib/session.server";
-import type { AgentInfo, Comment, ListAccess, Entry, Item, ListDetail, ListPrices, Page, PendingInvite, PriceObservation } from "~/lib/types";
+import type { AgentInfo, Comment, ListAccess, Entry, Item, ListDetail, ListPrices, ListSummary, Page, PendingInvite, PriceObservation } from "~/lib/types";
 import { getThemeView } from "~/themes/catalogue.server";
 import { formatInfo, formatOf, visibilityOf } from "~/lib/formats";
 
@@ -117,20 +117,48 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const { items: _drop, ...summary } = list;
   const signedIn = Boolean(getSessionToken(request));
+  const theme = getThemeView(summary.theme ?? formatInfo(summary).defaultTheme, formatOf(summary));
+  const isPlanner = theme.layout === "planner";
   // Just kept from a claim link: one line, once (the cookie is cleared with this response).
   const kept = role === "owner" ? readKept(request) : null;
   const keptHere = kept?.listId === list.id ? kept : null;
-  const [handoff, accessList, idleAgent] = await Promise.all([
+  const [handoff, accessList, idleAgent, archivedDetail, rawCollections] = await Promise.all([
     role === "owner" ? orFallback(handoffFor(request, list), null, "/l/:id") : Promise.resolve(null),
     // Who can write it, for writers (older API builds don't have it: the header shows only the counts).
     isWriter ? apiOptional<ListAccess>(request, `/lists/${encodeURIComponent(id)}/access`).catch(() => null) : Promise.resolve(null),
     isWriter ? idleAgentFor(request, list).catch(() => null) : Promise.resolve(null),
+    // Planner sidebar shows live Archived count & instant Restore; fetch archived items alongside active ones.
+    isPlanner && statusParam !== "archived"
+      ? apiOptional<ListDetail>(request, `/lists/${encodeURIComponent(id)}`, { query: { status: "archived" } }).catch(() => null)
+      : Promise.resolve(null),
+    // Planner sidebar Collections: strictly private to signed-in users (never fetched for signed-out/public viewers).
+    isPlanner && signedIn
+      ? apiOptional<ListSummary[] | Page<ListSummary>>(request, "/me/lists").catch(() => null)
+      : Promise.resolve(null),
   ]);
+  const archivedItems: ItemWithEntries[] =
+    statusParam === "archived"
+      ? items
+      : (archivedDetail?.items ?? []).map((it) => ({
+          ...it,
+          entries: it.entries.filter((e) => e.status === "listed"),
+        }));
+  const collections: Array<Pick<ListSummary, "id" | "title" | "format" | "item_count">> | null =
+    signedIn && rawCollections
+      ? (Array.isArray(rawCollections) ? rawCollections : rawCollections.data).map((l) => ({
+          id: l.id,
+          title: l.title,
+          format: l.format,
+          item_count: l.item_count,
+        }))
+      : null;
   await recordView;
   return data(
     {
       list: summary,
       items,
+      archivedItems,
+      collections,
       suggestions,
       comments,
       commentsCursor,
@@ -146,7 +174,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       // Only this list's theme is sent to the page: custom properties and motif, no theme code.
       // No theme picked: the format's default (Checklist for tasks, Doc for research).
       // A stored `default` (the retired Cards), an occasion alone or anything unknown resolves to the format's layout.
-      theme: getThemeView(summary.theme ?? formatInfo(summary).defaultTheme, formatOf(summary)),
+      theme,
     },
     {
       headers: {

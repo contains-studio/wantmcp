@@ -162,8 +162,8 @@ Configured in [`apps/web/app/lib/brands.ts`](../apps/web/app/lib/brands.ts) and 
 - **Static app icons & OG image:**
   - <img src="../assets/icon.svg" width="24" height="24" alt=""> [`assets/icon.svg`](../assets/icon.svg) — repo README icon
   - <img src="../apps/web/public/favicon.svg" width="24" height="24" alt=""> [`apps/web/public/favicon.svg`](../apps/web/public/favicon.svg), [`favicon.ico`](../apps/web/public/favicon.ico), [`apple-touch-icon.png`](../apps/web/public/apple-touch-icon.png), [`og.png`](../apps/web/public/og.png)
-- **Layout Swatch Glyphs (`LookGlyph.tsx`):** [`apps/web/app/components/LookGlyph.tsx`](../apps/web/app/components/LookGlyph.tsx) draws structural `32×22` inline SVG thumbnails styled via the layout's `--tl-*` / `--td-*` CSS custom properties for all 9 templates:
-  `sheet`, `today`, `agenda`, `doc`, `board`, `sections`, `heat`, `tracker`, `gallery` (plus a 3-row `FALLBACK`).
+- **Layout Swatch Glyphs (`LookGlyph.tsx`):** [`apps/web/app/components/LookGlyph.tsx`](../apps/web/app/components/LookGlyph.tsx) draws structural `32×22` inline SVG thumbnails styled via the layout's `--tl-*` / `--td-*` CSS custom properties for all 10 templates:
+  `sheet`, `today`, `agenda`, `planner`, `doc`, `board`, `sections`, `heat`, `tracker`, `gallery` (plus a 3-row `FALLBACK`).
 
 ---
 

@@ -321,6 +321,76 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
       case "mark-spam-comment":
         await markCommentSpam(request, str(form, "comment_id"));
         return { ok: true, intent };
+      case "planner-setup-labels": {
+        const id = str(form, "list_id") || listId;
+        if (!id) return data({ error: "Pick a list first", intent }, 400);
+        const key = str(form, "key") || "category";
+        const defaults = ["Personal", "Work", "Home", "Health", "Finances"];
+        await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
+          method: "PUT",
+          body: { type: "choice", options: defaults },
+        });
+        await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
+          method: "PATCH",
+          body: { groups: true },
+        });
+        return { ok: true, intent };
+      }
+      case "planner-label-add": {
+        const id = str(form, "list_id") || listId;
+        const key = str(form, "key");
+        const rawLabel = String(form.get("label") ?? "");
+        const label = rawLabel.trim();
+        if (!id || !key) return data({ error: "Missing label field", intent }, 400);
+        if (!label || label.length > 24 || /[\r\n]/.test(rawLabel)) {
+          return data({ error: "A label is one line of 1 to 24 characters", intent }, 400);
+        }
+        const fl = await api<{ fields: Array<{ key: string; options?: string[] }> }>(request, `/lists/${encodeURIComponent(id)}/fields`);
+        const existing = [...(fl.fields.find((f) => f.key === key)?.options ?? [])];
+        if (existing.some((o) => o.toLowerCase() === label.toLowerCase())) {
+          return data({ error: `"${label}" is already a label`, intent }, 400);
+        }
+        const next = [...existing, label];
+        if (next.length > 12) {
+          return data({ error: `${fieldLabel(key)} can have at most 12 labels`, intent }, 400);
+        }
+        await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
+          method: "PATCH",
+          body: { options: next },
+        });
+        return { ok: true, intent, label };
+      }
+      case "planner-label-rename": {
+        const id = str(form, "list_id") || listId;
+        const key = str(form, "key");
+        const from = str(form, "from");
+        const to = str(form, "to");
+        if (!id || !key || !from || !to) return data({ error: "Enter a label name", intent }, 400);
+        await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
+          method: "PATCH",
+          body: { rename_labels: { [from]: to } },
+        });
+        return { ok: true, intent };
+      }
+      case "planner-label-move": {
+        const id = str(form, "list_id") || listId;
+        const key = str(form, "key");
+        const label = str(form, "label");
+        const dir = str(form, "dir");
+        if (!id || !key || !label) return data({ error: "Missing label", intent }, 400);
+        const fl = await api<{ fields: Array<{ key: string; options?: string[] }> }>(request, `/lists/${encodeURIComponent(id)}/fields`);
+        const next = [...(fl.fields.find((f) => f.key === key)?.options ?? [])];
+        const a = next.indexOf(label);
+        const b = a + (dir === "up" ? -1 : 1);
+        if (a >= 0 && b >= 0 && b < next.length) {
+          [next[a], next[b]] = [next[b]!, next[a]!];
+          await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
+            method: "PATCH",
+            body: { options: next },
+          });
+        }
+        return { ok: true, intent };
+      }
       default:
         return data({ error: "Unknown action" }, 400);
     }
