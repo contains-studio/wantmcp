@@ -24,7 +24,8 @@ connect discovery, creation and everyday list work.
   and Inter for body text, Newsreader for the Doc layout and JetBrains Mono for codes and keys.
 - **Materials.** Use lilac, mint, rose and amber for paper covers. A thin edge or short offset
   shadow distinguishes a card from the page. Pills and fields keep the shared control sizes.
-- **Stickers.** Use the SVGs in `public/stickers` beside a visible name. Match shopping, task
+- **Stickers.** Use the SVGs in `public/stickers` (cataloged in [the icon quick reference](icons.md))
+  beside a visible name. Match shopping, task
   and research stickers across example cards, format pickers and saved lists. The homepage
   can use larger artwork. Keep stickers compact around settings, prices and list entries.
 - **Sections.** Pair the homepage introduction with the notebook illustration. Preserve
