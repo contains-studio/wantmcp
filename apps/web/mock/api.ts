@@ -656,6 +656,14 @@ route("POST", "/auth/verify", ({ body }) => {
   return { token, user: userSelf(user), created };
 });
 
+// Server SPEC 37: a one-time pass from this session to the OAuth sign-in pages.
+route("POST", "/auth/handoff", ({ caller, body }) => {
+  requireSession(caller);
+  const state = (body as { state?: unknown } | null)?.state;
+  if (typeof state !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(state)) throw invalid("state is 16 to 128 letters, digits, - or _");
+  return json({ code: `hof_${randomToken()}`, expires_at: new Date(Date.now() + 120_000).toISOString() }, 201);
+});
+
 route("POST", "/auth/logout", ({ req, caller }) => {
   requireSession(caller);
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
