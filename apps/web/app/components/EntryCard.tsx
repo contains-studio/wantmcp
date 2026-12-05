@@ -11,7 +11,7 @@ import { ReactionRow } from "./Reactions";
 import { CopyButton } from "./CopyButton";
 import { ExtLink } from "./ExtLink";
 import { PriceSparkline, PriceTable } from "./PriceHistory";
-import { ProductImage } from "./ProductImage";
+import { ProductPhotos } from "./ProductImage";
 import { LOWEST_VERIFIED_NOTE } from "~/lib/prices";
 import { ReportMenuItem } from "./Report";
 import { Menu, MenuRemove, MenuSpam, MenuSub } from "./Actions";
@@ -91,7 +91,7 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
       } ${isLowest && !itemPurchased ? "ring-1 ring-ink" : ""}`}
     >
       <div className={anchor ? "sm:p-3 sm:pb-0" : ""}>
-        <ProductImage src={entry.image_url} alt={entry.title} eager={eagerImage} />
+        <ProductPhotos main={entry.image_url} more={entry.images} alt={entry.title} eager={eagerImage} />
       </div>
 
       <div className={`flex min-w-0 flex-col gap-2 ${anchor ? "sm:p-4 sm:pt-3" : ""}`}>

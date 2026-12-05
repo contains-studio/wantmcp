@@ -878,6 +878,15 @@ button.check-toggle:hover { border-color: var(--ink); }
       repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line) 60%, transparent) 10px 11px),
       var(--sunk);
   }
+  /* SPEC 35.6: a product's other pictures, as a scrolling row of 44px thumbnails under the main one. */
+  .product-photos { display: grid; gap: 0.4rem; min-width: 0; }
+  .photo-thumbs { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  .photo-thumbs button {
+    flex: none; width: 44px; height: 44px; padding: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--line);
+    background: var(--sunk); cursor: pointer; opacity: 0.7;
+  }
+  .photo-thumbs button[aria-pressed="true"] { opacity: 1; outline: 2px solid var(--ink); outline-offset: 1px; }
+  .photo-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
   /* Purchased stamp */
   .stamp {

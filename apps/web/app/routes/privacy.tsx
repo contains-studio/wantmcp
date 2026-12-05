@@ -219,6 +219,21 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         </>
       )}
 
+      <h2 id="chrome-extension">The Chrome extension</h2>
+      <p>
+        The Want MCP for Chrome adds what you're looking at to one of your lists. It reads a page only when you click it, use its shortcut or
+        its right-click menu, and only that page.
+      </p>
+      <ul>
+        <li>It sends only what you add, when you press Add, to the list you chose: the words, picture, price and link shown in it.</li>
+        <li>It keeps your sign-in and the lists you used last on your device, in the extension's own storage.</li>
+        <li>It doesn't record your browsing, run on other pages, show ads, add affiliate links or collect analytics.</li>
+        <li>
+          Signing out in the extension, or disconnecting it on your <Link to="/app/account" className="link">account page</Link>, ends its
+          access.
+        </li>
+      </ul>
+
       <h2>Security</h2>
       <p>
         To report a security problem, email <ContactLink />.
