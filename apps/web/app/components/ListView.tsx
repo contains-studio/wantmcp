@@ -17,6 +17,7 @@ import { EntryCard } from "~/components/EntryCard";
 import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/components/EntrySheet";
 import { AgendaView } from "~/components/AgendaView";
 import { CalendarView } from "~/components/CalendarView";
+import { PlannerView, type PlannerCollection } from "~/components/PlannerView";
 import { ItemIndex } from "~/components/ItemIndex";
 import { useListReorder, type ReorderMeta } from "~/components/ListReorder";
 import { agendaDateHeading } from "~/lib/agenda";
@@ -85,6 +86,10 @@ export interface ListViewProps {
   idleAgent?: { name: string; used: boolean | null } | null;
   /** Just kept from a claim link: who made it. */
   kept?: { kind: "unclaimed" | "handover"; by: string } | null;
+  /** Archived items for Planner's Archived sidebar view. */
+  archivedItems?: ItemWithEntries[];
+  /** Signed-in user's other lists for Planner's Collections sidebar (strictly null for signed-out viewers). */
+  collections?: PlannerCollection[] | null;
 }
 
 /** A want list, rendered in its theme. Used by the list page, the theme gallery and settings previews. */
@@ -166,6 +171,7 @@ export function ListView(props: ListViewProps) {
   // The Sheet table compares prices, so it only applies to shopping lists.
   const layout: Layout = theme.layout === "sheet" && !shopping ? "list" : theme.layout;
   const isAgenda = layout === "agenda";
+  const isPlanner = layout === "planner";
   // Sections, Heat, Gallery, Agenda and (for tasks and research) Board show a compact index; each item opens in a panel.
   const indexKind = layout === "sections" || layout === "heat" || layout === "gallery" || layout === "agenda" || (layout === "board" && !shopping) ? layout : null;
   const className = `${theme.className.replace(/\blayout-\w+\b/, `layout-${layout}`)} format-${fi.format}${indexKind ? " has-index" : ""}${previewItems ? "" : " list-page"}`;
@@ -328,6 +334,29 @@ export function ListView(props: ListViewProps) {
       {theme.stylesheets.map((href) => (
         <link key={href} rel="stylesheet" href={`${href}?v=${BUILD_ID}`} precedence="theme" />
       ))}
+      {isPlanner ? (
+        <>
+          {!preview && <LiveUpdates query={`list=${encodeURIComponent(list.id)}`} />}
+          <PlannerView
+            list={list}
+            items={previewItems ? items.slice(0, Math.max(previewItems, 4)) : items}
+            archivedItems={props.archivedItems ?? []}
+            collections={props.collections ?? null}
+            commentsFor={commentsFor}
+            canDeleteComment={canDeleteComment}
+            fi={fi}
+            isWriter={isWriter}
+            isDone={isDone}
+            thumbnail={thumbnail}
+            actionButtons={actionButtons}
+            monthParam={calMonthParam}
+            dayParam={calDayParam}
+            initialArchived={viewingArchived}
+            initialCalendar={searchParams.get("view") === "calendar"}
+          />
+        </>
+      ) : (
+        <>
       {!preview && <ListBar title={list.title}>{actionButtons}</ListBar>}
       {/* data-year: the year ahead (from October on), for themes that print it. */}
       <section className="list-hero border-b border-line" data-year={yearAhead(list.created_at)}>
@@ -657,6 +686,8 @@ export function ListView(props: ListViewProps) {
           </aside>
         )}
       </div>
+        </>
+      )}
     </div>
     </ReactionsContext.Provider>
     </CheckedContext.Provider>

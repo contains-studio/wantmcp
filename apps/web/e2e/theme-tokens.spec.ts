@@ -9,7 +9,7 @@ test("GET /themes.json returns the theme catalogue index with CORS and cache hea
 
   const body = await res.json();
   expect(body.version).toBe(1);
-  expect(body.templates).toHaveLength(9);
+  expect(body.templates).toHaveLength(10);
   expect(body.occasions).toHaveLength(9);
   expect(body.presets).toHaveLength(12);
   expect(body.account_palettes).toHaveLength(8);

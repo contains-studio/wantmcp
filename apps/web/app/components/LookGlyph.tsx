@@ -49,6 +49,25 @@ const GLYPHS: Record<string, ReactNode | ((id: string) => ReactNode)> = {
       <rect x="9.3" y="17.3" width="10" height="1.5" rx="0.75" />
     </>
   ),
+  // 3-pane workspace: left sidebar, center task rows with selected highlight, right inspector pane.
+  planner: (
+    <>
+      <path className="g-rule" d="M8.5 2v18M21.5 2v18" />
+      <rect x="2.2" y="3.5" width="4.4" height="1.6" rx="0.8" opacity="0.55" />
+      <rect className="g-want" x="2.2" y="6.8" width="4.4" height="1.8" rx="0.9" />
+      <rect x="2.2" y="10.4" width="4.4" height="1.6" rx="0.8" opacity="0.4" />
+      <rect x="2.2" y="13.6" width="3.6" height="1.6" rx="0.8" opacity="0.4" />
+      <rect x="10.2" y="3.5" width="6.5" height="1.8" rx="0.9" />
+      <rect className="g-want" x="10.2" y="7" width="9.6" height="2.6" rx="1" opacity="0.3" />
+      <rect x="11.2" y="7.7" width="6.4" height="1.2" rx="0.6" />
+      <rect x="10.2" y="11.3" width="8.5" height="1.4" rx="0.7" opacity="0.7" />
+      <rect x="10.2" y="14.5" width="7.2" height="1.4" rx="0.7" opacity="0.5" />
+      <rect x="23.2" y="3.5" width="6.6" height="1.8" rx="0.9" />
+      <rect x="23.2" y="7.2" width="6.2" height="1.3" rx="0.65" opacity="0.55" />
+      <rect x="23.2" y="10.1" width="5.2" height="1.3" rx="0.65" opacity="0.45" />
+      <rect className="g-want" x="23.2" y="15.8" width="6.6" height="2.4" rx="1.2" />
+    </>
+  ),
   // A written page: a heading, then lines of text.
   doc: (
     <>

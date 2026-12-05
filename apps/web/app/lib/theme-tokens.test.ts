@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AGENDA_PILL_TONES } from "../themes/defs/agenda.ts";
+import { PLANNER_LABEL_TONES } from "../themes/defs/planner.ts";
 import { accountPalette } from "../themes/account.ts";
 import { resolveThemeTokens, themeCatalogueJson, themeTokensResponse } from "../themes/tokens.server.ts";
 
@@ -11,7 +12,7 @@ test("themeCatalogueJson lists all templates, occasions, presets, and account pa
   assert.equal(cat.version, 1);
   assert.equal(cat.token_url_template, "https://wantmcp.com/themes/{slug}.json{?format,palette,mode}");
   assert.deepEqual(cat.format_defaults, { shopping: "sheet", tasks: "today", research: "doc" });
-  assert.equal(cat.templates.length, 9);
+  assert.equal(cat.templates.length, 10);
   assert.equal(cat.occasions.length, 9);
   assert.equal(cat.presets.length, 12);
   assert.equal(cat.account_palettes.length, 8);
@@ -103,6 +104,14 @@ test("resolveThemeTokens respects account palette inheritance, fixed-dark lock, 
   assert.equal(agenda.tokens.mode, "dark");
   assert.deepEqual(agenda.tokens.agenda_pills, AGENDA_PILL_TONES);
   assert.notEqual(agenda.tokens.colors.background, fireflyDark.paper);
+
+  // Planner has ownPalette=true, ignores account palette, and carries planner_labels.
+  const planner = resolveThemeTokens("planner", { origin: ORIGIN, format: "tasks", palette: "firefly", mode: "dark" });
+  assert.equal(planner.ok, true);
+  assert.equal(planner.tokens.account_palette, null);
+  assert.equal(planner.tokens.mode, "dark");
+  assert.deepEqual(planner.tokens.planner_labels, PLANNER_LABEL_TONES);
+  assert.notEqual(planner.tokens.colors.background, fireflyDark.paper);
 });
 
 test("resolveThemeTokens and themeTokensResponse reject invalid parameters and unknown slugs", async () => {

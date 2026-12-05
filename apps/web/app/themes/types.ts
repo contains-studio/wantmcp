@@ -61,9 +61,10 @@ export type FontKey = keyof typeof FONTS;
  * sections: an index of rows in collapsible groups, items open in a side panel ·
  * heat: full-width colour-graded bars, items open in a panel ·
  * gallery: a masonry of photo cards, one per item, items open in a panel ·
- * agenda: daily time-bucketed to-do cards with To Do / Calendar tabs, items open in a panel.
+ * agenda: daily time-bucketed to-do cards with To Do / Calendar tabs, items open in a panel ·
+ * planner: 3-pane task workspace with left Smart Views/Labels sidebar, center task list, and docked right inspector.
  */
-export type Layout = "grid" | "list" | "rows" | "board" | "sheet" | "sections" | "heat" | "gallery" | "agenda";
+export type Layout = "grid" | "list" | "rows" | "board" | "sheet" | "sections" | "heat" | "gallery" | "agenda" | "planner";
 
 /**
  * Generic style switches defined once in app.css (`.t-<trait>`). `common` is the exception: the rules six layouts share
