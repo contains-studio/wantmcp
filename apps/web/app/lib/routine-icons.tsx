@@ -17,9 +17,17 @@ const ICONS: Partial<Record<RoutineKind, StickerName>> = {
   list_watch: "activity",
 };
 
-export function RoutineIcon({ kind, size = 44, className = "" }: { kind: RoutineKind | (string & {}); size?: number; className?: string }) {
+export function RoutineIcon({ kind, size = 44, className = "", matchCard = false }: { kind: RoutineKind | (string & {}); size?: number; className?: string; matchCard?: boolean }) {
   const name = ICONS[kind as RoutineKind];
-  return name ? <Sticker name={name} size={size} className={`routine-icon ${className}`} /> : null;
+  if (!name) return null;
+  if (matchCard) {
+    return (
+      <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 40 40" className={`sticker routine-icon ${className}`}>
+        <use href={`/stickers/${name}.svg#sticker`} width="40" height="40" />
+      </svg>
+    );
+  }
+  return <Sticker name={name} size={size} className={`routine-icon ${className}`} />;
 }
 
 /**

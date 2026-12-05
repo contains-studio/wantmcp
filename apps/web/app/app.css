@@ -1762,18 +1762,51 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 
 /* A routine's icon (lib/routine-icons): a white drawing on its kind's colour, the same everywhere. */
 .routine-icon { display: inline-grid; place-items: center; flex: none; }
-/* "Set a routine." (owner, 29 Nov 2026, approach A): soft tiles, 2 across on a phone, 4 from 1024px; a title of two
-   words and one short line (two at most). */
-.routine-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+/* The stickers cross the top edge. Reserve room for that overhang between rows. */
+.routine-tiles {
+  --sticker-size: 76px;
+  --sticker-lift: 29px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--sticker-lift) + 0.75rem) 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 /* Under 390px (iPhone mini and SE) two tiles side by side would wrap a line three times: one column there. */
 @media (max-width: 389.98px) { .routine-tiles { grid-template-columns: minmax(0, 1fr); } }
-@media (min-width: 1024px) { .routine-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.875rem; } }
-.routine-tile { display: grid; align-content: start; gap: 0.5rem; padding: 0.875rem; border-radius: 18px; background: var(--sunk); }
-.routine-tile-title { font-size: 0.9375rem; font-weight: 650; line-height: 1.25; }
-.routine-tile-line { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
-@media (min-width: 640px) { .routine-tile { padding: 1.25rem; } .routine-tile-title { font-size: 1.0625rem; } .routine-tile-line { font-size: 0.875rem; } }
-/* A phone: a little less padding and 12.5px lines, so two tiles side by side keep each line to two. */
-@media (max-width: 639.98px) { .routine-tile { padding: 0.75rem 0.7rem; } .routine-tile-line { font-size: 0.78rem; } }
+@media (min-width: 1024px) {
+  .routine-tiles { --sticker-size: 100px; --sticker-lift: 38px; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0.875rem; }
+}
+.routine-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  padding: calc(var(--sticker-size) - var(--sticker-lift)) 0.625rem 1rem;
+  border-radius: 18px;
+  text-align: center;
+}
+.routine-tile > .routine-icon {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--sticker-lift));
+  inset-inline-start: 50%;
+  width: var(--sticker-size);
+  height: var(--sticker-size);
+  translate: -50% 0;
+  --sticker-rim: var(--card);
+  --sticker-shadow: light-dark(color-mix(in srgb, var(--ink) 24%, var(--card)), color-mix(in srgb, black 42%, var(--card)));
+}
+.routine-tile-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.routine-tile-line { font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); text-wrap: balance; }
+@media (min-width: 640px) { .routine-tile-line { font-size: 0.9375rem; } }
 
 /* The New routine chooser as the home page's tiles (owner, 29 Nov 2026): two across on a phone, a radio in each
    (visually hidden: the tile is the control), the chosen one ringed. */

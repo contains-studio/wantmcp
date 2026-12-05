@@ -62,6 +62,53 @@ test("Routines: 2 across on a phone, 4 on a desktop; a line is one line where th
   }
 });
 
+const PALETTES = ["stickerbook", "market-pad", "project-tabs", "field-journal", "aqua-splash", "grape-soda", "cobalt", "firefly"];
+
+for (const palette of PALETTES) {
+  test(`routine cards and stickers render in ${palette} at both widths and color schemes`, async ({ page, context, baseURL }) => {
+    await context.addCookies([
+      { name: "wm_palette", value: palette, url: baseURL! },
+      { name: "wm_theme", value: "system", url: baseURL! },
+    ]);
+    const section = page.getByRole("region", { name: "Set a routine." });
+    const cards = section.locator(".routine-tile");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("/");
+        await expect(page.locator("html")).toHaveAttribute("data-account-theme", palette);
+        const cardColor = await page.evaluate(() => {
+          const sample = document.createElement("span");
+          sample.style.backgroundColor = "var(--card)";
+          document.body.append(sample);
+          const color = getComputedStyle(sample).backgroundColor;
+          sample.remove();
+          return color;
+        });
+        await expect(cards.first()).toHaveCSS("background-color", cardColor);
+        await expect.poll(() => cards.locator("svg use").evaluateAll((icons) =>
+          icons.filter((icon) => (icon as SVGUseElement).getBBox().width > 0).length,
+        )).toBe(8);
+
+        const placements = await cards.evaluateAll((tiles) => tiles.map((tile) => {
+          const card = tile.getBoundingClientRect();
+          const sticker = tile.querySelector("svg")!.getBoundingClientRect();
+          const title = tile.querySelector("h3")!.getBoundingClientRect();
+          return {
+            width: sticker.width,
+            centered: Math.abs(card.left + card.width / 2 - (sticker.left + sticker.width / 2)) < 1,
+            overlaps: sticker.top < card.top && sticker.bottom > card.top && sticker.bottom <= title.top,
+          };
+        }));
+        expect(placements).toEqual(Array(8).fill({ width: width === 390 ? 76 : 100, centered: true, overlaps: true }));
+        const scan = await new AxeBuilder({ page }).include("section[aria-labelledby=routines-h]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        expect(scan.violations.map((violation) => violation.id), `${scheme} at ${width}px`).toEqual([]);
+      }
+    }
+  });
+}
+
 test("Layouts and themes are linked from a quiet footnote on home and shown in full on /themes @phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
