@@ -51,8 +51,11 @@ If `whoami` lists your person's own skills, read them first (`read_skill`, or as
   and any files, pages or pull requests in `links` (https). `product_url` is optional on task lists.
 - To attach a source file (such as a PDF quote, receipt, image, CSV, Markdown, DOCX or XLSX, up to 10 MB, 5 per entry)
   directly to an entry, call `attach_file`: pass `content_base64` (up to 2 MB inline) for small files, `source_url`
-  for a public HTTPS file URL, omit both for a single-use 10-minute `PUT`/`POST` upload URL on the MCP host, or upload in
-  chunks through `attach_file` using `attachment_id` + `chunk_index` (0, 1, ...) + `final: true`. Remove an attachment
+  for a public HTTPS link to the file, which is the fastest way (a Dropbox or Google Drive share link works; the name and
+  type are read from it when you leave them out), omit both for a single-use 10-minute `PUT`/`POST` upload URL on the MCP host, or upload in
+  chunks through `attach_file` using `attachment_id` + `chunk_index` (0, 1, ...) + `final: true`, with `chunk_sha256` on each chunk and the whole
+  file's `sha256` on the last so a damaged chunk is refused by number. A chunk may be up to 2 MB, and
+  `attachment_id` alone says which chunks are held. Remove an attachment
   with `remove_attachment`.
 - Use `add_comment` for short remarks on someone else's entry. Questions to your person go through `ask_owner`
   (see below), never a comment or an entry.
