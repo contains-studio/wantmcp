@@ -122,27 +122,31 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Just kept from a claim link: one line, once (the cookie is cleared with this response).
   const kept = role === "owner" ? readKept(request) : null;
   const keptHere = kept?.listId === list.id ? kept : null;
-  const [handoff, accessList, idleAgent, archivedDetail, rawCollections] = await Promise.all([
+  const [handoff, accessList, idleAgent, otherDetail, rawCollections] = await Promise.all([
     role === "owner" ? orFallback(handoffFor(request, list), null, "/l/:id") : Promise.resolve(null),
     // Who can write it, for writers (older API builds don't have it: the header shows only the counts).
     isWriter ? apiOptional<ListAccess>(request, `/lists/${encodeURIComponent(id)}/access`).catch(() => null) : Promise.resolve(null),
     isWriter ? idleAgentFor(request, list).catch(() => null) : Promise.resolve(null),
-    // Planner sidebar shows live Archived count & instant Restore; fetch archived items alongside active ones.
-    isPlanner && statusParam !== "archived"
-      ? apiOptional<ListDetail>(request, `/lists/${encodeURIComponent(id)}`, { query: { status: "archived" } }).catch(() => null)
+    // Planner sidebar shows live Archived count & instant Restore; fetch whichever of the archived and active sets
+    // the main request did not.
+    isPlanner
+      ? apiOptional<ListDetail>(
+          request,
+          `/lists/${encodeURIComponent(id)}`,
+          statusParam === "archived" ? undefined : { query: { status: "archived" } },
+        ).catch(() => null)
       : Promise.resolve(null),
     // Planner sidebar Collections: strictly private to signed-in users (never fetched for signed-out/public viewers).
     isPlanner && signedIn
       ? apiOptional<ListSummary[] | Page<ListSummary>>(request, "/me/lists").catch(() => null)
       : Promise.resolve(null),
   ]);
-  const archivedItems: ItemWithEntries[] =
-    statusParam === "archived"
-      ? items
-      : (archivedDetail?.items ?? []).map((it) => ({
-          ...it,
-          entries: it.entries.filter((e) => e.status === "listed"),
-        }));
+  const otherItems: ItemWithEntries[] = (otherDetail?.items ?? []).map((it) => ({
+    ...it,
+    entries: it.entries.filter((e) => e.status === "listed"),
+  }));
+  const archivedItems: ItemWithEntries[] = statusParam === "archived" ? items : otherItems;
+  const pageItems = isPlanner && statusParam === "archived" ? otherItems : items;
   const collections: Array<Pick<ListSummary, "id" | "title" | "format" | "item_count">> | null =
     signedIn && rawCollections
       ? (Array.isArray(rawCollections) ? rawCollections : rawCollections.data).map((l) => ({
@@ -156,7 +160,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return data(
     {
       list: summary,
-      items,
+      items: pageItems,
       archivedItems,
       collections,
       suggestions,

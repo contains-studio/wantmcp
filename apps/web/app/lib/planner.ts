@@ -139,8 +139,8 @@ export function computePlannerCounts<T extends PlannerItemLike>(
       counts.someday++;
     } else {
       const diff = dayDiff(dueKey, todayKey);
-      if (diff <= 0) counts.today++;
-      if (diff <= 6) counts.week++;
+      if (diff === 0) counts.today++;
+      if (diff >= 0 && diff <= 6) counts.week++;
     }
 
     if (opts.priorityField && isHighPriorityValue(item.fields?.[opts.priorityField.key], opts.priorityField)) {
@@ -242,13 +242,15 @@ export function selectPlannerGroups<T extends PlannerItemLike>(
         case "today":
           scoped = active.filter((i) => {
             const dk = itemDueDayKey(i.due_at, { local: opts.local });
-            return dk !== null && dayDiff(dk, todayKey) <= 0;
+            return dk !== null && dayDiff(dk, todayKey) === 0;
           });
           break;
         case "week":
           scoped = active.filter((i) => {
             const dk = itemDueDayKey(i.due_at, { local: opts.local });
-            return dk !== null && dayDiff(dk, todayKey) <= 6;
+            if (dk === null) return false;
+            const diff = dayDiff(dk, todayKey);
+            return diff >= 0 && diff <= 6;
           });
           break;
         case "high_priority":

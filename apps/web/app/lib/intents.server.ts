@@ -364,8 +364,17 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         const id = str(form, "list_id") || listId;
         const key = str(form, "key");
         const from = str(form, "from");
-        const to = str(form, "to");
+        const rawTo = String(form.get("to") ?? "");
+        const to = rawTo.trim();
         if (!id || !key || !from || !to) return data({ error: "Enter a label name", intent }, 400);
+        if (to.length > 24 || /[\r\n]/.test(rawTo)) {
+          return data({ error: "A label is one line of 1 to 24 characters", intent }, 400);
+        }
+        const fl = await api<{ fields: Array<{ key: string; options?: string[] }> }>(request, `/lists/${encodeURIComponent(id)}/fields`);
+        const existing = fl.fields.find((f) => f.key === key)?.options ?? [];
+        if (existing.some((o) => o !== from && o.toLowerCase() === to.toLowerCase())) {
+          return data({ error: `"${to}" is already a label`, intent }, 400);
+        }
         await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
           method: "PATCH",
           body: { rename_labels: { [from]: to } },

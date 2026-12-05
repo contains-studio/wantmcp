@@ -14,6 +14,7 @@ import { HeadingBase, headingTag, PreviewContext } from "~/components/preview";
 import { Time } from "~/components/Time";
 import { formatAgendaDuePill } from "~/lib/agenda";
 import { toDayKey } from "~/lib/calendar";
+import { localTzOffset } from "~/lib/due";
 import { fieldName } from "~/lib/fields";
 import { hasDueTime } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
@@ -1104,6 +1105,7 @@ export function PlannerView({
           editable={editable}
           isWriter={isWriter}
           isDone={isDone(selectedItem)}
+          shopping={shopping}
           onClose={closeInspector}
         />
       ) : (
@@ -1142,6 +1144,7 @@ function PlannerInspector({
   editable,
   isWriter,
   isDone,
+  shopping,
   onClose,
 }: {
   item: ItemWithEntries;
@@ -1155,10 +1158,13 @@ function PlannerInspector({
   editable: boolean;
   isWriter: boolean;
   isDone: boolean;
+  shopping: boolean;
   onClose: () => void;
 }) {
   const hydrated = useHydrated();
-  const editFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const titleFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const notesFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const dueFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const fieldFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const statusFetcher = useFetcher<{ ok?: boolean; error?: string }>();
 
@@ -1183,14 +1189,14 @@ function PlannerInspector({
     setDueTimeVal(next.time);
   }, [item.due_at, hydrated]);
 
-  const saving =
-    editFetcher.state !== "idle" || fieldFetcher.state !== "idle" || statusFetcher.state !== "idle";
-  const saveError = editFetcher.data?.error ?? fieldFetcher.data?.error ?? statusFetcher.data?.error ?? null;
+  const fetchers = [titleFetcher, notesFetcher, dueFetcher, fieldFetcher, statusFetcher];
+  const saving = fetchers.some((f) => f.state !== "idle");
+  const saveError = fetchers.find((f) => f.data?.error)?.data?.error ?? null;
 
   const saveTitle = (nextTitle: string) => {
     const trimmed = nextTitle.trim();
     if (!editable || !trimmed || trimmed === item.text) return;
-    editFetcher.submit(
+    titleFetcher.submit(
       { intent: "edit-item", item_id: item.id, text: trimmed },
       { method: "post" },
     );
@@ -1198,7 +1204,7 @@ function PlannerInspector({
 
   const saveNotes = (nextNotes: string) => {
     if (!editable || nextNotes === (item.details ?? "")) return;
-    editFetcher.submit(
+    notesFetcher.submit(
       { intent: "edit-item", item_id: item.id, details: nextNotes },
       { method: "post" },
     );
@@ -1212,9 +1218,9 @@ function PlannerInspector({
     fd.set("due_at", nextDate);
     if (nextDate && nextTime) {
       fd.set("due_time", nextTime);
-      fd.set("due_tz_offset", String(new Date().getTimezoneOffset()));
+      fd.set("due_tz_offset", String(localTzOffset(nextDate, nextTime)));
     }
-    editFetcher.submit(fd, { method: "post" });
+    dueFetcher.submit(fd, { method: "post" });
   };
 
   const saveField = (key: string, value: string) => {
@@ -1227,6 +1233,14 @@ function PlannerInspector({
 
   const saveStatus = (status: string) => {
     if (!editable) return;
+    // Shopping completion is a purchase, not a status.
+    if (shopping && item.status !== "archived" && (status === "done" || (status === "open" && item.purchase))) {
+      statusFetcher.submit(
+        { intent: status === "done" ? "purchase" : "unpurchase", item_id: item.id },
+        { method: "post" },
+      );
+      return;
+    }
     statusFetcher.submit(
       { intent: "set-status", item_id: item.id, status },
       { method: "post" },
@@ -1446,7 +1460,13 @@ function PlannerInspector({
               {editable ? (
                 <select
                   aria-label="Status"
-                  value={item.status === "waiting_on_owner" ? "open" : item.status}
+                  value={
+                    shopping && item.purchase && item.status !== "archived"
+                      ? "done"
+                      : item.status === "waiting_on_owner"
+                        ? "open"
+                        : item.status
+                  }
                   onChange={(e) => saveStatus(e.target.value)}
                   className="pl-insp-select"
                 >
@@ -1549,7 +1569,11 @@ function PlannerInspector({
               saveStatus(archived ? "open" : isDone ? "open" : "done");
             }}
           >
-            <input type="hidden" name="intent" value="set-status" />
+            <input
+              type="hidden"
+              name="intent"
+              value={shopping && !archived ? (isDone ? "unpurchase" : "purchase") : "set-status"}
+            />
             <input type="hidden" name="item_id" value={item.id} />
             <input type="hidden" name="status" value={archived ? "open" : isDone ? "open" : "done"} />
             <button type="submit" className="pl-done-btn" disabled={statusFetcher.state !== "idle"}>
