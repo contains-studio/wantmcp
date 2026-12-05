@@ -16,10 +16,11 @@ export function siteOrigin(request?: Request): string {
 
 /**
  * Server SPEC 37.2: "on" lets the sign-in page ask the OAuth pages whether this browser is signed in there (through an
- * app or the Chrome extension) before asking for an email. Off unless set, so local development and tests never leave.
+ * app or the Chrome extension) before asking for an email. Never against the mock API: the OAuth pages it would ask are
+ * the real ones, so local development and the test suites keep the plain sign-in page.
  */
 export function signinHandoffOn(): boolean {
-  return (env as unknown as Record<string, string | undefined>).SIGNIN_HANDOFF === "on";
+  return (env as unknown as Record<string, string | undefined>).SIGNIN_HANDOFF === "on" && apiBaseUrl() !== "mock";
 }
 
 /** The MCP endpoint agents connect to. */
