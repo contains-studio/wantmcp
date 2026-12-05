@@ -15,7 +15,10 @@
 		"SITE_ORIGIN": "https://wantmcp.com",
 		"MCP_URL": "https://mcp.wantmcp.com/mcp",
 		// Shows the "Source (MIT)" link in the footer. Remove it to hide the link.
-		"SOURCE_URL": "https://github.com/contains-studio/wantmcp"
+		"SOURCE_URL": "https://github.com/contains-studio/wantmcp",
+		// Server SPEC 37.2: signed out, the sign-in page asks the OAuth pages whether this browser is signed in there (an
+		// app or the Chrome extension) before asking for an email. Remove to turn off.
+		"SIGNIN_HANDOFF": "on"
 	},
 	"routes": [
 		{ "pattern": "wantmcp.com", "custom_domain": true },
