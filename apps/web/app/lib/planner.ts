@@ -64,19 +64,17 @@ export function findPriorityField(fields: Field[] | undefined): Field | null {
   return choices.find((f) => /^(priority|urgency)$/i.test(f.key)) ?? null;
 }
 
-/** Determine which option(s) represent "High Priority" on a priority field. */
+const HIGH_PRIORITY_RE = /^(high|urgent|critical|p0|p1)$/i;
+
+/** Determine which option represents "High Priority" on a priority field, if any. */
 export function highPriorityOption(priorityField: Field | null): string | null {
   if (!priorityField || !priorityField.options.length) return null;
-  const match = priorityField.options.find((o) => /^(high|urgent|critical|p0|p1)$/i.test(o.trim()));
-  return match ?? priorityField.options[0] ?? null;
+  const match = priorityField.options.find((o) => HIGH_PRIORITY_RE.test(o.trim()));
+  return match ? match.trim() : null;
 }
 
-export function isHighPriorityValue(val: unknown, priorityField: Field | null): boolean {
-  if (typeof val !== "string" || !val.trim()) return false;
-  const v = val.trim().toLowerCase();
-  if (/^(high|urgent|critical|p0|p1)$/.test(v)) return true;
-  const hi = highPriorityOption(priorityField);
-  return hi !== null && v === hi.trim().toLowerCase();
+export function isHighPriorityValue(val: unknown, _priorityField?: Field | null): boolean {
+  return typeof val === "string" && HIGH_PRIORITY_RE.test(val.trim());
 }
 
 export function isWaitingItem(item: Pick<PlannerItemLike, "status" | "open_question">): boolean {
