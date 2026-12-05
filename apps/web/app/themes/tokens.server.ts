@@ -3,6 +3,7 @@ import { ACCOUNT_PALETTES, accountPalette, isAccountTheme, isAppearanceMode } fr
 import { FORMAT_TEMPLATE, OCCASIONS, parseLook, PRESET_THEMES, resolveLook, TEMPLATES } from "./catalogue.server.ts";
 import { FONT_PAIRS, PRESETS, THEME_SLUG_RE, type CardStyle, type Seed } from "./custom.ts";
 import { AGENDA_PILL_TONES } from "./defs/agenda.ts";
+import { PLANNER_LABEL_TONES } from "./defs/planner.ts";
 import type { Accents, Layout, Palette, Theme, Trait } from "./types.ts";
 import { HEAT_COOL, HEAT_HOT, lookColors, lookView } from "./view.ts";
 
@@ -77,6 +78,7 @@ export interface ResolvedThemeTokens {
   };
   traits: Trait[];
   agenda_pills?: typeof AGENDA_PILL_TONES;
+  planner_labels?: typeof PLANNER_LABEL_TONES;
   cover_image_url: null;
 }
 
@@ -249,6 +251,7 @@ export function resolveThemeTokens(
       },
       traits,
       ...(layout === "agenda" ? { agenda_pills: AGENDA_PILL_TONES } : {}),
+      ...(layout === "planner" ? { planner_labels: PLANNER_LABEL_TONES } : {}),
       cover_image_url: null,
     },
   };

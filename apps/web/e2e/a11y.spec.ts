@@ -57,7 +57,7 @@ test("look tiles stay whole links in the server HTML", async ({ browser }) => {
   await page.goto("/themes");
   // 9 layouts each link to their previews.
   const layouts = page.locator("section[aria-labelledby=tpl-h] a.stretched-link");
-  await expect(layouts).toHaveCount(9);
+  await expect(layouts).toHaveCount(10);
   await expect(layouts.first()).toHaveAttribute("href", /^\/themes\?layout=/);
   await ctx.close();
 });

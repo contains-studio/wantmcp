@@ -15,6 +15,7 @@ import { halloween } from "./defs/halloween.ts";
 import { heat } from "./defs/heat.ts";
 import { kwanzaa } from "./defs/kwanzaa.ts";
 import { newYear } from "./defs/new-year.ts";
+import { planner } from "./defs/planner.ts";
 import { sections } from "./defs/sections.ts";
 import { sheet } from "./defs/sheet.ts";
 import { today } from "./defs/today.ts";
@@ -26,7 +27,7 @@ import { decodeSeed, encodeSeed, PRESETS, seedToTheme } from "./custom.ts";
 import { lookView, type ThemeView } from "./view.ts";
 
 /** Templates: how a list is laid out. (The old Cards look, slug `default`, is retired: see resolveLook.) */
-export const TEMPLATES: Theme[] = [sheet, today, agenda, doc, board, sections, heat, tracker, gallery];
+export const TEMPLATES: Theme[] = [sheet, today, agenda, planner, doc, board, sections, heat, tracker, gallery];
 
 /** Occasions: how a list is dressed, on any template. In calendar order from the end of November. */
 export const OCCASIONS: Theme[] = [blackFriday, cyberMonday, chanukah, christmas, kwanzaa, newYear, valentines, halloween, birthday];
