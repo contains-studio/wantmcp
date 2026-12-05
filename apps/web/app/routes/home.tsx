@@ -381,7 +381,7 @@ function Routines({ signedIn }: { signedIn: boolean }) {
         <ul className="routine-tiles">
           {ROUTINE_TILES.map((t) => (
             <li key={t.kind} className="routine-tile">
-              <RoutineIcon kind={t.kind} />
+              <RoutineIcon kind={t.kind} size={100} matchCard />
               <h3 className="routine-tile-title">{t.title}</h3>
               <p className="routine-tile-line">{t.line}</p>
             </li>
