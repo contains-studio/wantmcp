@@ -34,7 +34,11 @@ async function page(path, { status = 200, contains } = {}) {
 
 const home = await page("/", { contains: "The Want MCP" });
 await page("/connect", { contains: "mcp.wantmcp.com" });
-await page("/login");
+// Signed out, the sign-in page first asks the OAuth pages once whether this browser is signed in there (server SPEC
+// 37.2); the page itself is /login?wm_mcp=0, where that hop comes back to.
+const login = await page("/login?next=%2Fapp", { status: 302 });
+if (login) check((login.headers.get("location") ?? "").startsWith("https://mcp.wantmcp.com/web/continue?"), "/login: asks mcp.wantmcp.com/web/continue first");
+await page("/login?wm_mcp=0", { contains: "Sign in" });
 await page("/themes", { contains: "Layouts and themes · The Want MCP" });
 await page("/l/lst_smoke_check_missing", { status: 404 });
 
