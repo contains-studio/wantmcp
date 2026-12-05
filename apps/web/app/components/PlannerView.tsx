@@ -1247,7 +1247,9 @@ function PlannerInspector({
     );
   };
 
-  const notesLong = notes.length > 160 || notes.split("\n").length > 3;
+  const savedNotes = item.details ?? "";
+  const activeNotes = editable ? notes : savedNotes;
+  const notesLong = activeNotes.length > 160 || activeNotes.split("\n").length > 3;
   const archived = item.status === "archived";
   const entries = useMemo(
     () => [...item.entries].sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -1268,7 +1270,7 @@ function PlannerInspector({
         </button>
       </div>
 
-      <div className="pl-insp-scroll">
+      <div className="pl-insp-scroll" tabIndex={0} role="region" aria-label="Task details">
         {/* Title & Notes */}
         <div className="pl-insp-block">
           <label className="pl-insp-field">
@@ -1306,9 +1308,9 @@ function PlannerInspector({
                   placeholder="Add notes, links, or context for your agent…"
                   className="pl-insp-textarea"
                 />
-              ) : notes ? (
+              ) : savedNotes ? (
                 <p className={`pl-insp-notes-read${notesLong && !showFullNotes ? " line-clamp-3" : ""}`}>
-                  <Linkify text={notes} />
+                  <Linkify text={savedNotes} />
                 </p>
               ) : (
                 <p className="pl-insp-muted">No notes.</p>

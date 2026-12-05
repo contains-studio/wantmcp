@@ -1047,7 +1047,7 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .theme-thumb { container-type: inline-size; contain: paint; }
 .theme-thumb-inner { --z: 0.345; zoom: var(--z); width: calc(100cqw / var(--z)); pointer-events: none; }
 /* A picture, not a page: nothing inside it scrolls. */
-.theme-thumb-inner :is(.ix-columns, .items-region, .overflow-x-auto, .overflow-y-auto, .overflow-auto) { overflow: hidden !important; }
+.theme-thumb-inner :is(.ix-columns, .items-region, .overflow-x-auto, .overflow-y-auto, .overflow-auto, .pl-side-scroll, .pl-main, .pl-insp-scroll) { overflow: hidden !important; }
 @media (min-width: 640px) and (max-width: 1023px) { .theme-thumb-inner { --z: 0.31; } }
 /* Larger renders on the home page: the hero block, and the right half of a two-column section. */
 .thumb-wide .theme-thumb-inner, .thumb-half .theme-thumb-inner { --z: 0.36; }

@@ -1342,6 +1342,11 @@ body:has(.themed.tpl-planner.list-page) > footer {
   outline-offset: 2px;
 }
 
+.themed.tpl-planner .pl-insp-scroll:focus-visible {
+  outline: 3px solid var(--focus, var(--want));
+  outline-offset: -3px;
+}
+
 /* Coarse pointers / mobile touch targets >= 44x44px */
 @media (pointer: coarse) {
   .themed.tpl-planner .pl-nav-item,
