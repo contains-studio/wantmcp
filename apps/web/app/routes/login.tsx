@@ -5,7 +5,8 @@ import { data, Form, Link, redirect, useActionData, useNavigation, useSearchPara
 import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
-import { assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
+import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
+import { mcpUrl, signinHandoffOn } from "~/lib/config.server";
 import { cleanRef, RefField } from "~/lib/ref";
 import { safeNext } from "~/lib/url";
 import type { VerifyResult } from "~/lib/types";
@@ -21,8 +22,16 @@ export function meta() {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const next = safeNext(new URL(request.url).searchParams.get("next"));
+  const url = new URL(request.url);
+  const next = safeNext(url.searchParams.get("next"));
   if (await getUser(request)) throw redirect(next);
+  // Server SPEC 37.2: signed in through an app or the Chrome extension? The OAuth pages hand that over once, no code.
+  if (signinHandoffOn() && url.searchParams.get("wm_mcp") !== "0") {
+    const state = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    throw redirect(`${new URL(mcpUrl()).origin}/web/continue?${new URLSearchParams({ state, next })}`, {
+      headers: { "set-cookie": acceptStateCookie(request, state), "cache-control": "no-store" },
+    });
+  }
   // "Email me about new features" starts unticked everywhere (owner, 29 Nov 2026): the person ticks it if they want it.
   return { optInDefault: false, occasion: occasionName(next) };
 }

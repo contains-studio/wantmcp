@@ -14,6 +14,14 @@ export function siteOrigin(request?: Request): string {
   return request ? new URL(request.url).origin : "https://wantmcp.com";
 }
 
+/**
+ * Server SPEC 37.2: "on" lets the sign-in page ask the OAuth pages whether this browser is signed in there (through an
+ * app or the Chrome extension) before asking for an email. Off unless set, so local development and tests never leave.
+ */
+export function signinHandoffOn(): boolean {
+  return (env as unknown as Record<string, string | undefined>).SIGNIN_HANDOFF === "on";
+}
+
 /** The MCP endpoint agents connect to. */
 export function mcpUrl(): string {
   return (env as unknown as Record<string, string | undefined>).MCP_URL || "https://mcp.wantmcp.com/mcp";

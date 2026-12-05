@@ -656,12 +656,24 @@ route("POST", "/auth/verify", ({ body }) => {
   return { token, user: userSelf(user), created };
 });
 
-// Server SPEC 37: a one-time pass from this session to the OAuth sign-in pages.
+// Server SPEC 37: a one-time pass from this session to the OAuth sign-in pages, and (37.2) a pass redeemed for a session.
+const handoffs = new Map<string, { userId: string; state: string; expires: number }>();
 route("POST", "/auth/handoff", ({ caller, body }) => {
-  requireSession(caller);
+  const { user } = requireSession(caller);
   const state = (body as { state?: unknown } | null)?.state;
   if (typeof state !== "string" || !/^[A-Za-z0-9_-]{16,128}$/.test(state)) throw invalid("state is 16 to 128 letters, digits, - or _");
-  return json({ code: `hof_${randomToken()}`, expires_at: new Date(Date.now() + 120_000).toISOString() }, 201);
+  const code = `hof_${randomToken()}`;
+  handoffs.set(code, { userId: user.id, state, expires: Date.now() + 120_000 });
+  return json({ code, expires_at: new Date(Date.now() + 120_000).toISOString() }, 201);
+});
+route("POST", "/auth/handoff/redeem", ({ body }) => {
+  const b = (body ?? {}) as { code?: unknown; state?: unknown };
+  const pass = typeof b.code === "string" ? handoffs.get(b.code) : undefined;
+  if (!pass || pass.state !== b.state || pass.expires < Date.now()) throw invalid("This sign-in link has expired. Sign in with your email instead.");
+  handoffs.delete(b.code as string);
+  const token = "mock_sess_" + randomToken(32);
+  store.sessions.set(token, pass.userId);
+  return { session_token: token };
 });
 
 route("POST", "/auth/logout", ({ req, caller }) => {

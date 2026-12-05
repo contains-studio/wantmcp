@@ -25,3 +25,30 @@ test("signing in on the OAuth pages from the website (server SPEC 37): a pass wh
   expect(new URL((await go(page, { state, next: "https://evil.example/" })).headers().location!).searchParams.get("next")).toBe("/authorize");
   expect(new URL((await go(page, { state: "short", next })).headers().location!).searchParams.get("code")).toBeNull();
 });
+
+test("the other way (server SPEC 37.2): a pass from the OAuth pages signs this browser in, only with its own state", async ({ page, browser }) => {
+  // The OAuth pages make passes on the real server; here the mock makes one for the demo person, for a state.
+  await signIn(page, DEMO);
+  const code = new URL((await go(page, { state, next })).headers().location!).searchParams.get("code")!;
+  const other = await browser.newContext();
+  const fresh = await other.newPage();
+  const base = new URL(page.url()).origin;
+  const accept = (q: Record<string, string>) => fresh.request.get(`/oauth/accept?${new URLSearchParams(q)}`, { maxRedirects: 0 });
+  await fresh.goto(`${base}/`);
+
+  // No state cookie in this browser: no session, the sign-in page as before.
+  const refused = await accept({ code, next: "/app" });
+  expect(refused.headers().location).toBe("/login?next=%2Fapp&wm_mcp=0");
+
+  await other.addCookies([{ name: "wm_accept", value: state, url: base }]);
+  const ok = await accept({ code, next: "/app" });
+  expect(ok.headers().location).toBe("/app");
+  expect(ok.headersArray().filter((h) => h.name.toLowerCase() === "set-cookie").map((h) => h.value).join("\n")).toMatch(/wm_session=mock_sess_/);
+  await fresh.goto(`${base}/app`);
+  await expect(fresh).toHaveURL(/\/app$/);
+
+  // Used once.
+  await other.addCookies([{ name: "wm_accept", value: state, url: base }]);
+  expect((await accept({ code, next: "/app" })).headers().location).toBe("/login?next=%2Fapp&wm_mcp=0");
+  await other.close();
+});
