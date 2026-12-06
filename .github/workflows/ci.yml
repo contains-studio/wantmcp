@@ -2,10 +2,18 @@ name: CI
 
 on:
   push:
-    # web-formats too: once main is fast-forwarded to a deployed commit, GitHub treats the PR as
-    # merged and later pushes to the branch would otherwise get no checks.
-    branches: [main, web-formats]
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -33,11 +41,10 @@ jobs:
       - name: Build the web app
         run: pnpm build
 
-  # The suite in 6 shards, each on its own runner with its own dev server and fresh mock (Playwright splits by whole
-  # files, in name order; desktop and phone tests are spread over all of them). Run whole, it passed 350 tests and hit
-  # 15 minutes on 28 Nov 2026. With 4, the second shard held the three slowest files (explorations, looks,
-  # review-fixes) and ran about 7 minutes; with 6 the heaviest holds about 4 minutes of tests. A shard's limit still
-  # catches a hang.
+  # The suite in 10 shards (106 spec files / ~730+ tests), each on its own runner with its own dev server and fresh
+  # mock (Playwright splits by whole files, in name order; desktop and phone tests are spread over all of them).
+  # At 6 shards the heaviest shards ran ~7.5m; 10 shards targets ~4m (matching live-checks) while staying at 14
+  # concurrent browser+live jobs (well under GitHub's 20-runner public limit). A shard's limit still catches a hang.
   e2e:
     needs: check
     runs-on: ubuntu-latest
@@ -52,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     defaults:
       run:
         working-directory: apps/web
@@ -66,7 +73,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The suite starts the dev server against the in-process mock API (.dev.vars.example).
       - name: End-to-end tests, desktop and phone, with an axe pass
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/6
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/10
       - name: Keep traces of failures
         if: failure()
         uses: actions/upload-artifact@v4
