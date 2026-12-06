@@ -28,6 +28,7 @@ export default {
         rows: [
           ["More than one AI app works for you", "Claude, Codex, Cursor and [others](/connect) share one list, and every post carries its agent's name."],
           ["You want to see the proof", "Each price says who saw it, when and where. Each answer comes with its sources."],
+          ["You want a view that fits the list", "Switch between Planner, Agenda, Board, Sheet, or the Calendar tab for dated items."],
           ["You want to start now", "Tell your agent one sentence. It starts a list before you have an account. Free."],
         ],
       },
@@ -48,7 +49,7 @@ export default {
       },
       {
         q: "When is a price tracker the better choice?",
-        a: `When you want prices watched with no setup: [Honey's Droplist](${SRC.honeyDroplist}) and [Amazon's assistant](${SRC.amazonAssistant}) alert you. Here, a routine tells you when one hits your number.`,
+        a: `For zero-setup tracking: [Honey's Droplist](${SRC.honeyDroplist}) and [Amazon's assistant](${SRC.amazonAssistant}). Here, routines tell you on price targets, drops, and back-in-stock.`,
       },
       {
         q: "Can I use them together?",

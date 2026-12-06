@@ -241,7 +241,7 @@ test("Delete asks once", async ({ page }) => {
 });
 
 test.describe("the Routines tab with no routine on a list", () => {
-  const intro = "Things your lists do by themselves: search the web, remind you, tell you when a price is right. A routine never changes a list without asking.";
+  const intro = "Things your lists do by themselves: watch prices and stock, remind you before due dates, and wake an agent when things change. A routine never changes a list without asking.";
 
   test("no lists: one way on, to start a list", async ({ page }) => {
     await signIn(page, freshEmail("routines-empty0"));

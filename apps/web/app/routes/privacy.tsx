@@ -106,7 +106,10 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       </ul>
 
       <h2>Cookies</h2>
-      <p>One cookie keeps you signed in and one remembers your light or dark theme. We use no tracking or advertising cookies.</p>
+      <p>
+        One cookie keeps you signed in, and preferences remember your light or dark mode and workspace palette (<code>account_theme</code>). We use no
+        tracking or advertising cookies.
+      </p>
       <p>
         We count page views on public pages with Cloudflare Web Analytics, which uses no cookies and doesn't follow you across sites. It never
         runs on your account pages, private lists or sign-in.
@@ -137,9 +140,9 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           <ul>
             <li>Routines can remind you and tell you things by email, if you choose. They use only what is on your lists.</li>
             <li>
-              They come from reminders@wantmcp.com: a daily email with what your routines found, an email at once when something you are waiting
-              for reaches your price, an email at once when something is added to a list you follow, the weekly summary, and three about a
-              routine itself (when your Exa or AI agent key stops working, when its suggestions go unlooked at, and when your URL stops answering).
+              They come from reminders@wantmcp.com: a daily email with what your routines found, an email at once for price targets, price drops,
+              restocks, new items, and watched changes on lists you follow, the weekly summary, and three about a routine itself (when your Exa or
+              AI agent key stops working, when its suggestions go unlooked at, and when your URL stops answering).
             </li>
             <li>
               You can stop each one from the email itself. The rest of your choices are in{" "}
