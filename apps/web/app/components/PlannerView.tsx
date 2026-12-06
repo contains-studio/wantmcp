@@ -20,12 +20,15 @@ import { hasDueTime } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
 import { useHydrated, useNow } from "~/lib/hooks";
 import {
+  PLANNER_TIME_OPTIONS,
   computePlannerCounts,
   findPriorityField,
+  findTimeField,
   highPriorityOption,
   isHighPriorityValue,
   isWaitingItem,
   itemFieldString,
+  itemTimeLabel,
   plannerDateRange,
   plannerLabelTone,
   selectPlannerGroups,
@@ -115,7 +118,7 @@ export function PlannerView({
   initialCalendar = false,
 }: PlannerViewProps) {
   const preview = useContext(PreviewContext);
-  const { fields, groupBy: groupByField } = useContext(FieldsContext);
+  const { fields, groupBy: groupByField, editable: fieldsEditable } = useContext(FieldsContext);
   const base = useContext(HeadingBase);
   const H1 = headingTag(base, 0);
   const location = useLocation();
@@ -125,15 +128,24 @@ export function PlannerView({
   const editable = isWriter && !preview && !thumbnail;
 
   const priorityField = useMemo(() => findPriorityField(fields), [fields]);
+  const timeField = useMemo(() => findTimeField(fields), [fields]);
+  const canCreateTimeField =
+    editable &&
+    fieldsEditable &&
+    !shopping &&
+    !timeField &&
+    fields.length < 6 &&
+    !fields.some((f) => f.key.toLowerCase() === "time");
   const extraChoiceFields = useMemo(
     () =>
       fields.filter(
         (f) =>
           f.type === "choice" &&
           f.key !== groupByField?.key &&
-          f.key !== priorityField?.key,
+          f.key !== priorityField?.key &&
+          f.key !== timeField?.key,
       ),
-    [fields, groupByField, priorityField],
+    [fields, groupByField, priorityField, timeField],
   );
 
   // Navigation state
@@ -292,6 +304,7 @@ export function PlannerView({
         now,
         local: hydrated,
         isDone,
+        fields,
         groupByField,
         priorityField,
         query,
@@ -300,7 +313,7 @@ export function PlannerView({
         sort,
         groupBy,
       }),
-    [effectiveItems, archivedItems, selection, now, hydrated, isDone, groupByField, priorityField, query, filterMode, showAll, sort, groupBy],
+    [effectiveItems, archivedItems, selection, now, hydrated, isDone, fields, groupByField, priorityField, query, filterMode, showAll, sort, groupBy],
   );
 
   const allKnownItems = useMemo(() => {
@@ -881,6 +894,8 @@ export function PlannerView({
                     aria-label="Filter"
                   >
                     <option value="all_open">All</option>
+                    <option value="quick_5">5 min</option>
+                    <option value="quick_15">15 min</option>
                     <option value="overdue">Overdue</option>
                     <option value="waiting">Waiting on you</option>
                     <option value="has_due">With due date</option>
@@ -975,6 +990,7 @@ export function PlannerView({
                             const duePill = item.due_at
                               ? formatAgendaDuePill(item.due_at, { now, done: done || archived, local: hydrated })
                               : null;
+                            const timeLabel = itemTimeLabel(item, fields);
                             const labelVal = itemFieldString(item, groupByField?.key);
                             const priorityVal = itemFieldString(item, priorityField?.key);
                             const highPrio = isHighPriorityValue(priorityVal, priorityField);
@@ -1011,11 +1027,17 @@ export function PlannerView({
                                   onClick={() => openInspector(item.id)}
                                 >
                                   <span className="pl-row-title">{item.text}</span>
-                                  {(duePill || labelVal || priorityVal || waiting || archived) && (
+                                  {(duePill || timeLabel || labelVal || priorityVal || waiting || archived) && (
                                     <span className="pl-row-meta">
                                       {duePill && (
                                         <span className={`pl-pill pl-due-pill${duePill.urgent ? " is-urgent" : ""}`}>
                                           {duePill.label}
+                                        </span>
+                                      )}
+                                      {timeLabel && (
+                                        <span className="pl-pill pl-time-pill">
+                                          <LabelIcon name="clock" size={12} />
+                                          <span>{timeLabel}</span>
                                         </span>
                                       )}
                                       {labelVal && (
@@ -1072,7 +1094,11 @@ export function PlannerView({
                       ? isWriter
                         ? fi.addItemFirst
                         : `No ${fi.items} yet.`
-                      : `No ${fi.items} in ${viewTitle}.`}
+                      : filterMode === "quick_5" && !query.trim() && totalInScope > 0
+                        ? "Nothing fits in 5 minutes right now."
+                        : filterMode === "quick_15" && !query.trim() && totalInScope > 0
+                          ? "Nothing fits in 15 minutes right now."
+                          : `No ${fi.items} in ${viewTitle}.`}
                 </p>
               </div>
             )}
@@ -1098,6 +1124,8 @@ export function PlannerView({
           listId={list.id}
           groupByField={groupByField}
           priorityField={priorityField}
+          timeField={timeField}
+          canCreateTimeField={canCreateTimeField}
           extraChoiceFields={extraChoiceFields}
           activeReminder={activeReminder}
           comments={commentsFor("item", selectedItem.id)}
@@ -1137,6 +1165,8 @@ function PlannerInspector({
   listId,
   groupByField,
   priorityField,
+  timeField,
+  canCreateTimeField,
   extraChoiceFields,
   activeReminder,
   comments,
@@ -1151,6 +1181,8 @@ function PlannerInspector({
   listId: string;
   groupByField: Field | null;
   priorityField: Field | null;
+  timeField: Field | null;
+  canCreateTimeField: boolean;
   extraChoiceFields: Field[];
   activeReminder: { id: string; name: string; schedule_text: string } | null;
   comments: Comment[];
@@ -1227,6 +1259,21 @@ function PlannerInspector({
     if (!editable) return;
     fieldFetcher.submit(
       { intent: "set-field", item_id: item.id, key, value },
+      { method: "post" },
+    );
+  };
+
+  const saveTime = (value: string) => {
+    if (!editable || (!timeField && !canCreateTimeField)) return;
+    fieldFetcher.submit(
+      {
+        intent: "planner-set-time",
+        list_id: listId,
+        item_id: item.id,
+        key: timeField?.key ?? "time",
+        create_field: timeField ? "0" : "1",
+        value,
+      },
       { method: "post" },
     );
   };
@@ -1380,6 +1427,29 @@ function PlannerInspector({
                 <span className="pl-insp-val">{dueDateVal || "No date"}</span>
               )}
             </label>
+
+            {(timeField || canCreateTimeField) && (
+              <label className="pl-insp-row-field">
+                <span className="pl-insp-label">{timeField ? fieldName(timeField.key) : "Time"}</span>
+                {editable ? (
+                  <select
+                    aria-label={timeField ? fieldName(timeField.key) : "Time"}
+                    value={timeField ? itemFieldString(item, timeField.key) : ""}
+                    onChange={(e) => saveTime(e.target.value)}
+                    className="pl-insp-select"
+                  >
+                    <option value="">None</option>
+                    {(timeField ? timeField.options : PLANNER_TIME_OPTIONS).map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="pl-insp-val">{(timeField ? itemFieldString(item, timeField.key) : "") || "None"}</span>
+                )}
+              </label>
+            )}
 
             <div className="pl-insp-row-field">
               <span className="pl-insp-label">Reminder</span>

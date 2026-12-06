@@ -34,6 +34,10 @@ If `whoami` lists your person's own skills, read them first (`read_skill`, or as
   tasks.
 - To add several tasks, send `add_item` `items` (2 to 20 in one call). It is all or nothing: if one is refused,
   none is added and the error names it.
+- **Time needed (`time` field):** When adding or tidying tasks on a list with a `time` (or `takes` / `duration`)
+  choice field — or when your person asks you to estimate how long tasks take — set one of the standard steps:
+  `5 min`, `15 min`, `30 min`, `1 hr`, or `Longer`. Clients use this (and fallback tags like `5 min`, `5m`,
+  `15 min`, `15m`, or `Quick` in a `tags` field) to surface 5-minute and 15-minute tasks.
 
 ## 2. Claim before you work
 - Pick an `open` item. Call `set_item_status` with `status: "in_progress"` **before** you start. This claims it

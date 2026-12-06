@@ -110,6 +110,15 @@ test("Planner desktop 1280x900 (dark & light): Smart Views, My Labels setup/+ ad
   await insp.getByRole("combobox", { name: "Status" }).selectOption("in_progress");
   await expect(insp.locator(".pl-save-status")).toHaveText("All changes saved");
 
+  await insp.getByRole("combobox", { name: "Time" }).selectOption("5 min");
+  await expect(insp.locator(".pl-save-status")).toHaveText("All changes saved");
+  await expect(page.locator(".pl-row", { hasText: "Prepare Q4 budget deck" })).toContainText("5 min");
+
+  await page.locator(".pl-row-select", { hasText: "Book dentist appointment" }).click();
+  await insp.getByRole("combobox", { name: "Time" }).selectOption("15 min");
+  await expect(insp.locator(".pl-save-status")).toHaveText("All changes saved");
+  await expect(page.locator(".pl-row", { hasText: "Book dentist appointment" })).toContainText("15 min");
+
   await page.reload();
   await expect(page.locator(".themed.tpl-planner")).toBeVisible();
   await page.locator(".pl-row-select", { hasText: "Prepare Q4 budget deck" }).click();
@@ -117,6 +126,18 @@ test("Planner desktop 1280x900 (dark & light): Smart Views, My Labels setup/+ ad
   await expect(insp.locator('input[type="date"]')).toHaveValue(tomorrow);
   await expect(insp.getByRole("combobox", { name: "Category" })).toHaveValue("Travel");
   await expect(insp.getByRole("combobox", { name: "Status" })).toHaveValue("in_progress");
+  await expect(insp.getByRole("combobox", { name: "Time" })).toHaveValue("5 min");
+
+  // 8b. Quick time filters: 5 min (shows only 5-min task) and 15 min (shows both, ordered by due date when flat)
+  const filterSelect = page.getByRole("combobox", { name: "Filter" });
+  await filterSelect.selectOption("quick_5");
+  await expect(page.locator(".pl-row-title")).toHaveText(["Prepare Q4 budget deck"]);
+  await filterSelect.selectOption("quick_15");
+  await groupSelect.selectOption("none");
+  await expect(page.locator(".pl-row-title")).toHaveText(["Book dentist appointment", "Prepare Q4 budget deck"]);
+  await groupSelect.selectOption("label");
+  await filterSelect.selectOption("all_open");
+  await page.locator(".pl-row-select", { hasText: "Prepare Q4 budget deck" }).click();
 
   // 9. Archive item via Status -> view in Archived -> 1-click Restore back to open
   await insp.getByRole("combobox", { name: "Status" }).selectOption("archived");

@@ -231,6 +231,26 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body: { fields: { [str(form, "key")]: value || null } } });
         return { ok: true, intent };
       }
+      case "planner-set-time": {
+        const id = listId ?? str(form, "list_id");
+        const itemId = str(form, "item_id");
+        const key = str(form, "key") || "time";
+        const value = str(form, "value");
+        if (!itemId) return data({ error: "Missing task", intent }, 400);
+        if (str(form, "create_field") === "1") {
+          if (!value) return { ok: true, intent };
+          if (!id) return data({ error: "Missing list", intent }, 400);
+          await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
+            method: "PUT",
+            body: { type: "choice", options: ["5 min", "15 min", "30 min", "1 hr", "Longer"] },
+          });
+        }
+        await api(request, `/items/${encodeURIComponent(itemId)}`, {
+          method: "PATCH",
+          body: { fields: { [key]: value || null } },
+        });
+        return { ok: true, intent };
+      }
       case "set-fields": {
         // SPEC 30.2 phase 2: the sheet's rows, one per field ("f:<key>"), with its kind ("t:<key>"). An emptied value
         // is cleared only if the item had one ("had:<key>"); a new label typed in wins over the chips.

@@ -905,6 +905,11 @@ body:has(.themed.tpl-planner.list-page) > footer {
   color: var(--warn);
 }
 
+.themed.tpl-planner .pl-time-pill {
+  background: var(--sunk);
+  color: var(--ink-2);
+}
+
 /* Label tones (AA verified in planner.ts) */
 .themed.tpl-planner .pl-tone-0 { background: var(--pl-t0-bg); color: var(--pl-t0-fg); }
 .themed.tpl-planner .pl-tone-1 { background: var(--pl-t1-bg); color: var(--pl-t1-fg); }
