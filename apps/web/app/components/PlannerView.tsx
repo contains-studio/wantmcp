@@ -382,7 +382,7 @@ export function PlannerView({
     { key: "today", label: "Today", count: counts.today, icon: <RailGlyph kind="today" /> },
     { key: "week", label: "This Week", count: counts.week, icon: <LabelIcon name="calendar" size={15} /> },
     { key: "all", label: "All Tasks", count: counts.all, icon: <LabelIcon name="check" size={15} /> },
-    ...(priorityField
+    ...(priorityField && (highPriorityOption(priorityField) !== null || counts.high_priority > 0)
       ? [{ key: "high_priority" as const, label: "High Priority", count: counts.high_priority, icon: <RailGlyph kind="flag" /> }]
       : []),
     { key: "waiting", label: "Waiting On", count: counts.waiting, icon: <LabelIcon name="clock" size={15} /> },
