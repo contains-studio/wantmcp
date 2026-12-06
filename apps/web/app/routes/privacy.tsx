@@ -107,8 +107,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 
       <h2>Cookies</h2>
       <p>
-        One cookie keeps you signed in, and preferences remember your light or dark mode and workspace palette (<code>account_theme</code>). We use no
-        tracking or advertising cookies.
+        One cookie keeps you signed in, and preferences remember your light or dark mode and workspace palette. We use no tracking or advertising cookies.
       </p>
       <p>
         We count page views on public pages with Cloudflare Web Analytics, which uses no cookies and doesn't follow you across sites. It never
