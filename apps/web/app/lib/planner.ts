@@ -138,12 +138,13 @@ function resolveItemDuration(
     TAGS_FIELD_KEY_RE.test(key.trim()) ||
     (fields ?? []).some((f) => f.key === key && (f.type as string) === "multi");
 
-  const scanKeys = (keys: string[]): { minutes: number; label: string } | null => {
+  const scanKeys = (keys: string[], allowString: boolean): { minutes: number; label: string } | null => {
     let maxMatch: { minutes: number; label: string } | null = null;
     for (const key of keys) {
       const val = rawFields[key];
-      if (!Array.isArray(val)) continue;
-      for (const entry of val) {
+      const entries = Array.isArray(val) ? val : allowString && typeof val === "string" ? [val] : null;
+      if (!entries) continue;
+      for (const entry of entries) {
         if (typeof entry !== "string") continue;
         const parsed = parseDurationMinutes(entry);
         if (parsed !== null && (maxMatch === null || parsed > maxMatch.minutes)) {
@@ -156,11 +157,11 @@ function resolveItemDuration(
 
   const keys = Object.keys(rawFields);
   const preferred = keys.filter(isMultiKey);
-  const fromPreferred = scanKeys(preferred);
+  const fromPreferred = scanKeys(preferred, true);
   if (fromPreferred) return fromPreferred;
 
   const rest = keys.filter((k) => !isMultiKey(k));
-  return scanKeys(rest);
+  return scanKeys(rest, false);
 }
 
 /** Resolve an item's effective duration in minutes from `Time` choice field or fallback `multi` tags. */
@@ -410,10 +411,10 @@ export function selectPlannerGroups<T extends PlannerItemLike>(
       if (!isWaitingItem(item)) return false;
     } else if (opts.filterMode === "has_due") {
       if (!item.due_at) return false;
-    } else if (opts.filterMode === "quick_5") {
-      if (!fitsInMinutes(item, 5, { isDone: opts.isDone, fields: opts.fields })) return false;
-    } else if (opts.filterMode === "quick_15") {
-      if (!fitsInMinutes(item, 15, { isDone: opts.isDone, fields: opts.fields })) return false;
+    } else if (!isArchivedView && (opts.filterMode === "quick_5" || opts.filterMode === "quick_15")) {
+      const budget = opts.filterMode === "quick_5" ? 5 : 15;
+      const isDone = isCompletedView || opts.showAll ? () => false : opts.isDone;
+      if (!fitsInMinutes(item, budget, { isDone, fields: opts.fields })) return false;
     }
 
     if (needle) {

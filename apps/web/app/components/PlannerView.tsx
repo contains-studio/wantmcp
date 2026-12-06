@@ -1094,9 +1094,9 @@ export function PlannerView({
                       ? isWriter
                         ? fi.addItemFirst
                         : `No ${fi.items} yet.`
-                      : filterMode === "quick_5"
+                      : filterMode === "quick_5" && !query.trim() && totalInScope > 0
                         ? "Nothing fits in 5 minutes right now."
-                        : filterMode === "quick_15"
+                        : filterMode === "quick_15" && !query.trim() && totalInScope > 0
                           ? "Nothing fits in 15 minutes right now."
                           : `No ${fi.items} in ${viewTitle}.`}
                 </p>
