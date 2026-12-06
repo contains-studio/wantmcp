@@ -232,12 +232,14 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         return { ok: true, intent };
       }
       case "planner-set-time": {
-        const id = str(form, "list_id") || listId;
+        const id = listId ?? str(form, "list_id");
         const itemId = str(form, "item_id");
         const key = str(form, "key") || "time";
         const value = str(form, "value");
         if (!itemId) return data({ error: "Missing task", intent }, 400);
-        if (str(form, "create_field") === "1" && id && value) {
+        if (str(form, "create_field") === "1") {
+          if (!value) return { ok: true, intent };
+          if (!id) return data({ error: "Missing list", intent }, 400);
           await api(request, `/lists/${encodeURIComponent(id)}/fields/${encodeURIComponent(key)}`, {
             method: "PUT",
             body: { type: "choice", options: ["5 min", "15 min", "30 min", "1 hr", "Longer"] },
