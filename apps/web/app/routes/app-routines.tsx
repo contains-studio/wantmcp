@@ -81,6 +81,13 @@ export default function Routines({ loaderData }: Route.ComponentProps) {
           <StickerHeading sticker="routines" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Routines</StickerHeading>
           <AgentsSwitch current="routines" />
           <p className="text-[0.95rem] text-ink-2">{ROUTINES_INTRO}</p>
+          <p className="text-[0.9rem] text-ink-2">
+            Want routines to run an AI model automatically?{" "}
+            <Link to="/app/account#agent-keys" className="link tap-44">
+              Add a key in Account
+            </Link>
+            .
+          </p>
           {!sw.running && <p className="font-medium text-warn">{PAUSED_FOR_EVERYONE}.</p>}
         </header>
 

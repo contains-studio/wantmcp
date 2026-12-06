@@ -252,8 +252,9 @@ off. Live updates announce themselves in a polite live region, not with animatio
 
 ## Themes
 
-A list's look is a layout and an optional occasion. There are eight layouts: Sheet, Checklist, Doc,
-Board, Sections, Heat, Tracker and Gallery. Every layout shares this system's type, controls and
+A list's look is a layout and an optional occasion. There are ten layouts: Sheet, Checklist,
+Agenda, Planner, Doc, Board, Sections, Heat, Tracker and Gallery. Lists with dated items also offer
+a Calendar tab alongside the chosen layout. Every layout shares this system's type, controls and
 spacing. A theme may change colours, fonts, radius, card style, page layout and decoration. It may
 not change control heights, spacing rhythm, label placement, the focus ring or contrast, and it
 keeps the heading order and the item and entry anchors (`#itm_`, `#ent_` on the web). The contrast
@@ -274,6 +275,8 @@ between words, and an occasion's art in its own band above the title. What makes
 | --- | --- | --- |
 | Sheet | A band of the sheet's own surface, the counts in ruled cells | One card per want on a quiet ground; products in ruled rows; every price ends at the same edge |
 | Checklist | The title beside a pie that fills as tasks get done | Round ticks (24px drawn, 44px to touch), a hairline between tasks, updates under their task without a box |
+| Agenda | A compact header with the list title, counts and Calendar tab | Items grouped by date (Overdue, Today, Tomorrow, This week, Later, Undated) with quick date chips |
+| Planner | A workspace header with Smart Views, My Labels and Calendar tab | A structured task list with a sidebar for smart views and labels, plus a docked item inspector on wide screens |
 | Board | One solid navy band (an occasion's own band colour when dressed) | Columns as quiet wells with a count; white cards; a mark before each column's name draws its status |
 | Sections | The title with the counts, over a rule that fills as items move to Done | Groups that fold; one dense row per item; agent and due date in columns while the table is wide (from 721px), stacked under the title when it is narrow |
 | Tracker | A compact title bar on the panel's own surface | Always dark; one panel of rows, each led by a status light; activity down a rail, led by who and when |

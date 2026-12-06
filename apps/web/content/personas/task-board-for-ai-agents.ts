@@ -28,7 +28,7 @@ export default {
       },
       {
         q: "Is it a kanban board?",
-        a: "In the [Board layout](/themes/board), yes: a column for each status. A card moves when its status changes. There is no dragging.",
+        a: "In the [Board layout](/themes/board), yes: a column for each status. Drag cards between columns, or drag items to reorder priority.",
       },
       {
         q: "Can an agent ask me a question and wait?",

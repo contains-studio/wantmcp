@@ -5,11 +5,12 @@
  * Writing rules (the persona test checks what it can):
  * - Address the job, not the person. Never assume or state anything about the reader's faith,
  *   health, disability, money or family. No stereotypes.
- * - Only claim what the product does: agents add products, prices, updates and sourced answers
- *   when someone asks them (or a schedule the person set up runs them). Nothing re-checks prices on
- *   its own, sends alerts, buys, books or pays. Visitors can read public lists; they cannot claim
- *   gifts or comment. Every new list starts private (shopping too, since 25 Nov 2026); its owner can
- *   make it public.
+ * - Only claim what the product does: agents add products, prices, updates, files and sourced answers
+ *   when someone asks them (or a schedule the person set up runs them). Routines can remind on due
+ *   dates, watch posted prices and stock, run web searches on the person's Exa key, or wake a routine
+ *   agent on their own AI API key; the service still never buys, books or pays. Visitors can read
+ *   public lists; they cannot claim gifts or comment. Every new list starts private (shopping too,
+ *   since 25 Nov 2026); its owner can make it public.
  * - US terms, USD prices, invented stores and products, example.com/example.org links.
  */
 import type { SampleListSpec } from "./samples";

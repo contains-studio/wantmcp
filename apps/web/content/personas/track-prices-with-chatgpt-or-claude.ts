@@ -40,7 +40,7 @@ export default {
       },
       {
         q: "Does The Want MCP watch prices?",
-        a: "No. Your agent checks, and the list keeps the record. A routine reminds you when a posted price [reaches your number](/for/wait-for-the-right-price).",
+        a: "Your agent or a scheduled API-key routine checks prices. Routines tell you on price drops, back-in-stock items, or [your number](/for/wait-for-the-right-price).",
       },
       {
         q: "Use a price watcher when",

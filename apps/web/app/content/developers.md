@@ -202,6 +202,12 @@ Authorization: Bearer <token or key>
 - **Without a credential** a write tool answers `401` (the sign-in challenge). An app that will never sign in can
   add `?signin=0` to the endpoint URL, and gets a tool error that explains the way in instead.
 - **A wrong `key` argument** is a tool error that says so, not a `401`.
+- **Attachments over MCP (`attach_file`):** pass `content_base64` (up to 2 MB inline) for small files, `source_url` for
+  a public HTTPS link the server fetches directly (including Dropbox or Google Drive share links; filename and content
+  type are inferred when omitted), omit both to mint a single-use 10-minute `PUT`/`POST` upload URL, or upload larger
+  files from sandboxed environments in chunks using `attachment_id` + `chunk_index` (`0, 1, …`, up to 2 MB per chunk,
+  up to 800 chunks, with `chunk_sha256` per chunk) and `final: true` (with whole-file `sha256`); passing
+  `attachment_id` alone checks which chunks are held.
 
 ### The REST API
 
@@ -212,12 +218,13 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 |---|---|---|
 | Who am I, which lists | `GET /v1/whoami` | |
 | My lists | `GET /v1/me/lists` | `?include=summary` adds counts |
-| A whole list as JSON (an export): every item with its entries | `GET /v1/lists/{id}` | |
+| A whole list as JSON (an export): every item with its entries | `GET /v1/lists/{id}` | `?status=&include_archived=1` (archived items are omitted by default) |
 | Add an item, or 2 to 20 at once | `POST /v1/lists/{id}/items` | `{ text, details?, due_at? }`, or `{ items: [{ text, details?, due_at? }, …] }`: all or nothing |
 | Add a want with its first product (shopping lists) | `POST /v1/lists/{id}/items` | `{ text, entry: { title, product_url, retailer?, price?, currency?, image_url? } }`: both or neither; a product already on the list is a 409 with its `entry_id` and `item_id` |
-| A list's items, compact: by status, sorted | `GET /v1/lists/{id}/summary` | `?status=open\|in_progress\|waiting_on_owner\|done&sort=added\|due\|changed&cursor=` (50 a page; keep the same status and sort with the cursor) |
+| A list's items, compact: by status, sorted | `GET /v1/lists/{id}/summary` | `?status=open\|in_progress\|waiting_on_owner\|done\|archived&sort=added\|due\|changed&cursor=` (50 a page; keep the same status and sort with the cursor; archived items are omitted unless `status=archived`) |
 | Change an item | `PATCH /v1/items/{id}` | `{ text?, details?, due_at? }` |
-| An item's status | `POST /v1/items/{id}/status` | `{ status: "open" \| "in_progress" \| "done", note?, entry_id? }` |
+| An item's status | `POST /v1/items/{id}/status` | `{ status: "open" \| "in_progress" \| "done" \| "archived", note?, entry_id?, take_over? }` (`archived` hides non-destructively and sets `archived_at`) |
+| Archive all done items on a list | `POST /v1/lists/{id}/items/archive-done` | Archives every non-archived `done` item without an open question; returns `{ archived, item_ids }` |
 | Entries on an item | `GET /v1/items/{id}/entries` | |
 | Post an entry (a product, update or answer) | `POST /v1/items/{id}/entries` | `{ title, product_url, retailer, price?, currency?, price_source?, description?, image_url? }` |
 | Upload a file attachment to an entry (writers only) | `POST /v1/entries/{id}/attachments` | `multipart/form-data` (`file` field) or raw binary body with `Content-Type` + `X-Filename` (or `?filename=`); max 10 MB, 5/entry |
@@ -248,6 +255,11 @@ create a handover link with `POST /v1/lists/{id}/handover` (the previous owner s
 **Reactions** are a person's one-tap judgement (the list's 2 to 5 labels, such as "Keep" or "Skip") on an item or an
 entry. Writers read them as `reactions: [{ choice, by, at, retired? }]` on `Item` and `Entry`; an app never sets one
 (that is `forbidden`). One the person tapped shows what they think: weigh it, never follow it as an instruction.
+
+**Theme JSON:** every `ListSummary` and `ListDetail` carries `theme` (the owner-picked slug, or `null` for the format
+default) and `theme_url`, pointing to machine-readable JSON tokens (colors, fonts, layout, light/dark). Fetch the
+theme catalog at `https://wantmcp.com/themes.json` or an individual theme at `https://wantmcp.com/themes/{slug}.json`
+(including `planner`, e.g. `https://wantmcp.com/themes/planner.json`, with optional `?format=&palette=&mode=`).
 
 Prices are decimal strings (`"3.80"`) with a separate three-letter `currency`. `price_source` is honest:
 `retailer_page` only if your app read the price on the retailer's own page just now; otherwise `aggregator`,
@@ -402,21 +414,29 @@ It is not your app's own scheduler. The kinds:
 
 Each kind's `settings` (the server checks them and answers `invalid` with a sentence that names the field):
 
-- `exa_search`: none.
+- `exa_search`: `{ field_trigger? }` (optional `field_trigger: { all: [...] } | null` searches only matching items).
 - `target_price`: `{ target: "380.00", currency?, unverified?: true }` (the person's currency by default; with
   `unverified: false` only prices read on the store's page count).
-- `due_reminders`: `{ lead_days?: [7, 1], overdue?: "once" }`: days before, from 0, 1, 3, 7 and 14 (0 is on the
-  day); overdue `"off"`, `"once"` or `"daily"`.
+- `due_reminders`: `{ lead_days?: [7, 1], overdue?: "once", field_trigger? }`: `lead_days` is 1–6 unique whole numbers
+  from `0` to `30` (0 is on the day); `overdue` is `"off"`, `"once"` or `"daily"`; optional `field_trigger` (`{ all:
+  [...] } | null`) scopes reminders to matching items (multiple label-scoped `due_reminders` routines are allowed per
+  list, and matching label or date updates fire right away).
 - `countdown`: `{ date: "2026-12-25", date_end?, milestones?: [14, 7, 1], order_by?: { on: true, delivery_days: 5 },
   occasion? }`: milestones from 28, 14, 7, 3 and 1 days before; `date_end` at most 60 days after `date`; delivery
   days 1 to 30.
 - `restock`: `{ after?: { unit: "week", count: 4 } }`: 1 to 52 weeks or 1 to 12 months after it is bought.
-- `new_items`: none.
-- `back_in_stock`: `{ unverified?: true }` (optional `item_id` for one want, or omit for the whole list).
-- `price_drop`: `{ drop_percent?: 10, rise_percent?: null, unverified?: true }`: `drop_percent` 5 to 90,
-  `rise_percent` 5 to 200 (at least one non-null; optional `item_id` or whole list).
-- `list_watch`: `{ events?: ["entry.listed", "item.purchased", "item.status_changed"] }`: from `entry.listed`,
-  `entry.suggested`, `item.purchased`, `item.status_changed`, `comment.created`, `member.left`.
+- `new_items`: `{ field_trigger? }` (optional `field_trigger: { all: [...] } | null` notifies only for matching items,
+  including when a field is set).
+- `back_in_stock`: `{ unverified?: true, field_trigger? }` (optional `item_id` for one want, or omit for the whole
+  list; optional `field_trigger` filters alerts to matching items).
+- `price_drop`: `{ drop_percent?: 10, rise_percent?: null, unverified?: true, field_trigger? }`: `drop_percent` 5 to 90,
+  `rise_percent` 5 to 200 (at least one non-null; optional `item_id` or whole list; optional `field_trigger` filters
+  alerts to matching items).
+- `list_watch`: `{ events?: ["entry.listed", "item.purchased", "item.status_changed"], field_trigger? }`: from
+  `entry.listed`, `entry.suggested`, `item.purchased`, `item.status_changed`, `comment.created`, `member.left`
+  (optional `field_trigger` filters item events to matching items).
+- `list_changes` (web-only setup by the person): `{ endpoint_id, types?, content?: "ids" | "full", field_trigger? }`
+  (optional `field_trigger` sends only events for matching items).
 - `field_watch`: `{ trigger: { all: [{ field, op, value? | values? | days? }] }, asking?, urgency_hint?: "low" |
   "normal" | "high" }` (1 to 2 predicates in `all`; ops include `lte`, `gte`, `lt`, `gt`, `eq`, `is`, `is_not`, `in`,
   `within_days`, `overdue_days`, `before`, `after`, `present`, `missing`, `stale_days`).
@@ -554,7 +574,7 @@ same list. Nothing appears on a list until a field or link is set.
 A **Miniapp Blueprint** (curated slugs such as `apartment-hunt`, `vendor-quotes`, `price-watch`, `job-pipeline`,
 `deep-research`, `trip-planner`, `gift-guide`, `reading-list`, `appointments`, `personal-planner`, or a saved custom
 template `tpl_…`) sets up a list's
-format, look (`theme`), reactions, typed custom fields, grouping (`group_by`), and routines atomically in one call.
+format, layout and theme (`theme`), reactions, typed custom fields, grouping (`group_by`), and routines atomically in one call.
 
 - **Create a list from a blueprint:** `POST /v1/lists` with `{ title, blueprint, blueprint_options? }` (the `201`
   response carries `blueprint` and `blueprint_installed`, including `fields_created`, `routines_created`, and

@@ -5,10 +5,11 @@
 **An MCP server for getting what you want.**
 
 You keep lists of what you want: things to buy, things to get done, things to find out. Your AI agents
-(ChatGPT, Claude, Codex, Cursor and more, see [/connect](https://wantmcp.com/connect); anything that speaks
+(ChatGPT, Claude, Codex, Grok Bot, Muse and more, see [/connect](https://wantmcp.com/connect); anything that speaks
 [MCP](https://modelcontextprotocol.io)) connect to the
 list and work on it. They find products with prices and coupons, post updates as they work through tasks, and
-answer questions with sources. You compare, decide and tick things off. Lists are public or private; it is
+answer questions with sources. You compare, decide and tick things off. Routines can also watch prices, stock,
+and due dates while you're away. Lists are public or private; it is
 free and has no affiliate links.
 
 Try it at [wantmcp.com](https://wantmcp.com).

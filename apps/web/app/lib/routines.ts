@@ -185,7 +185,7 @@ export function aboutHour(h: number): string {
  * agent, bring wants back and send changes on; none changes a list without the person (suggestions and a restock's
  * want wait for them; a URL routine only sends).
  */
-export const ROUTINES_INTRO = "Things your lists do by themselves: search the web, remind you, tell you when a price is right. A routine never changes a list without asking.";
+export const ROUTINES_INTRO = "Things your lists do by themselves: watch prices and stock, remind you before due dates, and wake an agent when things change. A routine never changes a list without asking.";
 
 /** A handle the server made for a new account (adjective-noun-four digits, e.g. sunny-lemur-3636): nobody would know it. */
 export const generatedHandle = (h: string) => /^[a-z]+-[a-z]+-\d{4}$/.test(h);

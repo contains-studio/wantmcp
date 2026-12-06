@@ -61,7 +61,7 @@ export function headers() {
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://wantmcp.com";
-  const description = "Layouts from Board to Sheet, and themes from Black Friday to birthdays.";
+  const description = "Layouts from Planner, Agenda and Board to Sheet, plus color presets and occasion themes.";
   return [
     { title: "Layouts and themes · The Want MCP" },
     { name: "description", content: description },
@@ -117,7 +117,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
         <h2 id="tpl-h" className="serif text-[1.6rem] leading-tight">
           Choose a layout
         </h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {templates.map((t) => (
             <Choice
               key={t.slug}
@@ -234,7 +234,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               origin={origin}
               theme={chosen}
               preview
-              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" ? 4 : 1}
+              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" || chosen.layout === "planner" ? 4 : 1}
             />
           </div>
         </div>

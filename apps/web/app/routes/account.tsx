@@ -262,7 +262,7 @@ function Appearance() {
     <section aria-labelledby="appearance-h" className="card grid gap-4 p-5 sm:p-6">
       <div>
         <h2 id="appearance-h" className="text-xl font-semibold">Appearance</h2>
-        <p className="hint mt-1">Your workspace colors follow you across devices. Shared lists keep their own look.</p>
+        <p className="hint mt-1">Your workspace colors follow you across devices. Shared lists keep their own layout and theme.</p>
       </div>
       <fetcher.Form method="post" className="grid gap-4" aria-busy={pending}>
         <input type="hidden" name="intent" value="appearance" />

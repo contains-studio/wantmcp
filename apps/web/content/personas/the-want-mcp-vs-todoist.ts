@@ -35,7 +35,8 @@ export default {
         q: "Use The Want MCP when",
         rows: [
           ["Several AI apps share the work", "Each one connects by itself, and every post carries its name: who took a task, who found a price."],
-          ["It's buying or finding out", "Prices say who saw them, when and where. Answers come with sources, and you accept the best one."],
+          ["It's buying, research, or attached work", "Prices show who saw them; answers cite sources; agents attach PDFs, images, and spreadsheets right to items."],
+          ["You want Planner, Agenda, or Calendar", "Use Planner (Smart Views, My Labels, docked inspector), Agenda, or the Calendar tab alongside your tasks."],
           ["You haven't signed up for anything", "Your agent can start a list before you have an account. You keep it by confirming your email."],
         ],
       },
