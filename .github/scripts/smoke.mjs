@@ -2,74 +2,269 @@
  * Production smoke check: no credentials, read-only. Exits 1 if anything is wrong.
  *   node .github/scripts/smoke.mjs [site] [api] [mcp]
  */
-const SITE = process.argv[2] ?? "https://wantmcp.com";
-const API = process.argv[3] ?? "https://api.wantmcp.com/v1";
-const MCP = process.argv[4] ?? "https://mcp.wantmcp.com";
-const UA = { "user-agent": "wantmcp-smoke-check (+https://github.com/contains-studio/wantmcp)" };
+const SITE = (process.argv[2] ?? "https://wantmcp.com").replace(/\/$/, "");
+const API = (process.argv[3] ?? "https://api.wantmcp.com/v1").replace(/\/$/, "");
+const MCP = (process.argv[4] ?? "https://mcp.wantmcp.com").replace(/\/$/, "");
+const BASE_HEADERS = {
+  "user-agent": "wantmcp-smoke-check (+https://github.com/contains-studio/wantmcp)",
+  "x-wantmcp-check": "1",
+};
+const TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS ?? 15_000);
 
 const failures = [];
 const check = (ok, msg) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${msg}`);
   if (!ok) failures.push(msg);
+  return ok;
 };
 
-async function get(url, accept = "text/html") {
-  const started = Date.now();
+async function request(label, url, init = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const started = Date.now();
+    try {
+      const res = await fetch(url, {
+        ...init,
+        headers: { ...BASE_HEADERS, ...(init.headers ?? {}) },
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const body = await res.text();
+      return { res, body, ms: Date.now() - started, err: null };
+    } catch (err) {
+      if (attempt === 1) {
+        console.log(`!    retrying ${label} after transient error (${err?.message ?? err})`);
+        await new Promise((r) => setTimeout(r, 1000));
+        continue;
+      }
+      return { res: null, body: "", ms: Date.now() - started, err };
+    }
+  }
+}
+
+function get(url, accept = "text/html", label = url) {
+  return request(label, url, { headers: { accept } });
+}
+
+function mcpPost(label, payload, headers = {}) {
+  return request(label, `${MCP}/mcp`, {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      ...headers,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+function parseJson(label, body) {
   try {
-    const res = await fetch(url, { headers: { ...UA, accept }, redirect: "manual", signal: AbortSignal.timeout(15_000) });
-    const body = await res.text();
-    return { res, body, ms: Date.now() - started };
-  } catch (err) {
-    return { res: null, body: "", ms: Date.now() - started, err };
+    return JSON.parse(body);
+  } catch {
+    check(false, `${label}: JSON body`);
+    return null;
+  }
+}
+
+function rpcResult(label, res, body) {
+  const ct = res.headers.get("content-type") ?? "";
+  let msg = null;
+  if (ct.includes("text/event-stream")) {
+    const data = body
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .filter(Boolean);
+    const parsed = data
+      .map((d) => {
+        try {
+          return JSON.parse(d);
+        } catch {
+          return null;
+        }
+      })
+      .filter((m) => m && ("result" in m || "error" in m));
+    msg = parsed.at(-1) ?? null;
+  } else {
+    try {
+      msg = JSON.parse(body);
+    } catch {}
+  }
+  if (!check(!!msg, `${label}: JSON-RPC response`)) return null;
+  if (!check(!msg.error, `${label}: no JSON-RPC error (${msg.error?.message ?? ""})`)) return null;
+  return msg.result ?? null;
+}
+
+function checkSecurityHeaders(label, res, { requireScriptNonce = false } = {}) {
+  const h = res.headers;
+  const csp = h.get("content-security-policy") ?? "";
+  const cspOk = requireScriptNonce
+    ? /script-src[^;]*'nonce-/.test(csp) && /frame-ancestors 'none'/.test(csp)
+    : /default-src/.test(csp) && /frame-ancestors 'none'/.test(csp);
+  check(cspOk, `${label}: Content-Security-Policy${requireScriptNonce ? " with script nonce and frame-ancestors" : ""}`);
+  check((h.get("x-content-type-options") ?? "").toLowerCase() === "nosniff", `${label}: X-Content-Type-Options nosniff`);
+  check(!!h.get("referrer-policy"), `${label}: Referrer-Policy set`);
+  check((h.get("x-frame-options") ?? "").toUpperCase() === "DENY", `${label}: X-Frame-Options DENY`);
+  if (requireScriptNonce) {
+    check(h.get("cross-origin-opener-policy") === "same-origin", `${label}: Cross-Origin-Opener-Policy same-origin`);
   }
 }
 
 async function page(path, { status = 200, contains } = {}) {
-  const { res, body, ms, err } = await get(`${SITE}${path}`);
-  if (!res) return check(false, `${path}: request failed (${err?.message})`);
+  const { res, body, ms, err } = await get(`${SITE}${path}`, "text/html", `web ${path}`);
+  if (!res) {
+    check(false, `${path}: request failed (${err?.message})`);
+    return null;
+  }
   check(res.status === status, `${path}: ${res.status} in ${ms} ms (want ${status})`);
   if (contains) check(body.includes(contains), `${path}: contains “${contains}”`);
   return res;
 }
 
+// ---------- Web ----------
 const home = await page("/", { contains: "The Want MCP" });
-await page("/connect", { contains: "mcp.wantmcp.com" });
-// Signed out, the sign-in page first asks the OAuth pages once whether this browser is signed in there (server SPEC
-// 37.2); the page itself is /login?wm_mcp=0, where that hop comes back to.
+const connect = await page("/connect", { contains: "mcp.wantmcp.com" });
+// Signed out, the sign-in page first asks the OAuth pages once whether this browser is signed in there;
+// the page itself is /login?wm_mcp=0, where that hop comes back to.
 const login = await page("/login?next=%2Fapp", { status: 302 });
 if (login) check((login.headers.get("location") ?? "").startsWith("https://mcp.wantmcp.com/web/continue?"), "/login: asks mcp.wantmcp.com/web/continue first");
-await page("/login?wm_mcp=0", { contains: "Sign in" });
+const loginPage = await page("/login?wm_mcp=0", { contains: "Sign in" });
 await page("/themes", { contains: "Layouts and themes · The Want MCP" });
 await page("/l/lst_smoke_check_missing", { status: 404 });
 
-if (home) {
-  const h = home.headers;
-  const csp = h.get("content-security-policy") ?? "";
-  check(/script-src[^;]*'nonce-/.test(csp) && /frame-ancestors 'none'/.test(csp), "home: Content-Security-Policy with script nonce and frame-ancestors");
-  check(h.get("x-content-type-options") === "nosniff", "home: X-Content-Type-Options nosniff");
-  check(!!h.get("referrer-policy"), "home: Referrer-Policy set");
-  check(h.get("x-frame-options") === "DENY", "home: X-Frame-Options DENY");
-  check(h.get("cross-origin-opener-policy") === "same-origin", "home: Cross-Origin-Opener-Policy same-origin");
-}
+if (home) checkSecurityHeaders("home", home, { requireScriptNonce: true });
+if (connect) checkSecurityHeaders("/connect", connect);
+if (loginPage) checkSecurityHeaders("/login?wm_mcp=0", loginPage);
 
+// ---------- REST API ----------
 {
-  const { res, body, err } = await get(`${API}/health`, "application/json");
-  check(res?.status === 200, `API health: ${res?.status ?? err?.message}`);
-  try {
-    JSON.parse(body);
-    check(true, "API health: JSON body");
-  } catch {
-    check(false, "API health: JSON body");
+  const { res, body, ms, err } = await get(`${API}/health`, "application/json", "API health");
+  if (check(res?.status === 200, `API health: ${res?.status ?? err?.message} in ${ms} ms`)) {
+    const parsed = parseJson("API health", body);
+    if (parsed) check(parsed.ok === true, "API health: ok is true");
   }
 }
 {
-  const { res, body, err } = await get(`${MCP}/mcp/server-card`, "application/json");
-  check(res?.status === 200, `MCP server card: ${res?.status ?? err?.message}`);
-  let card = null;
-  try {
-    card = JSON.parse(body);
-  } catch {}
-  check(!!card && typeof card === "object", "MCP server card: JSON body");
+  const { res, body, ms, err } = await get(`${API}/feed`, "application/json", "API public feed");
+  if (check(res?.status === 200, `API public feed: ${res?.status ?? err?.message} in ${ms} ms`)) {
+    const parsed = parseJson("API public feed", body);
+    if (parsed) check(Array.isArray(parsed.data) && "next_cursor" in parsed, "API public feed: Page shape { data, next_cursor }");
+  }
+}
+{
+  const { res, body, ms, err } = await get(`${API}/lists/zzzzzzzzz2`, "application/json", "API missing list");
+  if (check(res?.status === 404, `API missing list 404: ${res?.status ?? err?.message} in ${ms} ms`)) {
+    const parsed = parseJson("API missing list", body);
+    if (parsed) check(parsed.error?.code === "not_found", "API missing list: error.code is not_found");
+  }
+}
+
+// ---------- MCP & OAuth ----------
+const MODERN = "2026-07-28";
+const LEGACY = "2025-06-18";
+const clientInfo = { name: "wantmcp-smoke-check", version: "1" };
+const modernMeta = {
+  "io.modelcontextprotocol/protocolVersion": MODERN,
+  "io.modelcontextprotocol/clientInfo": clientInfo,
+  "io.modelcontextprotocol/clientCapabilities": {},
+};
+
+{
+  const label = `MCP ${MODERN}`;
+  const headers = { "mcp-protocol-version": MODERN };
+  const discover = await mcpPost(
+    `${label} server/discover`,
+    { jsonrpc: "2.0", id: "smoke-discover", method: "server/discover", params: { _meta: modernMeta } },
+    { ...headers, "mcp-method": "server/discover" },
+  );
+  if (check(discover.res?.status === 200, `${label} server/discover: ${discover.res?.status ?? discover.err?.message} in ${discover.ms} ms`)) {
+    rpcResult(`${label} server/discover`, discover.res, discover.body);
+  }
+
+  const tools = await mcpPost(
+    `${label} tools/list`,
+    { jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: modernMeta } },
+    { ...headers, "mcp-method": "tools/list" },
+  );
+  if (check(tools.res?.status === 200, `${label} tools/list: ${tools.res?.status ?? tools.err?.message} in ${tools.ms} ms`)) {
+    const result = rpcResult(`${label} tools/list`, tools.res, tools.body);
+    if (result) {
+      check(Array.isArray(result.tools) && result.tools.length > 0, `${label}: non-empty tools list (${result.tools?.length ?? 0})`);
+      check(result.tools?.some((t) => t.name === "get_list") ?? false, `${label}: get_list present`);
+    }
+  }
+}
+
+{
+  const label = `MCP ${LEGACY}`;
+  const init = await mcpPost(
+    `${label} initialize`,
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: LEGACY, capabilities: {}, clientInfo } },
+  );
+  if (check(init.res?.status === 200, `${label} initialize: ${init.res?.status ?? init.err?.message} in ${init.ms} ms`)) {
+    const ir = rpcResult(`${label} initialize`, init.res, init.body);
+    if (ir && check(typeof ir.protocolVersion === "string" && ir.protocolVersion.startsWith("2025-"), `${label}: negotiated ${ir.protocolVersion}`)) {
+      const session = init.res.headers.get("mcp-session-id");
+      const headers = { "mcp-protocol-version": ir.protocolVersion, ...(session ? { "mcp-session-id": session } : {}) };
+      await mcpPost(`${label} notifications/initialized`, { jsonrpc: "2.0", method: "notifications/initialized" }, headers);
+      const tools = await mcpPost(`${label} tools/list`, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, headers);
+      if (check(tools.res?.status === 200, `${label} tools/list: ${tools.res?.status ?? tools.err?.message} in ${tools.ms} ms`)) {
+        const result = rpcResult(`${label} tools/list`, tools.res, tools.body);
+        if (result) check(Array.isArray(result.tools) && result.tools.length > 0, `${label}: non-empty tools list (${result.tools?.length ?? 0})`);
+      }
+    }
+  }
+}
+
+{
+  const label = "MCP unauthenticated write";
+  const { res, ms, err } = await mcpPost(
+    label,
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "add_item", arguments: { list: "zzzzzzzzz2", text: "smoke test, must be refused" } } },
+    { "mcp-protocol-version": "2025-11-25" },
+  );
+  if (check(res?.status === 401, `${label}: ${res?.status ?? err?.message} in ${ms} ms (want 401)`)) {
+    const www = res.headers.get("www-authenticate") ?? "";
+    check(/^Bearer /i.test(www), `${label}: WWW-Authenticate Bearer challenge`);
+    const match = /resource_metadata="([^"]+)"/.exec(www);
+    check(match?.[1] === `${MCP}/.well-known/oauth-protected-resource/mcp`, `${label}: resource_metadata points to ${MCP}`);
+  }
+}
+
+let authServerUrl = null;
+{
+  const label = "OAuth protected resource";
+  const { res, body, ms, err } = await get(`${MCP}/.well-known/oauth-protected-resource/mcp`, "application/json", label);
+  if (check(res?.status === 200, `${label}: ${res?.status ?? err?.message} in ${ms} ms`)) {
+    const parsed = parseJson(label, body);
+    if (parsed) {
+      check(typeof parsed.resource === "string" && parsed.resource.startsWith(MCP), `${label}: resource matches ${MCP}`);
+      const hasAuthServers = Array.isArray(parsed.authorization_servers) && parsed.authorization_servers.length > 0;
+      check(hasAuthServers, `${label}: authorization_servers present`);
+      if (hasAuthServers) authServerUrl = String(parsed.authorization_servers[0]).replace(/\/$/, "");
+    }
+  }
+}
+if (authServerUrl) {
+  const label = "OAuth authorization server";
+  const { res, body, ms, err } = await get(`${authServerUrl}/.well-known/oauth-authorization-server`, "application/json", label);
+  if (check(res?.status === 200, `${label}: ${res?.status ?? err?.message} in ${ms} ms`)) {
+    const parsed = parseJson(label, body);
+    if (parsed) {
+      for (const k of ["issuer", "authorization_endpoint", "token_endpoint"]) {
+        check(typeof parsed[k] === "string", `${label}: ${k} present`);
+      }
+      check((parsed.code_challenge_methods_supported ?? []).includes("S256"), `${label}: S256 PKCE advertised`);
+    }
+  }
+}
+{
+  const label = "MCP server card";
+  const { res, body, ms, err } = await get(`${MCP}/mcp/server-card`, "application/json", label);
+  if (check(res?.status === 200, `${label}: ${res?.status ?? err?.message} in ${ms} ms`)) {
+    const card = parseJson(label, body);
+    if (card) check(typeof card.name === "string" || (!!card.serverInfo && typeof card.serverInfo === "object"), `${label}: valid card body`);
+  }
 }
 
 if (failures.length) {
