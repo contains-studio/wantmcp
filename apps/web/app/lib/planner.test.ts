@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  PLANNER_TIME_OPTIONS,
+  compareQuickTasks,
   computePlannerCounts,
+  findTimeField,
+  fitsInMinutes,
   highPriorityOption,
   isHighPriorityValue,
+  itemDurationMinutes,
+  itemTimeLabel,
+  parseDurationMinutes,
   selectPlannerGroups,
   type PlannerItemLike,
 } from "./planner.ts";
@@ -167,4 +174,102 @@ test("selectPlannerGroups excludes overdue items from Today and This Week and ha
     archivedRes.groups.map((g) => ({ key: g.key, label: g.label, ids: g.items.map((i) => i.id) })),
     [{ key: "all", label: "Archived", ids: ["arch_1", "arch_2"] }],
   );
+});
+
+test("findTimeField, parseDurationMinutes, and SPEC 50 task duration rules match word for word", () => {
+  assert.deepEqual(PLANNER_TIME_OPTIONS, ["5 min", "15 min", "30 min", "1 hr", "Longer"]);
+
+  const multiTime = { key: "time", type: "choice", options: ["5 min", "15 min"], key_by: "person" } as unknown as Field;
+  assert.equal(findTimeField([makeField("category", ["Work"]), { ...multiTime, type: "number" }]), null);
+  assert.equal(findTimeField([makeField("duration", ["Quick", "Long"])])?.key, "duration");
+  assert.equal(findTimeField([makeField("takes", ["5 min"]), makeField("time", ["15 min"])])?.key, "takes");
+
+  assert.equal(parseDurationMinutes("5 min"), 5);
+  assert.equal(parseDurationMinutes("  15 mins "), 15);
+  assert.equal(parseDurationMinutes("1 hr"), 60);
+  assert.equal(parseDurationMinutes("1.5 hours"), 90);
+  assert.equal(parseDurationMinutes("Half an hour"), 30);
+  assert.equal(parseDurationMinutes("half hour"), 30);
+  assert.equal(parseDurationMinutes("Quick"), 5);
+  assert.equal(parseDurationMinutes("Longer"), Number.POSITIVE_INFINITY);
+  assert.equal(parseDurationMinutes("0 min"), null);
+  assert.equal(parseDurationMinutes("TBD"), null);
+  assert.equal(parseDurationMinutes(""), null);
+  assert.equal(parseDurationMinutes(null), null);
+  assert.equal(parseDurationMinutes(5), null);
+
+  const timeField = makeField("time", ["Wait", ...PLANNER_TIME_OPTIONS]);
+  // Never treats options[0] as 5 min.
+  const unrecognized = makeItem("u", "Untimed", { fields: { time: "Wait" } });
+  assert.equal(itemDurationMinutes(unrecognized, [timeField]), null);
+  assert.equal(itemTimeLabel(unrecognized, [timeField]), null);
+  assert.equal(fitsInMinutes(unrecognized, 15, { isDone, fields: [timeField] }), false);
+
+  // Explicit Longer overrides Quick tag in multi tags.
+  const longerWithQuickTag = makeItem("lq", "Slow task", {
+    fields: { time: "Longer", tags: ["Quick"] as unknown as never },
+  });
+  assert.equal(itemDurationMinutes(longerWithQuickTag, [timeField]), Number.POSITIVE_INFINITY);
+  assert.equal(itemTimeLabel(longerWithQuickTag, [timeField]), "Longer");
+  assert.equal(fitsInMinutes(longerWithQuickTag, 15, { isDone, fields: [timeField] }), false);
+
+  // Conflicting multi tags pick the maximum parsed duration.
+  const conflictingTags = makeItem("ct", "Tagged task", {
+    fields: { tags: ["5 min", "30 min"] as unknown as never },
+  });
+  assert.equal(itemDurationMinutes(conflictingTags, []), 30);
+  assert.equal(itemTimeLabel(conflictingTags, []), "30 min");
+  assert.equal(fitsInMinutes(conflictingTags, 5, { isDone, fields: [] }), false);
+  assert.equal(fitsInMinutes(conflictingTags, 15, { isDone, fields: [] }), false);
+
+  // Waiting on you fits 5 min unless explicitly timed longer.
+  const waitingUntimed = makeItem("w1", "Answer owner question", { status: "waiting_on_owner" });
+  assert.equal(fitsInMinutes(waitingUntimed, 5, { isDone, fields: [timeField] }), true);
+  assert.equal(fitsInMinutes(waitingUntimed, 15, { isDone, fields: [timeField] }), true);
+
+  const waitingLong = makeItem("w2", "Timed waiting item", { status: "waiting_on_owner", fields: { time: "30 min" } });
+  assert.equal(fitsInMinutes(waitingLong, 5, { isDone, fields: [timeField] }), false);
+  assert.equal(fitsInMinutes(waitingLong, 15, { isDone, fields: [timeField] }), false);
+
+  // Done & archived excluded even when tagged 5 min.
+  assert.equal(fitsInMinutes(makeItem("d", "Done", { status: "done", fields: { time: "5 min" } }), 15, { isDone, fields: [timeField] }), false);
+  assert.equal(fitsInMinutes(makeItem("a", "Arch", { status: "archived", fields: { time: "5 min" } }), 15, { isDone, fields: [timeField] }), false);
+});
+
+test("selectPlannerGroups quick_5 and quick_15 filters fit and rank due soonest -> High priority -> waiting -> oldest", () => {
+  const categoryField = makeField("category", ["Work"]);
+  const priorityField = makeField("priority", ["High", "Medium", "Low"]);
+  const timeField = makeField("time", [...PLANNER_TIME_OPTIONS]);
+  const fields = [categoryField, priorityField, timeField];
+
+  const items: PlannerItemLike[] = [
+    makeItem("older_undated", "Older undated 5m", { created_at: "2026-12-01T00:00:00Z", fields: { time: "5 min" } }),
+    makeItem("waiting_undated", "Waiting question", { created_at: "2026-12-02T00:00:00Z", status: "waiting_on_owner" }),
+    makeItem("high_undated", "High priority 5m", { created_at: "2026-12-03T00:00:00Z", fields: { priority: "High", time: "5 min" } }),
+    makeItem("due_soon", "Due tomorrow 15m", { due_at: "2026-12-03T12:00:00Z", created_at: "2026-12-04T00:00:00Z", fields: { time: "15 min" } }),
+    makeItem("too_long", "Big task 30m", { due_at: "2026-12-02T12:00:00Z", fields: { time: "30 min" } }),
+  ];
+
+  // Verify direct comparator ordering as well.
+  const ranked = [items[0], items[1], items[2], items[3]].sort((a, b) => compareQuickTasks(a, b, { priorityField }));
+  assert.deepEqual(ranked.map((i) => i.id), ["due_soon", "high_undated", "waiting_undated", "older_undated"]);
+
+  const base = {
+    selection: { kind: "smart" as const, view: "all" as const },
+    now: NOW,
+    isDone,
+    fields,
+    groupByField: categoryField,
+    priorityField,
+    query: "",
+    showAll: false,
+    sort: "manual" as const,
+    groupBy: "none" as const,
+  };
+
+  const quick5 = selectPlannerGroups(items, [], { ...base, filterMode: "quick_5" });
+  assert.deepEqual(quick5.visible.map((i) => i.id), ["high_undated", "waiting_undated", "older_undated"]);
+
+  const quick15 = selectPlannerGroups(items, [], { ...base, filterMode: "quick_15" });
+  assert.deepEqual(quick15.visible.map((i) => i.id), ["due_soon", "high_undated", "waiting_undated", "older_undated"]);
 });

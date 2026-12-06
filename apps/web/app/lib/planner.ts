@@ -21,7 +21,9 @@ export type PlannerNavSelection =
 
 export type PlannerSort = "manual" | "due" | "priority" | "added";
 export type PlannerGroupBy = "label" | "due" | "priority" | "status" | "none";
-export type PlannerFilterMode = "all_open" | "overdue" | "waiting" | "has_due";
+export type PlannerFilterMode = "all_open" | "overdue" | "waiting" | "has_due" | "quick_5" | "quick_15";
+
+export const PLANNER_TIME_OPTIONS = ["5 min", "15 min", "30 min", "1 hr", "Longer"] as const;
 
 export type PlannerItemLike = Pick<
   Item,
@@ -87,6 +89,125 @@ export function itemFieldString(item: Pick<PlannerItemLike, "fields">, key: stri
   return typeof v === "string" ? v.trim() : "";
 }
 
+const TIME_FIELD_KEY_RE = /^(time|takes|duration)$/i;
+const TAGS_FIELD_KEY_RE = /^(tags?|labels?)$/i;
+const MINS_RE = /^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes)$/;
+const HRS_RE = /^(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)$/;
+
+/** Find the primary Time choice field (`time`, `takes`, or `duration`), if the list has one. */
+export function findTimeField(fields: Field[] | undefined): Field | null {
+  return (fields ?? []).find((f) => f.type === "choice" && TIME_FIELD_KEY_RE.test(f.key.trim())) ?? null;
+}
+
+/** Parse a duration string into minutes (`Infinity` for "Longer", `null` when unrecognized). */
+export function parseDurationMinutes(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const s = value.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!s) return null;
+  if (s === "quick") return 5;
+  if (s === "half hour" || s === "half an hour") return 30;
+  if (s === "longer") return Number.POSITIVE_INFINITY;
+  const mins = MINS_RE.exec(s);
+  if (mins) {
+    const n = Number(mins[1]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  const hrs = HRS_RE.exec(s);
+  if (hrs) {
+    const n = Number(hrs[1]);
+    return Number.isFinite(n) && n > 0 ? n * 60 : null;
+  }
+  return null;
+}
+
+function resolveItemDuration(
+  item: Pick<PlannerItemLike, "fields">,
+  fields?: Field[],
+): { minutes: number; label: string } | null {
+  const timeField = findTimeField(fields);
+  if (timeField) {
+    const raw = itemFieldString(item, timeField.key);
+    const parsed = parseDurationMinutes(raw);
+    if (parsed !== null) return { minutes: parsed, label: raw };
+  }
+
+  const rawFields = item.fields as Record<string, unknown> | undefined;
+  if (!rawFields) return null;
+
+  const isMultiKey = (key: string) =>
+    TAGS_FIELD_KEY_RE.test(key.trim()) ||
+    (fields ?? []).some((f) => f.key === key && (f.type as string) === "multi");
+
+  const scanKeys = (keys: string[]): { minutes: number; label: string } | null => {
+    let maxMatch: { minutes: number; label: string } | null = null;
+    for (const key of keys) {
+      const val = rawFields[key];
+      if (!Array.isArray(val)) continue;
+      for (const entry of val) {
+        if (typeof entry !== "string") continue;
+        const parsed = parseDurationMinutes(entry);
+        if (parsed !== null && (maxMatch === null || parsed > maxMatch.minutes)) {
+          maxMatch = { minutes: parsed, label: entry.trim() };
+        }
+      }
+    }
+    return maxMatch;
+  };
+
+  const keys = Object.keys(rawFields);
+  const preferred = keys.filter(isMultiKey);
+  const fromPreferred = scanKeys(preferred);
+  if (fromPreferred) return fromPreferred;
+
+  const rest = keys.filter((k) => !isMultiKey(k));
+  return scanKeys(rest);
+}
+
+/** Resolve an item's effective duration in minutes from `Time` choice field or fallback `multi` tags. */
+export function itemDurationMinutes(item: Pick<PlannerItemLike, "fields">, fields?: Field[]): number | null {
+  return resolveItemDuration(item, fields)?.minutes ?? null;
+}
+
+/** Human-readable recognized duration label for a task row pill, or `null` if none. */
+export function itemTimeLabel(item: Pick<PlannerItemLike, "fields">, fields?: Field[]): string | null {
+  return resolveItemDuration(item, fields)?.label ?? null;
+}
+
+/** Return true when an active open task fits inside `budgetMinutes` (SPEC §50 rule). */
+export function fitsInMinutes<T extends PlannerItemLike>(
+  item: T,
+  budgetMinutes: number,
+  opts: { isDone: (item: T) => boolean; fields?: Field[] },
+): boolean {
+  if (item.status === "archived" || opts.isDone(item)) return false;
+  const mins = itemDurationMinutes(item, opts.fields);
+  if (mins !== null) return mins <= budgetMinutes;
+  if (isWaitingItem(item)) return 5 <= budgetMinutes;
+  return false;
+}
+
+/** Rank quick-fit tasks: due soonest (undated last) -> High priority -> Waiting on you -> oldest added. */
+export function compareQuickTasks(
+  a: PlannerItemLike,
+  b: PlannerItemLike,
+  opts: { priorityField?: Field | null } = {},
+): number {
+  const ad = dueMs(a.due_at);
+  const bd = dueMs(b.due_at);
+  if (ad !== bd) return ad - bd;
+
+  const prioKey = opts.priorityField?.key;
+  const ah = prioKey && isHighPriorityValue(a.fields?.[prioKey], opts.priorityField) ? 0 : 1;
+  const bh = prioKey && isHighPriorityValue(b.fields?.[prioKey], opts.priorityField) ? 0 : 1;
+  if (ah !== bh) return ah - bh;
+
+  const aw = isWaitingItem(a) ? 0 : 1;
+  const bw = isWaitingItem(b) ? 0 : 1;
+  if (aw !== bw) return aw - bw;
+
+  return a.created_at.localeCompare(b.created_at);
+}
+
 /** Compute live sidebar counts across all Smart Views and Labels. */
 export function computePlannerCounts<T extends PlannerItemLike>(
   items: T[],
@@ -95,6 +216,7 @@ export function computePlannerCounts<T extends PlannerItemLike>(
     now: number;
     local?: boolean;
     isDone: (item: T) => boolean;
+    fields?: Field[];
     groupByField: Field | null;
     priorityField: Field | null;
   },
@@ -208,6 +330,7 @@ export function selectPlannerGroups<T extends PlannerItemLike>(
     now: number;
     local?: boolean;
     isDone: (item: T) => boolean;
+    fields?: Field[];
     groupByField: Field | null;
     priorityField: Field | null;
     query: string;
@@ -287,6 +410,10 @@ export function selectPlannerGroups<T extends PlannerItemLike>(
       if (!isWaitingItem(item)) return false;
     } else if (opts.filterMode === "has_due") {
       if (!item.due_at) return false;
+    } else if (opts.filterMode === "quick_5") {
+      if (!fitsInMinutes(item, 5, { isDone: opts.isDone, fields: opts.fields })) return false;
+    } else if (opts.filterMode === "quick_15") {
+      if (!fitsInMinutes(item, 15, { isDone: opts.isDone, fields: opts.fields })) return false;
     }
 
     if (needle) {
@@ -315,6 +442,9 @@ export function selectPlannerGroups<T extends PlannerItemLike>(
     }
     if (opts.sort === "added") {
       return b.created_at.localeCompare(a.created_at);
+    }
+    if (opts.filterMode === "quick_5" || opts.filterMode === "quick_15") {
+      return compareQuickTasks(a, b, { priorityField: opts.priorityField });
     }
     return compareAgendaPriority(a, b, compareDue);
   });
