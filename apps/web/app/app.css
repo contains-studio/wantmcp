@@ -857,13 +857,19 @@ button.check-toggle:hover { border-color: var(--ink); }
   /* Who posted something: a small coloured initial and the name, no pill. */
   .agent-tag {
     --hue: var(--agent-0);
-    display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; line-height: 1; color: var(--ink);
+    display: inline-flex; align-items: baseline; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; line-height: 1.15rem; color: var(--ink);
   }
-  .agent-tag .dot.dot-mark { width: auto; font-size: 1.15rem; background: transparent !important; color: inherit; }
   .agent-tag .dot {
     width: 1.15rem; height: 1.15rem; border-radius: 3px; background: var(--hue); color: var(--card);
-    display: inline-grid; place-items: center; font-size: 0.62rem; font-weight: 700; font-family: var(--font-sans);
+    display: inline-grid; place-items: center; align-self: center; flex: none; font-size: 0.62rem; font-weight: 700; font-family: var(--font-sans); line-height: 1;
   }
+  .agent-tag .dot.dot-mark { width: auto; font-size: 1.15rem; background: transparent !important; color: inherit; }
+  .actor-user {
+    display: inline-flex; align-items: baseline; gap: 0.3rem; font-size: 0.82rem; font-weight: 600; line-height: 1.15rem; color: var(--ink-2);
+  }
+  .actor-user > svg { align-self: center; flex: none; }
+  /* Inside list-card activity sentences on /app, match the sentence's font size so actor names align on both baseline and cap height. */
+  .list-card-news :is(.agent-tag, .actor-user) { font-size: inherit; }
 
   /* Product image: fixed ratio, never layout-shifts */
   .product-img {
@@ -1218,7 +1224,6 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .sheet-meta-piece { white-space: nowrap; }
 .sheet-meta-piece > * { white-space: nowrap; }
 .sheet-meta-dot { margin-right: 0.15rem; color: var(--ink-3); }
-.sheet-meta .agent-tag { display: inline-flex; align-items: center; vertical-align: bottom; }
 /* On a phone the quiet line runs under the title and the price, the row's full width (beside the price it had ~170px). */
 @media (max-width: 639.98px) {
   .sheet-main { display: contents; }

@@ -40,12 +40,12 @@ export function ActorTag({ actor, compact = false }: { actor: ActorRef; compact?
   }
   if (actor.kind === "user") {
     return (
-      <span className="inline-flex items-center gap-1 text-[0.82rem] font-semibold text-ink-2">
+      <span className="actor-user">
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="text-ink-3">
           <circle cx="8" cy="5.5" r="3" fill="currentColor" />
           <path d="M2.5 14c.6-3 2.9-4.5 5.5-4.5s4.9 1.5 5.5 4.5" fill="currentColor" />
         </svg>
-        {me !== null && actor.handle === me ? "you" : actor.handle}
+        <span>{me !== null && actor.handle === me ? "you" : actor.handle}</span>
       </span>
     );
   }
