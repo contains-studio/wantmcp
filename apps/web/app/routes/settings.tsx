@@ -26,13 +26,13 @@ import { NewRoutine } from "~/components/NewRoutine";
 import { kindFlag, routinesOn, type RoutinesSwitch } from "~/lib/routines";
 import { myEndpoints, myExaKey, routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt } from "~/lib/agent-prompt";
-import { getThemeView, occasionViews, resolveLook, templateViews } from "~/themes/catalogue.server";
+import { externalLayoutOf, getThemeView, occasionViews, preserveLookSlug, resolveLook, templateViews } from "~/themes/catalogue.server";
 import { accentAdjusted, customView, decodeSeed, derive, encodeSeed, FONT_PAIRS, isHex, PRESET_BY_SLUG, PRESETS, SWATCHES, type CardStyle, type FontPair, type Seed, type Tint } from "~/themes/custom";
 import { sampleList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { PrivateBadge } from "~/components/ListView";
-import { FORMATS, formatInfo, formatOf, visibilityOf, type FormatInfo } from "~/lib/formats";
+import { externalLayoutTitle, FORMATS, formatInfo, formatOf, visibilityOf, type FormatInfo } from "~/lib/formats";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: `Settings${loaderData ? ` · ${loaderData.list.title}` : ""} · The Want MCP` }, { name: "robots", content: "noindex" }];
@@ -96,19 +96,72 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // properties and stylesheet names only.
   const owner = list.my_role === "owner";
   const format = formatOf(summary);
+  const externalLayout = externalLayoutOf(summary.theme);
   const current = resolveLook(summary.theme ?? formatInfo(summary).defaultTheme, format);
   const currentView = owner ? getThemeView(current.slug, format) : null;
+  const preservedName = externalLayout ? externalLayoutTitle(externalLayout) : null;
+  const preservedLayout =
+    externalLayout && preservedName
+      ? {
+          slug: externalLayout,
+          name: preservedName,
+          fallbackSlug: current.template.slug,
+          fallbackName: current.template.name,
+        }
+      : null;
+  const currentTheme = externalLayout
+    ? current.occasion
+      ? `${externalLayout}--${current.occasion.slug}`
+      : externalLayout
+    : current.slug;
+  const currentTemplate = externalLayout ?? current.template.slug;
   const looks = owner
     ? (() => {
         // The Sheet compares prices: shopping lists only.
-        const templates = templateViews().filter((t) => format === "shopping" || t.layout !== "sheet");
+        const baseTemplates = templateViews().filter((t) => format === "shopping" || t.layout !== "sheet");
         const keep = current.occasion && current.occasion.group === "occasion" && current.occasion.offered === false ? [current.occasion.slug] : [];
         const views: Record<string, ThemeView> = {};
-        for (const t of templates) {
+        let templates = baseTemplates;
+        if (preservedLayout) {
+          const fallbackBase = getThemeView(current.template.slug, format);
+          const preservedView: ThemeView = {
+            ...fallbackBase,
+            slug: preservedLayout.slug,
+            template: preservedLayout.slug,
+            name: preservedLayout.name,
+            caption: `Kept from iOS · shown here as ${preservedLayout.fallbackName}`,
+          };
+          templates = [preservedView, ...baseTemplates];
+          views[preservedLayout.slug] = preservedView;
+          for (const o of [...occasionViews(current.template.slug), ...(keep.length ? occasionViews(current.template.slug, keep) : [])]) {
+            const slug = `${preservedLayout.slug}--${o.occasion!}`;
+            views[slug] = {
+              ...o,
+              slug,
+              template: preservedLayout.slug,
+              name: `${preservedLayout.name} · ${o.name.split(" · ").pop()!}`,
+              caption: preservedView.caption,
+            };
+          }
+        }
+        for (const t of baseTemplates) {
           views[t.slug] = t;
           for (const o of [...occasionViews(t.template), ...(keep.length ? occasionViews(t.template, keep) : [])]) views[o.slug] = o;
         }
-        if (currentView && !views[current.slug]) views[current.slug] = currentView;
+        if (currentView && !views[currentTheme]) {
+          if (preservedLayout) {
+            const occLabel = current.occasion ? currentView.name.split(" · ").slice(1).join(" · ") : null;
+            views[currentTheme] = {
+              ...currentView,
+              slug: currentTheme,
+              template: preservedLayout.slug,
+              name: occLabel ? `${preservedLayout.name} · ${occLabel}` : preservedLayout.name,
+              caption: templates[0]!.caption,
+            };
+          } else {
+            views[currentTheme] = currentView;
+          }
+        }
         const occasions = [...occasionViews("sheet"), ...(keep.length ? occasionViews("sheet", keep) : [])].map((o) => ({
           slug: o.occasion!,
           name: o.name.split(" · ").pop()!,
@@ -149,9 +202,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       invitedBy: Object.fromEntries((access?.pending_invites ?? []).filter((p) => p.invited_by).map((p) => [p.id, p.invited_by!])) as Record<string, ActorRef>,
       looks,
       sample,
-      currentTheme: current.slug,
-      currentTemplate: current.template.slug,
+      currentTheme,
+      currentTemplate,
       currentOccasion: current.occasion?.slug ?? null,
+      preservedLayout: owner ? preservedLayout : null,
       canSaveTemplate: owner && me.routines?.blueprints === true,
       origin: siteOrigin(request),
       routines: sw
@@ -257,7 +311,7 @@ async function act({ request, params }: Route.ActionArgs) {
           else if (wasAccent && pickedAccent !== wasAccent) dressing = encodeSeed({ accent: pickedAccent, tint, card, font });
           rawSlug = dressing ? `${tpl}--${dressing}` : tpl;
         }
-        const picked = resolveLook(rawSlug, format).slug;
+        const picked = preserveLookSlug(rawSlug, format, current.theme);
         // The format's own default is stored as "no theme" so it follows the format; anything
         // else is stored explicitly.
         await api(request, `/lists/${id}`, { method: "PATCH", body: { theme: picked === resolveLook(formatInfo(current).defaultTheme, format).slug ? null : picked } });
@@ -767,6 +821,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
               current={loaderData.currentTheme}
               currentTemplate={loaderData.currentTemplate}
               currentOccasion={loaderData.currentOccasion}
+              preservedLayout={loaderData.preservedLayout}
               format={formatOf(list)}
               listId={list.id}
             />
@@ -1016,6 +1071,7 @@ function ThemePicker({
   current,
   currentTemplate,
   currentOccasion,
+  preservedLayout,
   format,
   listId,
 }: {
@@ -1025,6 +1081,7 @@ function ThemePicker({
   current: string;
   currentTemplate: string;
   currentOccasion: string | null;
+  preservedLayout: Route.ComponentProps["loaderData"]["preservedLayout"];
   format: ListFormat;
 }) {
   const fi = FORMATS[format];
@@ -1141,6 +1198,9 @@ function ThemePicker({
             </label>
           ))}
         </div>
+        {preservedLayout && template === preservedLayout.slug && (
+          <p className="hint">{preservedLayout.name} is an iOS layout. Keeping it selected preserves it on iOS; web displays it as {preservedLayout.fallbackName}.</p>
+        )}
       </fieldset>
       <fieldset className="grid min-w-0 gap-2">
         <legend className="label mb-2">Add a theme</legend>

@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   buildMonthGrid,
+  dayAccessibleLabel,
+  dayHeading,
   defaultCalendarMonth,
+  defaultSelectedDay,
   extractCalendarEntries,
   hasDatedItems,
   monthLabel,
   parseDayParam,
   parseMonthParam,
+  relativeDayHeading,
+  rescheduleDueAt,
+  shiftDay,
   shiftMonth,
   sortDayEntries,
   type CalendarItemLike,
@@ -219,6 +225,86 @@ describe("smart default month & extraction", () => {
       ["Morning", "Afternoon", "All day", "Site visit"],
     );
     assert.equal(sorted[3]!.fieldLabel, "Visit");
+    assert.equal(sorted[3]!.fieldKey, "visit");
     assert.deepEqual(sorted[3]!.otherLabels, ["Quoted"]);
+  });
+
+  test("extractCalendarEntries excludes archived by default, tracks undatedItems & overdueEntries", () => {
+    const visitField = field("visit", "date");
+    const items: CalendarItemLike[] = [
+      item({ id: "itm_arch", text: "Archived", status: "archived", due_at: "2026-12-05T23:59:59Z" }),
+      item({ id: "itm_old_open", text: "Old open", due_at: "2026-11-28T23:59:59Z" }),
+      item({ id: "itm_old_done", text: "Old done", status: "done", due_at: "2026-11-29T23:59:59Z" }),
+      item({ id: "itm_visit", text: "Visit", fields: { visit: "2026-12-10" } }),
+      item({ id: "itm_plain", text: "Undated" }),
+    ];
+
+    assert.equal(hasDatedItems([items[0]!], [visitField]), false);
+
+    const def = extractCalendarEntries(items, [visitField], {
+      now: NOW,
+      isDone: (i) => i.status === "done",
+    });
+    assert.deepEqual(
+      def.entries.map((e) => e.itemId),
+      ["itm_old_open", "itm_old_done", "itm_visit"],
+    );
+    assert.equal(def.entries[2]!.fieldKey, "visit");
+    assert.deepEqual(
+      def.undatedItems.map((i) => i.id),
+      ["itm_plain"],
+    );
+    assert.deepEqual(
+      def.overdueEntries.map((e) => e.itemId),
+      ["itm_old_open"],
+    );
+
+    const withArch = extractCalendarEntries(items, [visitField], {
+      now: NOW,
+      isDone: (i) => i.status === "done" || i.status === "archived",
+      includeArchived: true,
+    });
+    assert.ok(withArch.entries.some((e) => e.itemId === "itm_arch"));
+  });
+
+  test("shiftDay, defaultSelectedDay, relativeDayHeading, and rescheduleDueAt", () => {
+    assert.equal(shiftDay("2026-12-30", 3), "2027-01-02");
+    assert.equal(shiftDay("2026-03-01", -1), "2026-02-28");
+
+    const sampleEntries = extractCalendarEntries(
+      [
+        item({ id: "itm_1", text: "Jan done", status: "done", due_at: "2027-01-03T23:59:59Z" }),
+        item({ id: "itm_2", text: "Jan open", due_at: "2027-01-12T23:59:59Z" }),
+      ],
+      undefined,
+      { now: NOW, isDone: (i) => i.status === "done" },
+    ).entries;
+    assert.equal(defaultSelectedDay(sampleEntries, "2026-12", "2026-12-02"), "2026-12-02");
+    assert.equal(defaultSelectedDay(sampleEntries, "2027-01", "2026-12-02"), "2027-01-12");
+    assert.equal(defaultSelectedDay([], "2027-02", "2026-12-02"), "2027-02-01");
+
+    assert.equal(dayHeading("2026-12-07"), "Mon 7 Dec");
+    assert.equal(dayAccessibleLabel("2026-12-07"), "Monday, 7 December 2026");
+    assert.equal(relativeDayHeading("2026-12-02", "2026-12-02").primary, "Today");
+    assert.equal(relativeDayHeading("2026-12-03", "2026-12-02").primary, "Tomorrow");
+    assert.equal(relativeDayHeading("2026-12-01", "2026-12-02").primary, "Yesterday");
+    assert.deepEqual(relativeDayHeading("2026-12-15", "2026-12-02"), { primary: "Tuesday", secondary: "15 Dec" });
+    assert.deepEqual(relativeDayHeading("2027-01-05", "2026-12-02"), { primary: "Tuesday", secondary: "5 Jan 2027" });
+
+    assert.deepEqual(rescheduleDueAt("2026-12-02T14:30:00Z", "2026-12-10", { local: false }), {
+      due_at: "2026-12-10",
+      due_time: "14:30",
+      due_tz_offset: "0",
+    });
+    assert.deepEqual(rescheduleDueAt("2026-12-02T23:59:59Z", "2026-12-10", { local: false }), {
+      due_at: "2026-12-10",
+      due_time: "",
+      due_tz_offset: "",
+    });
+    assert.deepEqual(rescheduleDueAt("2026-12-02T14:30:00Z", null, { local: false }), {
+      due_at: "",
+      due_time: "",
+      due_tz_offset: "",
+    });
   });
 });

@@ -3,16 +3,19 @@ import { afterChange } from "~/lib/prg.server";
 import { data, redirect } from "react-router";
 import { orFallback } from "~/lib/degrade.server";
 import type { Route } from "./+types/list";
+import { AgendaView } from "~/components/AgendaView";
+import type { CalendarRemindersData } from "~/components/CalendarView";
 import { ListView, type ItemWithEntries } from "~/components/ListView";
 import { ListInvitation } from "~/components/InvitationCard";
 import { api, ApiError, apiOptional, toRouteError } from "~/lib/api.server";
+import { getUser } from "~/lib/auth.server";
 import { invitationFor, listNotFound } from "~/lib/invites.server";
 import { siteOrigin } from "~/lib/config.server";
 import { clip, plural } from "~/lib/format";
 import { handleWriterIntent } from "~/lib/intents.server";
 import { routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { assertSameOrigin, clearKeptCookie, dismissedHandoffs, dismissHandoffCookie, getSessionToken, readKept } from "~/lib/session.server";
-import type { AgentInfo, Comment, ListAccess, Entry, Item, ListDetail, ListPrices, ListSummary, Page, PendingInvite, PriceObservation } from "~/lib/types";
+import type { AgentInfo, Comment, ListAccess, Entry, Item, ListDetail, ListPrices, ListSummary, MiniappBlueprint, Page, PendingInvite, PriceObservation } from "~/lib/types";
 import { getThemeView } from "~/themes/catalogue.server";
 import { formatInfo, formatOf, visibilityOf } from "~/lib/formats";
 
@@ -122,7 +125,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Just kept from a claim link: one line, once (the cookie is cleared with this response).
   const kept = role === "owner" ? readKept(request) : null;
   const keptHere = kept?.listId === list.id ? kept : null;
-  const [handoff, accessList, idleAgent, otherDetail, rawCollections] = await Promise.all([
+  const [handoff, accessList, idleAgent, otherDetail, rawCollections, calendarReminders] = await Promise.all([
     role === "owner" ? orFallback(handoffFor(request, list), null, "/l/:id") : Promise.resolve(null),
     // Who can write it, for writers (older API builds don't have it: the header shows only the counts).
     isWriter ? apiOptional<ListAccess>(request, `/lists/${encodeURIComponent(id)}/access`).catch(() => null) : Promise.resolve(null),
@@ -140,6 +143,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     isPlanner && signedIn
       ? apiOptional<ListSummary[] | Page<ListSummary>>(request, "/me/lists").catch(() => null)
       : Promise.resolve(null),
+    loadCalendarReminders(request, summary, theme.layout, isWriter),
   ]);
   const otherItems: ItemWithEntries[] = (otherDetail?.items ?? []).map((it) => ({
     ...it,
@@ -163,6 +167,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       items: pageItems,
       archivedItems,
       collections,
+      calendarReminders,
       suggestions,
       comments,
       commentsCursor,
@@ -221,6 +226,55 @@ async function act({ request, params }: Route.ActionArgs) {
     return routineAction(request, form);
   }
   return handleWriterIntent(request, form, params.id);
+}
+
+/** SPEC 42: due_reminders presets and current state for first-class Calendar layout writers with routines visible. */
+async function loadCalendarReminders(
+  request: Request,
+  list: Omit<ListDetail, "items">,
+  layout: string,
+  isWriter: boolean,
+): Promise<CalendarRemindersData | null> {
+  if (layout !== "calendar" || !isWriter || !Array.isArray(list.routines)) return null;
+  const active = list.routines.find((r) => r.kind === "due_reminders") ?? null;
+  const slugs: string[] = [];
+  const user = await getUser(request).catch(() => null);
+  if (user?.routines?.blueprints === true) {
+    if (list.blueprint) slugs.push(list.blueprint);
+    if (formatOf(list) === "tasks" && !slugs.includes("personal-planner")) slugs.push("personal-planner");
+  }
+  const bps = await Promise.all(
+    slugs.map((slug) => apiOptional<MiniappBlueprint>(request, `/blueprints/${encodeURIComponent(slug)}`).catch(() => null)),
+  );
+  const presets: CalendarRemindersData["presets"] = [];
+  const seen = new Set<string>();
+  for (const bp of bps) {
+    if (!bp) continue;
+    for (const r of bp.routines) {
+      if (r.kind !== "due_reminders") continue;
+      const name = (r.name ?? "").trim() || "Remind me before things are due";
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const rawLead = (r.settings as { lead_days?: unknown } | undefined)?.lead_days;
+      const lead_days = Array.isArray(rawLead)
+        ? rawLead.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 30)
+        : [];
+      const rawOverdue = (r.settings as { overdue?: unknown } | undefined)?.overdue;
+      const overdue = rawOverdue === "off" || rawOverdue === "daily" ? rawOverdue : "once";
+      presets.push({
+        name,
+        lead_days: lead_days.length > 0 ? lead_days.slice(0, 6) : [7, 1],
+        overdue,
+      });
+    }
+  }
+  if (presets.length === 0) {
+    presets.push({ name: "Remind me before things are due", lead_days: [7, 1], overdue: "once" });
+  }
+  return {
+    active: active ? { id: active.id, name: active.name, paused: active.paused } : null,
+    presets,
+  };
 }
 
 /** Has any agent done anything on these items: added one, claimed one, posted, or left a note? */

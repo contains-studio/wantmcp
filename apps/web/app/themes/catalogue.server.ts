@@ -6,6 +6,7 @@ import { agenda } from "./defs/agenda.ts";
 import { birthday } from "./defs/birthday.ts";
 import { blackFriday } from "./defs/black-friday.ts";
 import { board } from "./defs/board.ts";
+import { calendar } from "./defs/calendar.ts";
 import { chanukah } from "./defs/chanukah.ts";
 import { christmas } from "./defs/christmas.ts";
 import { cyberMonday } from "./defs/cyber-monday.ts";
@@ -22,12 +23,13 @@ import { today } from "./defs/today.ts";
 import { tracker } from "./defs/tracker.ts";
 import { valentines } from "./defs/valentines.ts";
 import type { Theme } from "./types.ts";
+import { EXTERNAL_LAYOUT_TITLES, layoutSlugOf } from "../lib/formats.ts";
 import type { ListFormat } from "../lib/types.ts";
-import { decodeSeed, encodeSeed, PRESETS, seedToTheme } from "./custom.ts";
+import { decodeSeed, encodeSeed, PRESETS, seedToTheme, THEME_SLUG_RE } from "./custom.ts";
 import { lookView, type ThemeView } from "./view.ts";
 
 /** Templates: how a list is laid out. (The old Cards look, slug `default`, is retired: see resolveLook.) */
-export const TEMPLATES: Theme[] = [sheet, today, agenda, planner, doc, board, sections, heat, tracker, gallery];
+export const TEMPLATES: Theme[] = [sheet, today, agenda, calendar, planner, doc, board, sections, heat, tracker, gallery];
 
 /** Occasions: how a list is dressed, on any template. In calendar order from the end of November. */
 export const OCCASIONS: Theme[] = [blackFriday, cyberMonday, chanukah, christmas, kwanzaa, newYear, valentines, halloween, birthday];
@@ -107,6 +109,42 @@ export function parseLook(slug: string): Look | null {
     if (!TEMPLATE_BY_SLUG.has(t) || !resolveDressing(o)) return null;
   } else if (!TEMPLATE_BY_SLUG.has(raw) && !resolveDressing(raw)) return null;
   return resolveLook(raw);
+}
+
+/**
+ * Returns an unrecognized/iOS layout slug (`groceries`, `orders`, `renewals`, `compare`, `map`, `shelf`, or any
+ * future valid layout slug) stored on a list so Web settings never overwrite it on save. Returns null for known
+ * web templates, empty/default slugs, or dressing-only slugs.
+ */
+export function externalLayoutOf(storedTheme: string | null | undefined): string | null {
+  const trimmed = (storedTheme ?? "").trim().toLowerCase();
+  if (!trimmed) return null;
+  if (!trimmed.includes("--") && resolveDressing(trimmed)) return null;
+  const layout = layoutSlugOf(trimmed);
+  if (!layout || TEMPLATE_BY_SLUG.has(layout) || layout.startsWith("c-")) return null;
+  return layout;
+}
+
+/**
+ * Preserves an iOS/external layout slug (`groceries`, `map`, etc.) when saving theme settings or starting a list
+ * from a `?look=` parameter, while combining it with any valid dressing (`map--ocean`, `map--c-12a594-s`).
+ * Known web templates and switching away from an external layout resolve normally via `resolveLook`.
+ */
+export function preserveLookSlug(rawSlug: string, format: ListFormat = "shopping", currentStoredTheme?: string | null): string {
+  const raw = rawSlug.trim().toLowerCase();
+  const [first, second] = raw.includes("--") ? raw.split("--", 2) : [raw, ""];
+  const storedExt = externalLayoutOf(currentStoredTheme);
+  const isPreserved = Boolean(
+    first &&
+      !TEMPLATE_BY_SLUG.has(first) &&
+      (first in EXTERNAL_LAYOUT_TITLES || first === storedExt || externalLayoutOf(first) === first),
+  );
+  if (isPreserved) {
+    const dress = second ? (resolveDressing(second)?.slug ?? null) : null;
+    const candidate = dress ? `${first}--${dress}` : first;
+    if (candidate.length <= 40 && THEME_SLUG_RE.test(candidate)) return candidate;
+  }
+  return resolveLook(rawSlug, format).slug;
 }
 
 export function getThemeView(slug: string | null | undefined, format: ListFormat = "shopping"): ThemeView {

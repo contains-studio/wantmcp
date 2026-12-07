@@ -16,7 +16,7 @@ import { CopyButton } from "~/components/CopyButton";
 import { EntryCard } from "~/components/EntryCard";
 import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/components/EntrySheet";
 import { AgendaView } from "~/components/AgendaView";
-import { CalendarView } from "~/components/CalendarView";
+import { CalendarView, type CalendarRemindersData } from "~/components/CalendarView";
 import { PlannerView, type PlannerCollection } from "~/components/PlannerView";
 import { ItemIndex } from "~/components/ItemIndex";
 import { useListReorder, type ReorderMeta } from "~/components/ListReorder";
@@ -32,7 +32,7 @@ import { Time } from "~/components/Time";
 import { canManage, EditItem, EntryForm, MarkBoughtElsewhere, MarkBoughtForm } from "~/components/WriteTools";
 import { InlineDate, InlineEdit, startInline } from "~/components/InlineEdit";
 import { discountPercent, formatDate, formatMoney, plural, timeAgo } from "~/lib/format";
-import { formatInfo, visibilityOf, type FormatInfo } from "~/lib/formats";
+import { formatInfo, listCountWords, listKind, visibilityOf, type FormatInfo } from "~/lib/formats";
 import { AcceptedAnswer, DueChip, ItemDetails, ItemStatusBar, OwnerQuestion, StatusOptions, TextEntryCard, TextEntryForm, UpdateComposer, useActorLabel } from "~/components/ItemWork";
 import { BUILD_ID } from "~/lib/build";
 import { itemCurrency, listCurrency } from "~/lib/currency";
@@ -90,6 +90,8 @@ export interface ListViewProps {
   archivedItems?: ItemWithEntries[];
   /** Signed-in user's other lists for Planner's Collections sidebar (strictly null for signed-out viewers). */
   collections?: PlannerCollection[] | null;
+  /** Due reminders presets and current state for first-class Calendar layout writers with routines visible. */
+  calendarReminders?: CalendarRemindersData | null;
 }
 
 /** A want list, rendered in its theme. Used by the list page, the theme gallery and settings previews. */
@@ -118,6 +120,8 @@ export function ListView(props: ListViewProps) {
   const canDeleteComment = (c: Comment) => canManage(c.author, user, role);
 
   const fi = formatInfo(list);
+  const kind = listKind(list);
+  const cw = listCountWords(list);
   // SPEC 20.14 item 13: guides waiting for a writer, counted apart from suggestions.
   const heldGuideCount = isWriter ? items.reduce((n, it) => n + (it.heldGuides?.length ?? 0), 0) : 0;
   const shopping = fi.format === "shopping";
@@ -172,19 +176,23 @@ export function ListView(props: ListViewProps) {
   const layout: Layout = theme.layout === "sheet" && !shopping ? "list" : theme.layout;
   const isAgenda = layout === "agenda";
   const isPlanner = layout === "planner";
+  const isCalendarLayout = layout === "calendar";
   // Sections, Heat, Gallery, Agenda and (for tasks and research) Board show a compact index; each item opens in a panel.
   const indexKind = layout === "sections" || layout === "heat" || layout === "gallery" || layout === "agenda" || (layout === "board" && !shopping) ? layout : null;
-  const className = `${theme.className.replace(/\blayout-\w+\b/, `layout-${layout}`)} format-${fi.format}${indexKind ? " has-index" : ""}${previewItems ? "" : " list-page"}`;
+  const hasIndex = Boolean(indexKind || isCalendarLayout);
+  const className = `${theme.className.replace(/\blayout-\w+\b/, `layout-${layout}`)} format-${fi.format}${hasIndex ? " has-index" : ""}${previewItems ? "" : " list-page"}`;
 
   // Row 2 of the header: counts, and for anyone but the owner, whose list it is and (if over a day) its age.
   const now = useNow();
   const hydrated = useHydrated();
-  // Zero counts say nothing: they're left out.
+  // Zero counts say nothing: they're left out (except explicit layout empty words like "No places yet").
   const meta: MetaItem[] = props.sample ? [<span className="chip">Sample</span>] : [
+    ...(kind ? [kind] : []),
+    ...(items.length === 0 && !heldCount && cw.empty ? [cw.empty] : []),
     // Held reports (SPEC 16.2) are counted apart, as the API does: "2 open · 1 waiting for you to accept".
-    ...(openCount > 0 ? [<>{openCount} open</>] : []),
+    ...(openCount > 0 ? [<>{openCount} {cw.open}</>] : []),
     ...(heldCount > 0 ? [<span className="font-medium text-warn">{heldCount} waiting for you to accept</span>] : []),
-    ...(bought.length ? [<>{bought.length} {fi.done}</>] : []),
+    ...(bought.length ? [<>{bought.length} {cw.done}</>] : []),
     // On a phone the products count is the one that goes, rather than wrap alone onto a second line.
     ...(productCount ? [{ node: <>{productCount} {productCount === 1 ? fi.entry : fi.entries}</>, className: "max-sm:hidden" }] : []),
   ];
@@ -272,7 +280,7 @@ export function ListView(props: ListViewProps) {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const viewingArchived = !preview && !thumbnail && !props.sample && searchParams.get("status") === "archived";
-  const canReorderFlat = isWriter && !preview && !thumbnail && !props.sample && !viewingArchived && !indexKind && wanted.length > 1;
+  const canReorderFlat = isWriter && !preview && !thumbnail && !props.sample && !viewingArchived && !hasIndex && wanted.length > 1;
   const flatRef = useRef<HTMLDivElement>(null);
   const handleFlatReorder = useCallback(
     (_groupKey: string, nextIds: string[], meta: ReorderMeta) => {
@@ -295,7 +303,7 @@ export function ListView(props: ListViewProps) {
     rowDrag: false,
     onReorder: handleFlatReorder,
   });
-  const showCalendarTab = !preview && !thumbnail && !props.sample && (isAgenda || hasDatedItems(items, list.fields));
+  const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && (isAgenda || hasDatedItems(items, list.fields, { includeArchived: viewingArchived }));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
   const calMonthParam = searchParams.get("month");
   const calDayParam = searchParams.get("day");
@@ -529,15 +537,35 @@ export function ListView(props: ListViewProps) {
             isDone={isDone}
             monthParam={calMonthParam}
             dayParam={calDayParam}
+            viewingArchived={viewingArchived}
           />
         ) : (
         <>
-        {isWriter && !viewingArchived && (
+        {isWriter && !viewingArchived && !isCalendarLayout && (
           <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={isAgenda} fields={list.fields ?? []} />
         )}
-        {!isWriter && !preview && items.length === 0 && <p className="text-ink-3">No {fi.items} yet.</p>}
+        {!isWriter && !preview && !isCalendarLayout && items.length === 0 && (
+          <p className="text-ink-3">{cw.empty ? `${cw.empty}.` : `No ${fi.items} yet.`}</p>
+        )}
 
-        {isAgenda ? (
+        {isCalendarLayout ? (
+          <CalendarView
+            mode="layout"
+            listId={list.id}
+            fi={fi}
+            isWriter={isWriter}
+            preview={preview}
+            thumbnail={thumbnail}
+            viewingArchived={viewingArchived}
+            doneWord={cw.done}
+            reminders={props.calendarReminders ?? null}
+            items={previewItems ? effectiveItems.slice(0, Math.max(previewItems, 4)) : effectiveItems}
+            fields={list.fields}
+            isDone={isDone}
+            monthParam={calMonthParam}
+            dayParam={calDayParam}
+          />
+        ) : isAgenda ? (
           <AgendaView
             items={previewItems ? items.slice(0, Math.max(previewItems, 4)) : items}
             fi={fi}
@@ -557,12 +585,12 @@ export function ListView(props: ListViewProps) {
             onList={!!role}
           />
         ) : null}
-        {!indexKind && (
+        {!hasIndex && (
           <span className="sr-only" aria-live="polite" aria-atomic="true">
             {flatAnnouncement}
           </span>
         )}
-        {!indexKind && flatReorderError && (
+        {!hasIndex && flatReorderError && (
           <p className="form-error" role="alert">
             {flatReorderError}
           </p>
@@ -570,12 +598,13 @@ export function ListView(props: ListViewProps) {
         <div
           ref={flatRef}
           data-reorder-group={canReorderFlat ? "wanted" : undefined}
-          className={`items-region grid grid-cols-1 gap-8 ${indexKind ? "ix-panel" : ""}`}
+          className={`items-region grid grid-cols-1 gap-8 ${hasIndex ? "ix-panel" : ""}`}
         >
-          {indexKind && <a href="#list-index" className="ix-backdrop" tabIndex={-1} aria-hidden="true" />}
+          {hasIndex && <a href="#list-index" className="ix-backdrop" tabIndex={-1} aria-hidden="true" />}
         {wanted.map((item, i) => (
           <ItemSection
             fi={fi}
+            doneWord={cw.done}
             layout={layout}
             checklist={theme.checklist}
             key={item.id}
@@ -588,7 +617,7 @@ export function ListView(props: ListViewProps) {
             user={user}
             canDeleteComment={canDeleteComment}
             eager={i === 0}
-            inPanel={!!indexKind}
+            inPanel={hasIndex}
             ownerHandle={list.owner_handle}
             listCurrency={listCurrencyHint}
             quietEmpty={nothingYet}
@@ -599,13 +628,14 @@ export function ListView(props: ListViewProps) {
         {bought.length > 0 && (
           <section aria-labelledby={`${list.id}-bought-h`} className="bought-group grid content-start gap-10">
             <div className="bought-divider flex items-center gap-4">
-              <H2 id={`${list.id}-bought-h`} className="text-2xl font-semibold">{fi.doneGroup}</H2>
+              <H2 id={`${list.id}-bought-h`} className="text-2xl font-semibold">{cw.doneGroup}</H2>
               <div className="divider-dots flex-1" />
             </div>
-            {(indexKind ? bought : bought.slice(0, DONE_SHOWN)).map((item) => {
+            {(hasIndex ? bought : bought.slice(0, DONE_SHOWN)).map((item) => {
               const section = (
               <ItemSection
                 fi={fi}
+                doneWord={cw.done}
                 layout={layout}
                 checklist={theme.checklist}
                     key={item.id}
@@ -616,29 +646,30 @@ export function ListView(props: ListViewProps) {
                 role={role}
                 user={user}
                 canDeleteComment={canDeleteComment}
-                inPanel={!!indexKind}
+                inPanel={hasIndex}
                 ownerHandle={list.owner_handle}
                 listCurrency={listCurrencyHint}
               />
               );
               // Index layouts already show a done item as one compact row; elsewhere it collapses to one line, the rest behind it.
-              return indexKind ? section : (
-                <DoneRow key={item.id} item={item} fi={fi} tick={theme.checklist && isWriter}>
+              return hasIndex ? section : (
+                <DoneRow key={item.id} item={item} fi={fi} doneWord={cw.done} tick={theme.checklist && isWriter}>
                   {section}
                 </DoneRow>
               );
             })}
             {/* After a few, the rest of the Done group folds (owner, 26 Nov 2026). */}
-            {!indexKind && bought.length > DONE_SHOWN && (
+            {!hasIndex && bought.length > DONE_SHOWN && (
               <details className="done-more group">
                 <summary className="textlink-btn text-[0.9rem]">
-                  Show {bought.length - DONE_SHOWN} more {fi.done}
+                  Show {bought.length - DONE_SHOWN} more {cw.done}
                 </summary>
                 <div className="mt-4 grid gap-10">
                   {bought.slice(DONE_SHOWN).map((item) => (
-                    <DoneRow key={item.id} item={item} fi={fi} tick={theme.checklist && isWriter}>
+                    <DoneRow key={item.id} item={item} fi={fi} doneWord={cw.done} tick={theme.checklist && isWriter}>
                       <ItemSection
                         fi={fi}
+                        doneWord={cw.done}
                         layout={layout}
                         checklist={theme.checklist}
                         item={item}
@@ -659,8 +690,8 @@ export function ListView(props: ListViewProps) {
             )}
           </section>
         )}
-        {isWriter && justChecked && <UndoCheck key={justChecked.itemId} checked={justChecked} fi={fi} onDone={() => setJustChecked(null)} />}
         </div>
+        {isWriter && justChecked && <UndoCheck key={justChecked.itemId} checked={justChecked} fi={fi} doneWord={cw.done} onDone={() => setJustChecked(null)} />}
         </>
         )}
 
@@ -710,6 +741,7 @@ function ItemSection({
   layout,
   checklist,
   fi,
+  doneWord,
   inPanel = false,
   ownerHandle,
   listCurrency,
@@ -723,6 +755,7 @@ function ItemSection({
   listCurrency?: string;
   inPanel?: boolean;
   fi: FormatInfo;
+  doneWord?: string;
   layout: Layout;
   checklist: boolean;
   item: ItemWithEntries;
@@ -817,7 +850,7 @@ function ItemSection({
               bought={done}
               canWrite={isWriter}
               shopping={shopping}
-              doneWord={fi.done}
+              doneWord={doneWord ?? fi.done}
               waiting={status === "waiting_on_owner"}
             />
           ) : (
@@ -1772,7 +1805,7 @@ const CheckedContext = createContext<((c: JustChecked | null) => void) | null>(n
 const DONE_SHOWN = 3;
 
 /** "Bought “Wool socks”. Undo": right after a check-off, at the bottom of the screen, until undone or after a while. */
-function UndoCheck({ checked, fi, onDone }: { checked: JustChecked; fi: FormatInfo; onDone: () => void }) {
+function UndoCheck({ checked, fi, doneWord, onDone }: { checked: JustChecked; fi: FormatInfo; doneWord?: string; onDone: () => void }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   useEffect(() => {
     const t = setTimeout(onDone, 12_000);
@@ -1781,7 +1814,8 @@ function UndoCheck({ checked, fi, onDone }: { checked: JustChecked; fi: FormatIn
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.ok) onDone();
   }, [fetcher.state, fetcher.data, onDone]);
-  const word = fi.done[0].toUpperCase() + fi.done.slice(1);
+  const doneLabel = doneWord ?? fi.done;
+  const word = doneLabel[0].toUpperCase() + doneLabel.slice(1);
   return (
     <div role="status" className="undo-check">
       <span className="min-w-0 flex-1 truncate">
@@ -1798,7 +1832,7 @@ function UndoCheck({ checked, fi, onDone }: { checked: JustChecked; fi: FormatIn
         )}
         <input type="hidden" name="item_id" value={checked.itemId} />
         <button className="btn btn-sm" disabled={fetcher.state !== "idle"}>
-          Undo<span className="sr-only"> {word.toLowerCase()} for {checked.text}</span>
+          Undo<span className="sr-only"> {doneLabel.toLowerCase()} for {checked.text}</span>
         </button>
       </fetcher.Form>
       {fetcher.data?.error && <span className="form-error w-full">{fetcher.data.error}</span>}
@@ -1906,7 +1940,7 @@ function KeptNote({ listId, kept, isPrivate }: { listId: string; kept: { kind: "
 const InDoneRow = createContext(false);
 
 /** A finished want as one line ("Bought · $649.99 at Harbor Electronics · you, Tuesday"); the whole item opens under it. */
-function DoneRow({ item, fi, children, tick = false }: { item: ItemWithEntries; fi: FormatInfo; children: React.ReactNode; tick?: boolean }) {
+function DoneRow({ item, fi, doneWord, children, tick = false }: { item: ItemWithEntries; fi: FormatInfo; doneWord?: string; children: React.ReactNode; tick?: boolean }) {
   const who = useActorLabel();
   const now = useNow();
   const p = item.purchase;
@@ -1923,7 +1957,8 @@ function DoneRow({ item, fi, children, tick = false }: { item: ItemWithEntries; 
       ? new Date(at).toLocaleDateString("en-US", { weekday: "long", ...(hydrated ? {} : { timeZone: "UTC" }) })
       : formatDate(at)
     : null;
-  const word = fi.done[0].toUpperCase() + fi.done.slice(1);
+  const doneLabel = doneWord ?? fi.done;
+  const word = doneLabel[0].toUpperCase() + doneLabel.slice(1);
   const detail = [
     word,
     p?.price ? `${formatMoney(p.price, p.currency ?? "USD", { cents: true })}${p.retailer ? ` at ${p.retailer}` : ""}` : p?.retailer ? `at ${p.retailer}` : null,
@@ -1957,7 +1992,7 @@ function DoneRow({ item, fi, children, tick = false }: { item: ItemWithEntries; 
   return (
     <div className="done-row-wrap flex items-start gap-3">
       <span className="done-row-tick mt-2 ml-3">
-        <ChecklistBox itemId={item.id} text={item.text} bought canWrite shopping={fi.format === "shopping"} doneWord={fi.done} />
+        <ChecklistBox itemId={item.id} text={item.text} bought canWrite shopping={fi.format === "shopping"} doneWord={doneLabel} />
       </span>
       {row}
     </div>

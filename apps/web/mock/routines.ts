@@ -1182,6 +1182,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       st.overdue = st.overdue === "off" || st.overdue === "daily" ? st.overdue : "once";
       if (ft) st.field_trigger = ft;
       else delete st.field_trigger;
+      if (typeof body.name === "string" && body.name.trim()) name = body.name.trim().slice(0, 60);
       start = "date";
     } else if (kind === "new_items") {
       const ft = validateOptionalFieldTrigger(c, listId, st.field_trigger);

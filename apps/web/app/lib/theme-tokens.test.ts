@@ -12,7 +12,7 @@ test("themeCatalogueJson lists all templates, occasions, presets, and account pa
   assert.equal(cat.version, 1);
   assert.equal(cat.token_url_template, "https://wantmcp.com/themes/{slug}.json{?format,palette,mode}");
   assert.deepEqual(cat.format_defaults, { shopping: "sheet", tasks: "today", research: "doc" });
-  assert.equal(cat.templates.length, 10);
+  assert.equal(cat.templates.length, 11);
   assert.equal(cat.occasions.length, 9);
   assert.equal(cat.presets.length, 12);
   assert.equal(cat.account_palettes.length, 8);

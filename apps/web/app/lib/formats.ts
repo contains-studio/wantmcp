@@ -83,7 +83,7 @@ export const FORMATS: Record<ListFormat, FormatInfo> = {
     waitingWriter: "No updates yet. Ask one of your connected agents to take this on.",
     defaultTheme: "today",
     defaultVisibility: "private",
-    suits: ["agenda", "board", "sections", "today", "heat"],
+    suits: ["agenda", "calendar", "board", "sections", "today", "heat"],
   },
   research: {
     format: "research",
@@ -122,4 +122,113 @@ export function visibilityOf(list: Pick<ListSummary, "visibility"> | null | unde
 
 export function formatInfo(list: Pick<ListSummary, "format"> | null | undefined): FormatInfo {
   return FORMATS[formatOf(list)];
+}
+
+/** Titles for iOS/external layouts preserved across web settings edits (`BoardLook.swift`). */
+export const EXTERNAL_LAYOUT_TITLES: Record<string, string> = {
+  groceries: "Groceries",
+  orders: "Orders and returns",
+  renewals: "Renewals",
+  compare: "Compare",
+  map: "Map",
+  shelf: "Things I own",
+};
+
+/** List kind labels by layout slug (`BoardLook.kinds` in `BoardLook.swift`). */
+export const LOOK_KINDS: Record<string, string> = {
+  groceries: "Groceries",
+  renewals: "Subscriptions",
+  orders: "Orders",
+  compare: "Compare",
+  shelf: "Things I own",
+  map: "Places",
+};
+
+export interface ListCountWords {
+  done: string;
+  doneGroup: string;
+  open: string;
+  one: string;
+  many: string;
+  empty?: string;
+}
+
+/** Custom count words by layout slug (`BoardLook.countWords` in `BoardLook.swift`). */
+export const LOOK_COUNT_WORDS: Record<string, ListCountWords> = {
+  map: {
+    done: "been there",
+    doneGroup: "Been there",
+    open: "to go",
+    one: "place",
+    many: "places",
+    empty: "No places yet",
+  },
+};
+
+const DRESSING_ONLY_SLUGS = new Set([
+  "hanukkah",
+  "black-friday",
+  "cyber-monday",
+  "chanukah",
+  "christmas",
+  "kwanzaa",
+  "new-year",
+  "valentines",
+  "halloween",
+  "birthday",
+  "ocean",
+  "forest",
+  "clay",
+  "mono",
+  "citrus",
+  "plum",
+  "rose",
+  "slate",
+  "sand",
+  "mint",
+  "ember",
+  "lagoon",
+]);
+
+/** Extract the stored layout slug (`board`, `map`, `calendar`) from a theme slug, or null for dressing-only/default/empty. */
+export function layoutSlugOf(themeSlug: string | null | undefined): string | null {
+  const raw = (themeSlug ?? "").trim().toLowerCase();
+  if (!raw) return null;
+  const parts = raw.split("--");
+  const first = parts[0] === "checklist" ? "today" : (parts[0] ?? "");
+  if (!first || first === "default") return null;
+  if (parts.length === 1 && (DRESSING_ONLY_SLUGS.has(first) || first.startsWith("c-"))) return null;
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(first)) return null;
+  return first;
+}
+
+/** Human-readable title for a preserved external/iOS layout slug (`BoardLook.title`). */
+export function externalLayoutTitle(slug: string): string {
+  if (slug in EXTERNAL_LAYOUT_TITLES) return EXTERNAL_LAYOUT_TITLES[slug]!;
+  if (slug === "today") return "Checklist";
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/** Shared list kind label from a list's stored theme slug (`BoardLook.kind`), or null for default format wording. */
+export function listKind(list: Pick<ListSummary, "theme"> | null | undefined): string | null {
+  const layout = layoutSlugOf(list?.theme);
+  return layout ? (LOOK_KINDS[layout] ?? null) : null;
+}
+
+/** Shared item count words from a list's theme and format (`BoardLook.countWords`). */
+export function listCountWords(list: Pick<ListSummary, "format" | "theme"> | null | undefined): ListCountWords {
+  const layout = layoutSlugOf(list?.theme);
+  if (layout && LOOK_COUNT_WORDS[layout]) return LOOK_COUNT_WORDS[layout]!;
+  const fi = formatInfo(list);
+  return {
+    done: fi.done,
+    doneGroup: fi.doneGroup,
+    open: "open",
+    one: fi.item,
+    many: fi.items,
+  };
 }

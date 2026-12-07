@@ -158,3 +158,219 @@ test("mobile 390px calendar grid meets 44px touch targets, zero horizontal overf
   await page.locator(".cal-agenda-item", { hasText: "Dentist appointment" }).click();
   await expect(page).toHaveURL(/\?view=list#itm_/);
 });
+
+test("/themes?layout=calendar and /themes/calendar preview the first-class calendar layout", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await page.goto("/themes?layout=calendar");
+  await expect(page.locator('[data-list-theme="calendar"]').first()).toBeVisible();
+
+  await page.goto("/themes/calendar?format=tasks");
+  await expect(page.locator(".themed.tpl-calendar")).toBeVisible();
+  await expect(page.locator(".cal-layout-split")).toBeVisible();
+  await expect(page.locator(".cal-day-panel")).toBeVisible();
+
+  // Clicking a day in /themes/calendar preserves ?format=tasks
+  const anyDay = page.locator(".cal-cell:not(.is-outside) .cal-day-btn:not(.is-selected)").first();
+  if (await anyDay.isVisible()) {
+    await anyDay.click();
+    await expect(page).toHaveURL(/format=tasks/);
+    await expect(page).toHaveURL(/day=/);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("first-class calendar layout renders month + day panel, moves due_at, adds onto day, and shows Undo", async ({ page }) => {
+  await signIn(page, freshEmail("cal-layout"));
+  const listId = await createList(page, { format: "Tasks", title: "Calendar layout plan" });
+  await addItem(page, "Backlog item");
+
+  // Switch layout to Calendar in Settings
+  await page.goto(`/app/lists/${listId}/settings#theme-h`);
+  const look = page.locator("[data-section='theme-h']");
+  await expect(look.locator(".look-stage")).toBeVisible();
+  await look.locator("label.look-opt", { has: page.getByRole("radio", { name: /^Calendar\b/ }) }).click();
+  await look.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(look.getByText("Saved.", { exact: true })).toBeVisible();
+
+  // Open list: first-class Calendar layout, no List | Calendar switcher
+  await page.goto(`/l/${listId}`);
+  await expect(page.locator(".themed.tpl-calendar")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "List view" })).toHaveCount(0);
+  await expect(page.locator("#cal-day-h")).toContainText("Today");
+
+  // Pick a different day in the current month
+  const todayKey = await page.locator(".cal-cell:has(.cal-day-btn.is-today), .cal-m-day.is-today").first().getAttribute("data-day");
+  expect(todayKey).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const otherDayBtn = page.locator(`.cal-desktop .cal-cell:not(.is-outside):not([data-day="${todayKey}"]) .cal-day-btn`).first();
+  const isDesktop = await otherDayBtn.isVisible();
+  const targetDayLocator = isDesktop
+    ? otherDayBtn
+    : page.locator(`.cal-m-day:not(.is-outside):not([data-day="${todayKey}"])`).first();
+  const targetDay = isDesktop
+    ? await page.locator(`.cal-desktop .cal-cell:not(.is-outside):not([data-day="${todayKey}"])`).first().getAttribute("data-day")
+    : await targetDayLocator.getAttribute("data-day");
+  expect(targetDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await targetDayLocator.click();
+  await expect(page).toHaveURL(new RegExp(`day=${targetDay}`));
+  await expect(page.locator('.cal-day-add input[name="due_at"]')).toHaveValue(targetDay!);
+
+  // Add a task onto that chosen day
+  const addForm = page.locator(".cal-day-add");
+  await addForm.locator('input[name="text"]').fill("Prepare demo deck");
+  await addForm.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".cal-day-panel > .cal-day-list")).toContainText("Prepare demo deck");
+
+  // Open detail drawer from day panel while preserving ?month=&day=, and close with Escape
+  await page.locator(".cal-day-panel > .cal-day-list .cal-row-link", { hasText: "Prepare demo deck" }).click();
+  await expect(page).toHaveURL(new RegExp(`month=\\d{4}-\\d{2}&day=${targetDay}#itm_`));
+  const openPanel = page.locator(".ix-panel .item-section:target");
+  await expect(openPanel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/#list-index$/);
+
+  // Move undated item from No date tray onto Today
+  const tray = page.locator("details.cal-tray");
+  await expect(tray).toBeVisible();
+  await tray.locator("summary").click();
+  const backlogRow = tray.locator(".cal-row", { hasText: "Backlog item" });
+  await expect(backlogRow).toBeVisible();
+  await backlogRow.getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(tray).toHaveCount(0);
+
+  // Navigate to Today via Today button and see Backlog item there
+  await page.locator(".cal-nav").getByRole("link", { name: "Today", exact: true }).click();
+  await expect(page.locator("#cal-day-h")).toContainText("Today");
+  await expect(page.locator(".cal-day-panel > .cal-day-list")).toContainText("Backlog item");
+
+  // Tick Backlog item and verify Undo bar displays cleanly in Calendar layout
+  await page.getByRole("checkbox", { name: "Mark “Backlog item” done" }).click();
+  const undoBtn = page.getByRole("button", { name: /^Undo\b/ });
+  await expect(undoBtn).toBeVisible();
+  await undoBtn.click();
+  await expect(page.getByRole("checkbox", { name: "Mark “Backlog item” done" })).toBeVisible();
+
+  // Pick a time on Today's panel, then Clear date back to No date tray
+  const todayRow = page.locator(".cal-day-panel > .cal-day-list .cal-row", { hasText: "Backlog item" });
+  await todayRow.getByRole("button", { name: "Move", exact: true }).click();
+  await todayRow.locator('input[type="time"][name="due_time"]').fill("14:30");
+  await todayRow.getByRole("button", { name: "Move", exact: true }).last().click();
+  await expect(todayRow.locator(".cal-agenda-time")).toContainText(/2:30\s*PM/i);
+
+  await todayRow.getByRole("button", { name: "Move", exact: true }).click();
+  await todayRow.getByRole("button", { name: "Clear date", exact: true }).click();
+  await expect(page.locator("details.cal-tray")).toContainText("Backlog item");
+});
+
+test("first-class calendar layout renders and reschedules custom date fields", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.goto("/app/lists/lst_remodel/settings");
+  const origin = new URL(page.url()).origin;
+  const res = await page.request.post("/app/lists/lst_remodel/settings", {
+    form: { intent: "theme", theme: "calendar" },
+    headers: { origin },
+  });
+  expect(res.ok()).toBe(true);
+
+  await page.goto("/l/lst_remodel?month=2026-12&day=2026-12-12");
+  const panel = page.locator(".cal-day-panel");
+  const ridgeline = page.locator(".cal-day-panel > .cal-day-list .cal-row", { hasText: "Ridgeline Builders" });
+  await expect(ridgeline).toBeVisible();
+  await expect(ridgeline.locator(".cal-tag", { hasText: "Visit" })).toBeVisible();
+
+  // Reschedule custom date field to Dec 19, then clear it
+  await ridgeline.getByRole("button", { name: "Move", exact: true }).click();
+  await ridgeline.locator('input[type="date"][name="value"]').fill("2026-12-19");
+  await ridgeline.getByRole("button", { name: "Move", exact: true }).last().click();
+  await expect(page.locator(".cal-day-panel > .cal-day-list .cal-row", { hasText: "Ridgeline Builders" })).toHaveCount(0);
+
+  await page.goto("/l/lst_remodel?month=2026-12&day=2026-12-19");
+  const movedRow = page.locator(".cal-day-panel > .cal-day-list .cal-row", { hasText: "Ridgeline Builders" });
+  await expect(movedRow).toBeVisible();
+  await movedRow.getByRole("button", { name: "Move", exact: true }).click();
+  await movedRow.getByRole("button", { name: "Clear date", exact: true }).click();
+  await expect(page.locator(".cal-day-panel > .cal-day-list .cal-row", { hasText: "Ridgeline Builders" })).toHaveCount(0);
+  await expect(panel.locator("details.cal-tray")).toContainText("Ridgeline Builders");
+});
+
+test("inline due_reminders toggle shows for writers with routines visible and toggles on/off", async ({ page, browser }) => {
+  await signIn(page, freshEmail("routines-cal"));
+  await page.goto("/app/new?format=tasks&look=calendar");
+  const form = page.locator("main form", { has: page.locator('input[name="title"]') });
+  await form.locator('input[name="title"]').fill("With reminders");
+  await form.getByRole("radio", { name: /^Public/ }).check();
+  await form.getByRole("button", { name: /^Create .* list$/ }).click();
+  await expect(page).toHaveURL(/\/l\/[^/?]+/);
+  const listId = page.url().split("/l/")[1].split("?")[0];
+
+  await page.goto(`/l/${listId}`);
+  const remindersBtn = page.locator(".cal-reminders-btn");
+  await expect(remindersBtn).toBeVisible();
+  await expect(remindersBtn).not.toHaveClass(/\bis-on\b/);
+
+  // Turn reminders on via preset
+  await remindersBtn.click();
+  await page.getByRole("button", { name: /Remind me before things are due/ }).click();
+  await expect(remindersBtn).toHaveClass(/\bis-on\b/);
+  await page.reload();
+  await expect(page.locator(".cal-reminders-btn")).toHaveClass(/\bis-on\b/);
+
+  // Turn reminders off
+  await page.locator(".cal-reminders-btn").click();
+  await page.getByRole("button", { name: "Turn off reminders" }).click();
+  await expect(page.locator(".cal-reminders-btn")).not.toHaveClass(/\bis-on\b/);
+
+  // Signed-out viewer never sees the reminders menu even on a public Calendar list
+  const guestCtx = await browser.newContext();
+  const guestPage = await guestCtx.newPage();
+  await guestPage.goto(`${new URL(page.url()).origin}/l/${listId}`);
+  await expect(guestPage.locator(".cal-reminders-btn")).toHaveCount(0);
+  await guestCtx.close();
+
+  // User without routines visible never sees the reminders menu
+  await signIn(page, DEMO);
+  const plainId = await createList(page, { format: "Tasks", title: "No routines" });
+  await page.goto(`/app/lists/${plainId}/settings`);
+  const origin = new URL(page.url()).origin;
+  await page.request.post(`/app/lists/${plainId}/settings`, {
+    form: { intent: "theme", theme: "calendar" },
+    headers: { origin },
+  });
+  await page.goto(`/l/${plainId}`);
+  await expect(page.locator(".cal-reminders-btn")).toHaveCount(0);
+});
+
+test("first-class calendar layout has no axe WCAG 2.2 AA violations in light and dark modes @phone", async ({ page }) => {
+  await signIn(page, freshEmail("cal-axe"));
+  await page.goto("/app/new?format=tasks&look=calendar");
+  const form = page.locator("main form", { has: page.locator('input[name="title"]') });
+  await form.locator('input[name="title"]').fill("Accessible calendar");
+  await form.getByRole("button", { name: /^Create .* list$/ }).click();
+  await expect(page).toHaveURL(/\/l\/[^/?]+/);
+  const listId = page.url().split("/l/")[1].split("?")[0];
+
+  await page.locator(".cal-day-add input[name='text']").fill("Draft roadmap");
+  await page.locator(".cal-day-add").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".cal-day-list")).toContainText("Draft roadmap");
+
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`/l/${listId}`);
+    await expect(page.locator(".cal-day-panel")).toBeVisible();
+    const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const summary = result.violations.map((v) => `${v.id}: ${v.nodes.length} × ${v.help}`);
+    expect(summary, `calendar layout (${scheme})\n${summary.join("\n")}`).toEqual([]);
+  }
+
+  // On phone widths, check 44px touch targets and zero horizontal overflow
+  const vp = page.viewportSize();
+  if (vp && vp.width < 640) {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(overflow, "expected zero horizontal overflow on calendar layout mobile").toBe(true);
+    const moveBox = await page.locator(".cal-move-btn").first().boundingBox();
+    expect(moveBox).not.toBeNull();
+    expect(Math.round(moveBox!.height)).toBeGreaterThanOrEqual(44);
+  }
+});

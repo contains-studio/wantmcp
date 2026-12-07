@@ -117,7 +117,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
         <h2 id="tpl-h" className="serif text-[1.6rem] leading-tight">
           Choose a layout
         </h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {templates.map((t) => (
             <Choice
               key={t.slug}
@@ -175,7 +175,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
         <h2 id="occ-h" className="serif text-[1.6rem] leading-tight">
           Add a theme
         </h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           <li>
             <Link
               to={q(template, null)}
@@ -234,7 +234,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               origin={origin}
               theme={chosen}
               preview
-              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" || chosen.layout === "planner" ? 4 : 1}
+              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" || chosen.layout === "planner" || chosen.layout === "calendar" ? 4 : 1}
             />
           </div>
         </div>

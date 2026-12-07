@@ -125,8 +125,10 @@ export async function routineAction(request: Request, form: FormData): Promise<R
             const parsed = parseDueLeadDays(form.getAll("lead_days").map(String), String(form.get("lead_days_custom") ?? ""));
             if ("error" in parsed) return data<RoutineResult>({ intent, error: parsed.error }, 400);
           }
+          const customName = String(form.get("name") ?? "").trim().slice(0, 60);
           const body: Record<string, unknown> = {
             kind,
+            ...(customName ? { name: customName } : {}),
             settings: kindSettings(kind, form),
             ...(tells ? { follow: { email: follow === "email", ...(AT_ONCE_KINDS.has(kind) ? { at_once: atOnce } : {}), ...(endpoint ? { endpoint_id: endpoint } : {}) } } : {}),
           };

@@ -9,7 +9,7 @@ test("GET /themes.json returns the theme catalogue index with CORS and cache hea
 
   const body = await res.json();
   expect(body.version).toBe(1);
-  expect(body.templates).toHaveLength(10);
+  expect(body.templates).toHaveLength(11);
   expect(body.occasions).toHaveLength(9);
   expect(body.presets).toHaveLength(12);
   expect(body.account_palettes).toHaveLength(8);
@@ -50,6 +50,12 @@ test("GET /themes/:slug.json resolves presets, custom seeds, account palettes, a
   const halloweenJson = await halloween.json();
   expect(halloweenJson.slug).toBe("board--halloween");
   expect(halloweenJson.fixed_scheme).toBe("dark");
+
+  const cal = await request.get("/themes/calendar--ocean.json?format=tasks");
+  expect(cal.status()).toBe(200);
+  const calJson = await cal.json();
+  expect(calJson.slug).toBe("calendar--ocean");
+  expect(calJson.layout).toBe("calendar");
 });
 
 test("GET /themes/:slug.json validates slugs and query parameters cleanly", async ({ request }) => {

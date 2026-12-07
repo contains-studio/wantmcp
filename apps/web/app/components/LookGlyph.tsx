@@ -49,6 +49,35 @@ const GLYPHS: Record<string, ReactNode | ((id: string) => ReactNode)> = {
       <rect x="9.3" y="17.3" width="10" height="1.5" rx="0.75" />
     </>
   ),
+  // Interactive month calendar: accent header bar, 7-column day grid with highlighted day, and day items underneath.
+  calendar: (
+    <>
+      <rect className="g-want" x="3.4" y="2.3" width="11" height="2" rx="1" />
+      <rect x="23" y="2.5" width="5.6" height="1.6" rx="0.8" opacity="0.35" />
+      {[0, 1, 2, 3, 4, 5, 6].map((col) => {
+        const x = 3.4 + col * 3.8;
+        return (
+          <g key={col}>
+            <rect
+              x={x}
+              y="6"
+              width="2.4"
+              height="2.1"
+              rx="0.6"
+              className={col === 3 ? "g-want" : undefined}
+              opacity={col === 3 ? 1 : col === 0 ? 0.2 : 0.45}
+            />
+            <rect x={x} y="9.2" width="2.4" height="2.1" rx="0.6" opacity={col === 5 ? 0.8 : 0.35} />
+          </g>
+        );
+      })}
+      <path className="g-rule" d="M3.4 13.1h25.2" />
+      <circle className="g-want" cx="4.7" cy="15.7" r="1.15" />
+      <rect x="7.4" y="14.9" width="14.5" height="1.6" rx="0.8" />
+      <circle className="g-box" cx="4.7" cy="18.8" r="1.05" />
+      <rect x="7.4" y="18" width="10.5" height="1.6" rx="0.8" opacity="0.65" />
+    </>
+  ),
   // 3-pane workspace: left sidebar, center task rows with selected highlight, right inspector pane.
   planner: (
     <>
