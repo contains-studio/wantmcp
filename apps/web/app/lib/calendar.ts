@@ -237,46 +237,30 @@ export function shiftMonth(ym: string, delta: number): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
 }
 
-/** Human-readable month heading, e.g. "December 2026". SSR-safe (UTC). */
+/** Human-readable month heading, e.g. "December 2026". SSR-safe and ICU-independent. */
 export function monthLabel(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, 15)).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return `${MONTHS_LONG[m! - 1]} ${y}`;
 }
 
-/** Short month name, e.g. "December". */
+/** Month name for compact headings, e.g. "December". */
 export function monthShortName(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, 15)).toLocaleDateString("en-US", {
-    month: "long",
-    timeZone: "UTC",
-  });
+  const [, m] = ym.split("-").map(Number);
+  return MONTHS_LONG[m! - 1]!;
 }
 
-/** Human-readable day label from "YYYY-MM-DD", e.g. "Tue, 15 Dec". SSR-safe (UTC). */
+/** Human-readable day label from "YYYY-MM-DD", e.g. "Tue 15 Dec". SSR-safe and ICU-independent. */
 export function dayHeading(dayKey: string): string {
   const [y, m, d] = dayKey.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!, 12)).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+  const dow = new Date(Date.UTC(y!, m! - 1, d!, 12)).getUTCDay();
+  return `${WEEKDAYS_SHORT[dow]} ${d} ${MONTHS_SHORT[m! - 1]}`;
 }
 
 /** Full accessible day label from "YYYY-MM-DD", e.g. "Tuesday, 15 December 2026". */
 export function dayAccessibleLabel(dayKey: string): string {
   const [y, m, d] = dayKey.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!, 12)).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const dow = new Date(Date.UTC(y!, m! - 1, d!, 12)).getUTCDay();
+  return `${WEEKDAYS_LONG[dow]}, ${d} ${MONTHS_LONG[m! - 1]} ${y}`;
 }
 
 /** Build the Sunday-to-Saturday month grid (35 or 42 cells) for "YYYY-MM". */
@@ -338,15 +322,10 @@ export function relativeDayHeading(dayKey: string, todayKey: string): { primary:
   if (diff === 1) return { primary: "Tomorrow", secondary: dayHeading(dayKey) };
   if (diff === -1) return { primary: "Yesterday", secondary: dayHeading(dayKey) };
   const [y, m, d] = dayKey.split("-").map(Number);
-  const noon = new Date(Date.UTC(y!, m! - 1, d!, 12));
-  const primary = noon.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const dow = new Date(Date.UTC(y!, m! - 1, d!, 12)).getUTCDay();
+  const primary = WEEKDAYS_LONG[dow]!;
   const sameYear = dayKey.slice(0, 4) === todayKey.slice(0, 4);
-  const secondary = noon.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    ...(sameYear ? {} : { year: "numeric" }),
-    timeZone: "UTC",
-  });
+  const secondary = sameYear ? `${d} ${MONTHS_SHORT[m! - 1]}` : `${d} ${MONTHS_SHORT[m! - 1]} ${y}`;
   return { primary, secondary };
 }
 
@@ -368,5 +347,11 @@ export function rescheduleDueAt(
   return { due_at: targetDayKey, due_time: "", due_tz_offset: "" };
 }
 
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const WEEKDAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 export const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 export const WEEKDAYS_NARROW = ["S", "M", "T", "W", "T", "F", "S"] as const;

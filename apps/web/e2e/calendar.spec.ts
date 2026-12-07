@@ -214,6 +214,7 @@ test("first-class calendar layout renders month + day panel, moves due_at, adds 
   expect(targetDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await targetDayLocator.click();
   await expect(page).toHaveURL(new RegExp(`day=${targetDay}`));
+  await expect(page.locator('.cal-day-add input[name="due_at"]')).toHaveValue(targetDay!);
 
   // Add a task onto that chosen day
   const addForm = page.locator(".cal-day-add");

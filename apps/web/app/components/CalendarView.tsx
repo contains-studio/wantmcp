@@ -416,7 +416,7 @@ export function CalendarView<T extends CalendarItemLike>({
             )}
 
             {canEdit && !viewingArchived && listId && fi && (
-              <AddToDayForm key={selectedDay} listId={listId} dayKey={selectedDay} fi={fi} />
+              <AddToDayForm listId={listId} dayKey={selectedDay} fi={fi} />
             )}
 
             {stillOpenEarlier.length > 0 && !thumbnail && (

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   buildMonthGrid,
+  dayAccessibleLabel,
+  dayHeading,
   defaultCalendarMonth,
   defaultSelectedDay,
   extractCalendarEntries,
@@ -281,6 +283,8 @@ describe("smart default month & extraction", () => {
     assert.equal(defaultSelectedDay(sampleEntries, "2027-01", "2026-12-02"), "2027-01-12");
     assert.equal(defaultSelectedDay([], "2027-02", "2026-12-02"), "2027-02-01");
 
+    assert.equal(dayHeading("2026-12-07"), "Mon 7 Dec");
+    assert.equal(dayAccessibleLabel("2026-12-07"), "Monday, 7 December 2026");
     assert.equal(relativeDayHeading("2026-12-02", "2026-12-02").primary, "Today");
     assert.equal(relativeDayHeading("2026-12-03", "2026-12-02").primary, "Tomorrow");
     assert.equal(relativeDayHeading("2026-12-01", "2026-12-02").primary, "Yesterday");
