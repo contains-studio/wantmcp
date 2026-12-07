@@ -312,8 +312,8 @@ function QuestionCard({ q, onAnswered, onSending }: { q: WaitingQuestion; onAnsw
         as="p"
         className="text-[0.85rem] text-ink-3"
         items={[
-          <span key="a" className="inline-flex items-center gap-1.5">
-            <ActorTag actor={q.asked_by} compact /> asked
+          <span key="a" className="inline-flex items-baseline gap-1.5">
+            <ActorTag actor={q.asked_by} compact /> <span>asked</span>
           </span>,
           <Time key="t" ts={q.asked_at} />,
           <Link key="i" to={`/l/${q.list.id}#${q.item.id}`} className="link text-ink-2 whitespace-normal">
@@ -413,8 +413,9 @@ function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: 
             className="mt-1 text-[0.88rem] text-ink-3"
             items={[
               c.isPrivate && (
-                <span className="inline-flex items-center gap-1 text-ink-2">
-                  <LockGlyph /> Private
+                <span className="inline-flex items-baseline gap-1 text-ink-2">
+                  <LockGlyph />
+                  <span>Private</span>
                 </span>
               ),
               kind,
@@ -471,7 +472,7 @@ function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: 
           <div className="h-full rounded-full bg-deal" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
       )}
-      <div className="border-t border-line pt-3 text-[0.92rem]">
+      <div className="list-card-news border-t border-line pt-3 text-[0.92rem]">
         {/* What an agent says it is doing now beats what it posted last; the note has no time of its own. */}
         {c.note ? (
           <p className="flex items-baseline gap-2">
@@ -610,7 +611,7 @@ function AddToList({ card }: { card: ListCard }) {
 }
 
 const LockGlyph = () => (
-  <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+  <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" className="flex-none self-center">
     <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
     <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" />
   </svg>

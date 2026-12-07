@@ -413,9 +413,9 @@ export function ListView(props: ListViewProps) {
             className="list-meta mt-1.5 text-[0.88rem] text-ink-3"
             items={[
               isPrivate && (
-                <span className="inline-flex items-center gap-1 text-ink-2">
+                <span className="inline-flex items-baseline gap-1 text-ink-2">
                   <LockIcon />
-                  Private
+                  <span>Private</span>
                 </span>
               ),
               isWriter && list.access && !preview && (list.access.people > 1 || list.access.agents > 0 || list.access.pending_invites > 0) && (
@@ -976,8 +976,8 @@ function ItemSection({
           ) : outsider ? (
             <OutsiderLine held={held && !done && isWriter} itemId={item.id} itemText={item.text} headingId={headingId} />
           ) : !(item.created_by.kind === "user" && item.created_by.handle === ownerHandle) && !(item.text_by === "person" && item.created_by.kind === "agent") && (
-            <span className="inline-flex items-center gap-1.5">
-              Added by <ActorTag actor={item.created_by} compact /> <Time ts={item.created_at} />
+            <span className="inline-flex items-baseline gap-1.5">
+              <span>Added by</span> <ActorTag actor={item.created_by} compact /> <Time ts={item.created_at} />
             </span>
           )}
           {inline ? (
@@ -2045,7 +2045,7 @@ function AccessGroup({ title, rows }: { title: string; rows: string[] }) {
 
 function LockIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+    <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" className="flex-none self-center">
       <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
       <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" />
     </svg>
@@ -2056,9 +2056,9 @@ function LockIcon() {
 export function PrivateBadge({ bare = false }: { bare?: boolean }) {
   if (bare)
     return (
-      <span className="inline-flex items-center gap-1 text-ink-2">
+      <span className="inline-flex items-baseline gap-1 text-ink-2">
         <LockIcon />
-        Private
+        <span>Private</span>
       </span>
     );
   return (
