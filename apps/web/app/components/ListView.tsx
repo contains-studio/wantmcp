@@ -305,7 +305,8 @@ export function ListView(props: ListViewProps) {
   });
   const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && (isAgenda || hasDatedItems(items, list.fields, { includeArchived: viewingArchived }));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
-  const inlineToolbarAdd = isWriter && !viewingArchived && !isCalendar && !isCalendarLayout && items.length > 0 && !isAgenda;
+  const showAddItem = isWriter && !viewingArchived && !isCalendar && !isCalendarLayout;
+  const sideBySideControls = showCalendarTab && showAddItem && items.length > 0 && !isAgenda;
   const calMonthParam = searchParams.get("month");
   const calDayParam = searchParams.get("day");
   const [sheetFor, setSheetFor] = useState<string | null>(() => searchParams.get("fields"));
@@ -499,8 +500,8 @@ export function ListView(props: ListViewProps) {
             )}
           </p>
         )}
-        {(showCalendarTab || inlineToolbarAdd) && (
-          <div className={`list-controls${showCalendarTab && inlineToolbarAdd ? " has-both" : ""}`}>
+        {(showCalendarTab || showAddItem) && (
+          <div className={`list-controls${sideBySideControls ? " has-both" : ""}`}>
             {showCalendarTab && (
               <nav aria-label="List view" className="view-switch">
                 <Link
@@ -523,8 +524,8 @@ export function ListView(props: ListViewProps) {
                 </Link>
               </nav>
             )}
-            {inlineToolbarAdd && (
-              <AddItem listId={list.id} empty={false} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={false} fields={list.fields ?? []} />
+            {showAddItem && (
+              <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={isAgenda} fields={list.fields ?? []} />
             )}
           </div>
         )}
@@ -549,9 +550,6 @@ export function ListView(props: ListViewProps) {
           />
         ) : (
         <>
-        {isWriter && !viewingArchived && !isCalendarLayout && !inlineToolbarAdd && (
-          <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={isAgenda} fields={list.fields ?? []} />
-        )}
         {!isWriter && !preview && !isCalendarLayout && items.length === 0 && (
           <p className="text-ink-3">{cw.empty ? `${cw.empty}.` : `No ${fi.items} yet.`}</p>
         )}
