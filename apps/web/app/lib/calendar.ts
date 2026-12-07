@@ -1,5 +1,6 @@
+import { localTzOffset } from "./due.ts";
 import { fieldName } from "./fields.ts";
-import { hasDueTime } from "./format.ts";
+import { dueInputParts, hasDueTime } from "./format.ts";
 import type { Field, FieldValue, Item } from "./types.ts";
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -7,7 +8,9 @@ const DAY_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-export type CalendarItemLike = Pick<Item, "id" | "text" | "due_at" | "fields" | "status" | "purchase">;
+export type CalendarItemLike = Pick<Item, "id" | "text" | "due_at" | "fields" | "status" | "purchase"> & {
+  pending_review?: boolean;
+};
 
 export type CalendarEntry = {
   /** Unique key per occurrence (an item can have both due_at and a date custom field). */
@@ -22,10 +25,14 @@ export type CalendarEntry = {
   sortMs: number;
   overdue: boolean;
   done: boolean;
+  /** Custom date field key when sourced from a date field; null for due_at. */
+  fieldKey: string | null;
   /** Custom date field display name when sourced from a date field; null for due_at. */
   fieldLabel: string | null;
   /** Up to 2 quiet choice-field labels on the item. */
   otherLabels: string[];
+  /** Outsider item awaiting writer review. */
+  pendingReview: boolean;
 };
 
 export type CalendarCell = {
@@ -56,10 +63,11 @@ function isValidDateString(v: FieldValue | undefined): v is string {
   return d.getUTCFullYear() === y && d.getUTCMonth() === mo - 1 && d.getUTCDate() === da;
 }
 
-/** Whether a list has at least one item with a due_at or a populated date custom field. */
+/** Whether a list has at least one active (non-archived) item with a due_at or a populated date custom field. */
 export function hasDatedItems(items: CalendarItemLike[], fields?: Field[]): boolean {
   const dateFields = (fields ?? []).filter((f) => f.type === "date");
   for (const item of items) {
+    if (item.status === "archived") continue;
     if (item.due_at && !Number.isNaN(Date.parse(item.due_at))) return true;
     if (dateFields.length && item.fields) {
       for (const f of dateFields) {
@@ -70,21 +78,25 @@ export function hasDatedItems(items: CalendarItemLike[], fields?: Field[]): bool
   return false;
 }
 
-/** Extract calendar entries from items (due_at + populated date custom fields) and count undated items. */
+/** Extract calendar entries from non-archived items (due_at + populated date custom fields), undated items, and overdue entries. */
 export function extractCalendarEntries<T extends CalendarItemLike>(
   items: T[],
   fields: Field[] | undefined,
-  opts: { now: number; isDone: (item: T) => boolean; local?: boolean },
-): { entries: CalendarEntry[]; undatedCount: number } {
+  opts: { now: number; isDone: (item: T) => boolean; local?: boolean; includeArchived?: boolean },
+): { entries: CalendarEntry[]; undatedCount: number; undatedItems: T[]; overdueEntries: CalendarEntry[] } {
   const allFields = fields ?? [];
   const dateFields = allFields.filter((f) => f.type === "date");
   const choiceFields = allFields.filter((f) => f.type === "choice");
+  const todayKey = toDayKey(opts.now, { local: opts.local });
 
   const entries: CalendarEntry[] = [];
-  let undatedCount = 0;
+  const undatedItems: T[] = [];
+  const overdueEntries: CalendarEntry[] = [];
 
   for (const item of items) {
+    if (!opts.includeArchived && item.status === "archived") continue;
     const done = opts.isDone(item);
+    const pendingReview = Boolean(item.pending_review);
     const otherLabels: string[] = [];
     if (choiceFields.length && item.fields) {
       for (const cf of choiceFields) {
@@ -102,7 +114,7 @@ export function extractCalendarEntries<T extends CalendarItemLike>(
       const ms = Date.parse(item.due_at);
       const timed = hasDueTime(item.due_at);
       const dayKey = timed && opts.local ? toDayKey(ms, { local: true }) : item.due_at.slice(0, 10);
-      entries.push({
+      const entry: CalendarEntry = {
         id: `${item.id}:due`,
         itemId: item.id,
         text: item.text,
@@ -112,9 +124,13 @@ export function extractCalendarEntries<T extends CalendarItemLike>(
         sortMs: timed ? ms : Number.POSITIVE_INFINITY,
         overdue: !done && ms < opts.now,
         done,
+        fieldKey: null,
         fieldLabel: null,
         otherLabels,
-      });
+        pendingReview,
+      };
+      entries.push(entry);
+      if (!done && dayKey < todayKey) overdueEntries.push(entry);
       countForItem++;
     }
 
@@ -132,18 +148,25 @@ export function extractCalendarEntries<T extends CalendarItemLike>(
             sortMs: Number.POSITIVE_INFINITY,
             overdue: false,
             done,
+            fieldKey: df.key,
             fieldLabel: fieldName(df.key),
             otherLabels,
+            pendingReview,
           });
           countForItem++;
         }
       }
     }
 
-    if (countForItem === 0) undatedCount++;
+    if (countForItem === 0) undatedItems.push(item);
   }
 
-  return { entries, undatedCount };
+  // Sort overdue entries oldest day first, then sortDayEntries within each day.
+  const sortedOverdue = [...new Set(overdueEntries.map((e) => e.dayKey))]
+    .sort()
+    .flatMap((d) => sortDayEntries(overdueEntries.filter((e) => e.dayKey === d)));
+
+  return { entries, undatedCount: undatedItems.length, undatedItems, overdueEntries: sortedOverdue };
 }
 
 /** Sort calendar entries within a day: timed chronologically first, then all-day due_at, then date custom fields. */
@@ -279,6 +302,70 @@ export function buildMonthGrid(ym: string): CalendarCell[] {
     });
   }
   return cells;
+}
+
+/** Shift a "YYYY-MM-DD" day string by `deltaDays` using pure UTC date math. */
+export function shiftDay(dayKey: string, deltaDays: number): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + deltaDays));
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+
+/**
+ * Default selected day ("YYYY-MM-DD") for first-class Calendar layout when ?day= is omitted:
+ * 1. Today when viewing the current month;
+ * 2. Else the earliest open entry's day in `activeMonth`;
+ * 3. Else the earliest entry's day in `activeMonth`;
+ * 4. Else the 1st of `activeMonth`.
+ */
+export function defaultSelectedDay(entries: CalendarEntry[], activeMonth: string, todayKey: string): string {
+  if (todayKey.slice(0, 7) === activeMonth) return todayKey;
+  const inMonth = entries.filter((e) => e.dayKey.slice(0, 7) === activeMonth).sort((a, b) => a.dayKey.localeCompare(b.dayKey));
+  const open = inMonth.find((e) => !e.done);
+  if (open) return open.dayKey;
+  if (inMonth.length > 0) return inMonth[0]!.dayKey;
+  return `${activeMonth}-01`;
+}
+
+/** Heading pair for a chosen day in Calendar layout ("Today" / "Sun 6 Dec", "Tomorrow", "Yesterday", or weekday + date). */
+export function relativeDayHeading(dayKey: string, todayKey: string): { primary: string; secondary: string } {
+  const toUtcDayMs = (k: string) => {
+    const [y, m, d] = k.split("-").map(Number);
+    return Date.UTC(y!, m! - 1, d!);
+  };
+  const diff = Math.round((toUtcDayMs(dayKey) - toUtcDayMs(todayKey)) / 86_400_000);
+  if (diff === 0) return { primary: "Today", secondary: dayHeading(dayKey) };
+  if (diff === 1) return { primary: "Tomorrow", secondary: dayHeading(dayKey) };
+  if (diff === -1) return { primary: "Yesterday", secondary: dayHeading(dayKey) };
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const noon = new Date(Date.UTC(y!, m! - 1, d!, 12));
+  const primary = noon.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const sameYear = dayKey.slice(0, 4) === todayKey.slice(0, 4);
+  const secondary = noon.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+  return { primary, secondary };
+}
+
+/**
+ * Build form fields (`due_at`, `due_time`, `due_tz_offset`) to move an item's `due_at` to `targetDayKey`
+ * (keeping any existing time of day) or clear it when `targetDayKey` is null.
+ */
+export function rescheduleDueAt(
+  existingDueAt: string | null | undefined,
+  targetDayKey: string | null,
+  opts: { local?: boolean } = {},
+): { due_at: string; due_time: string; due_tz_offset: string } {
+  if (!targetDayKey) return { due_at: "", due_time: "", due_tz_offset: "" };
+  if (existingDueAt && hasDueTime(existingDueAt)) {
+    const time = dueInputParts(existingDueAt, { local: opts.local }).time;
+    const tz = opts.local ? String(localTzOffset(targetDayKey, time)) : "0";
+    return { due_at: targetDayKey, due_time: time, due_tz_offset: tz };
+  }
+  return { due_at: targetDayKey, due_time: "", due_tz_offset: "" };
 }
 
 export const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;

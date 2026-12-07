@@ -67,8 +67,8 @@ test("structure: one picture of the list's own look, eight named layouts in thei
   await expect(look.locator(".look-cap")).toHaveText("SheetPrice table");
   // Every layout is one radio with its name and a swatch; the list's own is the checked one.
   const radios = look.getByRole("group", { name: "Choose a layout" }).getByRole("radio");
-  await expect(radios).toHaveCount(10);
-  for (const name of ["Sheet", "Checklist", "Agenda", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
+  await expect(radios).toHaveCount(11);
+  for (const name of ["Sheet", "Checklist", "Agenda", "Calendar", "Planner", "Doc", "Board", "Sections", "Heat", "Tracker", "Gallery"]) {
     await expect(option(look, name).locator("svg.look-glyph")).toHaveCount(1);
   }
   await expect(look.getByRole("radio", { name: /^Sheet\b/ })).toBeChecked();
@@ -192,7 +192,7 @@ test("a tasks list offers only the layouts tasks lists have (no Sheet)", async (
   await signIn(page, freshEmail("look-tasks"));
   const id = await createList(page, { format: "Tasks", title: "Tasks look" });
   const look = await openLook(page, id);
-  await expect(look.locator("label.look-opt")).toHaveCount(9);
+  await expect(look.locator("label.look-opt")).toHaveCount(10);
   await expect(look.getByRole("radio", { name: /^Sheet\b/ })).toHaveCount(0);
   await expect(look.getByRole("radio", { name: /^Checklist\b/ })).toBeChecked();
 });
@@ -210,14 +210,14 @@ test("on a phone the whole picker is one screen: no sideways scroll, full-size t
   const top = (await look.locator(".look-stage").boundingBox())!.y;
   const btn = (await save(look).boundingBox())!;
   expect(btn.y + btn.height - top).toBeLessThanOrEqual(844 - 64 - 120);
-  // Every control is at least 44px, and the eight layouts sit in two rows of four.
+  // Every control is at least 44px, and the eleven layouts sit in three rows of four.
   for (const el of [...(await look.locator("label.look-opt").all()), ...(await look.getByRole("group", { name: "Add a theme" }).locator("label.swatch-option").all()), save(look), look.getByRole("button", { name: /^Keep / })]) {
     const box = (await el.boundingBox())!;
     expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
   }
   const rows = new Set(await look.locator("label.look-opt").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
-  expect(rows.size).toBe(2);
+  expect(rows.size).toBe(3);
   // Nothing in the section scrolls on its own, sideways or down.
   const scrollers = await look.evaluate((g) =>
     [...g.querySelectorAll("*")].filter((el) => { const s = getComputedStyle(el); return (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1); }).length);
@@ -461,4 +461,87 @@ test("selected look-opt checkmark does not overlap look-glyph at phone and deskt
       `${viewport.width}×${viewport.height}: checkmark ${JSON.stringify(geom.after)} overlaps glyph ${JSON.stringify(geom.glyph)}`,
     ).toBe(false);
   }
+});
+
+test("preserves iOS layout slugs (JS and no-JS) and renders shared kind and count words", async ({ page, browser }) => {
+  await signIn(page, freshEmail("look-ios"));
+
+  // Start a map list via ?look=map
+  await page.goto("/app/new?format=tasks&look=map");
+  const form = page.locator("main form");
+  await form.locator('input[name="title"]').fill("Tokyo spots");
+  await form.getByRole("button", { name: /^Create .* list$/ }).click();
+  await expect(page).toHaveURL(/\/l\/[^/?]+/);
+  const mapId = page.url().split("/l/")[1].split("?")[0];
+
+  // Empty map list shows Places and No places yet on both list header and /app row
+  await expect(page.locator(".list-hero")).toContainText("Places");
+  await expect(page.locator(".list-hero")).toContainText("No places yet");
+  await page.goto("/app");
+  const mapCard = page.locator("li.list-cover").filter({ hasText: "Tokyo spots" });
+  await expect(mapCard).toContainText("Places");
+  await expect(mapCard).toContainText("No places yet");
+
+  // Add places and mark one been there
+  await page.goto(`/l/${mapId}`);
+  await addItem(page, "Ueno Park");
+  await addItem(page, "Tsukiji Market");
+  await page.getByRole("checkbox", { name: "Mark “Ueno Park” been there" }).click();
+  await expect(page.locator(".list-hero")).toContainText("1 to go");
+  await expect(page.locator(".list-hero")).toContainText("1 been there");
+
+  await page.goto("/app");
+  await expect(mapCard).toContainText("Places");
+  await expect(mapCard).toContainText("2 places");
+  await expect(mapCard).toContainText("1 been there");
+
+  // A groceries list carries Groceries kind on list and /app
+  await page.goto("/app/new?format=shopping&look=groceries");
+  await form.locator('input[name="title"]').fill("Weekly shop");
+  await form.getByRole("button", { name: /^Create .* list$/ }).click();
+  await expect(page).toHaveURL(/\/l\/[^/?]+/);
+  const groceriesId = page.url().split("/l/")[1].split("?")[0];
+  await expect(page.locator(".list-hero")).toContainText("Groceries");
+  await page.goto("/app");
+  await expect(page.locator("li.list-cover").filter({ hasText: "Weekly shop" })).toContainText("Groceries");
+
+  // Settings preserves Map and combines it with Ocean preset (JS)
+  const look = await openLook(page, mapId);
+  await expect(look.locator("> summary")).toContainText("Map");
+  await expect(look.getByRole("radio", { name: /^Map\b/ })).toBeChecked();
+  await expect(look).toContainText("Map is an iOS layout");
+  await themeMode(look, "Presets").click();
+  await look.getByRole("radio", { name: /^Ocean/ }).check();
+  await save(look).click();
+  await expect(savedNote(look)).toBeVisible();
+  await expect(look.locator("> summary")).toContainText("Map · Ocean");
+
+  // Without JS, re-opening Settings and saving Default preserves "map"
+  const state = await page.context().storageState();
+  const noJsCtx = await browser.newContext({ javaScriptEnabled: false, storageState: state });
+  const noJsPage = await noJsCtx.newPage();
+  await noJsPage.goto(`/app/lists/${mapId}/settings#theme-h`);
+  const noJsLook = noJsPage.locator("[data-section='theme-h']");
+  if (!(await noJsLook.evaluate((d) => (d as HTMLDetailsElement).open))) await noJsLook.locator("> summary").click();
+  await expect(noJsLook.getByRole("radio", { name: /^Map\b/ })).toBeChecked();
+  await themeMode(noJsLook, "Default").click();
+  await save(noJsLook).click();
+  await expect(noJsPage.locator("[data-section='theme-h'] > summary")).toContainText("Map");
+  await noJsCtx.close();
+
+  // Switching explicitly to Calendar in JS replaces Map with Calendar
+  const look2 = await openLook(page, mapId);
+  await option(look2, "Calendar").click();
+  await save(look2).click();
+  await expect(savedNote(look2)).toBeVisible();
+  await page.goto(`/l/${mapId}`);
+  await expect(page.locator(".themed").first()).toHaveClass(/\btpl-calendar\b/);
+
+  // Re-opening Settings after switching shows Calendar (no stale Map)
+  const look3 = await openLook(page, mapId);
+  await expect(look3.getByRole("radio", { name: /^Map\b/ })).toHaveCount(0);
+  await expect(look3.getByRole("radio", { name: /^Calendar\b/ })).toBeChecked();
+
+  // Silence unused var check
+  expect(groceriesId).toBeTruthy();
 });

@@ -12,6 +12,7 @@ export interface ListCard {
   title: string;
   url: string;
   format: ListFormat;
+  theme: string | null;
   isPrivate: boolean;
   role: "owner" | "member" | null;
   ownerHandle: string;
@@ -71,6 +72,7 @@ export async function listCards(request: Request, lists: ListSummary[], waiting:
       title: l.title,
       url: l.url,
       format,
+      theme: l.theme ?? null,
       isPrivate: l.visibility === "private",
       role: l.my_role ?? null,
       ownerHandle: l.owner_handle,
@@ -135,6 +137,7 @@ export async function loadCards(request: Request, waiting: Parameters<typeof lis
       title: l.title,
       url: l.url,
       format,
+      theme: l.theme ?? null,
       isPrivate: l.visibility === "private",
       role: l.my_role ?? null,
       ownerHandle: l.owner_handle,

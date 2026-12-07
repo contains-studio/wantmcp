@@ -3,7 +3,7 @@ import { Sticker, StickerHeading, formatSticker } from "~/components/Sticker";
  * /app/new: make a list (format, title, who can see it). After it is made, the list opens with the
  * one next step: give it to your agent (?new=1 on the list page).
  */
-import { resolveLook } from "~/themes/catalogue.server";
+import { preserveLookSlug, resolveLook } from "~/themes/catalogue.server";
 import { cleanRef, RefField } from "~/lib/ref";
 import { useState } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation, useSearchParams } from "react-router";
@@ -127,7 +127,7 @@ export async function action({ request }: Route.ActionArgs) {
     });
     // Started from a look's preview (?look=): dress the new list in it.
     const look = String(form.get("look") ?? "");
-    if (/^[a-z0-9-]{1,60}$/.test(look)) await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: resolveLook(look, list.format ?? "shopping").slug } }).catch(() => null);
+    if (/^[a-z0-9-]{1,60}$/.test(look)) await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: preserveLookSlug(look, list.format ?? "shopping") } }).catch(() => null);
     return redirect(`/l/${list.id}?new=1`);
   } catch (err) {
     return data({ ...formError(err), intent }, 400);

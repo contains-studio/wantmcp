@@ -21,7 +21,7 @@ import { api, apiOptional, formError } from "~/lib/api.server";
 import { loadCards, orderCards, type ListCard } from "~/lib/app-home.server";
 import { requireUser } from "~/lib/auth.server";
 import { formatMoney, plural } from "~/lib/format";
-import { FORMATS } from "~/lib/formats";
+import { FORMATS, listCountWords, listKind } from "~/lib/formats";
 import { moneyPlaceholder, useCurrency, useRootData } from "~/lib/hooks";
 import { routinesOn } from "~/lib/routines";
 import { handleWriterIntent } from "~/lib/intents.server";
@@ -394,7 +394,8 @@ function AnswerField({
 /* ---------------------------------------------------------------- Lists */
 
 function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: string; used: boolean } | null }) {
-  const fi = FORMATS[c.format];
+  const kind = listKind({ theme: c.theme });
+  const cw = listCountWords({ format: c.format, theme: c.theme });
   const progress = c.items > 0 && c.done > 0 ? c.done / c.items : 0;
   return (
     <li className="card list-cover relative grid gap-3 p-5 sm:p-6" data-format={c.format}>
@@ -416,9 +417,10 @@ function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: 
                   <LockGlyph /> Private
                 </span>
               ),
+              kind,
               // "0 tasks" beside reports waiting to be accepted would read as an empty list.
-              !(c.items === 0 && c.held > 0) && plural(c.items, fi.item),
-              c.done > 0 && `${c.done} ${fi.done}`,
+              !(c.items === 0 && c.held > 0) && (c.items === 0 && cw.empty ? cw.empty : plural(c.items, cw.one, cw.many)),
+              c.done > 0 && `${c.done} ${cw.done}`,
               c.role === "member" && `by ${c.ownerHandle}`,
               // Counted as the list's header counts them, you included ("2 people"; review A4).
               c.role === "owner" && c.access && c.access.people > 1 && plural(c.access.people, "person", "people"),
@@ -464,7 +466,7 @@ function ListCardRow({ card: c, agentUse }: { card: ListCard; agentUse: { name: 
         <div
           className="h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ink)_8%,transparent)]"
           role="img"
-          aria-label={`${c.done} of ${c.items} ${fi.done}`}
+          aria-label={`${c.done} of ${c.items} ${cw.done}`}
         >
           <div className="h-full rounded-full bg-deal" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
