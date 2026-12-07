@@ -124,3 +124,21 @@ test("accentAdjusted and isAccentAdjusted track per-mode lightness shifts for AA
   assert.equal(isAccentAdjusted(green, dg, "light"), false);
   assert.equal(isAccentAdjusted(green, dg, "dark"), true);
 });
+
+test("presets and custom color seeds carry has-occ without has-occ-art, while occasions carry both", () => {
+  const forest = getThemeView("board--forest", "tasks");
+  assert.match(forest.className, /\bhas-occ\b/);
+  assert.doesNotMatch(forest.className, /\bhas-occ-art\b/);
+
+  const customServer = getThemeView("board--c-12a594-s", "tasks");
+  assert.match(customServer.className, /\bhas-occ\b/);
+  assert.doesNotMatch(customServer.className, /\bhas-occ-art\b/);
+
+  const customClient = customView(getThemeView("board", "tasks"), { accent: "#12a594", tint: "soft" }, "Custom", "board--c-12a594-s");
+  assert.match(customClient.className, /\bhas-occ\b/);
+  assert.doesNotMatch(customClient.className, /\bhas-occ-art\b/);
+
+  const xmas = getThemeView("board--christmas", "tasks");
+  assert.match(xmas.className, /\bhas-occ\b/);
+  assert.match(xmas.className, /\bhas-occ-art\b/);
+});

@@ -15,13 +15,13 @@ test("an item's text: tap it, type, Enter saves in place; Escape puts it back; n
   await createList(page, { format: "Tasks", title: "Inline jobs" });
   await addItem(page, "Paint the fence");
   const heading = page.getByRole("heading", { name: "Paint the fence" });
-  await heading.scrollIntoViewIfNeeded();
-  const before = await heading.boundingBox();
   // No "Edit task" left in the ⋯ menu once the page is live.
   await page.getByRole("button", { name: /More actions for “Paint the fence”/ }).click();
   await expect(page.getByText("Edit task", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
+  await heading.scrollIntoViewIfNeeded();
+  const before = await heading.boundingBox();
   await heading.getByRole("button").click();
   const box = field(page, "Task");
   await expect(box).toBeFocused();

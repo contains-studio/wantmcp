@@ -2,10 +2,10 @@
 .themed.tpl-heat { --hot: var(--occ-hot); --cool: var(--occ-cool); background: var(--paper); }
 .themed.tpl-heat .list-hero { background: var(--paper); border-bottom: 0; }
 .themed.tpl-heat .list-hero > .wrap, .themed.tpl-heat > .wrap { max-width: 56rem; }
-.themed.tpl-heat .list-hero > .wrap { padding-block: 1.5rem 1rem; }
+.themed.tpl-heat .list-hero > .wrap { padding-block: 1rem 0.5rem; }
 .themed.tpl-heat .list-title { font-size: clamp(1.8rem, 4.5vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .themed.tpl-heat .eyebrow { color: var(--ink-3); }
-.themed.tpl-heat > .wrap { padding-top: 0.5rem; gap: 2rem; }
+.themed.tpl-heat > .wrap { padding-top: 0.5rem; gap: 1.25rem; }
 .themed.tpl-heat .ix-bars { border-radius: 14px; overflow: hidden; }
 .themed.tpl-heat .ix-bar .ix-link {
   background: color-mix(in srgb, var(--hot) calc(100% - var(--i) / var(--n) * 100%), var(--cool));
@@ -24,11 +24,11 @@
 .themed.tpl-heat .add-item { background: var(--card); }
 
 /* Occasions: the art at the right of the header, the strip under it. */
-.themed.tpl-heat.has-occ .list-hero > .wrap::before {
+.themed.tpl-heat.has-occ-art .list-hero > .wrap::before {
   content: ""; display: block; height: 3rem; margin-bottom: 0.5rem; pointer-events: none;
   background: var(--occ-art) no-repeat right center / auto 100%;
 }
-.themed.tpl-heat.has-occ .ix-bars::before { content: ""; display: block; height: var(--occ-strip-h); background: var(--occ-strip); }
+.themed.tpl-heat.has-occ-art .ix-bars::before { content: ""; display: block; height: var(--occ-strip-h); background: var(--occ-strip); }
 
 /* November 2026, kept as it was, with two fixes. The one the owner allowed (28 Nov 2026, "Yes, allow the fix"): on a
    phone a bar set its words beside its status and count, in about 150px of a 358px bar, so a long title ran to four or

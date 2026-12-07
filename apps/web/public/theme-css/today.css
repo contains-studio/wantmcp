@@ -2,7 +2,7 @@
    agent did tucked under its task without a box. */
 .themed.tpl-today { background: var(--paper); }
 .themed.tpl-today > .wrap, .themed.tpl-today .list-hero > .wrap { max-width: 42rem; }
-.themed.tpl-today .list-hero > .wrap { padding-top: 2rem; }
+.themed.tpl-today .list-hero > .wrap { padding-top: 1.25rem; }
 
 /* The title in the rounded system face where the device has one, with the list's progress drawn as a ring. */
 .themed.tpl-today .list-title { display: flex; align-items: center; gap: 0.75rem; font-family: var(--font-occ-display, ui-rounded, var(--font-display)); font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
