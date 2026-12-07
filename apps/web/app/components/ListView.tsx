@@ -305,6 +305,7 @@ export function ListView(props: ListViewProps) {
   });
   const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && (isAgenda || hasDatedItems(items, list.fields, { includeArchived: viewingArchived }));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
+  const inlineToolbarAdd = isWriter && !viewingArchived && !isCalendar && !isCalendarLayout && items.length > 0 && !isAgenda;
   const calMonthParam = searchParams.get("month");
   const calDayParam = searchParams.get("day");
   const [sheetFor, setSheetFor] = useState<string | null>(() => searchParams.get("fields"));
@@ -368,7 +369,7 @@ export function ListView(props: ListViewProps) {
       {!preview && <ListBar title={list.title}>{actionButtons}</ListBar>}
       {/* data-year: the year ahead (from October on), for themes that print it. */}
       <section className="list-hero border-b border-line" data-year={yearAhead(list.created_at)}>
-        <div className="wrap py-5 sm:py-7">
+        <div className="wrap py-3 sm:py-4">
           {/* Two rows at most: the title with its icon-only actions, then one quiet line. */}
           <header className="list-titlebar">
             <H1 className="list-title max-w-4xl text-[1.6rem] font-semibold sm:text-[2.1rem]">
@@ -462,7 +463,7 @@ export function ListView(props: ListViewProps) {
       </section>
 
       {!preview && <LiveUpdates query={`list=${encodeURIComponent(list.id)}`} />}
-      <div className="wrap grid grid-cols-1 gap-8 py-6">
+      <div className="wrap grid grid-cols-1 gap-5 py-4">
         {more.hasMore && (
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-sunk px-4 py-3 text-[0.9rem]" role="status">
             <button type="button" className="btn btn-ghost btn-xs" onClick={more.loadMore} disabled={more.loading}>
@@ -498,27 +499,34 @@ export function ListView(props: ListViewProps) {
             )}
           </p>
         )}
-        {showCalendarTab && (
-          <nav aria-label="List view" className="view-switch">
-            <Link
-              to={location.pathname}
-              replace
-              preventScrollReset
-              aria-current={!isCalendar ? "page" : undefined}
-              className={`view-tab ${!isCalendar ? "is-on" : ""}`}
-            >
-              {isAgenda ? "To Do" : "List"}
-            </Link>
-            <Link
-              to="?view=calendar"
-              replace
-              preventScrollReset
-              aria-current={isCalendar ? "page" : undefined}
-              className={`view-tab ${isCalendar ? "is-on" : ""}`}
-            >
-              Calendar
-            </Link>
-          </nav>
+        {(showCalendarTab || inlineToolbarAdd) && (
+          <div className={`list-controls${showCalendarTab && inlineToolbarAdd ? " has-both" : ""}`}>
+            {showCalendarTab && (
+              <nav aria-label="List view" className="view-switch">
+                <Link
+                  to={location.pathname}
+                  replace
+                  preventScrollReset
+                  aria-current={!isCalendar ? "page" : undefined}
+                  className={`view-tab ${!isCalendar ? "is-on" : ""}`}
+                >
+                  {isAgenda ? "To Do" : "List"}
+                </Link>
+                <Link
+                  to="?view=calendar"
+                  replace
+                  preventScrollReset
+                  aria-current={isCalendar ? "page" : undefined}
+                  className={`view-tab ${isCalendar ? "is-on" : ""}`}
+                >
+                  Calendar
+                </Link>
+              </nav>
+            )}
+            {inlineToolbarAdd && (
+              <AddItem listId={list.id} empty={false} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={false} fields={list.fields ?? []} />
+            )}
+          </div>
         )}
 
         {viewingArchived && (
@@ -541,7 +549,7 @@ export function ListView(props: ListViewProps) {
           />
         ) : (
         <>
-        {isWriter && !viewingArchived && !isCalendarLayout && (
+        {isWriter && !viewingArchived && !isCalendarLayout && !inlineToolbarAdd && (
           <AddItem listId={list.id} empty={items.length === 0} fi={fi} isPrivate={isPrivate} currency={listCurrencyHint} agenda={isAgenda} fields={list.fields ?? []} />
         )}
         {!isWriter && !preview && !isCalendarLayout && items.length === 0 && (
@@ -1398,7 +1406,7 @@ function AddItem({
       {promptFor && <DetailsPrompt itemId={promptFor} fi={fi} onDone={() => setPromptFor(null)} />}
       <fetcher.Form
         method="post"
-        className={`${empty ? "mt-4" : ""} grid gap-2`}
+        className={`${empty ? "mt-4" : ""} grid ${empty ? "gap-2" : "gap-1"}`}
         onSubmit={(e) => {
           const form = e.currentTarget;
           stampTzOffset(form);

@@ -122,6 +122,7 @@ export function lookView(template: Theme, occasion: Theme | null, slug: string):
     ...(traits.includes("common") ? ["/theme-css/common.css"] : []),
     ...[template, occasion].filter((t): t is Theme => !!t?.stylesheet).map((t) => `/theme-css/${t.slug}.css`),
   ];
+  const hasOccArt = !isDerived && !!occasion?.stylesheet;
   return {
     slug,
     name: occasion ? `${template.name} · ${occasion.name}` : template.name,
@@ -139,7 +140,7 @@ export function lookView(template: Theme, occasion: Theme | null, slug: string):
       "themed",
       `theme-${slug}`,
       `tpl-${template.slug}`,
-      occasion ? `occ-${occasion.slug} has-occ` : "no-occ",
+      occasion ? `occ-${occasion.slug} has-occ${hasOccArt ? " has-occ-art" : ""}` : "no-occ",
       `layout-${layout}`,
       scheme ? `scheme-${scheme}` : "",
       ...traits.map((x) => `t-${x}`),

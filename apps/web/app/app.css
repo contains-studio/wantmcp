@@ -771,7 +771,7 @@ button.check-toggle:hover { border-color: var(--ink); }
   .file-row progress::-webkit-progress-value { background: var(--ink-2); }
   .file-row progress::-moz-progress-bar { background: var(--ink-2); }
   /* A file held over an entry that takes it. */
-  [data-drop] { outline: 2px dashed var(--focus); outline-offset: 3px; }
+  [data-drop="true"] { outline: 2px dashed var(--focus); outline-offset: 3px; }
 
   /* Fields: label above, control, then hint or error. */
   .field { display: grid; gap: 0.375rem; align-content: start; }
@@ -1760,6 +1760,13 @@ a.rt-sugg-title:hover { text-decoration: underline; text-underline-offset: 3px; 
 .view-switch { max-width: 100%; }
 /* The tabs row scrolls inside its column; it never widens the column (and pushes "New list" off a phone). */
 .grid:has(> .view-switch) { grid-template-columns: minmax(0, 1fr); }
+/* List view toggle + quick-add bar: tightly stacked on phones, one compact row from 640px. */
+.list-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.list-controls > * { min-width: 0; }
+.list-controls .view-switch { align-self: start; }
+@media (min-width: 640px) {
+  .list-controls.has-both { grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 0.75rem; }
+}
 
 /* SPEC 33: Leave this list, the red section at the bottom of a list's settings. */
 .leave-section { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }

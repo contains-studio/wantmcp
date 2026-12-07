@@ -3,12 +3,12 @@
 
 /* One fixed type scale in rem (no fluid sizes): the list title, then what is in the list. */
 .themed.t-common .list-hero { border-bottom: 0; background: none; }
-.themed.t-common .list-hero > .wrap { padding-block: 1.5rem 0.5rem; }
-.themed.t-common .list-title { margin: 0; font-size: 1.75rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
-@media (min-width: 640px) { .themed.t-common .list-title { font-size: 2rem; } }
-.themed.t-common .list-meta { margin-top: 0.375rem; font-size: 0.875rem; }
-.themed.t-common .list-desc { margin-top: 0.5rem; max-width: 40rem; font-size: 0.9375rem; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
-.themed.t-common > .wrap { padding-block: 1rem 3rem; gap: 1.5rem; }
+.themed.t-common .list-hero > .wrap { padding-block: 0.875rem 0.4rem; }
+.themed.t-common .list-title { margin: 0; font-size: 1.45rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
+@media (min-width: 640px) { .themed.t-common .list-title { font-size: 1.7rem; } }
+.themed.t-common .list-meta { margin-top: 0.2rem; font-size: 0.85rem; }
+.themed.t-common .list-desc { margin-top: 0.25rem; max-width: 56rem; font-size: 0.875rem; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.themed.t-common > .wrap { padding-block: 0.75rem 3rem; gap: 1rem; }
 
 /* The order says the number; a drawn counter beside every title says nothing more. */
 .themed.t-common .item-number { display: none; }
@@ -31,13 +31,13 @@
 
 /* Occasions, the same way in every look: the drawing in its own band above the title (never behind words or
    controls), and the occasion's strip as a thin rule under the header. */
-.themed.t-common.has-occ .list-hero > .wrap::before {
+.themed.t-common.has-occ-art .list-hero > .wrap::before {
   content: ""; display: block; height: 2.5rem; margin-bottom: 0.5rem; pointer-events: none;
   background: var(--occ-art) no-repeat right center / auto 100%;
   /* First and full width in every look's header, whatever that header is built from (a grid, a column). */
   grid-column: 1 / -1; order: -1;
 }
-.themed.t-common.has-occ .list-hero::after { content: ""; display: block; height: min(var(--occ-strip-h), 6px); background: var(--occ-strip); }
+.themed.t-common.has-occ-art .list-hero::after { content: ""; display: block; height: min(var(--occ-strip-h), 6px); background: var(--occ-strip); }
 
 /* A product card's store name: in full, in sentence case, breaking between words only. In capitals with wide tracking
    a long word outgrew a narrow card and was cut in the middle ("HARBOR ELECTRON/ICS"). */

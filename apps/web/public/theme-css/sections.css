@@ -61,4 +61,4 @@
   background: linear-gradient(to right, var(--deal) calc(var(--list-progress, 0) * 100%), var(--line) 0);
 }
 /* Dressed for an occasion, the rule keeps clear of the occasion's strip under it. */
-.themed.tpl-sections.has-occ .list-hero > .wrap { padding-bottom: 0.875rem; }
+.themed.tpl-sections.has-occ-art .list-hero > .wrap { padding-bottom: 0.875rem; }
