@@ -121,7 +121,7 @@ export function externalLayoutOf(storedTheme: string | null | undefined): string
   if (!trimmed) return null;
   if (!trimmed.includes("--") && resolveDressing(trimmed)) return null;
   const layout = layoutSlugOf(trimmed);
-  if (!layout || TEMPLATE_BY_SLUG.has(layout) || layout.startsWith("c-") || layout.length > 20) return null;
+  if (!layout || TEMPLATE_BY_SLUG.has(layout) || layout.startsWith("c-")) return null;
   return layout;
 }
 
@@ -137,7 +137,7 @@ export function preserveLookSlug(rawSlug: string, format: ListFormat = "shopping
   const isPreserved = Boolean(
     first &&
       !TEMPLATE_BY_SLUG.has(first) &&
-      (first in EXTERNAL_LAYOUT_TITLES || (storedExt !== null && first === storedExt)),
+      (first in EXTERNAL_LAYOUT_TITLES || first === storedExt || externalLayoutOf(first) === first),
   );
   if (isPreserved) {
     const dress = second ? (resolveDressing(second)?.slug ?? null) : null;

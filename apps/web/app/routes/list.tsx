@@ -8,6 +8,7 @@ import type { CalendarRemindersData } from "~/components/CalendarView";
 import { ListView, type ItemWithEntries } from "~/components/ListView";
 import { ListInvitation } from "~/components/InvitationCard";
 import { api, ApiError, apiOptional, toRouteError } from "~/lib/api.server";
+import { getUser } from "~/lib/auth.server";
 import { invitationFor, listNotFound } from "~/lib/invites.server";
 import { siteOrigin } from "~/lib/config.server";
 import { clip, plural } from "~/lib/format";
@@ -237,8 +238,11 @@ async function loadCalendarReminders(
   if (layout !== "calendar" || !isWriter || !Array.isArray(list.routines)) return null;
   const active = list.routines.find((r) => r.kind === "due_reminders") ?? null;
   const slugs: string[] = [];
-  if (list.blueprint) slugs.push(list.blueprint);
-  if (formatOf(list) === "tasks" && !slugs.includes("personal-planner")) slugs.push("personal-planner");
+  const user = await getUser(request).catch(() => null);
+  if (user?.routines?.blueprints === true) {
+    if (list.blueprint) slugs.push(list.blueprint);
+    if (formatOf(list) === "tasks" && !slugs.includes("personal-planner")) slugs.push("personal-planner");
+  }
   const bps = await Promise.all(
     slugs.map((slug) => apiOptional<MiniappBlueprint>(request, `/blueprints/${encodeURIComponent(slug)}`).catch(() => null)),
   );
@@ -259,13 +263,13 @@ async function loadCalendarReminders(
       const overdue = rawOverdue === "off" || rawOverdue === "daily" ? rawOverdue : "once";
       presets.push({
         name,
-        lead_days: lead_days.length > 0 ? lead_days.slice(0, 6) : [1],
+        lead_days: lead_days.length > 0 ? lead_days.slice(0, 6) : [7, 1],
         overdue,
       });
     }
   }
   if (presets.length === 0) {
-    presets.push({ name: "Remind me before things are due", lead_days: [1], overdue: "once" });
+    presets.push({ name: "Remind me before things are due", lead_days: [7, 1], overdue: "once" });
   }
   return {
     active: active ? { id: active.id, name: active.name, paused: active.paused } : null,

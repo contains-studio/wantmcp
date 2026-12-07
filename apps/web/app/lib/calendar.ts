@@ -64,10 +64,10 @@ function isValidDateString(v: FieldValue | undefined): v is string {
 }
 
 /** Whether a list has at least one active (non-archived) item with a due_at or a populated date custom field. */
-export function hasDatedItems(items: CalendarItemLike[], fields?: Field[]): boolean {
+export function hasDatedItems(items: CalendarItemLike[], fields?: Field[], opts: { includeArchived?: boolean } = {}): boolean {
   const dateFields = (fields ?? []).filter((f) => f.type === "date");
   for (const item of items) {
-    if (item.status === "archived") continue;
+    if (!opts.includeArchived && item.status === "archived") continue;
     if (item.due_at && !Number.isNaN(Date.parse(item.due_at))) return true;
     if (dateFields.length && item.fields) {
       for (const f of dateFields) {

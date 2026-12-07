@@ -783,21 +783,24 @@ function CalendarRemindersMenu({ listId, reminders }: { listId: string; reminder
   const wrapRef = useRef<HTMLDivElement>(null);
   const busy = fetcher.state !== "idle";
   const wasBusy = useRef(false);
+  const lastIntent = useRef<string | null>(null);
   const active = reminders.active;
   const isOn = Boolean(active && !active.paused);
   const [status, setStatus] = useState("");
+  const submittedIntent = fetcher.formData?.get("intent");
 
   useEffect(() => {
     if (busy) {
       wasBusy.current = true;
+      if (typeof submittedIntent === "string") lastIntent.current = submittedIntent;
       return;
     }
     if (wasBusy.current && fetcher.data?.ok) {
       wasBusy.current = false;
-      setStatus(fetcher.data.message ?? (isOn ? "Reminders turned off." : "Reminders turned on."));
+      setStatus(fetcher.data.message ?? (lastIntent.current === "routine-delete" ? "Reminders turned off." : "Reminders turned on."));
       closeMenuOf(wrapRef.current);
     }
-  }, [busy, fetcher.data, isOn]);
+  }, [busy, fetcher.data, submittedIntent]);
 
   const bell = (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="shrink-0">

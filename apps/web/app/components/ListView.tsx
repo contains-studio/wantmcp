@@ -303,7 +303,7 @@ export function ListView(props: ListViewProps) {
     rowDrag: false,
     onReorder: handleFlatReorder,
   });
-  const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && (isAgenda || hasDatedItems(items, list.fields));
+  const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && (isAgenda || hasDatedItems(items, list.fields, { includeArchived: viewingArchived }));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
   const calMonthParam = searchParams.get("month");
   const calDayParam = searchParams.get("day");
@@ -537,6 +537,7 @@ export function ListView(props: ListViewProps) {
             isDone={isDone}
             monthParam={calMonthParam}
             dayParam={calDayParam}
+            viewingArchived={viewingArchived}
           />
         ) : (
         <>
