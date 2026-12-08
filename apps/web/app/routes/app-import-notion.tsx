@@ -420,7 +420,7 @@ function ImportPreviewForm({
                 <span className="label">List format</span>
                 <select
                   name="format"
-                  className="input"
+                  className="select"
                   value={format}
                   onChange={(e) => setFormat(e.target.value as ListFormat)}
                 >
@@ -433,8 +433,8 @@ function ImportPreviewForm({
                 <span className="label">Visibility</span>
                 <select
                   name="visibility"
-                  className="input"
-                  defaultValue={preview.recommended_format === "shopping" ? "public" : "private"}
+                  className="select"
+                  defaultValue="private"
                 >
                   <option value="private">Private (invited writers only)</option>
                   <option value="public">Public link</option>
@@ -445,7 +445,7 @@ function ImportPreviewForm({
         ) : (
           <label className="field">
             <span className="label">Target Want list</span>
-            <select name="list_id" className="input" required>
+            <select name="list_id" className="select" required>
               <option value="">Choose a list…</option>
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -486,7 +486,7 @@ function ImportPreviewForm({
                         <select
                           id={`col-role-${idx}`}
                           name={`col_role_${idx}`}
-                          className="input min-w-[8.5rem] py-1 text-[0.85rem]"
+                          className="select min-w-[8.5rem] py-1 text-[0.85rem]"
                           defaultValue={col.role}
                         >
                           {COLUMN_ROLES.map(([r, label]) => (
@@ -539,7 +539,7 @@ function ImportPreviewForm({
               <div className="grid gap-3 pl-7">
                 <label className="field">
                   <span className="label">Sync direction</span>
-                  <select name="sync_direction" className="input" defaultValue="two_way">
+                  <select name="sync_direction" className="select" defaultValue="two_way">
                     <option value="push">Push list changes to Notion</option>
                     <option value="two_way">Two-way sync (push changes + periodic Notion pull)</option>
                     <option value="pull">Pull new Notion rows periodically</option>

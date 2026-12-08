@@ -705,7 +705,7 @@ export function NewRoutine({
                 <span className="label">Notion database or page</span>
                 <select
                   name="notion_target"
-                  className="input"
+                  className="select"
                   defaultValue={notionSources.length === 1 ? `${notionSources[0].kind}:${notionSources[0].id}` : ""}
                   required={kind === "notion_sync"}
                 >

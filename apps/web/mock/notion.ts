@@ -454,9 +454,7 @@ export function registerNotionRoutes({ store, route, helpers: h }: NotionMockCtx
       const visibility: ListVisibility =
         body.visibility === "public" || body.visibility === "private"
           ? body.visibility
-          : format === "shopping"
-            ? "public"
-            : "private";
+          : "private";
       const title =
         typeof body.title === "string" && body.title.trim()
           ? body.title.trim().slice(0, 120)

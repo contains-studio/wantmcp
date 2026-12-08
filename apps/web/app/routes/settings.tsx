@@ -2481,7 +2481,7 @@ function NotionExportControl({
           <span className="label">Parent Notion page</span>
           <select
             name="parent_page_id"
-            className="input"
+            className="select"
             defaultValue={parentPages.length === 1 ? parentPages[0].id : ""}
             required
           >
@@ -2521,7 +2521,7 @@ function NotionExportControl({
               <div className="grid gap-2 pl-7">
                 <label className="field">
                   <span className="label">Sync direction</span>
-                  <select name="sync_direction" className="input" defaultValue="push">
+                  <select name="sync_direction" className="select" defaultValue="push">
                     <option value="push">Push list changes to Notion</option>
                     <option value="two_way">Two-way sync</option>
                     <option value="pull">Pull new Notion rows periodically</option>
