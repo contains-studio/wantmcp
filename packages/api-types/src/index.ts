@@ -550,6 +550,8 @@ export interface ClaimEntry {
   /** SPEC 17.1: when the latest price was checked. */
   checked_at?: Timestamp | null;
   image_url: string | null;
+  /** SPEC 38: the picture through our own origin (/v1/media/…), signed. Null with no picture (absent on older builds). */
+  image_src?: string | null;
   product_url: string | null;
   price: Decimal | null;
   original_price: Decimal | null;
