@@ -533,9 +533,10 @@ export function verifyWantCall(secret: string, headers: Headers, body: string): 
 Any list can carry up to 6 **custom fields** on its items, and any item can link to up to 10 **related items** on the
 same list. Nothing appears on a list until a field or link is set.
 
-- **Five kinds:** `number`, `date` (`YYYY-MM-DD`), `link` (`https://…`), `choice` (up to 12 short labels of 24
-  characters), and `multi` (multi-select tags: 1 to 8 labels per item; `[]` or `null` clears). No kind holds free text:
-  put prose in `details`.
+- **Six kinds:** `number`, `date` (`YYYY-MM-DD`), `link` (`https://…`), `choice` (up to 12 short labels of 24
+  characters), `multi` (multi-select tags: 1 to 8 labels per item; `[]` or `null` clears), and `text` (one line of up to
+  200 characters, such as a model or serial number; made only by `PUT …/fields/{key}` with `type: "text"` or by a
+  template, never guessed from a first value). Put prose in `details`.
 - **Making and setting fields:** a writer sets values on `POST /v1/lists/{id}/items` (`fields` on one item or each item
   in `items`) or `PATCH /v1/items/{id}` (`{ fields: { quote: 48500, visit: null } }`, where `null` clears a value). A
   new name makes the field on first use (its kind comes from the first value); add a field only when your person asked
@@ -564,7 +565,7 @@ same list. Nothing appears on a list until a field or link is set.
 | What | Call | Body or query |
 |---|---|---|
 | A list's fields (and recently removed ones, for writers) | `GET /v1/lists/{id}/fields` | |
-| Define a field before first use | `PUT /v1/lists/{id}/fields/{key}` | `{ type: "number" \| "date" \| "choice" \| "multi" \| "link", options? }` |
+| Define a field before first use | `PUT /v1/lists/{id}/fields/{key}` | `{ type: "number" \| "date" \| "choice" \| "multi" \| "link" \| "text", options? }` |
 | Rename, reorder or relabel a field (person, web session only) | `PATCH /v1/lists/{id}/fields/{key}` | `{ rename_to?, rename_labels?, options?, position?, groups? }` |
 | Remove a field (person, web session only; 30-day restore) | `DELETE /v1/lists/{id}/fields/{key}` | |
 | Restore a removed field (person, web session only) | `POST /v1/lists/{id}/fields/{key}/restore` | |
@@ -572,7 +573,8 @@ same list. Nothing appears on a list until a field or link is set.
 ### Miniapp Blueprints
 
 A **Miniapp Blueprint** (curated slugs such as `apartment-hunt`, `vendor-quotes`, `price-watch`, `job-pipeline`,
-`deep-research`, `trip-planner`, `gift-guide`, `reading-list`, `appointments`, `personal-planner`, or a saved custom
+`deep-research`, `trip-planner`, `gift-guide`, `reading-list`, `appointments`, `personal-planner`, `subscriptions`,
+`orders-returns`, `things-i-own`, or a saved custom
 template `tpl_…`) sets up a list's
 format, layout and theme (`theme`), reactions, typed custom fields, grouping (`group_by`), and routines atomically in one call.
 

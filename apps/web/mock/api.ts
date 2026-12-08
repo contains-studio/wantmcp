@@ -2276,7 +2276,7 @@ function claimPreview(token: string): ClaimPreview {
       })
       .slice(0, 3)
       .map(({ e, p }) => ({
-        title: e.title, retailer: e.retailer ?? "", image_url: e.image_url, product_url: e.product_url,
+        title: e.title, retailer: e.retailer ?? "", image_url: e.image_url, image_src: e.image_url ?? null, product_url: e.product_url,
         price: p?.price ?? null, original_price: p?.original_price ?? null, currency: p?.currency ?? null,
         // SPEC 17.1: how sure the price is.
         price_source: p ? (p.source ?? "unknown") : null, verified: p ? p.source === "retailer_page" : false, checked_at: p ? (p.checked_at ?? p.posted_at) : null,
