@@ -325,4 +325,36 @@ test("kindSettings and settingsPatchFromForm handle notion_sync cleanly", () => 
   assert.deepEqual(settingsPatchFromForm("notion_sync", invalidPatch), {
     error: "Choose at least one change to send to Notion.",
   });
+
+  // Clearing all checkboxes on push keeps types: [] rather than silently enabling all events.
+  const emptyPush = new FormData();
+  emptyPush.set("notion_target", "data_source:ds_home_wishlist");
+  emptyPush.set("ns_direction", "push");
+  assert.deepEqual(kindSettings("notion_sync", emptyPush), {
+    target_kind: "data_source",
+    target_id: "ds_home_wishlist",
+    direction: "push",
+    types: [],
+    write_findings_to_body: false,
+  });
+
+  // Pull mode hides ns_types checkboxes and must omit types so the server applies its default.
+  const emptyPull = new FormData();
+  emptyPull.set("notion_target", "data_source:ds_home_wishlist");
+  emptyPull.set("ns_direction", "pull");
+  assert.deepEqual(kindSettings("notion_sync", emptyPull), {
+    target_kind: "data_source",
+    target_id: "ds_home_wishlist",
+    direction: "pull",
+    write_findings_to_body: false,
+  });
+
+  const pullPatch = new FormData();
+  pullPatch.set("ns_direction", "pull");
+  assert.deepEqual(settingsPatchFromForm("notion_sync", pullPatch), {
+    settings: {
+      direction: "pull",
+      write_findings_to_body: false,
+    },
+  });
 });

@@ -522,7 +522,7 @@ export function settingsPatchFromForm(kind: string, form: FormData): { settings:
     return {
       settings: {
         direction,
-        types,
+        ...(types.length > 0 ? { types } : {}),
         write_findings_to_body: form.get("ns_write_findings") === "on",
         ...ftObj,
       },
@@ -588,7 +588,7 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
       target_kind,
       target_id,
       direction,
-      types,
+      ...(direction === "pull" && types.length === 0 ? {} : { types }),
       write_findings_to_body: form.get("ns_write_findings") === "on",
       ...withFt,
     };

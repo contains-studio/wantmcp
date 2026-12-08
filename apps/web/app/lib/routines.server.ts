@@ -136,6 +136,10 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           if (kind === "list_changes" && form.get("content") === "full") body.content_ack = form.get("content_ack") === "on";
           if (kind === "notion_sync") {
             const direction = String(form.get("ns_direction") ?? form.get("direction") ?? "push");
+            const settings = body.settings as { types?: string[] };
+            if (direction !== "pull" && Array.isArray(settings.types) && settings.types.length === 0) {
+              return data<RoutineResult>({ intent, error: "Choose at least one change to send to Notion." }, 400);
+            }
             if (direction === "pull" || direction === "two_way") {
               const schedule: ScheduleInput = form.get("every")
                 ? scheduleFromForm(form)

@@ -1292,7 +1292,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const targetId = typeof input?.target_id === "string" ? input.target_id.trim() : "";
     if (!targetId) throw h.invalid("Choose a Notion database or page.");
     const direction = input?.direction === "pull" || input?.direction === "two_way" ? input.direction : "push";
-    if (Array.isArray(input?.types) && input.types.length === 0 && direction !== "pull") throw h.invalid("Choose at least one change to send to Notion.");
+    if (Array.isArray(input?.types) && input.types.length === 0) throw h.invalid("Choose at least one change to send to Notion.");
     const types = Array.isArray(input?.types)
       ? input.types
       : ["item.created", "entry.listed", "price.posted", "item.status_changed", "item.purchased", "question.answered", "item.decided", "item.fields_changed"];
@@ -1541,7 +1541,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         if (c.kind !== "user" || c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose Notion connection this uses can change its settings.");
         const dir = merged.direction === "pull" || merged.direction === "two_way" ? merged.direction : "push";
         merged.direction = dir;
-        if (Array.isArray(merged.types) && merged.types.length === 0 && dir !== "pull") throw h.invalid("Choose at least one change to send to Notion.");
+        if (Array.isArray(merged.types) && merged.types.length === 0) throw h.invalid("Choose at least one change to send to Notion.");
         if (!Array.isArray(merged.types)) {
           merged.types = ["item.created", "entry.listed", "price.posted", "item.status_changed", "item.purchased", "question.answered", "item.decided", "item.fields_changed"];
         }
