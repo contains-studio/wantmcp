@@ -25,11 +25,13 @@ import {
   AGENT_CHECK_EVENTS,
   AT_ONCE_KINDS,
   DEFAULT_LIST_WATCH_EVENTS,
+  DEFAULT_NOTION_SYNC_EVENTS,
   DUE_LEAD_DAY_CHIPS,
   FIELD_TRIGGER_LIST_KINDS,
   FIELD_TRIGGER_PREFIX,
   LIST_WATCH_EVENTS,
   MOVES_TO_YOUR_KEY,
+  NOTION_SYNC_EVENTS,
   agentWroteName,
   formatAgentCheckEvents,
   formatBackInStockSummary,
@@ -55,6 +57,7 @@ import type {
   FieldTrigger,
   FieldWatchSettings,
   ListWatchSettings,
+  NotionSyncSettings,
   PriceDropSettings,
   Routine,
   RoutineKind,
@@ -71,6 +74,7 @@ export const KNOWN_KINDS = new Set([
   "weekly_summary",
   "agent_check",
   "list_changes",
+  "notion_sync",
   "new_items",
   "field_watch",
   "back_in_stock",
@@ -125,10 +129,14 @@ export function RoutineCard({
   // SPEC 26.21.9: a routine that calls a URL is resumed only by its URL holder; a stopped URL is asked again first.
   const me = useRootData().user?.handle ?? null;
   const urlHolder = r.kind === "list_changes" && !!r.calls_url && r.calls_url.holder.handle === me;
+  const notionHolder = r.kind === "notion_sync" && !!r.syncs_notion && r.syncs_notion.holder.handle === me;
+  const otherNotionHolder = r.kind === "notion_sync" && !notionHolder;
   const canResume =
     r.kind === "list_changes"
       ? urlHolder && (!!r.paused || blockedReason === "url_failing")
-      : otherApiKeyHolder
+      : r.kind === "notion_sync"
+        ? notionHolder && (!!r.paused || blockedReason === "notion_refused" || blockedReason === "notion_removed")
+        : otherApiKeyHolder
         ? false
         : apiKeyAgent
           ? !!r.paused || (!!blockedReason && RESUMABLE.has(blockedReason))
@@ -154,6 +162,7 @@ export function RoutineCard({
     r.kind === "price_drop" ||
     r.kind === "list_watch" ||
     r.kind === "agent_check" ||
+    notionHolder ||
     (fieldWatchOn && fields.length > 0 && (r.kind === "exa_search" || r.kind === "new_items" || r.kind === "list_changes"));
   return (
     // In a list's settings the section is already a card: a rule between routines, not a card in a card.
@@ -244,6 +253,11 @@ export function RoutineCard({
       </div>
 
       {r.kind === "agent_check" && r.agent_reach && <AgentReach reach={r.agent_reach} />}
+      {r.kind === "notion_sync" && r.syncs_notion?.target_title && (
+        <p className="text-[0.88rem] text-ink-3">
+          {r.syncs_notion.target_kind === "page" ? "Notion page" : "Notion database"}: {r.syncs_notion.target_title}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* Run now: on the viewer's key (20.2), at most a few a day. */}
@@ -271,13 +285,13 @@ export function RoutineCard({
           </f.Form>
         )}
         {/* Kinds without a key: one press. "Check now" for those that start from a date or an event (26.2 item 7). */}
-        {known && !exa && !apiKeyAgent && !otherApiKeyHolder && r.kind !== "list_changes" && runs && !stopped && (
+        {known && !exa && !apiKeyAgent && !otherApiKeyHolder && !otherNotionHolder && r.kind !== "list_changes" && runs && !stopped && (
           <f.Form method="post" className="flex items-center gap-2">
             <input type="hidden" name="intent" value="routine-run" />
             <input type="hidden" name="routine_id" value={r.id} />
             <input type="hidden" name="answers_at_once" value="1" />
             <button className="btn btn-sm btn-ghost" disabled={f.state !== "idle" || r.run_now_left_today <= 0}>
-              {r.start === "schedule" ? "Run now" : "Check now"}
+              {r.kind === "notion_sync" ? "Sync now" : r.start === "schedule" ? "Run now" : "Check now"}
               <span className="sr-only"> {r.name}</span>
             </button>
             <span className="text-[0.82rem] text-ink-3">{r.run_now_left_today > 0 ? `${r.run_now_left_today} left today` : "none left today"}</span>
@@ -309,6 +323,11 @@ export function RoutineCard({
             Your URLs
           </Link>
         )}
+        {notionHolder && (blockedReason === "notion_refused" || blockedReason === "notion_removed") && (
+          <Link to="/app/account#notion" className="btn btn-sm btn-ghost">
+            Notion settings
+          </Link>
+        )}
         {fieldWatchOn && blockedReason === "field_removed" && (
           inSettings ? (
             <a href="#fields-h" className="btn btn-sm btn-ghost">
@@ -335,7 +354,7 @@ export function RoutineCard({
       </div>
 
       {/* Kinds that tell people things (26.3, 26.4): who sees it, and this person's own choice. */}
-      {known && !exa && r.kind !== "restock" && r.kind !== "list_changes" && <Follow f={f} routine={r} />}
+      {known && !exa && r.kind !== "restock" && r.kind !== "list_changes" && r.kind !== "notion_sync" && <Follow f={f} routine={r} />}
       {RECIPIENT_KINDS.has(r.kind) && r.my_follow && r.my_recipients && <Recipients f={f} routine={r} listPrivate={listPrivate} result={result?.intent.startsWith("recipient-") ? result : undefined} />}
 
       {known && (
@@ -343,7 +362,7 @@ export function RoutineCard({
         <RoutineHistory routineId={r.id} name={r.name} kind={r.kind} latest={r.last_run?.id ?? null} stateful={sw.stateful === true} />
         {sw.stateful === true && r.state_summary && <RoutineMemory routineId={r.id} name={r.name} rev={r.state_summary.rev} />}
         {!live && <Rename f={f} routine={r} />}
-        {r.schedule && <ChangeSchedule f={f} routine={r} keyOk={keyOk} schedule={r.schedule} />}
+        {r.schedule && !otherApiKeyHolder && !otherNotionHolder && <ChangeSchedule f={f} routine={r} keyOk={keyOk} schedule={r.schedule} />}
         {canEditSettings && (
           <ChangeSettings f={f} routine={r} fields={fields} fieldWatch={fieldWatchOn && fields.length > 0} live={live} />
         )}
@@ -641,8 +660,10 @@ function ChangeSettings({
   const pd = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
   const lw = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
   const ac = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
+  const ns = r.kind === "notion_sync" ? (r.settings as Partial<NotionSyncSettings>) : null;
   const lwEvents = Array.isArray(lw?.events) && lw.events.length > 0 ? lw.events : DEFAULT_LIST_WATCH_EVENTS;
   const acEvents = Array.isArray(ac?.on_events) ? ac.on_events : [];
+  const nsEvents = Array.isArray(ns?.types) && ns.types.length > 0 ? ns.types : DEFAULT_NOTION_SYNC_EVENTS;
   const existingFt = FIELD_TRIGGER_LIST_KINDS.has(r.kind)
     ? ((r.settings as { field_trigger?: FieldTrigger | null } | undefined)?.field_trigger ?? null)
     : null;
@@ -743,6 +764,40 @@ function ChangeSettings({
               </label>
             ))}
           </fieldset>
+        )}
+        {r.kind === "notion_sync" && (
+          <>
+            <fieldset className="grid gap-1.5">
+              <legend className="label mb-1">Sync direction</legend>
+              {(
+                [
+                  ["push", "Push changes to Notion"],
+                  ["two_way", "Two-way sync"],
+                  ["pull", "Pull new rows from Notion"],
+                ] as const
+              ).map(([dir, text]) => (
+                <label key={dir} className="check">
+                  <input type="radio" name="ns_direction" value={dir} defaultChecked={(ns?.direction ?? "push") === dir} />
+                  <span>{text}</span>
+                </label>
+              ))}
+            </fieldset>
+            <label className="check">
+              <input type="checkbox" name="ns_write_findings" defaultChecked={ns?.write_findings_to_body !== false} />
+              <span>Write research, prices &amp; answers into the Notion page body</span>
+            </label>
+            <fieldset className="grid gap-1.5">
+              <legend className="label mb-1">Changes to push</legend>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {NOTION_SYNC_EVENTS.map(([ev, text]) => (
+                  <label key={ev} className="check">
+                    <input type="checkbox" name="ns_types" value={ev} defaultChecked={nsEvents.includes(ev)} />
+                    <span>{text}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
         )}
         {showFieldFilter && (
           <OptionalFieldTrigger

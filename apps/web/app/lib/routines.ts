@@ -12,6 +12,9 @@ import type {
   DueRemindersSettings,
   ListWatchEvent,
   ListWatchSettings,
+  NotionSyncDirection,
+  NotionSyncEventType,
+  NotionTargetKind,
   PriceDropSettings,
   Routine,
   RoutineKind,
@@ -362,7 +365,7 @@ export const DUE_LEAD_DAY_CHIPS: ReadonlyArray<readonly [number, string]> = [
   [14, "14 days"],
 ];
 
-/** The 7 list routine kinds that accept an optional `settings.field_trigger` filter. */
+/** The 8 list routine kinds that accept an optional `settings.field_trigger` filter. */
 export const FIELD_TRIGGER_LIST_KINDS: ReadonlySet<RoutineKind> = new Set([
   "due_reminders",
   "exa_search",
@@ -371,9 +374,10 @@ export const FIELD_TRIGGER_LIST_KINDS: ReadonlySet<RoutineKind> = new Set([
   "price_drop",
   "back_in_stock",
   "list_changes",
+  "notion_sync",
 ]);
 
-/** Form input prefix for each of the 7 list routine kinds' optional field_trigger controls. */
+/** Form input prefix for each list routine kind's optional field_trigger controls. */
 export const FIELD_TRIGGER_PREFIX: Partial<Record<RoutineKind, string>> = {
   due_reminders: "dr_",
   exa_search: "exa_",
@@ -382,7 +386,22 @@ export const FIELD_TRIGGER_PREFIX: Partial<Record<RoutineKind, string>> = {
   price_drop: "pd_",
   back_in_stock: "bis_",
   list_changes: "lc_",
+  notion_sync: "ns_",
 };
+
+/** Changes a `notion_sync` routine can push to Notion. */
+export const NOTION_SYNC_EVENTS: ReadonlyArray<readonly [NotionSyncEventType, string]> = [
+  ["item.created", "New wants"],
+  ["entry.listed", "New options"],
+  ["price.posted", "Prices"],
+  ["item.status_changed", "Status changes"],
+  ["item.purchased", "Bought or done"],
+  ["question.answered", "Questions answered"],
+  ["item.decided", "Picked or decided"],
+  ["item.fields_changed", "Field changes"],
+];
+const NOTION_SYNC_EVENT_SET = new Set<string>(NOTION_SYNC_EVENTS.map(([ev]) => ev));
+export const DEFAULT_NOTION_SYNC_EVENTS: NotionSyncEventType[] = NOTION_SYNC_EVENTS.map(([ev]) => ev);
 
 /**
  * Parse and validate `due_reminders` lead_days from quick-pick chips + optional comma/space-separated custom days.
@@ -493,6 +512,22 @@ export function settingsPatchFromForm(kind: string, form: FormData): { settings:
     if (events.length === 0) return { error: "Choose at least one event to watch." };
     return { settings: { events, ...ftObj } };
   }
+  if (kind === "notion_sync") {
+    const rawDir = String(form.get("ns_direction") ?? form.get("direction") ?? "push");
+    const direction: NotionSyncDirection = rawDir === "pull" || rawDir === "two_way" ? rawDir : "push";
+    const types = [...new Set(form.getAll("ns_types").map(String).filter((e) => NOTION_SYNC_EVENT_SET.has(e)))];
+    if (direction !== "pull" && types.length === 0) {
+      return { error: "Choose at least one change to send to Notion." };
+    }
+    return {
+      settings: {
+        direction,
+        ...(types.length > 0 ? { types } : { types: DEFAULT_NOTION_SYNC_EVENTS }),
+        write_findings_to_body: form.get("ns_write_findings") === "on",
+        ...ftObj,
+      },
+    };
+  }
   if (kind === "agent_check") {
     const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
     if (onEvents.length === 0 && !form.get("ac_has_schedule")) {
@@ -537,6 +572,24 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
       endpoint_id: String(form.get("endpoint_id") ?? ""),
       types: form.getAll("change_types").map(String),
       content: form.get("content") === "full" ? "full" : "ids",
+      ...withFt,
+    };
+  }
+  if (kind === "notion_sync") {
+    const packed = String(form.get("notion_target") ?? "");
+    const colon = packed.indexOf(":");
+    const parsedKind = colon > 0 ? packed.slice(0, colon) : String(form.get("target_kind") ?? "data_source");
+    const target_kind: NotionTargetKind = parsedKind === "page" ? "page" : "data_source";
+    const target_id = colon > 0 ? packed.slice(colon + 1) : String(form.get("target_id") ?? "");
+    const rawDir = String(form.get("ns_direction") ?? form.get("direction") ?? "push");
+    const direction: NotionSyncDirection = rawDir === "pull" || rawDir === "two_way" ? rawDir : "push";
+    const types = [...new Set(form.getAll("ns_types").map(String).filter((e) => NOTION_SYNC_EVENT_SET.has(e)))];
+    return {
+      target_kind,
+      target_id,
+      direction,
+      types: types.length > 0 ? types : DEFAULT_NOTION_SYNC_EVENTS,
+      write_findings_to_body: form.get("ns_write_findings") === "on",
       ...withFt,
     };
   }

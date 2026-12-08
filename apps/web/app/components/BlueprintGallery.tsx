@@ -19,7 +19,7 @@ export interface BlueprintInstallDetail extends MiniappBlueprint {
   layoutName: string;
 }
 
-const NOTICE_EXEMPT_KINDS = new Set(["exa_search", "restock", "list_changes"]);
+const NOTICE_EXEMPT_KINDS = new Set(["exa_search", "restock", "list_changes", "notion_sync"]);
 const FORMAT_FILTERS: Array<{ value: ListFormat | "all"; label: string }> = [
   { value: "all", label: "All" },
   { value: "shopping", label: "Shopping" },

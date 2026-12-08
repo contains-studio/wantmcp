@@ -13,6 +13,8 @@ import { Time } from "~/components/Time";
 import { requireUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearSessionCookie } from "~/lib/session.server";
 import { ExaKeySection, Notifications, RoutineAgentsSection, TimeZoneSection, UrlsSection } from "~/components/AccountRoutines";
+import { NotionSection } from "~/components/NotionSection";
+import { getNotionStatus, NOTION_ACCOUNT_INTENTS, notionAccountAction } from "~/lib/notion.server";
 import { kindFlag, routinesOn } from "~/lib/routines";
 import { ACCOUNT_ROUTINE_INTENTS, accountRoutineAction, myEmailPrefs, myEndpoints, myExaKey, myRoutineAgents } from "~/lib/routines.server";
 
@@ -33,7 +35,19 @@ export async function loader({ request }: Route.LoaderArgs) {
     user = { ...me, ...(saved ?? {}), country, currency };
   }
   // SPEC 13.6: account keys agents made with their own sign-up. Older API builds don't have the route: none.
-  const agentKeys = (await apiOptional<AgentInfo[]>(request, "/me/agent-keys").catch(() => null)) ?? [];
+  const [agentKeys, notionStatus] = await Promise.all([
+    apiOptional<AgentInfo[]>(request, "/me/agent-keys").catch(() => null).then((r) => r ?? []),
+    getNotionStatus(request),
+  ]);
+  const reqUrl = new URL(request.url);
+  const notionParam = reqUrl.searchParams.get("notion");
+  const notionErrParam = reqUrl.searchParams.get("notion_error");
+  const oauthNotice =
+    notionErrParam
+      ? { kind: "error" as const, text: notionErrParam }
+      : notionParam === "connected"
+        ? { kind: "ok" as const, text: "Notion connected." }
+        : null;
   // SPEC 20: keys, notifications and time zone, only once routines are launched for this person (20.14).
   const routines = routinesOn(me)
     ? await Promise.all([
@@ -49,7 +63,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         urls,
       }))
     : null;
-  return data({ user, agentKeys, routines }, { headers: { "Cache-Control": "private, no-store" } });
+  return data({ user, agentKeys, routines, notionStatus, oauthNotice }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 async function act({ request }: Route.ActionArgs) {
@@ -59,6 +73,10 @@ async function act({ request }: Route.ActionArgs) {
   if (ACCOUNT_ROUTINE_INTENTS.has(intent)) {
     if (!routinesOn(await requireUser(request))) return data({ error: "Unknown action", intent }, 400);
     return accountRoutineAction(request, form);
+  }
+  if (NOTION_ACCOUNT_INTENTS.has(intent)) {
+    await requireUser(request);
+    return notionAccountAction(request, form);
   }
   try {
     if (intent === "appearance") {
@@ -207,6 +225,10 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       )}
 
       {agentKeys.length > 0 && <AgentKeys keys={agentKeys} />}
+
+      {loaderData.notionStatus && (
+        <NotionSection status={loaderData.notionStatus} oauthNotice={loaderData.oauthNotice} />
+      )}
 
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">

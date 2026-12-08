@@ -287,3 +287,42 @@ test("settingsPatchFromForm updates due_reminders lead_days and clears or update
     settings: { field_trigger: null },
   });
 });
+
+test("kindSettings and settingsPatchFromForm handle notion_sync cleanly", () => {
+  const f = new FormData();
+  f.set("notion_target", "data_source:ds_home_wishlist");
+  f.set("ns_direction", "two_way");
+  f.append("ns_types", "item.created");
+  f.append("ns_types", "price.posted");
+  f.set("ns_write_findings", "on");
+  f.set("ns_use_field_trigger", "on");
+  f.set("ns_ft_field_0", "priority");
+  f.set("ns_ft_op_0", "is");
+  f.set("ns_ft_value_0", "High");
+
+  assert.deepEqual(kindSettings("notion_sync", f), {
+    target_kind: "data_source",
+    target_id: "ds_home_wishlist",
+    direction: "two_way",
+    types: ["item.created", "price.posted"],
+    write_findings_to_body: true,
+    field_trigger: { all: [{ field: "priority", op: "is", value: "High" }] },
+  });
+
+  const patch = new FormData();
+  patch.set("ns_direction", "push");
+  patch.append("ns_types", "item.purchased");
+  assert.deepEqual(settingsPatchFromForm("notion_sync", patch), {
+    settings: {
+      direction: "push",
+      types: ["item.purchased"],
+      write_findings_to_body: false,
+    },
+  });
+
+  const invalidPatch = new FormData();
+  invalidPatch.set("ns_direction", "push");
+  assert.deepEqual(settingsPatchFromForm("notion_sync", invalidPatch), {
+    error: "Choose at least one change to send to Notion.",
+  });
+});

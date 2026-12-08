@@ -78,6 +78,8 @@ function foldedWords(ns: RoutineNotice[]): string {
       return `${n} things at your price`;
     case "field_matched":
       return `${n} items matched "${first.routine.name}"`;
+    case "notion_failing":
+      return `Notion stopped accepting "${first.routine.name}"`;
     default:
       return `${n} notes from "${first.routine.name}"`;
   }

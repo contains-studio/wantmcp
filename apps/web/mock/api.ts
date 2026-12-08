@@ -19,6 +19,7 @@ import { predicateProblem } from "../app/lib/field-triggers.ts";
 import { MOCK_BLUEPRINTS, blueprintNeedsFollow, blueprintSummary, findBlueprint } from "./blueprints.ts";
 import { seedStore } from "./seed.ts";
 import { emptyRoutineStore, nextRun, normaliseSchedule, onRoutineEvent, registerRoutineRoutes, routinesFor, scheduleText, mockRoutinesLaunched, setMockRoutinesLaunched, type RoutineRow, type RoutineStore } from "./routines.ts";
+import { registerNotionRoutes, resetMockNotion } from "./notion.ts";
 import { seedRoutines } from "./seed-routines.ts";
 import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type CustomTemplateRow, type FieldDefRow, type SkillRow, type EntryRow, type FileRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
@@ -34,6 +35,7 @@ let routineStore: RoutineStore = emptyRoutineStore();
 function seedAll() {
   store = seedStore();
   routineStore = emptyRoutineStore();
+  resetMockNotion();
   seedRoutines(store, routineStore);
 }
 
@@ -334,7 +336,7 @@ function listSummary(l: ListRow, c: Caller): ListSummary {
     out.routines = canWrite(c, l.id)
       ? routineStore.routines
           .filter((r) => r.list_id === l.id && !r.deleted_at)
-          .map((r) => ({ id: r.id, name: r.name, name_by: r.name_by, kind: r.kind, schedule_text: r.schedule ? scheduleText(r.schedule) : routineOut(r).schedule_text, paused: !!r.paused, blocked_reason: r.blocked?.reason ?? null, key_holder: r.key_user_id && r.kind !== "list_changes" ? { handle: userById(r.key_user_id).handle } : null }))
+          .map((r) => ({ id: r.id, name: r.name, name_by: r.name_by, kind: r.kind, schedule_text: r.schedule ? scheduleText(r.schedule) : routineOut(r).schedule_text, paused: !!r.paused, blocked_reason: r.blocked?.reason ?? null, key_holder: r.key_user_id && r.kind !== "list_changes" && r.kind !== "notion_sync" ? { handle: userById(r.key_user_id).handle } : null }))
       : null;
   }
   return out;
@@ -3175,6 +3177,29 @@ const routineApi = registerRoutineRoutes({
     conflict: (what: string, details?: unknown) => new HttpError(409, "conflict", what, details),
     created,
     noContent: NO_CONTENT,
+  },
+});
+
+registerNotionRoutes({
+  store: () => store,
+  route: route as never,
+  helpers: {
+    nowIso,
+    newId,
+    randomToken,
+    requireSession: requireSession as never,
+    canWrite,
+    getList,
+    actorRef: actorRef as never,
+    joinAllScopeAgents,
+    listSummary: listSummary as never,
+    createNotionSync: routineApi.createNotionSync as never,
+    notionSyncsFor: routineApi.notionSyncsFor,
+    blockNotionForUser: routineApi.blockNotionForUser,
+    notFound,
+    forbidden,
+    invalid,
+    created,
   },
 });
 
