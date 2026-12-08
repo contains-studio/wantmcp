@@ -45,7 +45,7 @@ export const ROUTINE_KINDS: Partial<Record<RoutineKind, { name: string; line: st
   agent_check: { name: "Agent checks", line: "Rechecks old prices and stuck wants." },
   new_items: { name: "Get notifications", line: "When someone adds to the list." },
   list_changes: { name: "Send changes", line: "To your own tools and automations." },
-  notion_sync: { name: "Sync with Notion", line: "Keep a Notion database or page in sync." },
+  notion_sync: { name: "Sync with Notion", line: "Keep Notion pages in sync." },
   weekly_summary: { name: "Weekly summary", line: "Once a week, what changed on your lists." },
   field_watch: { name: "Watch a field", line: "Alerts you when an item's field matches a rule." },
   back_in_stock: { name: "Back in stock", line: "Alerts when a sold-out item returns." },
@@ -57,5 +57,5 @@ export const ROUTINE_KINDS: Partial<Record<RoutineKind, { name: string; line: st
 export const kindName = (kind: string): string | null => ROUTINE_KINDS[kind as RoutineKind]?.name ?? null;
 
 /** The home page's tiles, in this order. */
-const HOME_ORDER: RoutineKind[] = ["exa_search", "target_price", "countdown", "due_reminders", "restock", "agent_check", "new_items", "list_changes", "notion_sync"];
+const HOME_ORDER: RoutineKind[] = ["exa_search", "target_price", "countdown", "due_reminders", "restock", "agent_check", "new_items", "list_changes"];
 export const ROUTINE_TILES: Array<{ kind: RoutineKind; title: string; line: string }> = HOME_ORDER.map((kind) => ({ kind, title: ROUTINE_KINDS[kind]!.name, line: ROUTINE_KINDS[kind]!.line }));
