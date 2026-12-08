@@ -22,14 +22,26 @@ import {
   atOnceHint,
   browserTimeZone,
   DEFAULT_LIST_WATCH_EVENTS,
+  DEFAULT_NOTION_SYNC_EVENTS,
   EXA_NOTICE,
   EXA_NOTICE_COUNTRY,
   kindFlag,
   LIST_WATCH_EVENTS,
+  NOTION_SYNC_EVENTS,
   PAUSED_FOR_EVERYONE,
   type RoutinesSwitch,
 } from "~/lib/routines";
-import type { AgentInfo, Field, ListFormat, Occasion, RoutineAgentProvider, RoutineKind } from "~/lib/types";
+import type {
+  AgentInfo,
+  Field,
+  ListFormat,
+  NotionConnectionStatus,
+  NotionSourceSummary,
+  NotionSyncDirection,
+  Occasion,
+  RoutineAgentProvider,
+  RoutineKind,
+} from "~/lib/types";
 
 type Want = { id: string; text: string };
 
@@ -51,6 +63,7 @@ const KINDS: Array<{ kind: RoutineKind; name: string; line: string; lists?: List
     ["new_items"],
     ["list_watch"],
     ["list_changes"],
+    ["notion_sync"],
   ] as Array<[RoutineKind, ListFormat[]?]>
 ).map(([kind, lists]) => ({ kind, name: ROUTINE_KINDS[kind]!.name, line: ROUTINE_KINDS[kind]!.line, ...(lists ? { lists } : {}) }));
 
@@ -96,6 +109,8 @@ export function NewRoutine({
   skills = [],
   fields = [],
   urls,
+  notionStatus = null,
+  notionSources = [],
   listPrivate,
   anyDue = true,
   preset,
@@ -130,6 +145,9 @@ export function NewRoutine({
   fields?: Field[];
   /** The person's own URLs that answered the handshake (SPEC 26.21.4). */
   urls: Array<{ id: string; name: string; host: string }>;
+  /** Notion connection state and accessible databases/pages for `notion_sync`. */
+  notionStatus?: NotionConnectionStatus | null;
+  notionSources?: NotionSourceSummary[];
   listPrivate: boolean;
   /** Some want on the list has a due date (due reminders has something to tell). */
   anyDue?: boolean;
@@ -158,6 +176,7 @@ export function NewRoutine({
   useEffect(() => setLive(true), []);
   const [byEmail, setByEmail] = useState(false);
   const [content, setContent] = useState<"ids" | "full">("ids");
+  const [nsDirection, setNsDirection] = useState<NotionSyncDirection>("push");
   const [useFieldTrigger, setUseFieldTrigger] = useState(false);
   const [acOnEvents, setAcOnEvents] = useState<string[]>([]);
   const [acUseSchedule, setAcUseSchedule] = useState(true);
@@ -180,6 +199,7 @@ export function NewRoutine({
     setKind(offered.length === 1 ? offered[0].kind : null);
     setByEmail(false);
     setContent("ids");
+    setNsDirection("push");
     setUseFieldTrigger(false);
     setAcOnEvents([]);
     setAcUseSchedule(true);
@@ -676,6 +696,104 @@ export function NewRoutine({
         )}
       </KindPart>
     ),
+    notion_sync: (
+      <KindPart>
+        {notionStatus?.connection?.status === "ok" ? (
+          notionSources.length > 0 ? (
+            <>
+              <label className="field">
+                <span className="label">Notion database or page</span>
+                <select
+                  name="notion_target"
+                  className="select"
+                  defaultValue={notionSources.length === 1 ? `${notionSources[0].kind}:${notionSources[0].id}` : ""}
+                  required={kind === "notion_sync"}
+                >
+                  {notionSources.length > 1 && (
+                    <option value="" disabled>
+                      Choose a database or page…
+                    </option>
+                  )}
+                  {notionSources.map((src) => (
+                    <option key={`${src.kind}:${src.id}`} value={`${src.kind}:${src.id}`}>
+                      {src.title} ({src.kind === "page" ? "Page" : "Database"})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="grid gap-1.5">
+                <legend className="label mb-1">Sync direction</legend>
+                {(
+                  [
+                    ["push", "Push changes to Notion", "Sends Want list updates to Notion as they happen."],
+                    ["two_way", "Two-way sync", "Pushes changes to Notion and periodically pulls new Notion rows."],
+                    ["pull", "Pull new rows from Notion", "Periodically imports new or updated Notion rows into this list."],
+                  ] as const
+                ).map(([dir, label, desc]) => (
+                  <label key={dir} className="check items-start">
+                    <input
+                      type="radio"
+                      name="ns_direction"
+                      value={dir}
+                      checked={nsDirection === dir}
+                      onChange={() => setNsDirection(dir)}
+                    />
+                    <span>
+                      <span>{label}</span>
+                      <span className="block text-[0.82rem] text-ink-3">{desc}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {(!live || nsDirection !== "push") && (
+                <div className="grid gap-2">
+                  <p className="label">Pull check schedule</p>
+                  <ScheduleFields initial={{ every: "day", interval: 1, time: "09:00" }} idPrefix={`new-ns-${listId}`} />
+                </div>
+              )}
+              {(!live || nsDirection !== "pull") && (
+                <>
+                  <label className="check">
+                    <input type="checkbox" name="ns_write_findings" defaultChecked />
+                    <span>Write research, prices &amp; answers into the Notion page body</span>
+                  </label>
+                  <fieldset className="grid gap-1.5">
+                    <legend className="label mb-1">Changes to push</legend>
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {NOTION_SYNC_EVENTS.map(([ev, label]) => (
+                        <label key={ev} className="check">
+                          <input type="checkbox" name="ns_types" value={ev} defaultChecked />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                </>
+              )}
+              {optionalFilter("notion_sync")}
+              <p className="hint">Everyone on the list sees that it syncs with your Notion workspace, never its private link.</p>
+            </>
+          ) : (
+            <p className="text-[0.9rem] text-ink-2">
+              Your Notion workspace is connected, but no databases or pages are shared with the integration yet. Share a page in Notion or{" "}
+              <Link to="/app/account#notion" className="link">
+                check Notion settings
+              </Link>
+              .
+            </p>
+          )
+        ) : (
+          <p className="text-[0.9rem] text-ink-2">
+            {notionStatus?.connection?.status === "refused"
+              ? "Notion stopped accepting your connection. "
+              : "Connect your Notion account first, then pick a database or page to sync. "}
+            <Link to="/app/account#notion" className="link">
+              {notionStatus?.connection?.status === "refused" ? "Fix Notion connection" : "Connect Notion"}
+            </Link>
+          </p>
+        )}
+      </KindPart>
+    ),
     ...(fieldWatch
       ? {
           new_items: <KindPart>{optionalFilter("new_items")}</KindPart>,
@@ -701,6 +819,8 @@ export function NewRoutine({
   const needsKey = kind === "exa_search" && !keyOk;
   const needsUrl = kind === "list_changes" && urls.length === 0;
   const needsAgent = kind === "agent_check" && myAgents.length === 0;
+  const notionOk = notionStatus?.connection?.status === "ok";
+  const needsNotion = kind === "notion_sync" && (!notionOk || notionSources.length === 0);
   const paused = !sw.running || (kind !== null && !kindFlag(sw.kinds, kind));
   const made = f.state === "idle" && f.data?.intent === "routine-create" && !f.data.error;
   // One kind as a tile: its icon, its two-word name and line (the home page's), and, only for the two that need
@@ -714,7 +834,11 @@ export function NewRoutine({
         ? urls.length
           ? "Uses a URL of yours"
           : "Needs a URL of yours"
-        : null;
+        : k === "notion_sync"
+          ? notionOk
+            ? "Uses your Notion connection"
+            : "Needs a Notion connection"
+          : null;
   const tile = (k: (typeof offered)[number]) => (
     <label className={`rt-kind rt-tile min-w-0 flex-1 ${kind === k.kind ? "is-on" : ""}`}>
       <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => choose(k.kind)} required className="rt-kind-radio" />
@@ -765,11 +889,11 @@ export function NewRoutine({
 
         {/* Where the maker sees it (26.4): required, nothing preselected. Restock tells nobody anything (it brings the
             want back), so it has no such choice. */}
-        {(!live || (kind && kind !== "exa_search" && kind !== "restock" && kind !== "list_changes")) && (
+        {(!live || (kind && kind !== "exa_search" && kind !== "restock" && kind !== "list_changes" && kind !== "notion_sync")) && (
           <fieldset className="grid gap-1.5">
             <legend className="label mb-1">Where you'll see it</legend>
             <label className="check">
-              <input type="radio" name="follow" value="app" required={!!kind && kind !== "exa_search" && kind !== "restock" && kind !== "list_changes"} onChange={() => setByEmail(false)} />
+              <input type="radio" name="follow" value="app" required={!!kind && kind !== "exa_search" && kind !== "restock" && kind !== "list_changes" && kind !== "notion_sync"} onChange={() => setByEmail(false)} />
               <span>In the app, under For you</span>
             </label>
             <label className="check rt-check">
@@ -808,7 +932,7 @@ export function NewRoutine({
 
         {paused && <p className="text-[0.88rem] font-medium text-warn">{PAUSED_FOR_EVERYONE}.</p>}
         {/* Without a key, the search's part says so first (with the way to add one), and Make waits for it. */}
-        <button className="btn btn-want w-full sm:w-fit" disabled={f.state !== "idle" || (live && !kind) || needsUrl || needsKey || needsAgent}>
+        <button className="btn btn-want w-full sm:w-fit" disabled={f.state !== "idle" || (live && !kind) || needsUrl || needsKey || needsAgent || needsNotion}>
           {f.state !== "idle" ? "Making…" : "Make this routine"}
         </button>
         {f.data?.intent === "routine-create" && f.data.error && (

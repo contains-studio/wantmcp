@@ -986,6 +986,7 @@ export type RoutineKind =
   | "back_in_stock"
   | "price_drop"
   | "list_watch"
+  | "notion_sync"
   | "chase_claims";
 /**
  * The kinds that can exist (SPEC 26.20 item 3: `chase_claims` is reserved, never built: no routine nudges another
@@ -1042,7 +1043,7 @@ export type RoutineNameBy = NoteAuthor | "server";
  * endpoint answers the handshake again), `url_removed` (its endpoint was removed; lifts when the holder points it at
  * another), `url_holder_left` (the URL holder no longer writes the list; doesn't lift).
  */
-export type BlockReason = "key_missing" | "key_refused" | "out_of_credit" | "key_holder_left" | "all_rejected" | "unattended" | "by_admin" | "finished" | "agent_gone" | "agent_not_looking" | "url_failing" | "url_removed" | "url_holder_left" | "field_removed";
+export type BlockReason = "key_missing" | "key_refused" | "out_of_credit" | "key_holder_left" | "all_rejected" | "unattended" | "by_admin" | "finished" | "agent_gone" | "agent_not_looking" | "url_failing" | "url_removed" | "url_holder_left" | "field_removed" | "notion_refused" | "notion_removed" | "notion_holder_left" | "notion_target_gone";
 
 export type RoutineRunState = "queued" | "running" | "ok" | "partial" | "skipped" | "blocked" | "failed";
 
@@ -1140,6 +1141,8 @@ export interface Routine {
    * endpoint's name), ids only or in full, and which changes. Absent for every other kind.
    */
   calls_url?: { holder: { handle: string }; content: ListChangesContent; types: ListChangeType[] } | null;
+  /** notion_sync only: whose Notion connection it uses (never exposes target_id or target_url to non-holders). */
+  syncs_notion?: { holder: { handle: string }; direction: NotionSyncDirection; target_kind: NotionTargetKind; target_title: string | null } | null;
   /** Summary of learned state for stateful routines (only present when stateful routines are enabled). */
   state_summary?: {
     rev: number;
@@ -1567,7 +1570,7 @@ export interface RoutineFollow {
 }
 
 /** `url_failing` (SPEC 26.21.6): the person's own URL stopped answering; in the app only, to its owner. */
-export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items" | "field_matched" | "back_in_stock" | "price_drop" | "list_watch";
+export type RoutineNoticeWhat = "due_soon" | "overdue" | "countdown" | "order_by" | "at_price" | "summary" | "agent_looked" | "agent_not_looking" | "agent_ran" | "chase" | "url_failing" | "new_items" | "field_matched" | "back_in_stock" | "price_drop" | "list_watch" | "notion_failing";
 
 /**
  * SPEC 26.3: one thing a routine tells one person, in the app ("For you"). The text is ours, with only the list's own
@@ -1678,9 +1681,152 @@ export interface RoutineChangedPayload {
     key_holder_handle: string | null;
     /** list_changes (SPEC 26.21.11): whose URL and ids or in full; the same for every reader. Absent for other kinds. */
     calls_url?: { holder_handle: string; content: ListChangesContent } | null;
+    /** notion_sync only: whose Notion connection it uses and direction; the same for every reader. Absent for other kinds. */
+    syncs_notion?: { holder_handle: string; direction: NotionSyncDirection } | null;
   };
   change: RoutineChangeKind;
   key_holder_changed: boolean;
+}
+
+// ---------- Notion connection, import, export & sync ----------
+
+export type NotionAuthKind = "token" | "oauth";
+export type NotionTargetKind = "data_source" | "page";
+export type NotionSyncDirection = "push" | "pull" | "two_way";
+export type NotionSyncEventType =
+  | "item.created"
+  | "entry.listed"
+  | "price.posted"
+  | "item.status_changed"
+  | "item.purchased"
+  | "question.answered"
+  | "item.decided"
+  | "item.fields_changed";
+
+export type NotionColumnRole =
+  | "title"
+  | "status"
+  | "checkbox"
+  | "due_at"
+  | "details"
+  | "product_url"
+  | "field"
+  | "best_price"
+  | "top_url"
+  | "decision"
+  | "top_answer"
+  | "want_link"
+  | "ignore";
+
+export interface NotionColumnMapping {
+  notion_name: string;
+  notion_type: string;
+  role: NotionColumnRole;
+  field_key?: string;
+  field_type?: FieldType;
+}
+
+export interface NotionConnection {
+  connected: true;
+  auth_kind: NotionAuthKind;
+  last4: string;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  workspace_icon: string | null;
+  status: "ok" | "refused";
+  status_at: Timestamp;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+  syncs: Array<{ id: string; name: string; list: { id: string; title: string } }>;
+}
+
+export interface NotionConnectionStatus {
+  oauth_available: boolean;
+  connection: NotionConnection | null;
+}
+
+export interface NotionSourceSummary {
+  id: string;
+  kind: NotionTargetKind;
+  title: string;
+  icon: string | null;
+  url: string;
+  last_edited_time: string;
+  database_id?: string | null;
+  property_count?: number;
+}
+
+export interface NotionSourcePreview {
+  source: NotionSourceSummary;
+  recommended_format: ListFormat;
+  columns: NotionColumnMapping[];
+  sample_items: Array<{
+    text: string;
+    details: string;
+    status: ItemStatus;
+    due_at: Timestamp | null;
+    product_url: string | null;
+    fields: Record<string, FieldValue>;
+  }>;
+  total_sampled: number;
+  has_more: boolean;
+}
+
+export interface NotionImportInput {
+  source_kind: NotionTargetKind;
+  source_id: string;
+  list_id?: string;
+  title?: string;
+  description?: string;
+  format?: ListFormat;
+  visibility?: ListVisibility;
+  columns?: NotionColumnMapping[];
+  max_items?: number;
+  create_sync_routine?: boolean;
+  sync_direction?: NotionSyncDirection;
+  write_findings_to_body?: boolean;
+}
+
+export interface NotionImportResult {
+  list: ListSummary;
+  imported: number;
+  updated: number;
+  skipped: number;
+  remaining: number;
+  fields_created: string[];
+  routine?: Routine | null;
+}
+
+export interface NotionExportInput {
+  parent_page_id: string;
+  title?: string;
+  include_archived?: boolean;
+  create_sync_routine?: boolean;
+  sync_direction?: NotionSyncDirection;
+  write_findings_to_body?: boolean;
+}
+
+export interface NotionExportResult {
+  database_id: string;
+  data_source_id: string;
+  url: string;
+  title: string;
+  exported: number;
+  remaining: number;
+  routine?: Routine | null;
+}
+
+export interface NotionSyncSettings {
+  target_kind: NotionTargetKind;
+  target_id: string;
+  target_title?: string | null;
+  target_url?: string | null;
+  direction: NotionSyncDirection;
+  types: NotionSyncEventType[];
+  create_missing_rows?: boolean;
+  write_findings_to_body?: boolean;
+  column_map?: NotionColumnMapping[];
+  field_trigger?: FieldTrigger | null;
 }
 
 /** POST /lists/{id}/routines. `person_asked` (1-200) is required on every write by an agent. */

@@ -322,6 +322,70 @@ for (const [specPath, mockPath, paged] of ROUTES) {
   }
 }
 
+// Notion connection, import, export & sync: checked once the live document has them (notes until deployed).
+{
+  const statusOp = spec.paths["/me/integrations/notion"]?.get;
+  if (!statusOp) console.log("note GET /me/integrations/notion: not in the API's document yet");
+  else {
+    const checkReq = async (method, path, body, expectedStatus, schemaOp) => {
+      const res = await handleMockRequest(new Request(`http://mock/v1${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      }));
+      const text = await res.text();
+      const parsed = text ? JSON.parse(text) : {};
+      const schema = ref(schemaOp?.responses?.[String(expectedStatus)]?.content?.["application/json"]?.schema);
+      const missing = (schema?.required ?? []).filter((k) => !(k in parsed));
+      const extra = Object.keys(parsed).filter((k) => schema?.properties && !(k in schema.properties));
+      const ok = res.status === expectedStatus && !missing.length && !extra.length;
+      console.log(
+        `${ok ? "ok  " : "FAIL"} ${method} ${path}: ${res.status} (expected ${expectedStatus})` +
+        `${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}` +
+        `${extra.length ? ` (extra: ${extra.join(", ")})` : ""}`,
+      );
+      if (!ok) failures++;
+      return parsed;
+    };
+
+    await checkReq("GET", "/me/integrations/notion", undefined, 200, statusOp);
+    await checkReq("PUT", "/me/integrations/notion/token", { token: "ntn_contract_check_token_1234" }, 200, spec.paths["/me/integrations/notion/token"]?.put);
+    await checkReq("POST", "/me/integrations/notion/check", {}, 200, spec.paths["/me/integrations/notion/check"]?.post);
+    const sources = await checkReq("GET", "/me/integrations/notion/sources", undefined, 200, spec.paths["/me/integrations/notion/sources"]?.get);
+    const first = sources?.data?.[0];
+    if (first) {
+      await checkReq(
+        "GET",
+        `/me/integrations/notion/sources/${first.kind}/${first.id}/preview`,
+        undefined,
+        200,
+        spec.paths["/me/integrations/notion/sources/{kind}/{id}/preview"]?.get,
+      );
+      const imported = await checkReq(
+        "POST",
+        "/integrations/notion/import",
+        { source_kind: first.kind, source_id: first.id, title: "Contract Notion Import" },
+        201,
+        spec.paths["/integrations/notion/import"]?.post,
+      );
+      const parentPage = sources.data.find((s) => s.kind === "page");
+      if (imported?.list?.id && parentPage) {
+        await checkReq(
+          "POST",
+          `/lists/${imported.list.id}/notion/export`,
+          { parent_page_id: parentPage.id, title: "Contract Export" },
+          201,
+          spec.paths["/lists/{id}/notion/export"]?.post,
+        );
+      }
+    }
+    await checkReq("DELETE", "/me/integrations/notion", undefined, 200, spec.paths["/me/integrations/notion"]?.delete);
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} route(s) differ from the API.`);
   process.exit(1);

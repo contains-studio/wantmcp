@@ -13,6 +13,7 @@ import type {
   EmailPrefs,
   FieldPredicate,
   FieldType,
+  NotionSyncSettings,
   RoutineAgent,
   RoutineAgentProvider,
   RoutineAgentRun,
@@ -37,6 +38,7 @@ import type {
   UserSelf,
   Weekday,
 } from "../app/lib/types.ts";
+import { notionConnectedForMock, notionTargetSummary } from "./notion.ts";
 import { predicateProblem } from "../app/lib/field-triggers.ts";
 
 export interface RoutineRow {
@@ -224,6 +226,7 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
     "weekly_summary",
     "agent_check",
     "list_changes",
+    "notion_sync",
     "new_items",
     "field_watch",
     "back_in_stock",
@@ -240,6 +243,7 @@ export function routinesFor(email: string): UserSelf["routines"] | undefined {
     "weekly_summary",
     "agent_check",
     "list_changes",
+    "notion_sync",
     "new_items",
     "back_in_stock",
     "price_drop",
@@ -430,6 +434,12 @@ function sendsText(s: { types?: string[]; content?: string }, handle: string): s
   const types = w.length <= 1 ? (w[0] ?? "nothing") : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`;
   return `Sends ${types} to @${handle}'s URL (${s.content === "full" ? "in full" : "only which things changed"})`;
 }
+function notionSyncText(s: { direction?: string; target_kind?: string }, handle: string): string {
+  const noun = s.target_kind === "page" ? "Notion page" : "Notion database";
+  if (s.direction === "two_way") return `Two-way sync with @${handle}'s ${noun}`;
+  if (s.direction === "pull") return `Pulls new items from @${handle}'s ${noun}`;
+  return `Syncs changes to @${handle}'s ${noun}`;
+}
 /** SPEC 26.20 item 4: the kinds whose email another address may get. */
 const RECIPIENT_KINDS: RoutineKind[] = ["due_reminders", "countdown", "target_price", "weekly_summary"];
 const RECIPIENT_WHAT: Partial<Record<RoutineKind, string>> = {
@@ -503,7 +513,13 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       list_id: r.list_id,
       item_id: r.item_id ?? null,
       kind: r.kind,
-      settings: r.settings ?? {},
+      settings:
+        r.kind === "notion_sync" && (!c || c.kind !== "user" || c.user.id !== r.key_user_id)
+          ? (() => {
+              const { target_id: _tid, target_url: _turl, ...rest } = (r.settings ?? {}) as Record<string, unknown>;
+              return rest;
+            })()
+          : (r.settings ?? {}),
       start: r.start ?? "schedule",
       name: r.name,
       name_by: r.name_by,
@@ -517,10 +533,10 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       last_run: lastRun(r.id),
       live_run: live ? strip(live) : null,
       status_text: r.kind === "exa_search" ? statusText(r, lastRun(r.id), mine, holder?.handle ?? null) : kindStatus(r, lastRun(r.id)),
-      key_holder: holder && r.kind !== "list_changes" ? { handle: holder.handle } : null,
+      key_holder: holder && r.kind !== "list_changes" && r.kind !== "notion_sync" ? { handle: holder.handle } : null,
       created: r.created,
       changed: r.changed,
-      uses_my_key: mine && r.kind !== "list_changes",
+      uses_my_key: mine && r.kind !== "list_changes" && r.kind !== "notion_sync",
       run_now_left_today: left,
     };
     // agent_check (26.20 item 5): what we can observe about reaching its agent. Mock rule: an account key (an agent that
@@ -605,6 +621,16 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
           : null,
       };
     }
+    if (r.kind === "notion_sync") {
+      const st = (r.settings ?? {}) as { target_kind?: "data_source" | "page"; target_id?: string; target_title?: string | null; direction?: "push" | "pull" | "two_way" };
+      const tgt = st.target_kind && st.target_id ? notionTargetSummary(st.target_kind, st.target_id, r.key_user_id ?? undefined) : null;
+      routine.syncs_notion = {
+        holder: { handle: holder?.handle ?? "deleted-user" },
+        direction: st.direction ?? "push",
+        target_kind: st.target_kind ?? "data_source",
+        target_title: tgt?.target_title ?? st.target_title ?? null,
+      };
+    }
     // SPEC 26.21.4: whose URL it calls, the same for every reader; the endpoint only to its holder.
     if (r.kind === "list_changes") {
       const st = (r.settings ?? {}) as { endpoint_id?: string; types?: string[]; content?: "ids" | "full" };
@@ -648,6 +674,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     }
     if (r.kind === "list_watch") return "Whenever watched activity happens on this list";
     if (r.kind === "agent_check") return "Whenever selected list events happen";
+    if (r.kind === "notion_sync") return notionSyncText(r.settings as Partial<NotionSyncSettings>, r.key_user_id ? h.userById(r.key_user_id).handle : "someone");
     if (r.kind === "list_changes") return sendsText(st, r.key_user_id ? h.userById(r.key_user_id).handle : "someone");
     if (r.kind === "restock") {
       const item = h.items().find((i: any) => i.id === r.item_id);
@@ -678,6 +705,15 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (r.kind === "due_reminders") return `${told} · Next check: tomorrow at about 7:00`;
     if (r.kind === "restock") return "Not bought yet";
     if (r.kind === "new_items") return last?.finished_at ? `Last told ${new Date(last.finished_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}: ${last.note}` : "Nothing added since it was made";
+    if (r.kind === "notion_sync") {
+      if (r.blocked?.reason === "notion_refused") return "Stopped: Notion stopped accepting the connection";
+      if (r.blocked?.reason === "notion_removed") return "Stopped: Notion was disconnected";
+      if (r.blocked?.reason === "notion_target_gone") return "Stopped: its Notion target wasn't found";
+      if (r.blocked?.reason === "notion_holder_left") return `Stopped: @${r.key_user_id ? h.userById(r.key_user_id).handle : "someone"} no longer has this list`;
+      if (r.blocked) return "Stopped";
+      const msg = !last ? "Not synced with Notion yet" : `Synced ${short(last.finished_at ?? last.queued_at)}${last.note ? `: ${last.note}` : ""}`;
+      return r.start === "schedule" && r.next_run_at ? `${msg} · Next pull: ${short(r.next_run_at)}` : msg;
+    }
     if (r.kind === "list_changes") {
       if (r.blocked?.reason === "url_failing") return `Stopped: its URL stopped answering on ${new Date(r.blocked.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
       if (r.blocked?.reason === "url_removed") return "Stopped: its URL was removed";
@@ -795,7 +831,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
                 ? "no watched activity yet"
                 : r.kind === "field_watch"
                   ? "checked open items; 0 new matches"
-                  : r.kind === "agent_check"
+                  : r.kind === "notion_sync"
+                    ? "synced with Notion"
+                    : r.kind === "agent_check"
                     ? "1 price to re-check"
                     : r.kind === "weekly_summary"
                       ? "a quiet week"
@@ -1240,6 +1278,73 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
   }
 
   /** SPEC 26.21.4: a person who writes the list, on the web, with their own verified URL. */
+  function makeNotionSync(
+    c: any,
+    listId: string,
+    input: any,
+    opts: { schedule?: any; name?: string } = {},
+  ): RoutineRow {
+    const s = h.requireSession(c);
+    if (!notionConnectedForMock(s.user.id)) throw h.invalid("Connect your Notion account first.");
+    const onList = rs().routines.filter((r) => r.list_id === listId && r.kind === "notion_sync" && !r.deleted_at).length;
+    if (onList >= 3) throw h.invalid(`This list already has ${onList} Notion syncs, the most it may.`);
+    const targetKind = input?.target_kind === "page" ? "page" : "data_source";
+    const targetId = typeof input?.target_id === "string" ? input.target_id.trim() : "";
+    if (!targetId) throw h.invalid("Choose a Notion database or page.");
+    const direction = input?.direction === "pull" || input?.direction === "two_way" ? input.direction : "push";
+    if (Array.isArray(input?.types) && input.types.length === 0) throw h.invalid("Choose at least one change to send to Notion.");
+    const types = Array.isArray(input?.types)
+      ? input.types
+      : ["item.created", "entry.listed", "price.posted", "item.status_changed", "item.purchased", "question.answered", "item.decided", "item.fields_changed"];
+    const tgt = notionTargetSummary(targetKind, targetId, s.user.id);
+    const start: "event" | "schedule" = direction === "push" ? "event" : "schedule";
+    let schedule: Schedule | null = null;
+    let next_run_at: string | null = null;
+    if (start === "schedule") {
+      const tz = s.user.time_zone || "UTC";
+      const parsed = normaliseSchedule(opts.schedule ?? { every: "day", interval: 1, time: "09:00" }, tz);
+      if (typeof parsed === "string") throw h.invalid(parsed);
+      schedule = parsed;
+      next_run_at = nextRun(parsed);
+    }
+    const now = h.nowIso();
+    const customName = typeof opts.name === "string" ? opts.name.trim().slice(0, 60) : "";
+    const row: RoutineRow = {
+      id: h.newId("rtn"),
+      list_id: listId,
+      kind: "notion_sync",
+      item_id: null,
+      settings: {
+        target_kind: targetKind,
+        target_id: targetId,
+        target_title: tgt?.target_title ?? input?.target_title ?? null,
+        target_url: tgt?.target_url ?? input?.target_url ?? null,
+        direction,
+        types,
+        create_missing_rows: input?.create_missing_rows ?? true,
+        write_findings_to_body: input?.write_findings_to_body ?? true,
+        ...(Array.isArray(input?.column_map) ? { column_map: input.column_map } : {}),
+        ...(input?.field_trigger ? { field_trigger: input.field_trigger } : {}),
+      },
+      start,
+      name: customName || (tgt?.target_title ? `Sync with ${tgt.target_title}`.slice(0, 60) : "Sync with Notion"),
+      name_by: customName ? "person" : "server",
+      schedule,
+      paused: null,
+      blocked: null,
+      next_run_at,
+      key_user_id: s.user.id,
+      created: { by: h.actorRef(s), at: now },
+      changed: { by: h.actorRef(s), at: now },
+      run_now_day: today(),
+      run_now_count: 0,
+      stopped_items: [],
+      deleted_at: null,
+    };
+    rs().routines.push(row);
+    return row;
+  }
+
   function makeListChanges(c: any, listId: string, body: any): RoutineRow {
     if (c.kind !== "user") throw h.forbidden("Only your person, on the web, can send a list to a URL.");
     const st = (body.settings ?? {}) as Record<string, unknown>;
@@ -1338,9 +1443,10 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const sw = routinesFor(userOf(c).email);
     if (!(sw?.kinds_visible as Record<string, boolean> | undefined)?.[kind]) throw h.invalid(`kind must be one of ${Object.entries(sw?.kinds_visible ?? {}).filter(([, v]) => v).map(([k]) => k).join(", ")}`);
     // SPEC 26.4: a person on the web follows what they make, and says how (restock tells nobody anything).
-    if (c.kind === "user" && !["exa_search", "restock", "list_changes"].includes(kind) && (typeof body.follow !== "object" || body.follow === null)) throw h.invalid("Choose where you'll see it");
+    if (c.kind === "user" && !["exa_search", "restock", "list_changes", "notion_sync"].includes(kind) && (typeof body.follow !== "object" || body.follow === null)) throw h.invalid("Choose where you'll see it");
     if (kind === "weekly_summary") throw h.invalid("A weekly summary belongs to no list: make it on the Routines tab");
     if (kind === "list_changes") return h.created(out(makeListChanges(c, params[0], body), c));
+    if (kind === "notion_sync") return h.created(out(makeNotionSync(c, params[0], body.settings ?? body, { schedule: body.schedule, name: body.name }), c));
     if (kind !== "exa_search") return h.created(out(makeKind(c, params[0], kind, body), c));
     const exaFt = validateOptionalFieldTrigger(c, params[0], body.settings?.field_trigger);
     const existingExa = rs().routines.filter((r) => r.list_id === params[0] && r.kind === "exa_search" && !r.deleted_at && r.blocked?.reason !== "by_admin");
@@ -1403,7 +1509,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     }
     if (body.settings && typeof body.settings === "object") {
       const merged = { ...(r.settings ?? {}), ...body.settings } as Record<string, unknown>;
-      const filterKinds = new Set<RoutineKind>(["due_reminders", "exa_search", "new_items", "list_watch", "price_drop", "back_in_stock", "list_changes"]);
+      const filterKinds = new Set<RoutineKind>(["due_reminders", "exa_search", "new_items", "list_watch", "price_drop", "back_in_stock", "list_changes", "notion_sync"]);
       if (filterKinds.has(r.kind) && "field_trigger" in body.settings && r.list_id) {
         const ft = validateOptionalFieldTrigger(c, r.list_id, body.settings.field_trigger);
         if (ft) {
@@ -1431,6 +1537,27 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         merged.unverified = validated.unverified;
       } else if (r.kind === "list_watch") {
         merged.events = validateListWatchEvents(merged.events);
+      } else if (r.kind === "notion_sync") {
+        if (c.kind !== "user" || c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose Notion connection this uses can change its settings.");
+        const dir = merged.direction === "pull" || merged.direction === "two_way" ? merged.direction : "push";
+        merged.direction = dir;
+        if (Array.isArray(merged.types) && merged.types.length === 0) throw h.invalid("Choose at least one change to send to Notion.");
+        if (!Array.isArray(merged.types)) {
+          merged.types = ["item.created", "entry.listed", "price.posted", "item.status_changed", "item.purchased", "question.answered", "item.decided", "item.fields_changed"];
+        }
+        const nextStart = dir === "push" ? "event" : "schedule";
+        if (nextStart !== r.start) {
+          r.start = nextStart;
+          if (nextStart === "event") {
+            r.schedule = null;
+            r.next_run_at = null;
+          } else {
+            const sched = normaliseSchedule({ every: "day", interval: 1, time: "09:00" }, userOf(c).time_zone || "UTC");
+            if (typeof sched === "string") throw h.invalid(sched);
+            r.schedule = sched;
+            r.next_run_at = nextRun(sched);
+          }
+        }
       } else if (r.kind === "agent_check" && "on_events" in body.settings) {
         const onEvents = validateAgentCheckOnEvents(body.settings.on_events);
         if (onEvents) merged.on_events = onEvents;
@@ -1440,6 +1567,9 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       change = "settings";
     }
     if (body.schedule && r.schedule) {
+      if (r.kind === "notion_sync" && (c.kind !== "user" || c.user.id !== r.key_user_id)) {
+        throw h.forbidden("Only the person whose Notion connection this uses can change its schedule.");
+      }
       const sched = normaliseSchedule({ ...body.schedule, time_zone: body.schedule.time_zone ?? r.schedule.time_zone }, r.schedule.time_zone);
       if (typeof sched === "string") throw h.invalid(sched);
       if (scheduleText(sched) !== scheduleText(r.schedule)) {
@@ -1469,8 +1599,13 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
         }
         if (r.blocked?.reason === "url_removed") throw h.conflict("Its URL was removed; make a new routine with another of your URLs.");
       }
+      if (r.kind === "notion_sync") {
+        if (c.kind !== "user" || c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose Notion connection this uses can resume it.");
+        if (r.blocked?.reason === "notion_target_gone") throw h.conflict("Its Notion target wasn't found; make a new sync with an accessible page or database.");
+        if (!notionConnectedForMock(c.user.id)) throw h.conflict("Connect your Notion account first.");
+      }
       r.paused = null;
-      if (r.blocked && ["key_holder_left", "all_rejected", "unattended", "key_missing", "key_refused", "out_of_credit"].includes(r.blocked.reason)) r.blocked = null;
+      if (r.blocked && ["key_holder_left", "all_rejected", "unattended", "key_missing", "key_refused", "out_of_credit", "notion_refused", "notion_removed"].includes(r.blocked.reason)) r.blocked = null;
       r.next_run_at = r.schedule ? nextRun(r.schedule) : null;
       change = "resumed";
     }
@@ -1495,6 +1630,10 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const sw = routinesFor(userOf(c).email);
     if (!sw?.running) throw h.conflict("Routines are paused for everyone for now");
     if (r.kind === "list_changes") throw h.invalid("It sends changes as they happen; to try the URL, use Send a test on the account page.");
+    if (r.kind === "notion_sync") {
+      if (c.kind !== "user" || c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose Notion connection this uses can sync it now.");
+      if (!notionConnectedForMock(c.user.id)) throw h.invalid("Connect your Notion account first.");
+    }
     if (r.paused || r.blocked) throw h.conflict("It's paused or stopped: resume it first.");
     if (liveRun(r.id)) throw h.conflict("It's running now; its results will be in its history shortly.");
     if (r.run_now_day !== today()) {
@@ -2347,5 +2486,29 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     return view();
   });
 
-  return { out, runOnce };
+  return {
+    out,
+    runOnce,
+    createNotionSync: (c: any, listId: string, input: any) => out(makeNotionSync(c, listId, input), c),
+    blockNotionForUser: (userId: string, reason: "notion_removed" | "notion_refused") => {
+      const at = h.nowIso();
+      for (const r of rs().routines) {
+        if (r.kind === "notion_sync" && r.key_user_id === userId && !r.deleted_at) {
+          r.blocked = { reason, at };
+          r.next_run_at = null;
+        }
+      }
+    },
+    notionSyncsFor: (userId: string) =>
+      rs()
+        .routines.filter((r) => r.kind === "notion_sync" && r.key_user_id === userId && !r.deleted_at)
+        .map((r) => {
+          const list = r.list_id ? h.getList(r.list_id) : null;
+          return {
+            id: r.id,
+            name: r.name,
+            list: { id: r.list_id ?? "", title: list?.title ?? "Untitled list" },
+          };
+        }),
+  };
 }

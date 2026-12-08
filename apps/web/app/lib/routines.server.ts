@@ -103,8 +103,8 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           const listId = String(form.get("list_id") ?? "");
           const tz = String(form.get("time_zone") ?? "");
           const follow = String(form.get("follow") ?? "");
-          // Restock and list_changes tell nobody anything (26.10, 26.21.4), so they have no follow choice.
-          const tells = kind !== "restock" && kind !== "list_changes";
+          // Restock, list_changes, and notion_sync have no notice follow preference.
+          const tells = kind !== "restock" && kind !== "list_changes" && kind !== "notion_sync";
           if (tells && follow !== "app" && follow !== "email") return data<RoutineResult>({ intent, error: "Choose where you'll see it." }, 400);
           // "Email me at once" is for a price reached and for something added (SPEC 29), and only with email.
           const atOnce = AT_ONCE_KINDS.has(kind) && follow === "email" && form.get("at_once") === "on";
@@ -134,6 +134,19 @@ export async function routineAction(request: Request, form: FormData): Promise<R
           };
           // SPEC 26.21.7: in full only with the person's explicit yes; the server refuses it without.
           if (kind === "list_changes" && form.get("content") === "full") body.content_ack = form.get("content_ack") === "on";
+          if (kind === "notion_sync") {
+            const direction = String(form.get("ns_direction") ?? form.get("direction") ?? "push");
+            const settings = body.settings as { types?: string[] };
+            if (direction !== "pull" && Array.isArray(settings.types) && settings.types.length === 0) {
+              return data<RoutineResult>({ intent, error: "Choose at least one change to send to Notion." }, 400);
+            }
+            if (direction === "pull" || direction === "two_way") {
+              const schedule: ScheduleInput = form.get("every")
+                ? scheduleFromForm(form)
+                : { every: "day", interval: 1, time: "09:00" };
+              body.schedule = { ...schedule, ...(tz ? { time_zone: tz } : {}) };
+            }
+          }
           if (kind === "target_price" || kind === "restock") body.item_id = String(form.get(kind === "restock" ? "restock_item_id" : "item_id") ?? "");
           if (kind === "back_in_stock" || kind === "price_drop") {
             const itemId = String(form.get(kind === "back_in_stock" ? "bis_item_id" : "pd_item_id") ?? "").trim();

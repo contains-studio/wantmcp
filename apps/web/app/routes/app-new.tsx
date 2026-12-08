@@ -13,6 +13,7 @@ import { api, formError } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { FORMATS, type FormatInfo } from "~/lib/formats";
 import { moneyPlaceholder, useCurrency } from "~/lib/hooks";
+import { getNotionStatus } from "~/lib/notion.server";
 import { atOnceHint } from "~/lib/routines";
 import { assertSameOrigin } from "~/lib/session.server";
 import type { BlueprintInstallOptions, ListFormat, ListSummary, ListVisibility, MiniappBlueprint, MiniappBlueprintSummary, ServiceKey } from "~/lib/types";
@@ -25,9 +26,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
   const blueprintsEnabled = user.routines?.blueprints === true;
   if (!blueprintsEnabled) {
-    const lists = await api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]);
+    const [lists, notionStatus] = await Promise.all([
+      api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
+      getNotionStatus(request),
+    ]);
     return data(
-      { first: lists.length === 0, blueprints: null as BlueprintGalleryItem[] | null, selectedBlueprint: null as BlueprintInstallDetail | null, hasExaKey: false, atOnceHintText: "" },
+      { first: lists.length === 0, blueprints: null as BlueprintGalleryItem[] | null, selectedBlueprint: null as BlueprintInstallDetail | null, hasExaKey: false, atOnceHintText: "", notionStatus },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   }
@@ -36,10 +40,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   const rawSlug = url.searchParams.get("blueprint")?.trim() ?? "";
   const slug = /^[a-z0-9_-]{1,64}$/.test(rawSlug) ? rawSlug : null;
 
-  const [lists, bpRes, selected] = await Promise.all([
+  const [lists, bpRes, selected, notionStatus] = await Promise.all([
     api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
     api<{ data: MiniappBlueprintSummary[] } | MiniappBlueprintSummary[]>(request, "/blueprints").catch(() => null),
     slug ? api<MiniappBlueprint>(request, `/blueprints/${encodeURIComponent(slug)}`).catch(() => null) : Promise.resolve(null),
+    getNotionStatus(request),
   ]);
 
   const rawList = Array.isArray(bpRes) ? bpRes : (bpRes?.data ?? []);
@@ -66,6 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       selectedBlueprint,
       hasExaKey,
       atOnceHintText: atOnceHint(user.routines),
+      notionStatus,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );
@@ -167,6 +173,23 @@ export default function NewList({ loaderData }: Route.ComponentProps) {
           </>
         ) : (
           <CreateList first={loaderData.first} error={result?.intent !== "create-blueprint" ? result?.error : undefined} />
+        )}
+        {!loaderData.selectedBlueprint && loaderData.notionStatus !== null && (
+          <section aria-labelledby="notion-import-cta-h" className="card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="min-w-0">
+              <h2 id="notion-import-cta-h" className="text-[1rem] font-semibold text-ink">
+                Or import from Notion
+              </h2>
+              <p className="mt-0.5 text-[0.88rem] text-ink-2">
+                {loaderData.notionStatus.connection?.status === "ok"
+                  ? `Pull a database or checklist from ${loaderData.notionStatus.connection.workspace_name || "your Notion workspace"}.`
+                  : "Connect Notion to bring in an existing database or checklist."}
+              </p>
+            </div>
+            <Link to="/app/import/notion" className="btn btn-ghost w-full sm:w-fit">
+              {loaderData.notionStatus.connection?.status === "ok" ? "Import from Notion" : "Connect Notion"}
+            </Link>
+          </section>
         )}
       </div>
     </div>

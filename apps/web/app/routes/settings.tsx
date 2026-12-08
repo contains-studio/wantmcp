@@ -15,7 +15,37 @@ import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from 
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
 import { assertSameOrigin, flashCookie } from "~/lib/session.server";
-import type { Occasion, RoutineAgentProvider, RoutineKind, Routine, RoutineEndpoint, SkillList, ActorRef, AgentInfo, Field, FieldDetail, FieldEditInput, FieldList, LeavePreview, LeaveResult, ListSpam, HandoverResult, ListAccess, ListDetail, ListFormat, ListSummary, ListVisibility, Member, MiniappBlueprint, ShareListResult, SpamBy } from "~/lib/types";
+import type {
+  Occasion,
+  RoutineAgentProvider,
+  RoutineKind,
+  Routine,
+  RoutineEndpoint,
+  SkillList,
+  ActorRef,
+  AgentInfo,
+  Field,
+  FieldDetail,
+  FieldEditInput,
+  FieldList,
+  LeavePreview,
+  LeaveResult,
+  ListSpam,
+  HandoverResult,
+  ListAccess,
+  ListDetail,
+  ListFormat,
+  ListSummary,
+  ListVisibility,
+  Member,
+  MiniappBlueprint,
+  NotionConnectionStatus,
+  NotionExportResult,
+  NotionSourceSummary,
+  NotionSyncDirection,
+  ShareListResult,
+  SpamBy,
+} from "~/lib/types";
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
@@ -23,6 +53,7 @@ import { AccessRow, AgentMark, Email, PersonMark, RemoveInTwoSteps } from "~/com
 import { KeyDone, ShareWithAgent } from "~/components/ShareWithAgent";
 import { RoutineCard } from "~/components/RoutineCard";
 import { NewRoutine } from "~/components/NewRoutine";
+import { exportListToNotion, getNotionStatus, listNotionSourcesOptional } from "~/lib/notion.server";
 import { kindFlag, routinesOn, type RoutinesSwitch } from "~/lib/routines";
 import { myEndpoints, myExaKey, routineAction, ROUTINE_INTENTS } from "~/lib/routines.server";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt } from "~/lib/agent-prompt";
@@ -69,9 +100,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ]);
   // SPEC 30: the list's fields, who added each and how many items have a value. While fields are off the route is
   // "not found": no Fields section.
-  const fieldList = await apiOptional<FieldList>(request, `/lists/${id}/fields`).catch(() => null);
-  // SPEC 33: what leaving would take with it (an API without Leave: no section).
-  const leave = await apiOptional<LeavePreview>(request, `/lists/${id}/leave`).catch(() => null);
+  const [fieldList, leave, notionStatus] = await Promise.all([
+    apiOptional<FieldList>(request, `/lists/${id}/fields`).catch(() => null),
+    apiOptional<LeavePreview>(request, `/lists/${id}/leave`).catch(() => null),
+    getNotionStatus(request),
+  ]);
+  const notionSources = notionStatus?.connection?.status === "ok"
+    ? await listNotionSourcesOptional(request)
+    : ([] as NotionSourceSummary[]);
   // SPEC 20.3: the list's routines and the viewer's key, once routines are launched for this person (20.14).
   const sw = routinesOn(me);
   const [routines, exaKey, occasions, urls, skills] = sw
@@ -207,12 +243,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       currentOccasion: current.occasion?.slug ?? null,
       preservedLayout: owner ? preservedLayout : null,
       canSaveTemplate: owner && me.routines?.blueprints === true,
+      notionStatus,
+      notionSources,
+      notionSyncVisible: !!sw && kindFlag(sw.kinds_visible, "notion_sync"),
       origin: siteOrigin(request),
       routines: sw
         ? {
             sw,
             list: routines!,
             keyOk: exaKey?.status === "ok",
+            notionStatus,
+            notionSources,
             country: me.country,
             timeZone: me.time_zone ?? null,
             currency: me.currency ?? null,
@@ -257,6 +298,7 @@ type ActionData = {
   sent?: boolean;
   handover?: HandoverResult;
   savedTemplate?: MiniappBlueprint;
+  notionExport?: NotionExportResult;
 };
 
 async function act({ request, params }: Route.ActionArgs) {
@@ -469,6 +511,27 @@ async function act({ request, params }: Route.ActionArgs) {
         });
         return { ok: true, intent, savedTemplate } satisfies ActionData;
       }
+      case "notion-export": {
+        const parentPageId = s("parent_page_id");
+        if (!parentPageId) return data({ error: "Choose a Notion parent page.", intent } satisfies ActionData, 400);
+        const rawDir = s("sync_direction");
+        const syncDirection: NotionSyncDirection =
+          rawDir === "pull" || rawDir === "two_way" ? rawDir : "push";
+        const createSync = form.get("create_sync_routine") === "on";
+        const notionExport = await exportListToNotion(request, id, {
+          parent_page_id: parentPageId,
+          ...(s("title") ? { title: s("title") } : {}),
+          include_archived: form.get("include_archived") === "on",
+          ...(createSync
+            ? {
+                create_sync_routine: true,
+                sync_direction: syncDirection,
+                write_findings_to_body: form.get("write_findings_to_body") === "on",
+              }
+            : {}),
+        });
+        return { ok: true, intent, notionExport } satisfies ActionData;
+      }
       case "delete-list": {
         const list = await api<ListDetail>(request, `/lists/${id}`);
         if (s("confirm") !== "yes") return data({ error: "Confirm to delete.", intent } satisfies ActionData, 400);
@@ -494,6 +557,7 @@ const sectionStickers: Partial<Record<string, StickerName>> = {
   "fields-h": "custom-fields",
   "reactions-h": "reactions",
   routines: "routines",
+  "notion-export-h": "send-changes",
   "save-template-h": "templates",
   "danger-h": "claim-handover",
   "format-h": "layouts-themes",
@@ -617,6 +681,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         <a href="#sharing-h" className="link">Sharing</a>
         <a href="#keys-h" className="link">Agents</a>
         {loaderData.routines && <a href="#routines" className="link">Routines</a>}
+        {loaderData.notionStatus && <a href="#notion-export-h" className="link">Notion</a>}
         {isOwner && <a href="#theme-h" className="link">Layout and theme</a>}
         {isOwner && <a href="#reactions-h" className="link">Reactions</a>}
         {hasFields && <a href="#fields-h" className="link">Fields</a>}
@@ -808,6 +873,25 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           preset={{ kind: (searchParams.get("new") as RoutineKind | null) ?? null, item: searchParams.get("item"), open: !!searchParams.get("new") }}
           open={!!result?.intent?.startsWith("routine-") || !!result?.intent?.startsWith("recipient-") || !!searchParams.get("new")}
         />
+      )}
+
+      {loaderData.notionStatus && (
+        <Section
+          id="notion-export-h"
+          title="Export to Notion"
+          desc="Create a Notion database from this list"
+          open={openFor(["notion-export"])}
+          defaultClosed
+        >
+          <NotionExportControl
+            defaultTitle={list.title}
+            notionStatus={loaderData.notionStatus}
+            notionSources={loaderData.notionSources}
+            notionSyncVisible={loaderData.notionSyncVisible}
+            result={result?.intent === "notion-export" ? result : undefined}
+            busy={busy("notion-export")}
+          />
+        </Section>
       )}
 
       {!isOwner && fieldsSection}
@@ -1576,7 +1660,7 @@ export async function action(args: Route.ActionArgs) {
   const result = await act(args);
   // A look saved without JavaScript lands back on the Look row, which names the look the list now has.
   const intent = !!result && typeof result === "object" && "intent" in result ? String(result.intent) : "";
-  const anchor = intent === "theme" ? "theme-h" : intent.startsWith("unmark-spam-") ? "spam-h" : null;
+  const anchor = intent === "theme" ? "theme-h" : intent === "notion-export" ? "notion-export-h" : intent.startsWith("unmark-spam-") ? "spam-h" : null;
   return afterChange(args.request, result, anchor);
 }
 
@@ -1601,6 +1685,8 @@ function RoutinesSection({
   agentsUsed,
   listPrivate,
   urls,
+  notionStatus = null,
+  notionSources = [],
   skills,
   fields,
   anyDue,
@@ -1623,6 +1709,8 @@ function RoutinesSection({
   agentsUsed: boolean;
   listPrivate: boolean;
   urls: Array<{ id: string; name: string; host: string }>;
+  notionStatus?: NotionConnectionStatus | null;
+  notionSources?: NotionSourceSummary[];
   skills: Array<{ id: string; title: string; description?: string }>;
   fields: Field[];
   anyDue: boolean;
@@ -1673,6 +1761,8 @@ function RoutinesSection({
         skills={skills}
         fields={fields}
         urls={urls}
+        notionStatus={notionStatus}
+        notionSources={notionSources}
         anyDue={anyDue}
         listPrivate={listPrivate}
         preset={preset}
@@ -2312,6 +2402,146 @@ function SaveTemplateControl({
         )}
         <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
           {busy ? "Saving…" : "Save as template"}
+        </button>
+      </Form>
+    </div>
+  );
+}
+
+function NotionExportControl({
+  defaultTitle,
+  notionStatus,
+  notionSources,
+  notionSyncVisible,
+  result,
+  busy,
+}: {
+  defaultTitle: string;
+  notionStatus: NotionConnectionStatus;
+  notionSources: NotionSourceSummary[];
+  notionSyncVisible: boolean;
+  result?: ActionData;
+  busy: boolean;
+}) {
+  const [keepSynced, setKeepSynced] = useState(false);
+  const conn = notionStatus.connection;
+  const parentPages = notionSources.filter((s) => s.kind === "page");
+  const exported = result?.ok ? result.notionExport : undefined;
+
+  if (!conn || conn.status !== "ok") {
+    return (
+      <div className="grid gap-3">
+        <p className="text-[0.9rem] text-ink-2">
+          {conn?.status === "refused"
+            ? "Notion stopped accepting your connection. Reconnect it on your Account page first."
+            : "Connect your Notion account to export this list into a Notion database."}
+        </p>
+        <Link to="/app/account#notion" className="btn btn-want btn-sm w-full sm:w-fit">
+          {conn?.status === "refused" ? "Fix Notion connection" : "Connect Notion"}
+        </Link>
+      </div>
+    );
+  }
+
+  if (parentPages.length === 0) {
+    return (
+      <div className="grid gap-3">
+        <p className="text-[0.9rem] text-ink-2">
+          No Notion pages are shared with your integration yet. Share at least one parent page in Notion, then check your connection on Account.
+        </p>
+        <Link to="/app/account#notion" className="btn btn-ghost btn-sm w-full sm:w-fit">
+          Account Notion settings
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      {exported && (
+        <div className="grid gap-2 rounded-[10px] border border-accent bg-sunk p-4 text-[0.9rem]" role="status">
+          <p className="font-semibold text-ink">
+            Exported {exported.exported} item{exported.exported === 1 ? "" : "s"} to Notion
+            {exported.remaining > 0 ? ` (${exported.remaining} remaining)` : ""}.
+          </p>
+          <a
+            href={exported.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="link w-fit font-medium"
+          >
+            Open “{exported.title}” in Notion<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
+      )}
+
+      <Form method="post" className="grid gap-3">
+        <input type="hidden" name="intent" value="notion-export" />
+        <label className="field">
+          <span className="label">Parent Notion page</span>
+          <select
+            name="parent_page_id"
+            className="select"
+            defaultValue={parentPages.length === 1 ? parentPages[0].id : ""}
+            required
+          >
+            {parentPages.length > 1 && (
+              <option value="" disabled>
+                Choose a page…
+              </option>
+            )}
+            {parentPages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.icon ? `${p.icon} ` : ""}
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="label">Database title</span>
+          <input name="title" type="text" defaultValue={defaultTitle} maxLength={120} className="input" required />
+        </label>
+        <label className="check">
+          <input type="checkbox" name="include_archived" />
+          <span>Include archived items</span>
+        </label>
+        {notionSyncVisible && (
+          <div className="grid gap-2 rounded-[10px] border border-line bg-sunk p-3.5">
+            <label className="check">
+              <input
+                type="checkbox"
+                name="create_sync_routine"
+                checked={keepSynced}
+                onChange={(e) => setKeepSynced(e.target.checked)}
+              />
+              <span>Keep synced with Notion automatically</span>
+            </label>
+            {keepSynced && (
+              <div className="grid gap-2 pl-7">
+                <label className="field">
+                  <span className="label">Sync direction</span>
+                  <select name="sync_direction" className="select" defaultValue="push">
+                    <option value="push">Push list changes to Notion</option>
+                    <option value="two_way">Two-way sync</option>
+                    <option value="pull">Pull new Notion rows periodically</option>
+                  </select>
+                </label>
+                <label className="check">
+                  <input type="checkbox" name="write_findings_to_body" defaultChecked />
+                  <span>Write prices, products &amp; answers into the Notion page body</span>
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+        {result?.error && (
+          <p className="form-error" role="alert">
+            {result.error}
+          </p>
+        )}
+        <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
+          {busy ? "Exporting…" : "Export to Notion"}
         </button>
       </Form>
     </div>

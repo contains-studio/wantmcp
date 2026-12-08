@@ -12,6 +12,8 @@ export default [
   route("app", "routes/app.tsx"),
   route("app/account", "routes/account.tsx"),
   route("app/new", "routes/app-new.tsx"),
+  route("app/import/notion", "routes/app-import-notion.tsx"),
+  route("app/integrations/notion/callback", "routes/app-notion-oauth-callback.ts"),
   route("app/activity", "routes/app-activity.tsx"),
   route("app/needs-you", "routes/app-needs-you.tsx"),
   route("app/needs-you/count", "routes/app-needs-you-count.ts"),
