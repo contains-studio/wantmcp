@@ -62,14 +62,17 @@ function TokenConnectForm({
  */
 export function NotionSection({
   status,
+  pluginWorkspace,
   oauthNotice = null,
 }: {
   status: NotionConnectionStatus;
+  pluginWorkspace: boolean;
   oauthNotice?: { kind: "ok" | "error"; text: string } | null;
 }) {
   const f = useFetcher<NotionAccountActionResult>();
   const [replacing, setReplacing] = useState(false);
   const conn = status.connection;
+  const showOAuth = status.oauth_available && !pluginWorkspace;
   const busyCheck = f.state !== "idle" && f.formData?.get("intent") === "notion-check";
   const busyDisconnect = f.state !== "idle" && f.formData?.get("intent") === "notion-disconnect";
   const actionResult = f.state === "idle" ? f.data : undefined;
@@ -125,7 +128,7 @@ export function NotionSection({
 
       {!conn ? (
         <div className="grid gap-4">
-          {status.oauth_available && (
+          {showOAuth && (
             <div className="grid gap-2 rounded-[10px] border border-line bg-sunk p-4">
               <p className="text-[0.92rem] text-ink-2">
                 Sign in with Notion to pick specific workspaces and pages without creating a token.
@@ -137,7 +140,7 @@ export function NotionSection({
             </div>
           )}
 
-          {status.oauth_available ? (
+          {showOAuth ? (
             <details className="group grid gap-3">
               <summary className="textlink-btn inline-flex min-h-11 w-fit items-center text-[0.92rem]">
                 Or connect with an internal integration token
@@ -198,12 +201,12 @@ export function NotionSection({
                 {busyCheck ? "Checking…" : "Check connection"}
               </button>
             </f.Form>
-            {conn.auth_kind === "token" && !replacing && (
+            {(conn.auth_kind === "token" || pluginWorkspace) && !replacing && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReplacing(true)}>
-                Replace token
+                {conn.auth_kind === "oauth" ? "Use an integration token" : "Replace token"}
               </button>
             )}
-            {status.oauth_available && conn.auth_kind === "oauth" && (
+            {showOAuth && conn.auth_kind === "oauth" && (
               <Form method="post">
                 <input type="hidden" name="intent" value="notion-oauth-start" />
                 <button className="btn btn-ghost btn-sm">Reconnect workspace</button>

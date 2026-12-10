@@ -728,6 +728,12 @@ button.check-toggle:hover { border-color: var(--ink); }
   .list-titlebar { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
   .list-titlebar > .list-title { flex: 1 1 auto; min-width: 0; margin: 0; }
   .list-actions { display: flex; flex: none; align-items: center; gap: 0.125rem; margin: -0.15rem -0.5rem 0 0; }
+  @media (max-width: 639px) {
+    /* Keep actions beside titles that fit, and give a wider title its own line. */
+    .list-titlebar { flex-wrap: wrap; row-gap: 0.5rem; }
+    .list-titlebar > .list-title { flex-basis: min-content; overflow-wrap: break-word; }
+    .list-title-text { min-width: 0; }
+  }
   /* Icon-only quiet buttons: a light glyph, a full target (36px, 44px on touch), a name and a tooltip. */
   .btn-icon {
     display: inline-grid; place-items: center; width: var(--ctl-sm); height: var(--ctl-sm); border: 0; border-radius: 980px;

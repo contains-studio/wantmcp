@@ -1,3 +1,4 @@
+import { isPluginWorkspace } from "./workspace.server";
 import { redirect } from "react-router";
 import { api, apiOptional, formError } from "~/lib/api.server";
 import type {
@@ -173,6 +174,7 @@ export async function notionAccountAction(
         return { ok: true, intent, message: "Notion disconnected." };
       }
       case "notion-oauth-start": {
+        if (isPluginWorkspace(new URL(request.url))) return { intent, error: "Connect with a Notion internal integration token in this panel." };
         const { authorize_url } = await startNotionOAuth(request);
         if (authorize_url.startsWith("https://") || authorize_url.startsWith("/app/")) {
           return redirect(authorize_url);
