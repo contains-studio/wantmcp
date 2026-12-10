@@ -3,6 +3,7 @@
  * is signed in here, the API makes a one-time pass for the state the sign-in pages keep in that browser, and the browser
  * goes back with it, straight on to the consent page. Otherwise it goes back without one, to sign in with an emailed code.
  */
+import { requireStandaloneHandoff } from "~/lib/workspace.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/oauth-continue";
 import { api } from "~/lib/api.server";
@@ -13,6 +14,7 @@ const STATE = /^[A-Za-z0-9_-]{16,128}$/;
 
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
+  requireStandaloneHandoff(url);
   const state = url.searchParams.get("state") ?? "";
   const raw = url.searchParams.get("next") ?? "";
   // Only ever back into the sign-in pages' own /authorize: never anywhere else.

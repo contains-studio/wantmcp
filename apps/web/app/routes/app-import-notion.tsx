@@ -217,7 +217,7 @@ export default function ImportNotion({ loaderData }: Route.ComponentProps) {
           <p className="text-[0.92rem] text-ink-2">
             {conn?.status === "refused"
               ? "Notion stopped accepting your previous token. Update it on your Account page before browsing sources."
-              : "Connect your Notion workspace with Notion sign-in or an internal integration token on your Account page."}
+              : "Connect your Notion workspace on your Account page to browse its databases and checklists."}
           </p>
           <Link to="/app/account#notion" className="btn btn-want w-full sm:w-fit">
             Go to Account Notion settings

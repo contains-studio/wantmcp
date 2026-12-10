@@ -10,6 +10,7 @@ import type { Route } from "./+types/account";
 import { api, apiOptional, formError } from "~/lib/api.server";
 import type { AccountTheme, AppearanceMode, AgentInfo, UserSelf } from "~/lib/types";
 import { Time } from "~/components/Time";
+import { isPluginWorkspace } from "~/lib/workspace.server";
 import { requireUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearSessionCookie } from "~/lib/session.server";
 import { ExaKeySection, Notifications, RoutineAgentsSection, TimeZoneSection, UrlsSection } from "~/components/AccountRoutines";
@@ -63,7 +64,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         urls,
       }))
     : null;
-  return data({ user, agentKeys, routines, notionStatus, oauthNotice }, { headers: { "Cache-Control": "private, no-store" } });
+  return data({ user, agentKeys, routines, notionStatus, oauthNotice, pluginWorkspace: isPluginWorkspace(reqUrl) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 async function act({ request }: Route.ActionArgs) {
@@ -227,7 +228,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       {agentKeys.length > 0 && <AgentKeys keys={agentKeys} />}
 
       {loaderData.notionStatus && (
-        <NotionSection status={loaderData.notionStatus} oauthNotice={loaderData.oauthNotice} />
+        <NotionSection status={loaderData.notionStatus} pluginWorkspace={loaderData.pluginWorkspace} oauthNotice={loaderData.oauthNotice} />
       )}
 
 

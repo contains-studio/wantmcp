@@ -22,6 +22,7 @@
 	},
 	"routes": [
 		{ "pattern": "wantmcp.com", "custom_domain": true },
+		{ "pattern": "workspace.wantmcp.com", "custom_domain": true },
 		{ "pattern": "www.wantmcp.com", "custom_domain": true }
 	],
 	"preview_urls": true,

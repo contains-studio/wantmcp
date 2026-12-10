@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { data, Form, Link, redirect, useActionData, useNavigation, useSearchParams } from "react-router";
 import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
+import { isPluginWorkspace } from "~/lib/workspace.server";
 import { getUser } from "~/lib/auth.server";
 import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
 import { mcpUrl, signinHandoffOn } from "~/lib/config.server";
@@ -26,7 +27,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const next = safeNext(url.searchParams.get("next"));
   if (await getUser(request)) throw redirect(next);
   // Server SPEC 37.2: signed in through an app or the Chrome extension? The OAuth pages hand that over once, no code.
-  if (signinHandoffOn() && url.searchParams.get("wm_mcp") !== "0") {
+  if (!isPluginWorkspace(url) && signinHandoffOn() && url.searchParams.get("wm_mcp") !== "0") {
     const state = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     throw redirect(`${new URL(mcpUrl()).origin}/web/continue?${new URLSearchParams({ state, next })}`, {
       headers: { "set-cookie": acceptStateCookie(request, state), "cache-control": "no-store" },
