@@ -7,8 +7,8 @@ const widget='https://mcp-endpoint-5d78971a03c5c79bb60b5e5d924dd45e.web-sandbox.
  async function rpc(method,params) {
   const version='2026-07-28';
   params={...params,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientInfo':{name:'sharelist-workspace-check',version:'1'},'io.modelcontextprotocol/clientCapabilities':{extensions:{'io.modelcontextprotocol/ui':{}}}}};
-  const res=await fetch(mcp,{method:'POST',headers:{'mcp-protocol-version':version,'mcp-method':method,...(params.name?{'mcp-name':params.name}:{}),'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-  assert(res.ok,'MCP '+method+' status '+res.status);const raw=await res.text();
+  const res=await fetch(mcp,{method:'POST',headers:{'mcp-protocol-version':version,'mcp-method':method,...((params.name||params.uri)?{'mcp-name':params.name||params.uri}:{}),'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+  const raw=await res.text();assert(res.ok,'MCP '+method+' status '+res.status+' '+raw.slice(0,300));
   const message=JSON.parse(raw.trim().startsWith('{')?raw:raw.split('\n').find(l=>l.startsWith('data:')).slice(5));
   assert(!message.error, JSON.stringify(message.error));assert(!message.result.isError,JSON.stringify(message.result.content));return message.result;
  }
