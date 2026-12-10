@@ -1,4 +1,5 @@
 import { createRequestHandler } from "react-router";
+import { applyWorkspaceHeaders, workspaceRequestAllowed } from "../app/lib/workspace.server";
 import { canonicalRedirect } from "../app/lib/canonical";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
@@ -54,6 +55,7 @@ export default {
     // One canonical address: always https://wantmcp.com, never www. or plain HTTP (local development excepted).
     const canonical = canonicalRedirect(request.url);
     if (canonical) return new Response(null, { status: 301, headers: { location: canonical, "cache-control": "public, max-age=86400" } });
+    if (!workspaceRequestAllowed(request, url)) return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
     // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {
       const og = await import("./og");
@@ -118,6 +120,7 @@ export default {
         res.headers.set("cache-control", "private, no-store");
       }
     }
+    applyWorkspaceHeaders(url, res.headers);
     return res;
   },
 } satisfies ExportedHandler<Env>;

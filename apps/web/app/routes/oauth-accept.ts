@@ -3,6 +3,7 @@
  * or the Chrome extension). With the state this browser kept, it becomes a session here; anything else goes to the sign-in
  * page as before, signed in as nobody.
  */
+import { requireStandaloneHandoff } from "~/lib/workspace.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/oauth-accept";
 import { api } from "~/lib/api.server";
@@ -11,6 +12,7 @@ import { safeNext } from "~/lib/url";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
+  requireStandaloneHandoff(url);
   const next = safeNext(url.searchParams.get("next"));
   const code = url.searchParams.get("code") ?? "";
   const state = acceptState(request);
