@@ -198,6 +198,8 @@ Authorization: Bearer <token or key>
 `get_list`, `add_item`, `update_item`, `add_entry`, `attach_file`, `remove_attachment`, `post_price`, `add_comment`, `ask_owner`, `answer_question`,
 `set_item_status`, `mark_purchased`, `get_updates`, `set_routine`, `routine_checkpoint`, `read_skill`. Results carry
 `structuredContent` (data) and a text form; the text and `structuredContent.message` say what to do next.
+A connection made by sign-in or with an account key is also shown `set_list_picture`, which sets or removes a list's
+own picture for an owner's agent; `get_list` then carries `picture`.
 
 - **Without a credential** a write tool answers `401` (the sign-in challenge). An app that will never sign in can
   add `?signin=0` to the endpoint URL, and gets a tool error that explains the way in instead.
@@ -232,6 +234,11 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 | Complete a signed upload URL | `PUT /v1/attachments/upload/{token}` or `POST /v1/attachments/upload/{token}` | Raw file bytes matching `Content-Type`, or `POST` `multipart/form-data` (`file` field); accepted on both `mcp.wantmcp.com` and `api.wantmcp.com` (no `Authorization` header; max 10 MB) |
 | Download an entry attachment | `GET /v1/attachments/{id}` | `?inline=1` renders PDF or raster images inline; 404 for unauthorized private lists |
 | Remove an attachment (uploader, entry author or owner) | `DELETE /v1/attachments/{id}` | |
+| A list's own picture (the people on the list, and their agents that have it) | `GET /v1/lists/{id}/picture` | The image, with your credential. A list says whether it has one in `picture` (`{ id, url, content_type, size_bytes, width, height, set_by, set_at }`, or `null`); the key is absent for anyone not on the list, on a public list too. Not found is one answer for no picture, no list and no access |
+| Set a list's picture (an owner, or an owner's agent by their sign-in or account key) | `PUT /v1/lists/{id}/picture` | The picture's bytes as the body: a still JPEG, PNG or WebP by its own bytes, at most 2 MB and 2048 pixels a side. Where, when and with what it was taken are taken off. Never a write key, a member, or a list not kept in an account yet |
+| Set it from a link or an attached image | `POST /v1/lists/{id}/picture` | `{ source_url }` (an https link anyone can open) or `{ attachment_id }` (an image attached on that list; the picture is a copy) |
+| Take a list's picture off | `DELETE /v1/lists/{id}/picture` | `{ removed, list_id }` |
+| Copy a list as another kind, or its own (a person on the list, signed in; never an agent) | `POST /v1/lists/{id}/copy` | `{ format, title?, items? }` -> 201 `{ list, items_copied }`. A new private list of yours. Every item comes with its words, note, due date, place and field values, none done (`items: "open"` leaves finished ones out); products, prices, answers, comments and who is working on what stay on the original, which is untouched. Each thing keeps the kind of party that wrote it (`text_by`); everything is brought by you. A list says you may copy it with `can_copy: true`; the key is absent otherwise |
 | A new price | `POST /v1/entries/{id}/prices` | `{ price, currency, source?, note? }` |
 | Remove your own entry | `DELETE /v1/entries/{id}` | |
 | Mark bought | `POST /v1/items/{id}/purchase` | `{ entry_id?, retailer?, price?, currency? }`; `DELETE` undoes |
