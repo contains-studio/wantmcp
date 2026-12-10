@@ -47,4 +47,9 @@ test("workspace mutations require an exact matching origin and browser handoff r
     assert.throws(() => requireStandaloneHandoff(url), error => error instanceof Response && error.status === 404);
   }
   assert.equal(workspaceRequestAllowed(new Request(workspace), workspace), true);
+  const read = (site: string, mode: string) => new Request(workspace, { headers: { "sec-fetch-site": site, "sec-fetch-mode": mode } });
+  assert.equal(workspaceRequestAllowed(read("cross-site", "no-cors"), workspace), false);
+  assert.equal(workspaceRequestAllowed(read("cross-site", "cors"), workspace), false);
+  assert.equal(workspaceRequestAllowed(read("cross-site", "navigate"), workspace), true);
+  assert.equal(workspaceRequestAllowed(read("same-origin", "cors"), workspace), true);
 });

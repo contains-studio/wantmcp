@@ -19,10 +19,14 @@ export function requireStandaloneHandoff(url: URL): void {
   if (isPluginWorkspace(url)) throw new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
 }
 
-/** SameSite=None is needed in the frame, so check Origin for every workspace mutation. */
+/**
+ * SameSite=None is needed in the frame, so check Origin for every workspace mutation, and refuse cross-site
+ * subresource reads: other frames under the same top-level site share the partitioned cookies, and some loaders write.
+ */
 export function workspaceRequestAllowed(request: Request, url: URL): boolean {
   if (!isPluginWorkspace(url)) return true;
-  return ["GET", "HEAD", "OPTIONS"].includes(request.method) || request.headers.get("origin") === WORKSPACE_ORIGIN;
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) return request.headers.get("origin") === WORKSPACE_ORIGIN;
+  return request.headers.get("sec-fetch-site") !== "cross-site" || request.headers.get("sec-fetch-mode") === "navigate";
 }
 
 export function applyWorkspaceHeaders(url: URL, headers: Headers): void {
