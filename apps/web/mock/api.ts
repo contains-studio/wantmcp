@@ -450,6 +450,7 @@ function entryOut(e: EntryRow, c: Caller = null): Entry {
     links: e.links ?? [],
     buy_url: e.buy_url,
     image_url: e.image_url,
+    images: e.images ?? [],
     retailer: e.retailer,
     coupon_code: e.coupon_code,
     deal_starts_at: e.deal_starts_at,
@@ -2759,6 +2760,14 @@ route("POST", "/items/{id}/entries", ({ caller, params, body }) => {
   const maxLinks = shopping ? 8 : 20;
   const links = ((rawLinks as unknown[]) ?? []).slice(0, maxLinks + 1).map((u, n) => checkUrl(`links[${n}]`, u, true)!);
   if (links.length > maxLinks) throw invalid(`links can hold at most ${maxLinks} URLs here`);
+  // SPEC 35.6, as the server: up to 8 more pictures; with no image_url the first becomes it; each once.
+  const rawImages = (input as { images?: unknown }).images;
+  if (rawImages !== undefined && !Array.isArray(rawImages)) throw invalid("images must be an array of https URLs");
+  const imgs = ((rawImages as unknown[]) ?? []).map((u, n) => checkUrl(`images[${n}]`, u, true)!);
+  if (imgs.length > 8) throw invalid("images can hold at most 8 URLs here");
+  let mainImage = checkUrl("image_url", input.image_url);
+  if (!mainImage && imgs.length) mainImage = imgs.shift()!;
+  const images = [...new Set(imgs)].filter((u) => u !== mainImage);
   const t = nowIso();
   const e: EntryRow = {
     id: newId("ent"), item_id: i.id, list_id: l.id, status: writer ? "listed" : "suggested", author,
@@ -2768,7 +2777,8 @@ route("POST", "/items/{id}/entries", ({ caller, params, body }) => {
     kind: shopping ? "product" : format === "tasks" ? "update" : "answer",
     links,
     buy_url: checkUrl("buy_url", input.buy_url),
-    image_url: checkUrl("image_url", input.image_url),
+    image_url: mainImage,
+    images,
     retailer: text("retailer", input.retailer, 80) || (productUrl ? new URL(productUrl).hostname.replace(/^www\./, "") : ""),
     coupon_code: text("coupon_code", input.coupon_code, 40) || null,
     deal_starts_at: timestamp("deal_starts_at", input.deal_starts_at),

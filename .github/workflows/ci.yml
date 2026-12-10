@@ -79,6 +79,33 @@ jobs:
           path: apps/web/test-results
           retention-days: 7
 
+  # The Chrome extension's test build loaded into Chromium, against its own mock API (apps/extension/e2e).
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: The popup, end to end
+        run: pnpm test:e2e
+      - name: Keep traces of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-extension
+          path: apps/extension/test-results
+          retention-days: 7
+
   # The checks that need the site running, which nothing ran before (test audit, 28 Nov 2026): axe over the main
   # pages and every look, phone and desktop, light and dark, signed out and in (check:a11y --themes); and what an
   # owner, a member, a stranger and a visitor can reach on a private list (check:private). Both against a dev server

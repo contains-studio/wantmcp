@@ -182,7 +182,7 @@ export function seedStore(now = Date.now()): Store {
   // ---- entries (+ prices)
   type Seed = {
     id: string; item: string; list: string; author: ActorRef; title: string; description: string;
-    url: string; buy?: string | null; image: string | null; retailer: string; coupon?: string | null;
+    url: string; buy?: string | null; image: string | null; images?: string[]; retailer: string; coupon?: string | null;
     dealStart?: string | null; dealEnd?: string | null; ago: number; status?: "listed" | "suggested";
     prices: Array<[ago: number, price: string, original: string | null, by: ActorRef, note?: string]>;
     currency?: string;
@@ -200,7 +200,7 @@ export function seedStore(now = Date.now()): Store {
     {
       id: "ent_chair2", item: "itm_chair", list: "lst_desk2026", author: chatgpt,
       title: "Ridgeline task chair (refurbished)", description: "Grade A refurb, 5 year warranty from the refurbisher.",
-      url: "https://example.org/refurb/series-1", image: "/mock-images/chair-b.svg", retailer: "Example Refurb Co",
+      url: "https://example.org/refurb/series-1", image: "/mock-images/chair-b.svg", images: ["/mock-images/chair-a.svg"], retailer: "Example Refurb Co",
       ago: 9 * DAY, prices: [[9 * DAY, "395.00", "640.00", chatgpt], [3 * DAY, "375.00", "640.00", chatgpt]],
     },
     {
@@ -309,7 +309,7 @@ export function seedStore(now = Date.now()): Store {
     s.entries.push({
       id: e.id, item_id: e.item, list_id: e.list, status: e.status ?? "listed", author: e.author,
       title: e.title, description: e.description, product_url: e.url, buy_url: e.buy ?? null,
-      image_url: e.image, retailer: e.retailer, coupon_code: e.coupon ?? null,
+      image_url: e.image, images: e.images ?? [], retailer: e.retailer, coupon_code: e.coupon ?? null,
       deal_starts_at: e.dealStart ?? null, deal_ends_at: e.dealEnd ?? null,
       created_at: at(e.ago), updated_at: at(e.prices.length ? e.prices[e.prices.length - 1][0] : e.ago),
       promoted_by: null, promoted_at: null,
