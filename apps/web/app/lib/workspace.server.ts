@@ -19,14 +19,44 @@ export function requireStandaloneHandoff(url: URL): void {
   if (isPluginWorkspace(url)) throw new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
 }
 
-/**
- * SameSite=None is needed in the frame, so check Origin for every workspace mutation, and refuse cross-site
- * subresource reads: other frames under the same top-level site share the partitioned cookies, and some loaders write.
- */
+/** Workspace reads with cookies can also change state in route loaders. */
 export function workspaceRequestAllowed(request: Request, url: URL): boolean {
   if (!isPluginWorkspace(url)) return true;
-  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) return request.headers.get("origin") === WORKSPACE_ORIGIN;
-  return request.headers.get("sec-fetch-site") !== "cross-site" || request.headers.get("sec-fetch-mode") === "navigate";
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    return request.headers.get("origin") === WORKSPACE_ORIGIN;
+  }
+  const site = request.headers.get("sec-fetch-site");
+  if (!request.headers.has("cookie")) return site !== "cross-site" || request.headers.get("sec-fetch-mode") === "navigate";
+  if (site !== null) return site === "same-origin";
+  // Older clients can omit Fetch Metadata. Use an exact same-origin referrer in that case.
+  const referrer = request.headers.get("referer");
+  return referrer !== null && URL.canParse(referrer) && new URL(referrer).origin === WORKSPACE_ORIGIN;
+}
+
+/**
+ * A newly embedded frame has cross-site provenance, even when the person has signed in before.
+ * Serve a document that reads no credentials. The browser enforces frame-ancestors before the
+ * script can navigate from this origin to the regular login loader.
+ */
+export function workspaceEntryDocument(): Response {
+  const nonce = crypto.randomUUID();
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    "content-security-policy": `default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'nonce-${nonce}'; frame-ancestors ${ANCESTORS}`,
+    "cache-control": "private, no-store",
+    "referrer-policy": "same-origin",
+    "x-content-type-options": "nosniff",
+    "x-robots-tag": "noindex",
+  });
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><title>ShareList</title>
+<p>Open ShareList in your plugin.</p>
+<script nonce="${nonce}">
+if (window.parent !== window) {
+  const login = new URL("/login", location.origin);
+  login.searchParams.set("next", new URLSearchParams(location.search).get("next") || "/app");
+  location.replace(login.href);
+}
+</script></html>`, { headers });
 }
 
 export function applyWorkspaceHeaders(url: URL, headers: Headers): void {

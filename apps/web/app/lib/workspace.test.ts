@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { applyWorkspaceHeaders, requireStandaloneHandoff, WORKSPACE_ORIGIN, workspaceRequestAllowed } from "./workspace.server.ts";
+import { applyWorkspaceHeaders, requireStandaloneHandoff, WORKSPACE_ORIGIN, workspaceEntryDocument, workspaceRequestAllowed } from "./workspace.server.ts";
 
 const workspace = new URL("/app", WORKSPACE_ORIGIN);
 const website = new URL("https://wantmcp.com/app");
@@ -52,4 +52,35 @@ test("workspace mutations require an exact matching origin and browser handoff r
   assert.equal(workspaceRequestAllowed(read("cross-site", "cors"), workspace), false);
   assert.equal(workspaceRequestAllowed(read("cross-site", "navigate"), workspace), true);
   assert.equal(workspaceRequestAllowed(read("same-origin", "cors"), workspace), true);
+});
+
+
+test("reads carrying cookies require same-origin provenance, including document navigation", () => {
+  const allowed = (headers: Record<string, string>, method = "GET") => workspaceRequestAllowed(
+    new Request(workspace, { method, headers: { cookie: "wm_session=fixture", ...headers } }), workspace,
+  );
+  for (const method of ["GET", "HEAD"]) {
+    assert.equal(allowed({ "sec-fetch-site": "same-origin" }, method), true);
+    assert.equal(allowed({ referer: WORKSPACE_ORIGIN + "/plugin/open" }, method), true);
+    for (const site of ["cross-site", "same-site", "none"]) {
+      assert.equal(allowed({ "sec-fetch-site": site, "sec-fetch-mode": "navigate" }, method), false);
+    }
+    assert.equal(allowed({}, method), false);
+    assert.equal(allowed({ referer: website.href }, method), false);
+    assert.equal(allowed({ referer: "invalid" }, method), false);
+  }
+});
+
+test("workspace entry is an uncached frame-protected document with no attached session", async () => {
+  const entry = workspaceEntryDocument();
+  assert.equal(entry.headers.get("cache-control"), "private, no-store");
+  assert.equal(entry.headers.get("referrer-policy"), "same-origin");
+  assert.equal(entry.headers.get("set-cookie"), null);
+  assert.equal(entry.headers.get("location"), null);
+  const body = await entry.text();
+  const nonce = body.match(/<script nonce="([^"]+)">/)?.[1];
+  assert.ok(nonce);
+  const policy = entry.headers.get("content-security-policy")!;
+  assert.ok(policy.includes(`script-src 'nonce-${nonce}'`));
+  assert.ok(policy.includes("frame-ancestors 'self' https://chatgpt.com "));
 });

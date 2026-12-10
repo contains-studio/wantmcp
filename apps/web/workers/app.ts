@@ -1,5 +1,5 @@
 import { createRequestHandler } from "react-router";
-import { applyWorkspaceHeaders, workspaceRequestAllowed } from "../app/lib/workspace.server";
+import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
 import { canonicalRedirect } from "../app/lib/canonical";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
@@ -55,7 +55,14 @@ export default {
     // One canonical address: always https://wantmcp.com, never www. or plain HTTP (local development excepted).
     const canonical = canonicalRedirect(request.url);
     if (canonical) return new Response(null, { status: 301, headers: { location: canonical, "cache-control": "public, max-age=86400" } });
-    if (!workspaceRequestAllowed(request, url)) return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
+    if (request.method === "GET" && isPluginWorkspace(url) && url.pathname === "/plugin/open") return workspaceEntryDocument();
+    if (!workspaceRequestAllowed(request, url)) {
+      // Previously cached widgets opened /login directly. Send them through the same inert entry.
+      if (request.method === "GET" && url.pathname === "/login") {
+        return new Response(null, { status: 302, headers: { location: "/plugin/open" + url.search, "cache-control": "no-store" } });
+      }
+      return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
+    }
     // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {
       const og = await import("./og");
