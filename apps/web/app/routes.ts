@@ -38,6 +38,7 @@ export default [
   route("claim", "routes/claim-resume.tsx"),
   route("claim/:token", "routes/claim.tsx"),
   route("unsubscribe/:token", "routes/unsubscribe.tsx"),
+  route("chatgpt", "routes/chatgpt.tsx"),
   route("connect", "routes/connect.tsx"),
   route("connect/key", "routes/connect-key.tsx"),
   route("developers", "routes/developers.tsx"),

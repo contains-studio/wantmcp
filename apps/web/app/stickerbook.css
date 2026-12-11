@@ -270,3 +270,27 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   --ink: inherit; --ink-2: inherit; --ink-3: inherit;
   --line: inherit; --line-strong: inherit; --want: inherit; --want-ink: inherit; --want-soft: inherit;
 }
+
+.sl-hero { display: grid; grid-template-columns: .82fr 1.18fr; gap: clamp(2rem, 5vw, 5rem); align-items: center; padding-block: clamp(1.5rem, 5vw, 4.5rem); border-bottom: 1px solid var(--line-strong); }
+.sl-pitch h1 { max-width: 10ch; font: 750 clamp(2.8rem, 5.5vw, 5.2rem)/.98 var(--font-display); letter-spacing: -.067em; text-wrap: balance; }
+.sl-tour { min-width: 0; padding: clamp(1rem, 2.8vw, 2.25rem); background: var(--book-lilac); border-radius: 24px; }
+.sl-tour figcaption { margin-top: .85rem; font-size: .8rem; text-align: center; color: var(--ink); }
+.sl-window { background: var(--card); border-radius: 14px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: 0 8px 24px color-mix(in srgb, #241c31 10%, transparent); }
+.sl-window-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; border-bottom: 1px solid var(--line); padding: .7rem 1.25rem; font-weight: 650; }
+.sl-window-head > :last-child { font-size: .78rem; color: var(--ink-2); font-weight: 450; }
+.sl-window-body { padding: clamp(.9rem, 2vw, 1.45rem); }
+.sl-switch { display: flex; gap: .25rem; margin-block: .65rem 1rem; border-bottom: 1px solid var(--line); }
+.sl-switch button { min-height: 44px; padding-inline: .65rem; font-size: .9rem; color: var(--ink-2); border-bottom: 2px solid transparent; }
+.sl-switch button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); font-weight: 650; }
+.sl-products, .sl-board { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.sl-products img { display: block; width: 100%; height: auto; border-radius: 7px; }
+.sl-product-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem; margin-top: .55rem; }
+.sl-product-name span { font-variant-numeric: tabular-nums; font-weight: 550; }
+.sl-decision, .sl-board { min-height: clamp(12rem, 20vw, 17rem); }
+.sl-decision { display: grid; align-content: center; justify-items: start; gap: .6rem; }
+.sl-decision button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.sl-board > div { padding: .7rem; background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; }
+.sl-board p, .sl-task { margin-top: .5rem; padding: .65rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+.sl-task button { display: block; font-size: .85rem; }
+@media (max-width: 767px) { .sl-hero { grid-template-columns: 1fr; gap: 1.5rem; } .sl-pitch h1 { max-width: none; } }
+@media (max-width: 420px) { .sl-tour { padding: .65rem; } .sl-window-head { padding-inline: .85rem; } }
