@@ -99,3 +99,51 @@ export const SAMPLE_SPECS: Record<ListFormat, SampleListSpec> = {
 export function sampleList(now = Date.now(), format: ListFormat = "shopping") {
   return buildSample(SAMPLE_SPECS[format], { now });
 }
+
+export function sampleMapList(now = Date.now(), format: ListFormat = "tasks") {
+  return buildSample(
+    {
+      format,
+      title: "Weekend neighborhood spots",
+      description: "Places to try around town.",
+      look: "map",
+      fields: [{ key: "kind", type: "choice", options: ["Eat", "Drink", "See", "Shop", "Stay"], key_by: "person" }],
+      items: [
+        {
+          want: "Cedar & Steam Coffee",
+          details: "Bright corner cafe for morning pour-over.",
+          fields: { kind: "Drink" },
+          place: { name: "Cedar & Steam Coffee", address: "418 NW Alder St, Portland, OR", lat: 45.5231, lng: -122.6765 },
+          updates: format === "shopping" ? undefined : [{ title: "Open daily 7am to 4pm", body: "Window seating faces the park blocks.", links: ["https://example.com/cedar-steam"], by: "Claude" }],
+          products: format === "shopping" ? [{ title: "House blend pour-over + pastry", store: "Cedar & Steam Coffee", price: "9.50", by: "Claude" }] : undefined,
+        },
+        {
+          want: "Harbor Street Books",
+          details: "Independent art and cooking section upstairs.",
+          fields: { kind: "Shop" },
+          place: { name: "Harbor Street Books", address: "1105 NW Couch St, Portland, OR", lat: 45.5236, lng: -122.6819 },
+        },
+        {
+          want: "Riverfront Botanical Walk",
+          details: "Loop along the water before sunset.",
+          fields: { kind: "See" },
+          place: { name: "Riverfront Botanical Walk", address: "900 SW Naito Pkwy, Portland, OR", lat: 45.5159, lng: -122.6746 },
+        },
+        {
+          want: "Lantern Noodle House",
+          status: "done",
+          doneNote: "Great hand-pulled noodles.",
+          bought: format === "shopping" ? 0 : undefined,
+          fields: { kind: "Eat" },
+          place: { name: "Lantern Noodle House", address: "2214 SE Hawthorne Blvd, Portland, OR", lat: 45.5122, lng: -122.6431 },
+          products: format === "shopping" ? [{ title: "Chili oil hand-pulled noodles", store: "Lantern Noodle House", price: "16.00", by: "Muse" }] : undefined,
+        },
+        {
+          want: "Pick up weekend transit pass",
+          details: "Grab at the station kiosk before heading out.",
+        },
+      ],
+    },
+    { now, id: "sample_map" },
+  );
+}

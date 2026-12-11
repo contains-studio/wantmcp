@@ -2,7 +2,7 @@ import type { UserSelf } from "../app/lib/types.ts";
 /**
  * In-memory state for the mock API. Everything resets when the process restarts.
  */
-import type { ActorRef, Attachment, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, PriceObservation, Purchase, Question, RoutineAgentProvider, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
+import type { ActorRef, Attachment, Comment, Completion, EntryKind, EventType, FieldType, ItemStatus, ListFormat, ListVisibility, MiniappBlueprintField, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, Place, PriceObservation, Purchase, Question, RoutineAgentProvider, SpamBy, Timestamp, WantEvent } from "../app/lib/types.ts";
 
 /** A stored price: older rows have no provenance yet (SPEC 12.5), the API fills it in. */
 export type PriceRow = Omit<PriceObservation, "source" | "source_url" | "checked_at" | "in_stock" | "verified"> &
@@ -130,6 +130,8 @@ export interface ItemRow {
   proposed_by?: { routine_id: string; routine_name: string; name_by: "person" | "agent" | "server"; note: string } | null;
   /** SPEC 30.4: values by field id, and who set each ("p" a person, "a" an agent). */
   fieldValues?: Record<string, { v: number | string; b: "p" | "a" }>;
+  /** SPEC 43: attached place (name, address, lat, lng). */
+  place?: Place | null;
   spam_at?: Timestamp | null;
   spam_by?: SpamBy | null;
 }

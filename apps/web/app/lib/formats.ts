@@ -83,7 +83,7 @@ export const FORMATS: Record<ListFormat, FormatInfo> = {
     waitingWriter: "No updates yet. Ask one of your connected agents to take this on.",
     defaultTheme: "today",
     defaultVisibility: "private",
-    suits: ["agenda", "calendar", "board", "sections", "today", "heat"],
+    suits: ["agenda", "calendar", "map", "board", "sections", "today", "heat"],
   },
   research: {
     format: "research",
@@ -130,7 +130,6 @@ export const EXTERNAL_LAYOUT_TITLES: Record<string, string> = {
   orders: "Orders and returns",
   renewals: "Renewals",
   compare: "Compare",
-  map: "Map",
   shelf: "Things I own",
 };
 

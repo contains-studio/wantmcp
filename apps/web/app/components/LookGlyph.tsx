@@ -78,6 +78,20 @@ const GLYPHS: Record<string, ReactNode | ((id: string) => ReactNode)> = {
       <rect x="7.4" y="18" width="10.5" height="1.6" rx="0.8" opacity="0.65" />
     </>
   ),
+  // Split panel + map pins: list rows on left, roads and pins on right.
+  map: (
+    <>
+      <path className="g-rule" d="M12.5 2v18" />
+      <rect className="g-want" x="2.5" y="4" width="7.5" height="2" rx="1" />
+      <rect x="2.5" y="8" width="6.2" height="1.5" rx="0.75" opacity="0.65" />
+      <rect x="2.5" y="11.2" width="7.2" height="1.5" rx="0.75" opacity="0.5" />
+      <rect x="2.5" y="14.4" width="5.5" height="1.5" rx="0.75" opacity="0.4" />
+      <path className="g-rule" d="M14.5 7.5l14-2.5M16 17l12-4.5M20.5 3.2l2.2 15.6" />
+      <circle className="g-want" cx="19" cy="9.2" r="2.2" />
+      <circle className="g-want" cx="25.5" cy="13.8" r="1.9" />
+      <circle className="g-box" cx="24.5" cy="6.2" r="1.5" />
+    </>
+  ),
   // 3-pane workspace: left sidebar, center task rows with selected highlight, right inspector pane.
   planner: (
     <>

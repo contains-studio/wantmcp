@@ -10,7 +10,7 @@ import { isAccountTheme, isAppearanceMode } from "../app/themes/account.ts";
  *
  * Sign-in: any email, code 123456.
  */
-import type { LeavePreview, LeaveResult, ListSpam, MiniappBlueprint, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, SpamComment, SpamEntry, SpamItem, SpamResult,
+import type { LeavePreview, LeaveResult, ListSpam, MiniappBlueprint, MiniappBlueprintRoutine, MiniappBlueprintSeedItem, NeedsYouCard, NeedsYouCounts, NeedsYouMedia, NeedsYouPage, Place, SpamComment, SpamEntry, SpamItem, SpamResult,
   ActivityEvent, ActorRef, AgentInfo, Attachment, BlueprintInstallOptions, BlueprintInstallResult, ClaimPreview, Skill, HandoverResult, ListWithSummary, UnclaimedListResult, Comment, Entry, EntryInput, EventType, FeedEntry, Item, ItemStatus, ListDetail, ListFormat, ListSummary, ListVisibility,
   ItemSummary, ListSummaryPage, Member, OpenQuestionsPage, Page, PriceInput, PriceObservation, PriceSource, PurchaseInput, Question, Reaction, TrafficReport, TrafficUsage, UserSelf, WantEvent, FieldPredicate,
 } from "../app/lib/types.ts";
@@ -205,6 +205,37 @@ function text(field: string, v: unknown, max: number, required = false): string 
   if (required && !s) throw invalid(`${field} is required`);
   if (s.length > max) throw invalid(`${field} is too long (max ${max})`);
   return s;
+}
+
+const PLACE_KEYS = ["name", "address", "lat", "lng"];
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+function placeCoord(v: unknown, field: string, limit: number): number | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > limit) {
+    throw invalid(`${field} must be a number from -${limit} to ${limit}`);
+  }
+  return round6(v);
+}
+
+/** SPEC 43: `undefined` leaves untouched, `null` clears, otherwise requires address or lat+lng. */
+function placeInput(raw: unknown): Place | null | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw invalid("place is an object: { name?, address?, lat?, lng? }, or null to clear it");
+  }
+  const o = raw as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    if (!PLACE_KEYS.includes(k)) throw invalid(`place.${k} is not part of a place (${PLACE_KEYS.join(", ")})`);
+  }
+  const name = o.name == null ? "" : text("place.name", o.name, 120);
+  const address = o.address == null ? "" : text("place.address", o.address, 300);
+  const lat = placeCoord(o.lat, "place.lat", 90);
+  const lng = placeCoord(o.lng, "place.lng", 180);
+  if ((lat === null) !== (lng === null)) throw invalid("place needs both lat and lng, or neither");
+  if (!address && lat === null) throw invalid("place needs an address, or lat and lng");
+  return { name: name || null, address: address || null, lat, lng };
 }
 
 function timestamp(field: string, v: unknown): string | null {
@@ -500,6 +531,7 @@ function itemOut(i: ItemRow, c: Caller): Item {
       (i.purchase ? { completed_at: i.purchase.purchased_at, completed_by: i.purchase.purchased_by, note: null, entry_id: i.purchase.entry_id } : null),
     ...(i.archived_at ? { archived_at: i.archived_at } : {}),
     ...(i.position != null ? { position: i.position } : {}),
+    ...(i.place ? { place: i.place } : {}),
     entry_counts: {
       listed: entries.filter((e) => e.status === "listed").length,
       suggested: writer ? entries.filter((e) => e.status === "suggested").length : 0,
@@ -2393,9 +2425,11 @@ function getItem(id: string): ItemRow {
 
 route("POST", "/lists/{id}/items", ({ caller, params, body }) => {
   const c = requireWriter(caller, getList(params[0]).id);
+  const place = placeInput(body.place);
   const i: ItemRow = {
     id: newId("itm"), list_id: params[0], text: text("text", body.text, 500, true), created_by: actorRef(c), created_at: nowIso(), purchase: null,
     details: text("details", body.details, 2000), due_at: timestampOrNull("due_at", body.due_at), status: "open", claimed_by: null, completion: null,
+    ...(place !== undefined ? { place } : {}),
   };
   // SPEC 30: values with the item, all or nothing (checked before the item is kept).
   if (body.fields !== undefined) setFields(c, i, body.fields);
@@ -2426,6 +2460,7 @@ route("PATCH", "/items/{id}", ({ caller, params, body }) => {
   if (body.text !== undefined || body.details !== undefined || body.due_at !== undefined) requireAuthorOrOwner(i.created_by, c, i.list_id, "item");
   if (body.fields !== undefined) setFields(c, i, body.fields);
   if (body.related !== undefined) setRelated(i, body.related);
+  if (body.place !== undefined) i.place = placeInput(body.place) ?? null;
   if (body.text !== undefined) {
     i.text = text("text", body.text, 500, true);
     i.text_by = c.kind === "agent" ? "agent" : "person";
@@ -2704,6 +2739,7 @@ route("GET", "/lists/{id}/summary", ({ caller, params }) => {
         id: full.id, url: full.url, text: full.text, details_preview: full.details.slice(0, 240), status: full.status, due_at: full.due_at,
         claimed_by: full.claimed_by, claimed_at: full.claimed_at, open_question: full.open_question, entry_counts: full.entry_counts,
         comment_count: full.comment_count, best_price: shopping ? bestPrice(i.id) : null,
+        ...(full.place ? { place: full.place } : {}),
       };
     });
   const page: ListSummaryPage = { list: listSummary(l, caller), items, next_cursor: null };

@@ -21,3 +21,15 @@ test("a page whose address carries a secret allows no analytics script, injected
   }
   for (const path of ["/", "/for/x", "/l/lst_x", "/connect", "/feedbackish", "/claimed"]) assert.ok(!secretInAddress(path), path);
 });
+
+test("list pages allow OpenFreeMap tiles, blob workers, and blob images without widening other pages", () => {
+  const directive = (csp: string, name: string) => csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${name} `))?.split(/\s+/).slice(1) ?? [];
+  const listCsp = contentSecurityPolicy("abc", true, "'none'", "/l/lst_demo");
+  assert.deepEqual(directive(listCsp, "connect-src"), ["'self'", "https://cloudflareinsights.com", "https://tiles.openfreemap.org"]);
+  assert.deepEqual(directive(listCsp, "worker-src"), ["'self'", "blob:"]);
+  assert.deepEqual(directive(listCsp, "img-src"), ["'self'", "https:", "data:", "blob:"]);
+
+  const homeCsp = contentSecurityPolicy("abc", true, "'none'", "/");
+  assert.deepEqual(directive(homeCsp, "worker-src"), []);
+  assert.deepEqual(directive(homeCsp, "img-src"), ["'self'", "https:", "data:"]);
+});

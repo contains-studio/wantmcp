@@ -15,6 +15,7 @@ import { gallery } from "./defs/gallery.ts";
 import { halloween } from "./defs/halloween.ts";
 import { heat } from "./defs/heat.ts";
 import { kwanzaa } from "./defs/kwanzaa.ts";
+import { map } from "./defs/map.ts";
 import { newYear } from "./defs/new-year.ts";
 import { planner } from "./defs/planner.ts";
 import { sections } from "./defs/sections.ts";
@@ -29,7 +30,7 @@ import { decodeSeed, encodeSeed, PRESETS, seedToTheme, THEME_SLUG_RE } from "./c
 import { lookView, type ThemeView } from "./view.ts";
 
 /** Templates: how a list is laid out. (The old Cards look, slug `default`, is retired: see resolveLook.) */
-export const TEMPLATES: Theme[] = [sheet, today, agenda, calendar, planner, doc, board, sections, heat, tracker, gallery];
+export const TEMPLATES: Theme[] = [sheet, today, agenda, calendar, map, planner, doc, board, sections, heat, tracker, gallery];
 
 /** Occasions: how a list is dressed, on any template. In calendar order from the end of November. */
 export const OCCASIONS: Theme[] = [blackFriday, cyberMonday, chanukah, christmas, kwanzaa, newYear, valentines, halloween, birthday];
@@ -112,7 +113,7 @@ export function parseLook(slug: string): Look | null {
 }
 
 /**
- * Returns an unrecognized/iOS layout slug (`groceries`, `orders`, `renewals`, `compare`, `map`, `shelf`, or any
+ * Returns an unrecognized/iOS layout slug (`groceries`, `orders`, `renewals`, `compare`, `shelf`, or any
  * future valid layout slug) stored on a list so Web settings never overwrite it on save. Returns null for known
  * web templates, empty/default slugs, or dressing-only slugs.
  */
@@ -126,8 +127,8 @@ export function externalLayoutOf(storedTheme: string | null | undefined): string
 }
 
 /**
- * Preserves an iOS/external layout slug (`groceries`, `map`, etc.) when saving theme settings or starting a list
- * from a `?look=` parameter, while combining it with any valid dressing (`map--ocean`, `map--c-12a594-s`).
+ * Preserves an iOS/external layout slug (`groceries`, `shelf`, etc.) when saving theme settings or starting a list
+ * from a `?look=` parameter, while combining it with any valid dressing (`groceries--ocean`, `groceries--c-12a594-s`).
  * Known web templates and switching away from an external layout resolve normally via `resolveLook`.
  */
 export function preserveLookSlug(rawSlug: string, format: ListFormat = "shopping", currentStoredTheme?: string | null): string {

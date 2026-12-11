@@ -8,7 +8,7 @@
  * - Every sample says it is a sample.
  */
 import type { ItemWithEntries } from "~/components/ListView";
-import type { ActorRef, Comment, Entry, ListFormat, ListSummary, PriceObservation } from "./types";
+import type { ActorRef, Comment, Entry, Field, FieldAuthor, FieldValue, ListFormat, ListSummary, Place, PriceObservation } from "./types";
 
 export type SampleAgent = "Claude" | "ChatGPT" | "Codex" | "Cursor" | "Grok" | "Muse" | "OpenClaw" | "Gemini";
 
@@ -56,6 +56,10 @@ export interface SampleItem {
   accepted?: number;
   /** Tasks: a note left when it was done. */
   doneNote?: string;
+  /** Map: place attached to this item. */
+  place?: Place;
+  /** Optional custom field values (by field key). */
+  fields?: Record<string, FieldValue>;
   products?: SampleProduct[];
   updates?: SampleUpdate[];
 }
@@ -67,10 +71,12 @@ export interface SampleListSpec {
   description?: string;
   /** A look slug (`sheet`, `christmas`, `today--chanukah`); defaults to the format's default layout. */
   look?: string;
+  /** Optional list custom fields for sample previews (e.g. Places `kind`). */
+  fields?: Field[];
   items: SampleItem[];
 }
 
-export type BuiltSample = { list: ListSummary; items: ItemWithEntries[]; prices: Record<string, PriceObservation[]>; comments: Comment[] };
+export type BuiltSample = { list: ListSummary & { fields?: Field[] }; items: ItemWithEntries[]; prices: Record<string, PriceObservation[]>; comments: Comment[] };
 
 /** What a sample list says it is, in its own kind's words (a tasks list has no stores or prices). */
 export const SAMPLE_NOTE: Record<ListFormat, string> = {
@@ -217,13 +223,20 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
             entry_id: boughtEntry.id,
           }
         : null,
+      ...(it.place ? { place: it.place } : {}),
+      ...(it.fields
+        ? {
+            fields: it.fields,
+            fields_by: Object.fromEntries(Object.keys(it.fields).map((k) => [k, "person" as FieldAuthor])),
+          }
+        : {}),
       entry_counts: { listed: entries.length, suggested: 0 },
       comment_count: 0,
       entries,
     } as unknown as ItemWithEntries;
   });
 
-  const list: ListSummary = {
+  const list: ListSummary & { fields?: Field[] } = {
     id: lid,
     url: pageUrl,
     title: spec.title,
@@ -235,6 +248,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
     updated_at: at(20 * MIN),
     my_role: null,
     theme: spec.look ?? null,
+    ...(spec.fields ? { fields: spec.fields } : {}),
     format: spec.format,
     visibility: "public",
   };

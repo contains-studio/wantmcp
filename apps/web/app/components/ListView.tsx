@@ -17,6 +17,7 @@ import { EntryCard } from "~/components/EntryCard";
 import { EntrySheet, SheetSortSelect, SORT_FROM, type SheetSort } from "~/components/EntrySheet";
 import { AgendaView } from "~/components/AgendaView";
 import { CalendarView, type CalendarRemindersData } from "~/components/CalendarView";
+import { MapView } from "~/components/MapView";
 import { PlannerView, type PlannerCollection } from "~/components/PlannerView";
 import { ItemIndex } from "~/components/ItemIndex";
 import { useListReorder, type ReorderMeta } from "~/components/ListReorder";
@@ -177,9 +178,10 @@ export function ListView(props: ListViewProps) {
   const isAgenda = layout === "agenda";
   const isPlanner = layout === "planner";
   const isCalendarLayout = layout === "calendar";
+  const isMapLayout = layout === "map";
   // Sections, Heat, Gallery, Agenda and (for tasks and research) Board show a compact index; each item opens in a panel.
   const indexKind = layout === "sections" || layout === "heat" || layout === "gallery" || layout === "agenda" || (layout === "board" && !shopping) ? layout : null;
-  const hasIndex = Boolean(indexKind || isCalendarLayout);
+  const hasIndex = Boolean(indexKind || isCalendarLayout || isMapLayout);
   const className = `${theme.className.replace(/\blayout-\w+\b/, `layout-${layout}`)} format-${fi.format}${hasIndex ? " has-index" : ""}${previewItems ? "" : " list-page"}`;
 
   // Row 2 of the header: counts, and for anyone but the owner, whose list it is and (if over a day) its age.
@@ -303,9 +305,9 @@ export function ListView(props: ListViewProps) {
     rowDrag: false,
     onReorder: handleFlatReorder,
   });
-  const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && (isAgenda || hasDatedItems(items, list.fields, { includeArchived: viewingArchived }));
+  const showCalendarTab = !preview && !thumbnail && !props.sample && !isCalendarLayout && !isMapLayout && (isAgenda || hasDatedItems(items, list.fields, { includeArchived: viewingArchived }));
   const isCalendar = showCalendarTab && searchParams.get("view") === "calendar";
-  const showAddItem = isWriter && !viewingArchived && !isCalendar && !isCalendarLayout;
+  const showAddItem = isWriter && !viewingArchived && !isCalendar && !isCalendarLayout && !isMapLayout;
   const sideBySideControls = showCalendarTab && showAddItem && items.length > 0 && !isAgenda;
   const calMonthParam = searchParams.get("month");
   const calDayParam = searchParams.get("day");
@@ -550,11 +552,25 @@ export function ListView(props: ListViewProps) {
           />
         ) : (
         <>
-        {!isWriter && !preview && !isCalendarLayout && items.length === 0 && (
+        {!isWriter && !preview && !isCalendarLayout && !isMapLayout && items.length === 0 && (
           <p className="text-ink-3">{cw.empty ? `${cw.empty}.` : `No ${fi.items} yet.`}</p>
         )}
 
-        {isCalendarLayout ? (
+        {isMapLayout ? (
+          <MapView
+            list={list}
+            items={previewItems ? effectiveItems.slice(0, Math.max(previewItems, 4)) : effectiveItems}
+            fi={fi}
+            doneWord={cw.done}
+            isWriter={isWriter}
+            isDone={isDone}
+            viewerHandle={user?.handle ?? null}
+            preview={preview}
+            thumbnail={thumbnail}
+            viewingArchived={viewingArchived}
+            fixedDark={theme.scheme === "dark"}
+          />
+        ) : isCalendarLayout ? (
           <CalendarView
             mode="layout"
             listId={list.id}
@@ -1807,7 +1823,7 @@ function ShareInvite({ listId, on, children }: { listId: string; on: boolean; ch
 
 type JustChecked = { itemId: string; text: string; shopping: boolean };
 /** Set by a box the moment it's checked, so the list can offer Undo even as the row moves to the Done group. */
-const CheckedContext = createContext<((c: JustChecked | null) => void) | null>(null);
+export const CheckedContext = createContext<((c: JustChecked | null) => void) | null>(null);
 const DONE_SHOWN = 3;
 
 /** "Bought “Wool socks”. Undo": right after a check-off, at the bottom of the screen, until undone or after a while. */

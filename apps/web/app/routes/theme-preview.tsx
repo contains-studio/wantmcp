@@ -8,7 +8,7 @@ import { FORMATS, formatOf } from "~/lib/formats";
 import type { ListFormat } from "~/lib/types";
 import { getThemeView, isOffered, parseLook } from "~/themes/catalogue.server";
 import { SEASON } from "~/lib/season";
-import { sampleList } from "~/themes/sample.server";
+import { sampleList, sampleMapList } from "~/themes/sample.server";
 
 export function loader({ request, params }: Route.LoaderArgs) {
   // The retired Cards layout: its page goes to the gallery; its occasion pages use Sheet.
@@ -25,7 +25,7 @@ export function loader({ request, params }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams.get("format");
   const natural: ListFormat = theme.natural;
   const format = q ? formatOf({ format: q as ListFormat }) : natural;
-  const sample = sampleList(Date.now(), format);
+  const sample = theme.layout === "map" ? sampleMapList(Date.now(), format) : sampleList(Date.now(), format);
   // ?items=0 or ?items=1 previews an empty or one-item list.
   const n = new URL(request.url).searchParams.get("items");
   if (n !== null && /^\d+$/.test(n)) sample.items = sample.items.slice(0, Number(n));
