@@ -5,6 +5,7 @@ import { ChecklistBox, CheckedContext, type ItemWithEntries } from "~/components
 import { formatDate } from "~/lib/format";
 import { listCountWords, type FormatInfo } from "~/lib/formats";
 import {
+  PLACE_ADDRESS_MAX,
   directionsUrl,
   formatDistance,
   haversineMeters,
@@ -59,6 +60,7 @@ export function MapView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [finderMode, setFinderMode] = useState<FinderMode | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [userLocationSeq, setUserLocationSeq] = useState(0);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
@@ -107,6 +109,7 @@ export function MapView({
       (pos) => {
         setLocationBusy(false);
         setUserLocation({ lat: round6(pos.coords.latitude), lng: round6(pos.coords.longitude) });
+        setUserLocationSeq((s) => s + 1);
       },
       (err) => {
         setLocationBusy(false);
@@ -166,7 +169,7 @@ export function MapView({
                 </label>
                 <label className="field">
                   <span className="label">Address (optional)</span>
-                  <input name="place_address" maxLength={300} placeholder="Address or neighborhood" className="input" />
+                  <input name="place_address" maxLength={PLACE_ADDRESS_MAX} placeholder="Address or neighborhood" className="input" />
                 </label>
                 <button type="submit" className="btn btn-want w-fit">
                   Add place
@@ -215,7 +218,7 @@ export function MapView({
               <input type="hidden" name="intent" value="add-item" />
               <div className="grid gap-2">
                 <input name="text" required maxLength={500} placeholder="Add a place name" aria-label="Place name" className="input" />
-                <input name="place_address" maxLength={300} placeholder="Address (optional)" aria-label="Address" className="input" />
+                <input name="place_address" maxLength={PLACE_ADDRESS_MAX} placeholder="Address (optional)" aria-label="Address" className="input" />
                 <button type="submit" className="btn btn-want btn-sm w-fit">
                   Add place
                 </button>
@@ -351,6 +354,7 @@ export function MapView({
             selectedId={selectedId}
             onSelect={(id) => setSelectedId(id)}
             userLocation={userLocation}
+            userLocationSeq={userLocationSeq}
             onRequestLocation={preview || thumbnail ? undefined : requestUserLocation}
             locationBusy={locationBusy}
             locationError={locationError}
@@ -798,7 +802,7 @@ function PlaceFinder({
               name="place_address"
               value={manualAddress}
               onChange={(e) => setManualAddress(e.target.value)}
-              maxLength={300}
+              maxLength={PLACE_ADDRESS_MAX}
               placeholder="Street, city"
               className="input"
             />

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Entry } from "./types.ts";
 import {
+  PLACE_ADDRESS_MAX,
+  PLACE_NAME_MAX,
   clusterSpots,
   coverPhotoForItem,
   directionsUrl,
@@ -192,6 +194,24 @@ describe("photonFeaturesToResults & distance helpers", () => {
     });
     assert.equal(results[1]?.suggestedKind, "Drink");
     assert.equal(results[1]?.address, "418 NW Alder St, Portland, Oregon, United States");
+  });
+
+  test("clamps overlong Photon place names and addresses to API limits", () => {
+    const longName = "N".repeat(PLACE_NAME_MAX + 50);
+    const longStreet = "S".repeat(PLACE_ADDRESS_MAX + 50);
+    const results = photonFeaturesToResults({
+      type: "FeatureCollection",
+      features: [
+        {
+          geometry: { type: "Point", coordinates: [-122.67, 45.52] },
+          properties: { osm_type: "N", osm_id: 1, name: longName, street: longStreet, city: "Portland" },
+        },
+      ],
+    });
+    assert.equal(PLACE_NAME_MAX, 120);
+    assert.equal(PLACE_ADDRESS_MAX, 300);
+    assert.equal(results[0]?.name.length, PLACE_NAME_MAX);
+    assert.equal(results[0]?.address?.length, PLACE_ADDRESS_MAX);
   });
 
   test("calculates haversine distance, formats distances, and creates directions URL", () => {

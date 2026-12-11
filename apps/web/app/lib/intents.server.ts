@@ -4,7 +4,7 @@ import { api, ApiError, formError } from "./api.server";
 import { detailsPatch } from "./details";
 import { dueDate } from "./due";
 import { fileError } from "./files";
-import { parsePlaceCoords } from "./places";
+import { PLACE_ADDRESS_MAX, PLACE_NAME_MAX, parsePlaceCoords } from "./places";
 import { assertSameOrigin } from "./session.server";
 import type { Place } from "./types";
 import { markCommentSpam, markEntrySpam, markItemSpam } from "./spam.server";
@@ -21,19 +21,21 @@ function parsePlaceForm(form: FormData): { present: boolean; value: Place | null
   if (str(form, "place_clear") === "1") return { present: true, value: null };
   const hasAnyKey = ["place_name", "place_address", "place_lat", "place_lng"].some((k) => form.has(k));
   if (!hasAnyKey) return { present: false, value: null };
-  const name = str(form, "place_name") || null;
-  const address = str(form, "place_address") || null;
+  const rawName = str(form, "place_name");
+  const rawAddress = str(form, "place_address");
   const { coords, error } = parsePlaceCoords(str(form, "place_lat"), str(form, "place_lng"));
   if (error) return { present: true, value: null, error };
-  if (!name && !address && !coords) return { present: false, value: null };
+  if (!rawName && !rawAddress && !coords) return { present: false, value: null };
+  const name = rawName ? rawName.slice(0, PLACE_NAME_MAX).trim() : "";
+  const address = rawAddress ? rawAddress.slice(0, PLACE_ADDRESS_MAX).trim() : "";
   if (!address && !coords) {
     return { present: true, value: null, error: "Give an address or coordinates on the map." };
   }
   return {
     present: true,
     value: {
-      name: name ? name.slice(0, 120) : null,
-      address: address ? address.slice(0, 300) : null,
+      name: name || null,
+      address: address || null,
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
     },

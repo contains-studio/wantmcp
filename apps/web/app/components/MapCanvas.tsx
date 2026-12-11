@@ -199,6 +199,7 @@ export interface MapCanvasProps<T extends PlaceItemLike> {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   userLocation?: { lat: number; lng: number } | null;
+  userLocationSeq?: number;
   onRequestLocation?: () => void;
   locationBusy?: boolean;
   locationError?: string | null;
@@ -216,6 +217,7 @@ export function MapCanvas<T extends PlaceItemLike>({
   selectedId,
   onSelect,
   userLocation = null,
+  userLocationSeq = 0,
   onRequestLocation,
   locationBusy = false,
   locationError = null,
@@ -235,13 +237,13 @@ export function MapCanvas<T extends PlaceItemLike>({
   const userMarkerRef = useRef<Marker | null>(null);
   const pickMarkerRef = useRef<Marker | null>(null);
   const initialFitDoneRef = useRef(false);
+  const lastCenteredLocSeqRef = useRef(0);
 
   const [hydrated, setHydrated] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [fitAll, setFitAll] = useState(false);
   const [zoomCount, setZoomCount] = useState(0);
-  const [mapEpoch, setMapEpoch] = useState(0);
-  const centeredLocationRef = useRef<{ lat: number; lng: number } | null>(null);
+  const [mapInstanceId, setMapInstanceId] = useState(0);
 
   const mappedSpots = useMemo(() => spots.filter((s) => s.hasCoords && s.coords !== null), [spots]);
   const grouped = useMemo(() => mainGroup(mappedSpots), [mappedSpots]);
@@ -400,7 +402,7 @@ export function MapCanvas<T extends PlaceItemLike>({
           fitToSpots(fitAll ? mappedSpots : grouped.main, { instant: true });
         }
         syncMarkersRef.current();
-        setMapEpoch((n) => n + 1);
+        if (!cancelled) setMapInstanceId((n) => n + 1);
       } catch {
         if (!cancelled) setFallback(true);
       }
@@ -418,6 +420,7 @@ export function MapCanvas<T extends PlaceItemLike>({
       pickMarkerRef.current = null;
       mapInstance?.remove();
       mapRef.current = null;
+      initialFitDoneRef.current = false;
     };
     // Intentionally mounted once per live MapCanvas instance; spot updates run via syncMarkers & effects.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -425,18 +428,18 @@ export function MapCanvas<T extends PlaceItemLike>({
 
   // Keep markers & initial camera synced when spots or selection change.
   useEffect(() => {
-    if (!mapRef.current || !runtimeRef.current) return;
+    if (!mapInstanceId || !mapRef.current || !runtimeRef.current) return;
     if (mappedSpots.length > 0 && !initialFitDoneRef.current) {
       initialFitDoneRef.current = true;
       fitToSpots(fitAll ? mappedSpots : grouped.main, { instant: true });
     }
     syncMarkers();
-  }, [mappedSpots, grouped.main, fitAll, syncMarkers, fitToSpots, zoomCount]);
+  }, [mapInstanceId, mappedSpots, grouped.main, fitAll, syncMarkers, fitToSpots, zoomCount]);
 
   // Center gently on newly selected pin only if it lies outside the inner 70% of the viewport.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedSpot?.coords) return;
+    if (!mapInstanceId || !map || !selectedSpot?.coords) return;
     const { lat, lng } = selectedSpot.coords;
     const bounds = map.getBounds?.();
     if (bounds) {
@@ -457,16 +460,15 @@ export function MapCanvas<T extends PlaceItemLike>({
       zoom: Math.max(map.getZoom(), 13.5),
       duration: animate ? 280 : 0,
     });
-  }, [selectedSpot]);
+  }, [mapInstanceId, selectedSpot]);
 
   // User location marker.
   useEffect(() => {
     const map = mapRef.current;
     const lib = runtimeRef.current;
-    if (!map || !lib) return;
     userMarkerRef.current?.remove();
     userMarkerRef.current = null;
-    if (!userLocation) return;
+    if (!mapInstanceId || !map || !lib || !userLocation) return;
 
     const dot = document.createElement("div");
     dot.className = "map-user-dot";
@@ -474,24 +476,32 @@ export function MapCanvas<T extends PlaceItemLike>({
     userMarkerRef.current = new lib.Marker({ element: dot, anchor: "center" })
       .setLngLat([userLocation.lng, userLocation.lat])
       .addTo(map);
-    if (centeredLocationRef.current !== userLocation) {
-      centeredLocationRef.current = userLocation;
-      map.easeTo({
-        center: [userLocation.lng, userLocation.lat],
-        zoom: Math.max(map.getZoom(), 13),
-        duration: prefersReducedMotion() ? 0 : 320,
-      });
-    }
-  }, [userLocation, mapEpoch]);
+    return () => {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+    };
+  }, [userLocation, mapInstanceId]);
+
+  // Recenter when "My location" completes (or once MapLibre finishes booting after a click).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapInstanceId || !map || !userLocation) return;
+    if (userLocationSeq <= lastCenteredLocSeqRef.current) return;
+    lastCenteredLocSeqRef.current = userLocationSeq;
+    map.easeTo({
+      center: [userLocation.lng, userLocation.lat],
+      zoom: Math.max(map.getZoom(), 13),
+      duration: prefersReducedMotion() ? 0 : 320,
+    });
+  }, [userLocation, userLocationSeq, mapInstanceId]);
 
   // Pick-mode pin marker.
   useEffect(() => {
     const map = mapRef.current;
     const lib = runtimeRef.current;
-    if (!map || !lib) return;
     pickMarkerRef.current?.remove();
     pickMarkerRef.current = null;
-    if (!pickMode || !pickedCoords) return;
+    if (!mapInstanceId || !map || !lib || !pickMode || !pickedCoords) return;
 
     const el = document.createElement("div");
     el.className = "map-pick-pin";
@@ -499,7 +509,11 @@ export function MapCanvas<T extends PlaceItemLike>({
     pickMarkerRef.current = new lib.Marker({ element: el, anchor: "center" })
       .setLngLat([pickedCoords.lng, pickedCoords.lat])
       .addTo(map);
-  }, [pickMode, pickedCoords, mapEpoch]);
+    return () => {
+      pickMarkerRef.current?.remove();
+      pickMarkerRef.current = null;
+    };
+  }, [pickMode, pickedCoords, mapInstanceId]);
 
   const showStaticSvg = staticOnly || !hydrated || fallback;
 

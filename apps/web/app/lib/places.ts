@@ -7,6 +7,10 @@
  */
 import type { Entry, Item, Place } from "./types.ts";
 
+/** Maximum place name and address lengths enforced by the server API (`SPEC 43`). */
+export const PLACE_NAME_MAX = 120;
+export const PLACE_ADDRESS_MAX = 300;
+
 export type PlaceKind = "eat" | "drink" | "see" | "shop" | "stay" | "pin";
 export type SuggestedKindLabel = "Eat" | "Drink" | "See" | "Shop" | "Stay";
 
@@ -365,16 +369,18 @@ export function photonFeaturesToResults(geojson: unknown): PlaceSearchResult[] {
       if (i === 0 && part.toLowerCase() === rawName.toLowerCase()) return false;
       return arr.findIndex((x) => x.toLowerCase() === part.toLowerCase()) === i;
     });
-    const address = addressParts.length > 0 ? addressParts.join(", ") : null;
+    const address = addressParts.length > 0 ? addressParts.join(", ").slice(0, PLACE_ADDRESS_MAX).trim() || null : null;
+    const clampedName = rawName.slice(0, PLACE_NAME_MAX).trim();
+    if (!clampedName) continue;
 
-    const dedupeKey = `${rawName.toLowerCase()}|${coords.lat.toFixed(4)}|${coords.lng.toFixed(4)}`;
+    const dedupeKey = `${clampedName.toLowerCase()}|${coords.lat.toFixed(4)}|${coords.lng.toFixed(4)}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
     const osmId = `${asStr(p.osm_type)}${typeof p.osm_id === "number" || typeof p.osm_id === "string" ? String(p.osm_id) : String(idx)}`;
     results.push({
       id: osmId || `ph_${idx}`,
-      name: rawName,
+      name: clampedName,
       address,
       lat: coords.lat,
       lng: coords.lng,
