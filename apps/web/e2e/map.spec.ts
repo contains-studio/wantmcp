@@ -11,13 +11,21 @@ const STUB_STYLE = JSON.stringify({
   layers: [],
 });
 
+function isOpenFreeMapUrl(raw: string): boolean {
+  try {
+    return new URL(raw).hostname === "tiles.openfreemap.org";
+  } catch {
+    return false;
+  }
+}
+
 test.beforeEach(resetMock);
 
 test("/themes?layout=map and /themes/map preview the Map layout without external map tile requests", async ({ page }) => {
   const tileRequests: string[] = [];
   const errors: string[] = [];
   page.on("request", (req) => {
-    if (req.url().includes("tiles.openfreemap.org")) tileRequests.push(req.url());
+    if (isOpenFreeMapUrl(req.url())) tileRequests.push(req.url());
   });
   page.on("pageerror", (e) => errors.push(e.message));
 
@@ -42,7 +50,7 @@ test("map list end-to-end: empty invitation, Photon search, unmapped attach, pla
 
   const tileRequests: string[] = [];
   page.on("request", (req) => {
-    if (req.url().includes("tiles.openfreemap.org")) tileRequests.push(req.url());
+    if (isOpenFreeMapUrl(req.url())) tileRequests.push(req.url());
   });
 
   await signIn(page, freshEmail("map-flow"));
