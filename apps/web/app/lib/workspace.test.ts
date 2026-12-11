@@ -16,7 +16,7 @@ test("only this plugin's remote host and sandbox can frame the workspace", () =>
   const hash = createHash("sha256").update("https://mcp.wantmcp.com/mcp").digest("hex").slice(0, 32);
   assert.equal(headers.get("content-security-policy"), [
     "script-src 'nonce-abc'", "object-src 'none'",
-    "frame-ancestors 'self' https://chatgpt.com https://workspace-wantmcp-com.web-sandbox.oaiusercontent.com " +
+    "frame-ancestors 'self' https://chatgpt.com https://wantmcp-com.web-sandbox.oaiusercontent.com https://workspace-wantmcp-com.web-sandbox.oaiusercontent.com " +
       `https://mcp-endpoint-${hash}.web-sandbox.oaiusercontent.com`,
   ].join("; "));
   assert.equal(headers.get("cache-control"), "private, no-store");
@@ -82,5 +82,7 @@ test("workspace entry is an uncached frame-protected document with no attached s
   assert.ok(nonce);
   const policy = entry.headers.get("content-security-policy")!;
   assert.ok(policy.includes(`script-src 'nonce-${nonce}'`));
-  assert.ok(policy.includes("frame-ancestors 'self' https://chatgpt.com "));
+  const pageHeaders = new Headers();
+  applyWorkspaceHeaders(workspace, pageHeaders);
+  assert.equal(policy.split("; ").find(value => value.startsWith("frame-ancestors ")), pageHeaders.get("content-security-policy"));
 });

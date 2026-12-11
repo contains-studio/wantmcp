@@ -6,6 +6,7 @@ export const WORKSPACE_ORIGIN = "https://workspace.wantmcp.com";
 const ANCESTORS = [
   "'self'",
   "https://chatgpt.com",
+  "https://wantmcp-com.web-sandbox.oaiusercontent.com",
   "https://workspace-wantmcp-com.web-sandbox.oaiusercontent.com",
   "https://mcp-endpoint-5d78971a03c5c79bb60b5e5d924dd45e.web-sandbox.oaiusercontent.com",
 ].join(" ");
