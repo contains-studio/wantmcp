@@ -10,7 +10,7 @@ import { useRootData } from "~/lib/hooks";
 import { occasionsByDate, SEASON } from "~/lib/season";
 import { getThemeView, lookSlug, occasionViews, presetViews, resolveLook, templateViews } from "~/themes/catalogue.server";
 import { PRESETS } from "~/themes/custom";
-import { sampleList } from "~/themes/sample.server";
+import { sampleList, sampleMapList } from "~/themes/sample.server";
 import type { ThemeView } from "~/themes/view";
 
 /**
@@ -51,7 +51,7 @@ export function loader({ request }: Route.LoaderArgs) {
     };
   });
   const season = occ && template === "sheet" && chosen.natural === "shopping" && SEASON.occasions.includes(occ.slug) ? { slug: occ.slug, name: occ.name } : null;
-  const samples = { shopping: sampleList(now, "shopping"), tasks: sampleList(now, "tasks"), research: sampleList(now, "research") };
+  const samples = { shopping: sampleList(now, "shopping"), tasks: sampleList(now, "tasks"), research: sampleList(now, "research"), map: sampleMapList(now) };
   return { templates: templateViews(), presets, occasions, chosen, template, occasion, season, samples, origin: siteOrigin(request) };
 }
 
@@ -103,7 +103,7 @@ function Choice({ to, current, view, sample, origin, label, note }: { to: string
 export default function Themes({ loaderData }: Route.ComponentProps) {
   const { templates, presets, occasions, chosen, template, occasion, season, samples, origin } = loaderData;
   const { user } = useRootData();
-  const sample = samples[chosen.natural];
+  const sample = chosen.layout === "map" ? samples.map : samples[chosen.natural];
   const startHref = season ? `/start?occasion=${season.slug}` : `/app/new?${new URLSearchParams({ format: chosen.natural, look: chosen.slug })}`;
   const q = (t: string, o: string | null, param: "occasion" | "theme" = "occasion") => `?layout=${t}${o ? `&${param}=${o}` : ""}`;
   return (
@@ -124,7 +124,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               to={q(t.template, occasion, chosen.group === "preset" || chosen.group === "custom" ? "theme" : "occasion")}
               current={t.template === template}
               view={t}
-              sample={samples[t.natural]}
+              sample={t.layout === "map" ? samples.map : samples[t.natural]}
               origin={origin}
               label={t.name}
               note={t.caption}
@@ -193,7 +193,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               to={q(template, o.occasion)}
               current={o.occasion === occasion}
               view={o}
-              sample={samples[o.natural]}
+              sample={o.layout === "map" ? samples.map : samples[o.natural]}
               origin={origin}
               label={o.name.split(" · ").pop()!}
               note={o.caption}
@@ -234,7 +234,7 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
               origin={origin}
               theme={chosen}
               preview
-              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" || chosen.layout === "planner" || chosen.layout === "calendar" ? 4 : 1}
+              previewItems={chosen.layout === "board" || chosen.layout === "heat" || chosen.layout === "sections" || chosen.layout === "agenda" || chosen.layout === "planner" || chosen.layout === "calendar" || chosen.layout === "map" ? 4 : 1}
             />
           </div>
         </div>

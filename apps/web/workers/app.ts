@@ -111,6 +111,10 @@ export default {
         errorLine({ kind: "server_error", ref: trace.ref, route: url.pathname, status: res.status, build: __BUILD_ID__, upstream_request_id: trace.upstreamRequestId }),
       );
     }
+    // Opt-in browser geolocation for "My location" sorting on list pages only; off everywhere else.
+    if (/^\/l\//.test(url.pathname) && !res.headers.has("Permissions-Policy")) {
+      res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self), interest-cohort=()");
+    }
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!res.headers.has(k)) res.headers.set(k, v);
     if (NOINDEX.test(url.pathname) || res.status === 404) res.headers.set("X-Robots-Tag", "noindex");
     // Lets an open tab notice it is running an older build than the server (app/lib/build.ts).

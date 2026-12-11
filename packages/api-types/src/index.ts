@@ -144,6 +144,20 @@ export interface Completion {
   entry_id: string | null;
 }
 
+export interface Place {
+  name: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface PlaceInput {
+  name?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+}
+
 export interface Item {
   id: string;
   list_id: string;
@@ -199,6 +213,8 @@ export interface Item {
   created_at: Timestamp;
   /** Shopping lists only; null elsewhere. */
   purchase: Purchase | null;
+  /** SPEC 43: a place on the item (name, address, coordinates). Absent or null when unset. */
+  place?: Place | null;
   /** Counts of entries by status. `suggested` is 0 unless the caller can write the list. */
   entry_counts: { listed: number; suggested: number };
   comment_count: number;
@@ -675,6 +691,8 @@ export interface ItemSummary {
   open_question: Question | null;
   entry_counts: { listed: number; suggested: number };
   comment_count: number;
+  /** SPEC 43: a place on the item, when set. */
+  place?: Place | null;
   /** Shopping lists: lowest current price checked within 24 hours, verified preferred. Null elsewhere or if none. */
   best_price: BestPrice | null;
 }
@@ -722,6 +740,7 @@ export interface ItemInput {
   text: string; // 1..500
   details?: string; // 0..2000
   due_at?: Timestamp | null;
+  place?: PlaceInput | null;
 }
 
 /** POST /lists/{id}/items/reorder. */

@@ -63,9 +63,10 @@ export type FontKey = keyof typeof FONTS;
  * gallery: a masonry of photo cards, one per item, items open in a panel ·
  * agenda: daily time-bucketed to-do cards with To Do / Calendar tabs, items open in a panel ·
  * planner: 3-pane task workspace with left Smart Views/Labels sidebar, center task list, and docked right inspector ·
- * calendar: interactive month grid with chosen day's items, quick reschedule, add onto a day, and inline reminders.
+ * calendar: interactive month grid with chosen day's items, quick reschedule, add onto a day, and inline reminders ·
+ * map: places plotted on an interactive map alongside a list of spots to visit and photos of places visited.
  */
-export type Layout = "grid" | "list" | "rows" | "board" | "sheet" | "sections" | "heat" | "gallery" | "agenda" | "planner" | "calendar";
+export type Layout = "grid" | "list" | "rows" | "board" | "sheet" | "sections" | "heat" | "gallery" | "agenda" | "planner" | "calendar" | "map";
 
 /**
  * Generic style switches defined once in app.css (`.t-<trait>`). `common` is the exception: the rules six layouts share

@@ -1,0 +1,936 @@
+/* Map layout (SPEC 43 + SPEC 53): OpenFreeMap + MapLibre GL JS alongside the places panel.
+   Uses only theme custom properties (--paper, --card, --sunk, --ink, --want, etc.) so every preset,
+   custom seed, and occasion works cleanly in light and dark mode. */
+
+.themed.tpl-map {
+  background: var(--paper);
+}
+
+.themed.tpl-map > .wrap,
+.themed.tpl-map .list-hero > .wrap {
+  max-width: 78rem;
+}
+
+.themed.tpl-map .list-hero > .wrap {
+  padding-block: 1.35rem 0.6rem;
+}
+
+.themed.tpl-map > .wrap {
+  padding-block: 1rem 3.5rem;
+  gap: 1.25rem;
+}
+
+.themed.tpl-map .list-title-mark {
+  display: inline-block;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-inline-end: 0.45em;
+  vertical-align: -0.15em;
+  padding: 2px;
+  border: 2px solid var(--want);
+  border-radius: 50%;
+  background: conic-gradient(var(--want) calc(var(--list-progress, 0) * 360deg), transparent 0) content-box;
+}
+
+/* Split layout: map on top on phone (< 900px), panel left + sticky map right on desktop */
+.themed.tpl-map .map-layout-split {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  align-items: start;
+}
+
+.themed.tpl-map .map-stage {
+  order: -1;
+  min-width: 0;
+}
+
+.themed.tpl-map .map-panel {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  align-content: start;
+}
+
+@media (min-width: 900px) {
+  .themed.tpl-map .map-layout-split {
+    grid-template-columns: minmax(20.5rem, 24.5rem) minmax(0, 1fr);
+    gap: 1.35rem;
+  }
+
+  .themed.tpl-map .map-stage {
+    order: 0;
+    position: sticky;
+    top: 4.5rem;
+  }
+}
+
+/* Panel header & list sections */
+.themed.tpl-map .map-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.themed.tpl-map .map-panel-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.themed.tpl-map .map-panel-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.themed.tpl-map .map-sort-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--want-soft);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.themed.tpl-map .map-section {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.themed.tpl-map .map-section-h {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.themed.tpl-map .map-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.themed.tpl-map .map-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--r-ctl, 0.75rem);
+  border: 1px solid var(--line);
+  background: var(--card);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.themed.tpl-map .map-row.is-selected {
+  border-color: var(--want);
+  background: var(--want-soft);
+}
+
+.themed.tpl-map .map-row.is-done .map-row-title {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Crisp 22px round checkbox centered inside a full 44px touch target */
+.themed.tpl-map .map-row .check-toggle {
+  position: relative;
+  isolation: isolate;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 -0.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--card);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.themed.tpl-map .map-row button.check-toggle::before,
+.themed.tpl-map .map-row .check-toggle.is-checked::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.4rem;
+  height: 1.4rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: transparent;
+  z-index: -1;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.themed.tpl-map .map-row button.check-toggle:hover::before {
+  border-color: var(--want);
+}
+
+.themed.tpl-map .map-row .check-toggle[aria-checked="true"],
+.themed.tpl-map .map-row .check-toggle.is-checked {
+  background: transparent;
+  border-color: transparent;
+  color: var(--card);
+}
+
+.themed.tpl-map .map-row .check-toggle[aria-checked="true"]::before,
+.themed.tpl-map .map-row .check-toggle.is-checked::before {
+  background: var(--deal);
+  border-color: var(--deal);
+}
+
+.themed.tpl-map .map-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-row-coin {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--want);
+  color: var(--want-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.themed.tpl-map .map-row-coin.is-done {
+  background: var(--card);
+  color: var(--want);
+  border: 2px solid var(--want);
+}
+
+.themed.tpl-map .map-row-coin.is-unmapped {
+  background: var(--sunk);
+  color: var(--ink-2);
+  border: 1px solid var(--line-strong);
+}
+
+.themed.tpl-map .map-kind-svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.themed.tpl-map .map-row-photo {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--want);
+}
+
+.themed.tpl-map .map-row-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.themed.tpl-map .map-row-title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.themed.tpl-map .map-row-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  line-height: 1.3;
+}
+
+.themed.tpl-map .map-row-kind {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.themed.tpl-map .map-row-dist {
+  font-variant-numeric: tabular-nums;
+}
+
+.themed.tpl-map .map-row-find {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--line-strong);
+  background: var(--sunk);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-row-find:hover {
+  border-color: var(--want);
+  background: var(--want-soft);
+}
+
+.themed.tpl-map .map-been-group {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+}
+
+.themed.tpl-map .map-been-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* Selected Place Card inside panel */
+.themed.tpl-map .map-place-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--r-card, 0.9rem);
+  border: 1.5px solid var(--want);
+  background: var(--card);
+}
+
+.themed.tpl-map .map-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.themed.tpl-map .map-card-heading {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.themed.tpl-map .map-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.themed.tpl-map .map-card-done-pill {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--deal-soft);
+  color: var(--deal);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.themed.tpl-map .map-card-dist {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.themed.tpl-map .map-card-close {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.themed.tpl-map .map-card-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.themed.tpl-map .map-card-place-name,
+.themed.tpl-map .map-card-addr,
+.themed.tpl-map .map-card-details {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.themed.tpl-map .map-card-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.themed.tpl-map .map-card-field {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.themed.tpl-map .map-card-field dt {
+  color: var(--ink-3);
+}
+
+.themed.tpl-map .map-card-field dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.themed.tpl-map .map-card-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.themed.tpl-map .map-card-photo-link {
+  display: block;
+  width: 3.75rem;
+  height: 3.75rem;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  border: 1px solid var(--line);
+}
+
+.themed.tpl-map .map-card-photo-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.themed.tpl-map .map-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.themed.tpl-map .map-card-actions .btn-sm {
+  padding-inline: 0.65rem;
+  font-size: 0.84rem;
+}
+
+/* Place Finder */
+.themed.tpl-map .map-finder {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--r-card, 0.9rem);
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+}
+
+.themed.tpl-map .map-finder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.themed.tpl-map .map-finder-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.themed.tpl-map .map-finder-privacy {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  line-height: 1.35;
+}
+
+.themed.tpl-map .map-finder-results {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.15rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.themed.tpl-map .map-finder-hit {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-finder-hit:hover {
+  border-color: var(--want);
+  background: var(--want-soft);
+}
+
+.themed.tpl-map .map-finder-hit-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.themed.tpl-map .map-finder-hit-addr {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+
+.themed.tpl-map .map-finder-hit-kind {
+  justify-self: start;
+  margin-top: 0.15rem;
+}
+
+.themed.tpl-map .map-manual-fold {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+
+.themed.tpl-map .map-manual-coords {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* Empty invitation */
+.themed.tpl-map .map-empty-wrap {
+  padding-block: 1rem 2rem;
+}
+
+.themed.tpl-map .map-empty-card {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  max-width: 34rem;
+  padding: 1.75rem;
+  border-radius: var(--r-card, 1rem);
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.themed.tpl-map .map-empty-badge {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--want-soft);
+  color: var(--want);
+}
+
+.themed.tpl-map .map-empty-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.themed.tpl-map .map-empty-copy {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* Map stage & canvas */
+.themed.tpl-map .map-canvas-shell {
+  position: relative;
+  height: min(44vh, 21rem);
+  min-height: 15rem;
+  border-radius: var(--r-card, 1rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+}
+
+@media (min-width: 900px) {
+  .themed.tpl-map .map-canvas-shell {
+    height: min(72vh, 42rem);
+    min-height: 28rem;
+  }
+}
+
+.themed.tpl-map .map-canvas-shell.is-picking {
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 2px var(--want);
+}
+
+.themed.tpl-map .map-libre-container,
+.themed.tpl-map .map-svg-fallback {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.themed.tpl-map .map-svg-bg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.themed.tpl-map .map-svg-land {
+  fill: var(--sunk);
+}
+
+.themed.tpl-map .map-svg-water {
+  fill: color-mix(in srgb, var(--want) 12%, var(--paper));
+}
+
+.themed.tpl-map .map-svg-park {
+  fill: color-mix(in srgb, var(--deal) 16%, var(--paper));
+}
+
+.themed.tpl-map .map-svg-roads {
+  stroke: var(--card);
+}
+
+.themed.tpl-map .map-svg-pin {
+  fill: var(--want);
+  stroke: var(--card);
+  stroke-width: 3;
+}
+
+.themed.tpl-map .map-svg-pin-dot {
+  fill: var(--want-ink);
+}
+
+.themed.tpl-map .map-svg-pin-done {
+  fill: var(--card);
+  stroke: var(--want);
+  stroke-width: 3;
+}
+
+.themed.tpl-map .map-svg-pin-done-dot {
+  fill: var(--want);
+}
+
+/* Pin coins, photos & clusters */
+.themed.tpl-map .map-pin-wrap {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.themed.tpl-map .map-pin-wrap.is-selected {
+  z-index: 10;
+}
+
+.themed.tpl-map .map-fallback-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.themed.tpl-map .map-coin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-coin-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 50%;
+  border: 2.5px solid var(--card);
+  background: var(--want);
+  color: var(--want-ink);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.24);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.themed.tpl-map .map-coin-disc.is-done {
+  background: var(--card);
+  color: var(--want);
+  border-color: var(--want);
+}
+
+.themed.tpl-map .map-coin-disc.is-photo {
+  overflow: visible;
+  padding: 0;
+}
+
+.themed.tpl-map .map-coin-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.themed.tpl-map .map-coin-badge {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.2rem;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--want);
+  color: var(--want-ink);
+  border: 1.5px solid var(--card);
+}
+
+.themed.tpl-map .map-coin-disc.is-selected {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--want) 35%, transparent), 0 6px 16px rgb(0 0 0 / 0.28);
+}
+
+.themed.tpl-map .map-pin-label {
+  position: absolute;
+  top: calc(100% + 0.1rem);
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.16rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+
+.themed.tpl-map .map-cluster-coin {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-cluster-disc {
+  display: grid;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 2.5px solid var(--card);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+}
+
+.themed.tpl-map .map-user-dot {
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  background: #2563eb;
+  box-shadow: 0 0 0 5px rgb(37 99 235 / 0.25);
+}
+
+.themed.tpl-map .map-pick-pin {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  border: 3px solid var(--card);
+  background: var(--danger);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.32);
+}
+
+/* Overlays & attribution */
+.themed.tpl-map .map-pick-banner {
+  position: absolute;
+  top: 0.7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.24);
+  pointer-events: none;
+}
+
+.themed.tpl-map .map-outlier-pill {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 0.76rem;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.16);
+}
+
+.themed.tpl-map .map-pill-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-controls {
+  position: absolute;
+  right: 0.7rem;
+  top: 0.7rem;
+  z-index: 4;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.themed.tpl-map .map-ctrl-btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+}
+
+.themed.tpl-map .map-ctrl-btn:hover {
+  border-color: var(--want);
+  background: var(--want-soft);
+}
+
+.themed.tpl-map .map-ctrl-btn.is-on {
+  border-color: var(--want);
+  background: var(--want);
+  color: var(--want-ink);
+}
+
+.themed.tpl-map .map-loc-error {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 2.2rem;
+  z-index: 4;
+  margin: 0;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+
+.themed.tpl-map .map-attribution {
+  position: absolute;
+  left: 0.65rem;
+  bottom: 0.5rem;
+  right: 0.65rem;
+  z-index: 3;
+  margin: 0;
+  width: fit-content;
+  max-width: calc(100% - 1.3rem);
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  color: var(--ink-2);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+/* Preview thumbnails (/themes cards & LookFrame) */
+.theme-thumb .themed.tpl-map .map-layout-split {
+  grid-template-columns: 11.25rem 1fr;
+  gap: 0.55rem;
+}
+
+.theme-thumb .themed.tpl-map .map-stage {
+  order: 0;
+  position: static;
+}
+
+.theme-thumb .themed.tpl-map .map-canvas-shell {
+  height: 11.5rem;
+  min-height: 0;
+}
+
+.theme-thumb .themed.tpl-map .check-toggle {
+  display: none;
+}
+
+.theme-thumb .themed.tpl-map .map-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.2rem 0.35rem;
+}
+
+.theme-thumb .themed.tpl-map .map-row-coin {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.theme-thumb .themed.tpl-map .map-row-main {
+  min-height: 0;
+  gap: 0.4rem;
+  padding: 0.05rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .themed.tpl-map .map-coin-disc,
+  .themed.tpl-map .map-row,
+  .themed.tpl-map .map-row button.check-toggle::before {
+    transition: none;
+  }
+}

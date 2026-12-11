@@ -669,6 +669,69 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       },
     ],
   },
+  {
+    slug: "places",
+    version: 1,
+    source: "curated",
+    visibility: "public",
+    name: "Places",
+    tagline: "Restaurants to try, sights for a trip, shops to visit, on a map. Tick each off once you've been.",
+    format: "tasks",
+    theme: "map",
+    group_by: null,
+    reactions: ["Must go", "Maybe", "Skip"],
+    fields: [
+      { key: "kind", type: "choice", options: ["Eat", "Drink", "See", "Shop", "Stay"] },
+      { key: "book_by", type: "date" },
+      { key: "link", type: "link" },
+    ],
+    routines: [
+      {
+        kind: "agent_check",
+        name: "Check places to book before their book-by dates",
+        schedule: { every: "week", interval: 1, days: ["tue", "fri"], time: "09:00" },
+        settings: {
+          agent_id: "any",
+          stateful: true,
+          prices_older_than_days: null,
+          stuck_after_days: 7,
+          field_trigger: {
+            all: [{ field: "book_by", op: "within_days", days: 5 }],
+          },
+          wake_on: "both",
+        },
+      },
+      {
+        kind: "due_reminders",
+        name: "Remind me to book places by their book-by dates",
+        schedule: null,
+        settings: { lead_days: [7, 3, 0], overdue: "once" },
+      },
+    ],
+    skill_starter: {
+      title: "How I keep my places",
+      description: "Give every place its point on the map, book nothing without asking, and keep private lists private.",
+      body_template: [
+        "# How I keep my places",
+        "",
+        "- **Point on the map:** Send `place` with the name, the address, and `lat`/`lng` you found yourself. The Want MCP never looks addresses up.",
+        "- **Kind and booking:** Set `kind` (`Eat`, `Drink`, `See`, `Shop`, `Stay`); for a place that needs a booking, set `book_by` and the `link`.",
+        "- **Booking boundary:** Never reserve, book or buy anything without asking via `ask_owner`.",
+      ].join("\n"),
+    },
+    seed_items: [
+      {
+        text: "A small place for dinner the locals like",
+        details: "Example place: ask your agent to add real ones with their address and point on the map.",
+        fields: { kind: "Eat" },
+      },
+      {
+        text: "The view from the old town walls",
+        details: "Example place: tick it off once you've been.",
+        fields: { kind: "See" },
+      },
+    ],
+  },
 ];
 
 export function blueprintSummary(bp: MiniappBlueprint): MiniappBlueprintSummary {

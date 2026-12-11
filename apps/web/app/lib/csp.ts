@@ -19,14 +19,17 @@ export function contentSecurityPolicy(nonce: string, secure: boolean, frameAnces
   // root.tsx adds it when a token is set), so its two hosts are allowed, and nothing wider; never on a page whose
   // address carries a secret.
   const analytics = !secretInAddress(pathname);
+  // OpenFreeMap + MapLibre GL JS run on list pages (`tpl-map`) only: widen tiles/sprites/workers nowhere else.
+  const mapList = /^\/l\//.test(pathname);
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'${analytics ? " https://static.cloudflareinsights.com" : ""}`,
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' https: data:",
+    `img-src 'self' https: data:${mapList ? " blob:" : ""}`,
     "font-src 'self' data:", // Vite inlines small font subsets as data: URIs
-    `connect-src 'self'${analytics ? " https://cloudflareinsights.com" : ""}`,
+    `connect-src 'self'${analytics ? " https://cloudflareinsights.com" : ""}${mapList ? " https://tiles.openfreemap.org" : ""}`,
+    ...(mapList ? ["worker-src 'self' blob:"] : []),
     "form-action 'self'",
     // No page may be framed. The one exception is an exhibit frame of an exploration, which this site alone may frame (lib/exhibits.ts).
     `frame-ancestors ${frameAncestors}`,

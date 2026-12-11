@@ -4,7 +4,9 @@ import { api, ApiError, formError } from "./api.server";
 import { detailsPatch } from "./details";
 import { dueDate } from "./due";
 import { fileError } from "./files";
+import { parsePlaceCoords } from "./places";
 import { assertSameOrigin } from "./session.server";
+import type { Place } from "./types";
 import { markCommentSpam, markEntrySpam, markItemSpam } from "./spam.server";
 
 export { dueDate };
@@ -14,6 +16,29 @@ const str = (f: FormData, k: string) => {
   return typeof v === "string" ? v.trim() : "";
 };
 const optional = (f: FormData, k: string) => str(f, k) || null;
+
+function parsePlaceForm(form: FormData): { present: boolean; value: Place | null; error?: string } {
+  if (str(form, "place_clear") === "1") return { present: true, value: null };
+  const hasAnyKey = ["place_name", "place_address", "place_lat", "place_lng"].some((k) => form.has(k));
+  if (!hasAnyKey) return { present: false, value: null };
+  const name = str(form, "place_name") || null;
+  const address = str(form, "place_address") || null;
+  const { coords, error } = parsePlaceCoords(str(form, "place_lat"), str(form, "place_lng"));
+  if (error) return { present: true, value: null, error };
+  if (!name && !address && !coords) return { present: false, value: null };
+  if (!address && !coords) {
+    return { present: true, value: null, error: "Give an address or coordinates on the map." };
+  }
+  return {
+    present: true,
+    value: {
+      name: name ? name.slice(0, 200) : null,
+      address: address ? address.slice(0, 400) : null,
+      lat: coords?.lat ?? null,
+      lng: coords?.lng ?? null,
+    },
+  };
+}
 
 /**
  * Form intents shared by the list page and the signed-in feed. Each one is a thin call
@@ -54,6 +79,9 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
           }
         }
         if (Object.keys(fieldValues).length) extra.fields = fieldValues;
+        const place = parsePlaceForm(form);
+        if (place.error) return data({ error: place.error, intent }, 400);
+        if (place.present && place.value) extra.place = place.value;
         const item = await api<{ id: string }>(request, `/lists/${encodeURIComponent(id)}/items`, { method: "POST", body: { text, ...extra } });
         return { ok: true, intent, itemId: item.id };
       }
@@ -187,6 +215,17 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
         }
         if (form.has("details")) body.details = str(form, "details");
         if (form.has("due_at")) body.due_at = dueDate(str(form, "due_at"), str(form, "due_time"), str(form, "due_tz_offset"));
+        const place = parsePlaceForm(form);
+        if (place.error) return data({ error: place.error, intent }, 400);
+        if (place.present) body.place = place.value;
+        else if (form.has("place_address") || form.has("place_lat") || form.has("place_lng")) {
+          // Empty place fields on edit without explicit place_clear would be ambiguous: only allow if clearing explicitly or editing another field.
+          if (!Object.keys(body).length) return data({ error: "Give an address or coordinates, or remove the place.", intent }, 400);
+        }
+        if (form.has("field_kind")) {
+          const kind = str(form, "field_kind");
+          if (kind) body.fields = { kind };
+        }
         if (!Object.keys(body).length) return data({ error: "Nothing to change", intent }, 400);
         await api(request, `/items/${encodeURIComponent(str(form, "item_id"))}`, { method: "PATCH", body });
         return { ok: true, intent, itemId: str(form, "item_id") };
