@@ -240,6 +240,8 @@ export function MapCanvas<T extends PlaceItemLike>({
   const [fallback, setFallback] = useState(false);
   const [fitAll, setFitAll] = useState(false);
   const [zoomCount, setZoomCount] = useState(0);
+  const [mapEpoch, setMapEpoch] = useState(0);
+  const centeredLocationRef = useRef<{ lat: number; lng: number } | null>(null);
 
   const mappedSpots = useMemo(() => spots.filter((s) => s.hasCoords && s.coords !== null), [spots]);
   const grouped = useMemo(() => mainGroup(mappedSpots), [mappedSpots]);
@@ -398,6 +400,7 @@ export function MapCanvas<T extends PlaceItemLike>({
           fitToSpots(fitAll ? mappedSpots : grouped.main, { instant: true });
         }
         syncMarkersRef.current();
+        setMapEpoch((n) => n + 1);
       } catch {
         if (!cancelled) setFallback(true);
       }
@@ -471,7 +474,15 @@ export function MapCanvas<T extends PlaceItemLike>({
     userMarkerRef.current = new lib.Marker({ element: dot, anchor: "center" })
       .setLngLat([userLocation.lng, userLocation.lat])
       .addTo(map);
-  }, [userLocation, hydrated, fallback]);
+    if (centeredLocationRef.current !== userLocation) {
+      centeredLocationRef.current = userLocation;
+      map.easeTo({
+        center: [userLocation.lng, userLocation.lat],
+        zoom: Math.max(map.getZoom(), 13),
+        duration: prefersReducedMotion() ? 0 : 320,
+      });
+    }
+  }, [userLocation, mapEpoch]);
 
   // Pick-mode pin marker.
   useEffect(() => {
@@ -488,7 +499,7 @@ export function MapCanvas<T extends PlaceItemLike>({
     pickMarkerRef.current = new lib.Marker({ element: el, anchor: "center" })
       .setLngLat([pickedCoords.lng, pickedCoords.lat])
       .addTo(map);
-  }, [pickMode, pickedCoords, hydrated, fallback]);
+  }, [pickMode, pickedCoords, mapEpoch]);
 
   const showStaticSvg = staticOnly || !hydrated || fallback;
 

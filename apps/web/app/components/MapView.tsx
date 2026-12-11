@@ -166,7 +166,7 @@ export function MapView({
                 </label>
                 <label className="field">
                   <span className="label">Address (optional)</span>
-                  <input name="place_address" maxLength={400} placeholder="Address or neighborhood" className="input" />
+                  <input name="place_address" maxLength={300} placeholder="Address or neighborhood" className="input" />
                 </label>
                 <button type="submit" className="btn btn-want w-fit">
                   Add place
@@ -215,7 +215,7 @@ export function MapView({
               <input type="hidden" name="intent" value="add-item" />
               <div className="grid gap-2">
                 <input name="text" required maxLength={500} placeholder="Add a place name" aria-label="Place name" className="input" />
-                <input name="place_address" maxLength={400} placeholder="Address (optional)" aria-label="Address" className="input" />
+                <input name="place_address" maxLength={300} placeholder="Address (optional)" aria-label="Address" className="input" />
                 <button type="submit" className="btn btn-want btn-sm w-fit">
                   Add place
                 </button>
@@ -798,7 +798,7 @@ function PlaceFinder({
               name="place_address"
               value={manualAddress}
               onChange={(e) => setManualAddress(e.target.value)}
-              maxLength={400}
+              maxLength={300}
               placeholder="Street, city"
               className="input"
             />

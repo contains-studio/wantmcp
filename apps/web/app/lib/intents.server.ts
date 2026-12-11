@@ -32,8 +32,8 @@ function parsePlaceForm(form: FormData): { present: boolean; value: Place | null
   return {
     present: true,
     value: {
-      name: name ? name.slice(0, 200) : null,
-      address: address ? address.slice(0, 400) : null,
+      name: name ? name.slice(0, 120) : null,
+      address: address ? address.slice(0, 300) : null,
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
     },
