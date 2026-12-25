@@ -21,8 +21,8 @@
 		"SIGNIN_HANDOFF": "on"
 	},
 	"routes": [
-		// The apex already has a proxied DNS record from the original redirect.
-		{ "pattern": "sharelist.app/*", "zone_name": "sharelist.app" },
+		// Cloudflare manages the sharelist.app/* route on the proxied apex record.
+		// Deploy only custom domains here so CI never needs permission to rewrite zone routes.
 		{ "pattern": "workspace.sharelist.app", "custom_domain": true },
 		{ "pattern": "www.sharelist.app", "custom_domain": true },
 		// Preserve existing share links and the isolated frame used by installed plugins.

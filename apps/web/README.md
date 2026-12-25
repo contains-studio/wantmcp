@@ -169,6 +169,12 @@ log server-side (`/lists/{id}/events`, `/me/events`) and the page revalidates wh
 
 ## Deploying
 
+Cloudflare routes `sharelist.app/*` to `wantmcp-web` through the proxied apex DNS record. To manage that route,
+open `wantmcp-web` in **Workers & Pages** and select **Domains & Routes** in **Settings**. The deploy
+token manages the Worker and the five custom domains in `wrangler.jsonc`. Adding the apex route to that
+file would also require permission to edit zone routes. The production smoke check verifies the apex and
+both previous website addresses after deployment.
+
 The production Worker is named `wantmcp-web` (the existing deployment ID). Set `API_BASE_URL`, `SITE_ORIGIN` and `MCP_URL` in
 `wrangler.jsonc` (or as Worker variables), add the `WEB_PROXY_SECRET` secret, optionally set `SOURCE_URL` to show a
 "Source" link in the footer (hidden when unset), optionally set `CF_WEB_ANALYTICS_TOKEN` to count page views on
