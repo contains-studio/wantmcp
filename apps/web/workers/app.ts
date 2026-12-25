@@ -1,6 +1,6 @@
 import { createRequestHandler } from "react-router";
 import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
-import { canonicalRedirect } from "../app/lib/canonical";
+import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
 import { recordVisit, sourceCookie, visitFor } from "../app/lib/visits.server";
@@ -50,15 +50,21 @@ function applyCachePolicy(request: Request, url: URL, res: Response) {
 const NOINDEX = /^\/(app|login|logout|invite|claim|unsubscribe|report|theme)(\/|\.data|$)/;
 
 export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
+  async fetch(incoming, env, ctx) {
+    // Loaders, canonical links and sign-in return URLs must agree with the address restored before hydration.
+    const address = new URL(incoming.url);
+    const clean = incoming.method === "GET" && cleanMoveUrl(address);
+    const request = clean ? new Request(clean, incoming) : incoming;
+    const url = clean ? new URL(clean) : address;
+    const oldSite = isOldSite(url);
+    const movingPage = oldSite && isPageNavigation(request);
     // One canonical address: always https://sharelist.app, never www. or plain HTTP (local development excepted).
-    const canonical = canonicalRedirect(request.url);
+    const canonical = canonicalRedirect(request.url, movingPage);
     if (canonical) {
       // Keep tokens and sign-in state out of caches and referrers. Never turn a one-click unsubscribe POST into a GET.
-      const privateRedirect = ALWAYS_PRIVATE.test(url.pathname) || url.search || !["GET", "HEAD"].includes(request.method);
+      const privateRedirect = oldSite || ALWAYS_PRIVATE.test(url.pathname) || url.search || !["GET", "HEAD"].includes(request.method);
       return new Response(null, {
-        status: request.method === "GET" || request.method === "HEAD" ? 301 : 308,
+        status: movingPage ? 302 : request.method === "GET" || request.method === "HEAD" ? 301 : 308,
         headers: { location: canonical, "cache-control": privateRedirect ? "private, no-store" : "public, max-age=300", "referrer-policy": "no-referrer" },
       });
     }
