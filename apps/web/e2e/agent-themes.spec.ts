@@ -395,7 +395,7 @@ test("undoing the only change to someone else's shared theme says it isn't share
   await expect(page.getByText("Solar Desk is on.")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Undone, and no longer shared");
-  await expect(page.getByRole("alert")).toContainText("Solar Desk is the same as the theme it came from again, so only you can see it now.");
+  await expect(page.getByRole("alert")).toContainText("As it was before, Solar Desk can't be shared, so only you can see it now.");
   await page.getByRole("link", { name: "Your themes" }).click();
   await expect(page.locator(`#${theme.id}`)).toBeVisible();
   await expect(page.locator(`#${theme.id}`).getByText(/^Shared/)).toHaveCount(0);

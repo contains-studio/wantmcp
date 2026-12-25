@@ -2,7 +2,7 @@ import { data } from "react-router";
 import { api, ApiError, apiOptional, formError, toRouteError } from "./api.server";
 import { themesOn } from "./config.server";
 import { clearGuestThemeCookie, guestThemeId } from "./session.server";
-import { libraryThemes, publicTheme } from "./theme-data";
+import { activeTheme, publicTheme } from "./theme-data";
 import { isPaused, themeError, themeField, type ThemeField } from "./theme-errors";
 import type { PublicTheme, UserSelf } from "./types";
 import { isThemeId } from "../themes/theme-doc";
@@ -58,20 +58,13 @@ export async function keepGuestTheme(request: Request, token: string, headers: H
  */
 export const guestThemeOver = (request: Request): { headers?: { "Set-Cookie": string } } => (themesOn(request) && guestThemeId(request) ? { headers: { "Set-Cookie": clearGuestThemeCookie(request) } } : {});
 
-/** One step back: whichever theme or palette, and whichever version of it, was on before the last change. */
-export const undoTheme = (request: Request) => api(request, "/me/theme/undo", { method: "POST", body: {} });
 /**
- * The same, and the name of a shared theme that stopped being shared with it: undoing the only change to someone else's
- * theme leaves it theirs, and the API makes it private. Worked out from the library before and after; null when none did.
+ * One step back: whichever theme or palette, and whichever version of it, was on before the last change. Answers the
+ * name of the theme when the same step stopped sharing it, because as it was before it can't be shared; else null.
  */
-export async function undoThemeSaying(request: Request): Promise<string | null> {
-  const shared = async () => libraryThemes(await api<unknown>(request, "/me/themes").catch(() => null)).filter((t) => t.source && t.visibility === "public");
-  const before = await shared();
-  await undoTheme(request);
-  if (!before.length) return null;
-  // Asked again only now, and only believed when it answers.
-  const after = await api<unknown>(request, "/me/themes").then(libraryThemes, () => null);
-  return before.find((t) => after?.some((x) => x.id === t.id && x.visibility === "private"))?.name ?? null;
+export async function undoTheme(request: Request): Promise<string | null> {
+  const back = await api<{ theme?: unknown; made_private?: unknown } | null>(request, "/me/theme/undo", { method: "POST", body: {} });
+  return back?.made_private === true ? (activeTheme(back.theme)?.name ?? "Your theme") : null;
 }
 /** The standard look itself, not whichever built-in palette was on before the theme. */
 export const backToStandard = (request: Request) => api(request, "/me", { method: "PATCH", body: { active_theme_id: null, account_theme: "stickerbook" } });

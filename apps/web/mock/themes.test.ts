@@ -195,7 +195,8 @@ test("a shared theme never becomes someone else's unchanged one: an edit is refu
   await call("PATCH", `/me/themes/${theme.id}`, { token, body: { theme: themeFromColor("#7b2cbf", "rich") } });
   assert.equal((await call("POST", `/me/themes/${theme.id}/publish`, { token })).status, 200);
   assert.equal((await call("PATCH", `/me/themes/${theme.id}`, { token, body: { name: "Mine", theme: same } })).status, 403);
-  assert.equal((await call("POST", "/me/theme/undo", { token })).status, 200);
+  const undone = await call("POST", "/me/theme/undo", { token });
+  assert.deepEqual([undone.status, undone.body.made_private, undone.body.theme.name], [200, true, "Terminal"]);
   const now = (await call("GET", "/me/themes", { token })).body.themes[0];
   assert.deepEqual([now.name, now.visibility], ["Terminal", "private"]);
 });

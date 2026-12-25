@@ -66,6 +66,7 @@ type Route = (method: string, path: string, handler: (ctx: Ctx) => unknown) => v
 
 const MAX = 50;
 
+const TAKEN_DOWN = "The Want MCP took this theme down, so it can't be published again. You can still use it";
 const PAUSED = "Sharing themes is paused for now. Nothing was changed; try again later";
 
 export function registerThemeRoutes({ store, route, helpers: h }: { store: () => Store; route: Route; helpers: Helpers }) {
@@ -137,9 +138,10 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
   }
 
   const words = (field: string, v: unknown, max: number, required = false): string => {
-    const s = h.text(field, v, max, required);
-    if (/:\/\/|www\.|[a-z0-9-]\.[a-z]{2,}/i.test(s.normalize("NFKC"))) throw h.invalid(`${field} can't contain a link or a web address`);
-    return s.replace(/\s+/g, " ").replace(/[\p{Cf}\p{Cc}]/gu, "").trim();
+    // What nobody could see goes first (but not what joins an emoji), then any "word.word" is a web address.
+    const s = h.text(field, typeof v === "string" ? v.replace(/(?![\u200d\ufe0e\ufe0f\n\t])[\p{Cf}\p{Cc}]/gu, "") : v, max, required);
+    if (/:\/\/|www\.|[\p{L}\p{N}]\.\p{L}{2,}/iu.test(s.normalize("NFKC"))) throw h.invalid(`${field} can't contain a link or a web address`);
+    return s.replace(/\s+/g, " ").trim();
   };
   const resolve = (v: unknown) => {
     try {
@@ -166,12 +168,13 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const now = themes.find((x) => x.id === t.source!.id);
     return [t.source.doc, now && JSON.stringify(now.doc)].includes(JSON.stringify(doc));
   };
+  /** Taken down itself, or the same as one of this person's that was: the same name and the same document. */
+  const takenDown = (t: ThemeRow) => t.down || themes.some((x) => x.down && x.owner_id === t.owner_id && x.name.toLowerCase() === t.name.toLowerCase() && JSON.stringify(x.doc) === JSON.stringify(t.doc));
   function publish(t: ThemeRow) {
-    if (t.down) throw h.forbidden("The Want MCP took this theme down, so it can't be published again. You can still use it");
+    if (takenDown(t)) throw h.forbidden(TAKEN_DOWN);
     if (t.public) return;
     if (!sharing) throw h.paused(PAUSED);
     if (theirs(t)) throw h.forbidden("This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs");
-    if (themes.some((x) => x.down && x.owner_id === t.owner_id && x.name.toLowerCase() === t.name.toLowerCase())) throw h.forbidden("A theme of yours with this name was taken down. Give this one another name to publish it");
     if (!t.slug) {
       const base = t.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36) || "theme";
       const taken = (s: string) => themes.some((x) => x.owner_id === t.owner_id && x.slug === s);
@@ -231,7 +234,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     if (body.theme !== undefined) {
       const r = resolve(body.theme);
       adjusted = r.adjusted;
-      if (t.public && theirs(t, r.doc)) throw h.forbidden("That would make it the same as the theme it came from, which is someone else's. Stop sharing it first, or change it another way");
+      if (t.public && theirs(t, r.doc)) throw h.forbidden("This theme is public, and that would make it someone else's theme, unchanged. Keep a change of your own in it, or stop sharing it first");
       const set = () => {
         t.doc = r.doc;
         t.version++;
@@ -276,13 +279,14 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const t = was.active ? themes.find((x) => x.id === was.active) : undefined;
     s.active = t ? t.id : null;
     u.account_theme = was.palette;
+    const shared = t?.public;
     if (t && was.doc && JSON.stringify(was.doc) !== JSON.stringify(t.doc)) {
       Object.assign(t, { doc: was.doc, version: t.version + 1, made_by: was.made_by, made_with: was.made_with });
       // Undoing the only change leaves someone else's theme: it can't stay public as this person's.
-      if (theirs(t)) t.public = false;
+      if (theirs(t) || takenDown(t)) t.public = false;
     }
     Object.assign(s, { undo: null, by: "person", with: null, at: h.nowIso() });
-    return { theme: active(u) };
+    return { theme: active(u), made_private: !!shared && !t!.public };
   });
 
   open("GET", "/themes", ({ url }) => {

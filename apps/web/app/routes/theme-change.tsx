@@ -8,7 +8,7 @@ import { StickerHeading } from "~/components/Sticker";
 import { api, ApiError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, safeNext } from "~/lib/session.server";
-import { backToStandard, guestThemeOver, installTheme, requireThemes, themeFormError, undoThemeSaying } from "~/lib/themes.server";
+import { backToStandard, guestThemeOver, installTheme, requireThemes, themeFormError, undoTheme } from "~/lib/themes.server";
 import { isThemeId } from "~/themes/theme-doc";
 
 export function meta() {
@@ -35,7 +35,7 @@ export async function action({ request }: Route.ActionArgs) {
         headers.append("set-cookie", guestThemeCookie(request, id));
       }
     } else if (intent === "undo" && user) {
-      madePrivate = await undoThemeSaying(request);
+      madePrivate = await undoTheme(request);
     } else if (intent === "reset") {
       if (user) await backToStandard(request);
       else headers.append("set-cookie", clearGuestThemeCookie(request));
@@ -69,7 +69,7 @@ export default function ThemeChange({ actionData }: Route.ComponentProps) {
         {madePrivate ? "Undone, and no longer shared" : actionData ? "Nothing changed" : "Nothing here"}
       </StickerHeading>
       <p role="alert" className="max-w-[60ch] break-words text-ink-2">
-        {madePrivate ? `${madePrivate} is the same as the theme it came from again, so only you can see it now. Change it and you can share it again.` : actionData && "error" in actionData ? actionData.error : "This page doesn't exist."}
+        {madePrivate ? `As it was before, ${madePrivate} can't be shared, so only you can see it now. Change it and you can share it again.` : actionData && "error" in actionData ? actionData.error : "This page doesn't exist."}
       </p>
       <Link to={actionData?.back ?? "/"} className="btn">
         {madePrivate ? "Your themes" : actionData ? "Go back" : "Go to the start page"}
