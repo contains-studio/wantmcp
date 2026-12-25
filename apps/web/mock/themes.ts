@@ -60,6 +60,8 @@ interface Helpers {
   vis(l: ListRow): string;
   noContent: symbol;
   webUrl: string;
+  /** The slow answers callers gave up on since this was last asked. */
+  givenUp(): string[];
 }
 type Ctx = { req: Request; url: URL; caller: { kind: string; user: UserRow } | null; params: string[]; body: Record<string, unknown> };
 type Route = (method: string, path: string, handler: (ctx: Ctx) => unknown) => void;
@@ -124,7 +126,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     return {
       id: t.id, name: t.name, description: t.description, doc: served(t), version: t.version, visibility: t.public ? "public" : "private", slug: t.slug,
       url: shown ? `${h.webUrl}/u/${u.handle}/${t.slug}` : null, short_url: shown ? `${h.webUrl}/t/${t.id}` : null,
-      made_by: t.made_by, made_with: t.made_by === "agent" ? t.made_with : null, source: source(t), install_count: count(t), active: of(u).active === t.id,
+      made_by: t.made_by, made_with: t.made_by === "agent" ? t.made_with : null, source: source(t), install_count: count(t), active: of(u).active === t.id, cannot_share: cannotShare(t),
       created_at: t.created_at, updated_at: t.updated_at, published_at: t.public ? t.published_at : null,
     };
   }
@@ -168,13 +170,22 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const now = themes.find((x) => x.id === t.source!.id);
     return [t.source.doc, now && JSON.stringify(now.doc)].includes(JSON.stringify(doc));
   };
+  const nameKey = (name: string) => name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || name;
   /** Taken down itself, or the same as one of this person's that was: the same name and the same document. */
-  const takenDown = (t: ThemeRow) => t.down || themes.some((x) => x.down && x.owner_id === t.owner_id && x.name.toLowerCase() === t.name.toLowerCase() && JSON.stringify(x.doc) === JSON.stringify(t.doc));
+  const takenDown = (t: ThemeRow) => t.down || themes.some((x) => x.down && x.owner_id === t.owner_id && nameKey(x.name) === nameKey(t.name) && JSON.stringify(x.doc) === JSON.stringify(t.doc));
+  /** Why publishing it as it is would be refused: said beforehand too. */
+  function cannotShare(t: ThemeRow): Theme["cannot_share"] {
+    if (t.public) return null;
+    if (t.down) return "taken_down";
+    if (theirs(t)) return "unchanged_copy";
+    return takenDown(t) ? "taken_down" : null;
+  }
   function publish(t: ThemeRow) {
-    if (takenDown(t)) throw h.forbidden(TAKEN_DOWN);
     if (t.public) return;
+    // Why this theme can't be shared comes before a pause, which will end.
+    const why = cannotShare(t);
+    if (why) throw h.forbidden(why === "taken_down" ? TAKEN_DOWN : "This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs");
     if (!sharing) throw h.paused(PAUSED);
-    if (theirs(t)) throw h.forbidden("This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs");
     if (!t.slug) {
       const base = t.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36) || "theme";
       const taken = (s: string) => themes.some((x) => x.owner_id === t.owner_id && x.slug === s);
@@ -351,6 +362,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
    * real server would never store. `raw` is served back exactly as sent.
    */
   route("POST", "/__themes", ({ body }) => {
+    if (body.given_up) return { given_up: h.givenUp() };
     const u = store().users.find((x) => x.email === body.email || x.handle === body.handle);
     if (!u) throw h.notFound("No such person");
     const agent = typeof body.agent === "string" ? body.agent : null;

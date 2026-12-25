@@ -32,7 +32,7 @@ import instinctPng from "./og-art/instinct.png?inline";
 import { api } from "../app/lib/api.server";
 import { formatMoney } from "../app/lib/format";
 import type { ListDetail, PublicTheme, ThemeColors, ThemeDoc } from "../app/lib/types";
-import { authorName, publicProfile, publicTheme, type PublicProfile } from "../app/lib/theme-data";
+import { publicProfile, publicTheme, type PublicProfile } from "../app/lib/theme-data";
 import { resolveLook } from "../app/themes/catalogue.server";
 import { lookColors } from "../app/themes/view";
 import { SITE } from "../app/themes/site";
@@ -305,13 +305,18 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` 
 function ThemeCard({ theme }: { theme: PublicTheme }) {
   const C = colorsOf(theme.doc);
   const radius = { sharp: 6, soft: 24, round: 40 }[theme.doc.shape.radius];
+  const { handle, display_name } = theme.author;
+  const display = display_name === handle ? null : display_name;
+  const line = { display: "block", width: 480, fontSize: 28, fontWeight: 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
   return (
     <Frame colors={C} brand={false}>
       <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", width: 480 }}>
           <div style={{ display: "flex", fontSize: 26, color: C.ink3, fontWeight: 500 }}>A theme for your Want</div>
-          <div style={{ display: "flex", marginTop: 14, fontSize: theme.name.length > 18 ? 60 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2 }}>{theme.name}</div>
-          <div style={{ display: "flex", marginTop: 22, fontSize: 28, color: C.ink2, fontWeight: 400 }}>{`by ${authorName({ handle: theme.author.handle, display_name: theme.author.display_name && cut(theme.author.display_name, 28) })}`}</div>
+          <div style={{ display: "flex", marginTop: 14, fontSize: theme.name.length > 18 ? 60 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, wordBreak: "break-word" }}>{theme.name}</div>
+          {/* The username has a line to itself, and ends in "…" where the column does instead of running under the previews. */}
+          {display && <div style={{ ...line, marginTop: 22, color: C.ink2 }}>{`by ${display}`}</div>}
+          <div style={{ ...line, marginTop: display ? 4 : 22, color: display ? C.ink3 : C.ink2 }}>{display ? handle : `by ${handle}`}</div>
         </div>
         <div style={{ display: "flex", gap: 24 }}>
           <MiniPage c={theme.doc.colors.light} radius={radius} />
@@ -330,7 +335,7 @@ function ProfileCard({ profile }: { profile: PublicProfile }) {
   return (
     <Frame colors={C}>
       <div style={{ display: "flex", marginTop: 56, fontSize: 28, color: C.ink3, fontWeight: 500 }}>{profile.handle}</div>
-      <div style={{ display: "flex", marginTop: 10, fontSize: name.length > 20 ? 64 : 88, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, maxWidth: 1040 }}>{name}</div>
+      <div style={{ display: "flex", marginTop: 10, fontSize: name.length > 20 ? 64 : 88, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, maxWidth: 1040, wordBreak: "break-word" }}>{name}</div>
       {profile.about && <div style={{ display: "flex", marginTop: 20, fontSize: 30, lineHeight: 1.35, color: C.ink2, fontWeight: 400, maxWidth: 980 }}>{cut(profile.about, 130)}</div>}
       <div style={{ display: "flex", marginTop: "auto", fontSize: 26, color: C.want, fontWeight: 600 }}>{facts}</div>
     </Frame>

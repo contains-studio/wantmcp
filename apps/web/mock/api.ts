@@ -3251,21 +3251,32 @@ registerNotionRoutes({
 const themeApi = registerThemeRoutes({
   store: () => store,
   route: route as never,
-  helpers: { nowIso, newId, requireSession: requireSession as never, notFound, invalid, conflict, forbidden, limited: (what: string) => new HttpError(429, "rate_limited", what), paused: (what: string) => new HttpError(503, "unavailable", what), created, text, listSummary: listSummary as never, vis, noContent: NO_CONTENT, webUrl: WEB },
+  helpers: { nowIso, newId, requireSession: requireSession as never, notFound, invalid, conflict, forbidden, limited: (what: string) => new HttpError(429, "rate_limited", what), paused: (what: string) => new HttpError(503, "unavailable", what), created, text, listSummary: listSummary as never, vis, noContent: NO_CONTENT, webUrl: WEB, givenUp: () => givenUp.splice(0) },
 });
 
 /** A routine as nobody in particular sees it (for list summaries' sentences). */
 const routineOut = (r: Parameters<typeof routineApi.out>[0]) => routineApi.out(r, null);
 
+/** The slow answers below that callers didn't wait for. */
+const givenUp: string[] = [];
 /**
  * Tests only: `x-wantmcp-fault: GET /me empty` breaks the answers to that method and path (a prefix) for this request.
  * empty, html: a 200 that isn't the JSON promised. drop: the connection goes away in the middle of the body. slow: the
- * right answer, after eight seconds. 503: unavailable. crossed: a theme changed by something else at the same moment.
+ * right answer, after eight seconds, unless the caller gives up first. 503: unavailable.
+ * crossed: a theme changed by something else at the same moment.
  */
 async function fault(req: Request, path: string): Promise<Response | null> {
   const [method, at, kind] = (req.headers.get("x-wantmcp-fault") ?? "").split(" ");
   if (!kind || method !== req.method || !(path === at || path.startsWith(`${at}/`))) return null;
-  if (kind === "slow") await new Promise((r) => setTimeout(r, 8_000));
+  if (kind === "slow")
+    await new Promise((done, fail) => {
+      const late = setTimeout(done, 8_000);
+      req.signal.addEventListener("abort", () => {
+        clearTimeout(late);
+        givenUp.push(`${req.method} ${path}`);
+        fail(req.signal.reason);
+      });
+    });
   if (kind === "empty") return new Response("");
   if (kind === "html") return new Response("<!doctype html><p>Bad gateway</p>", { headers: { "content-type": "text/html" } });
   if (kind === "crossed") return json({ error: { code: "conflict", message: "This theme was being changed at the same time. Try again" } }, 409);

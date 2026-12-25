@@ -18,21 +18,8 @@ export function requireThemes(request: Request) {
 /** Signed in, on an API that has themes switched on (it says so by sending `prefs`). */
 export const hasThemes = (request: Request, user: UserSelf | null): user is UserSelf => themesOn(request) && user?.prefs !== undefined;
 
-/** How long a page waits for the API about a theme before it goes on without it. */
-const PATIENCE = 1_500;
-class TooSlow extends Error {}
-/** `answer`, or a TooSlow error when it takes longer than a page can wait. */
-async function soon<T>(answer: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new TooSlow()), PATIENCE);
-  });
-  try {
-    return await Promise.race([answer, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+/** How long a page waits for the API about a theme before it goes on without it, and gives the request up. */
+const patience = () => AbortSignal.timeout(1_500);
 
 /**
  * The theme a signed-out browser is using, for every page it opens: slow, broken or missing, the page is drawn in the
@@ -42,29 +29,30 @@ export async function guestTheme(request: Request): Promise<{ theme: PublicTheme
   const id = guestThemeId(request);
   if (!id) return { theme: null, gone: false };
   try {
-    return { theme: publicTheme(await soon(api<unknown>(request, `/themes/${id}`, { anonymous: true }))), gone: false };
+    return { theme: publicTheme(await api<unknown>(request, `/themes/${id}`, { anonymous: true, signal: patience() })), gone: false };
   } catch (err) {
     return { theme: null, gone: err instanceof ApiError && err.status === 404 };
   }
 }
 
 /** Install a public theme to the account behind this request, or behind `token` (a sign-in that has no cookie yet). */
-export async function installTheme(request: Request, id: string, token?: string) {
+export async function installTheme(request: Request, id: string, as: { token?: string; signal?: AbortSignal } = {}) {
   if (!isThemeId(id)) throw new ApiError(404, "not_found", "Theme not found");
-  await api(request, `/themes/${id}/install`, { method: "POST", body: { apply: true }, ...(token ? { token } : {}) });
+  await api(request, `/themes/${id}/install`, { method: "POST", body: { apply: true }, ...as });
 }
 
 /**
- * Right after signing in: the theme this browser was using becomes the account's. Tried once, and the cookie goes either
- * way: kept for the next sign-in, it could replace a theme chosen since on a phone or by an agent. Signing in never
- * fails or waits long over it; when it didn't work, the next page says so and why.
+ * Right after signing in, and before the answer that completes it: the theme this browser was using becomes the
+ * account's. Tried once, and the cookie goes either way: kept for the next sign-in, it could replace a theme chosen since
+ * on a phone or by an agent. Signing in never fails or waits long over it. One that takes too long is given up, so it
+ * can't be switched on later over what the person chooses next; the next page says that it didn't work, and why.
  */
 export async function keepGuestTheme(request: Request, token: string, headers: Headers) {
   const id = themesOn(request) ? guestThemeId(request) : null;
   if (!id) return;
   headers.append("set-cookie", clearGuestThemeCookie(request));
   try {
-    await soon(installTheme(request, id, token));
+    await installTheme(request, id, { token, signal: patience() });
   } catch (err) {
     headers.append("set-cookie", notKeptCookie(request, notKept(err)));
   }

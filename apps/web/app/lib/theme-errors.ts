@@ -1,4 +1,5 @@
 import { friendlyError } from "./errors.ts";
+import type { Theme } from "./types.ts";
 
 type Failure = { status: number; code: string; message: string; details?: unknown };
 
@@ -13,10 +14,15 @@ export function themeField(err: Failure): ThemeField | undefined {
 }
 /** Refused because the account keeps as many themes as it can. */
 export const isFull = (err: Failure) => err.code === "rate_limited" && /max_per_account|as many as an account can keep/.test(err.message);
-/** Refused because it is still exactly someone else's theme. */
-export const isUnchanged = (err: Failure) => err.code === "forbidden" && /someone else's theme, unchanged/.test(err.message);
+type CannotShare = NonNullable<Theme["cannot_share"]>;
+/** Which of the reasons a theme says beforehand (`cannot_share`) a refusal to publish it gave: it can come to hold after the page was drawn. */
+export const refusedShare = (err: Failure): CannotShare | null =>
+  err.code !== "forbidden" ? null : /someone else's theme, unchanged/.test(err.message) ? "unchanged_copy" : /took this theme down/.test(err.message) ? "taken_down" : null;
 /** Said in place of the button to share it. `author`: the username it is credited to, when that is still public. */
-export const unchangedCopy = (author: string | null) => `This is still ${author ? `${author}'s` : "someone else's"} theme. Ask your agent to change its colors, type or corners, then you can share it.`;
+export const cannotShare = (why: CannotShare, author: string | null): string =>
+  why === "taken_down"
+    ? "The Want MCP took this theme down, so it can't be shared again. You can still use it."
+    : `This is still ${author ? `${author}'s` : "someone else's"} theme. Ask your agent to change its colors, type or corners, then you can share it.`;
 
 /** Why the theme a browser was using before signing in isn't on now. Anything but an API's own refusal took too long or broke. */
 export function notKept(err: unknown): string {
@@ -48,9 +54,10 @@ export function themeError(err: Failure, intent: string): string {
       const field = themeField(err);
       return field ? sentence(FIELDS[field] + err.message.slice(field.length)) : friendlyError(err);
     }
-    case "forbidden":
-      if (/took this theme down/.test(err.message)) return "The Want MCP took this theme down, so it can't be shared again. You can still use it.";
-      return intent === "publish" && isUnchanged(err) ? unchangedCopy(null) : sentence(friendlyError(err));
+    case "forbidden": {
+      const why = refusedShare(err);
+      return why && (intent === "publish" || why === "taken_down") ? cannotShare(why, null) : sentence(friendlyError(err));
+    }
   }
   return friendlyError(err);
 }

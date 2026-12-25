@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isFull, isPaused, isUnchanged, notKept, themeError, themeField, unchangedCopy } from "./theme-errors.ts";
+import { isFull, isPaused, notKept, refusedShare, themeError, themeField, cannotShare } from "./theme-errors.ts";
 
 const say = (status: number, code: string, message: string, intent: string, details?: unknown) => themeError({ status, code, message, details }, intent);
 
@@ -45,11 +45,12 @@ test("only the server's own pause counts as paused", () => {
 
 test("sharing refused: a copy that is still someone else's says what to do, a theme taken down says so in the page's words", () => {
   const unchanged = { status: 403, code: "forbidden", message: "This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs" };
-  assert.equal(isUnchanged(unchanged), true);
-  assert.equal(unchangedCopy("brave-heron-1207"), "This is still brave-heron-1207's theme. Ask your agent to change its colors, type or corners, then you can share it.");
-  assert.equal(themeError(unchanged, "publish"), unchangedCopy(null));
+  assert.equal(refusedShare(unchanged), "unchanged_copy");
+  assert.equal(cannotShare("unchanged_copy", "brave-heron-1207"), "This is still brave-heron-1207's theme. Ask your agent to change its colors, type or corners, then you can share it.");
+  assert.equal(themeError(unchanged, "publish"), cannotShare("unchanged_copy", null));
   const down = { status: 403, code: "forbidden", message: "The Want MCP took this theme down, so it can't be published again. You can still use it" };
-  assert.equal(isUnchanged(down), false);
+  assert.equal(refusedShare(down), "taken_down");
+  assert.equal(refusedShare({ status: 403, code: "forbidden", message: "Not yours" }), null);
   assert.equal(themeError(down, "publish"), "The Want MCP took this theme down, so it can't be shared again. You can still use it.");
 });
 

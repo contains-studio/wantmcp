@@ -59,6 +59,9 @@ test("a theme of one's own that can't be drawn is still listed, so it can be del
   assert.equal(rows.length, 1);
   assert.equal(rows[0]!.doc, null);
   assert.equal(rows[0]!.active, true);
+  // Why it can't be shared: only the reasons the page has words for, and none when an older API doesn't say.
+  const why = (cannot_share?: unknown) => libraryThemes({ themes: [{ ...shared, visibility: "private", cannot_share }] })[0]!.cannot_share;
+  assert.deepEqual(["unchanged_copy", "taken_down", null, undefined, "<b>", 1].map(why), ["unchanged_copy", "taken_down", null, null, null, null]);
 });
 
 test("a profile keeps only lists and themes it can link to", () => {

@@ -23,7 +23,7 @@ import { askedOnPage } from "~/lib/same-origin";
 import { assertSameOrigin } from "~/lib/session.server";
 import { libraryThemes, themePath, themeStamp, type LibraryTheme } from "~/lib/theme-data";
 import { guestThemeOver, hasThemes, notFound, requireThemes, themeFormError } from "~/lib/themes.server";
-import { isUnchanged, unchangedCopy, type ThemeField } from "~/lib/theme-errors";
+import { cannotShare, refusedShare, type ThemeField } from "~/lib/theme-errors";
 import type { AgentInfo, Theme, ThemeInput } from "~/lib/types";
 import { accountPalette } from "~/themes/account";
 import { resolveLook } from "~/themes/catalogue.server";
@@ -88,7 +88,13 @@ function colorInput(form: FormData): ThemeInput | null {
   });
 }
 
-type Result = { ok?: true; intent: string; id?: string; error?: string; field?: ThemeField; said?: string; unchanged?: boolean };
+type Result = {
+  ok?: true; intent: string; id?: string; error?: string; field?: ThemeField; said?: string;
+  /** Sharing was refused for a reason the page can say in place of the button. */
+  cannot?: LibraryTheme["cannot_share"];
+  /** Different for every answer: the same words again are new words to a screen reader. */
+  nth?: string;
+};
 
 async function act(request: Request): Promise<Result | ReturnType<typeof data<Result>>> {
   assertSameOrigin(request);
@@ -132,17 +138,20 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
       return { ok: true, ...at };
     }
   } catch (err) {
-    return data({ ...at, ...themeFormError(err, intent), ...(intent === "publish" && err instanceof ApiError && isUnchanged(err) ? { unchanged: true } : {}) }, err instanceof ApiError && err.status === 409 ? 409 : 400);
+    const cannot = intent === "publish" && err instanceof ApiError ? refusedShare(err) : null;
+    return data({ ...at, ...themeFormError(err, intent), ...(cannot ? { cannot } : {}) }, cannot ? 403 : err instanceof ApiError && err.status === 409 ? 409 : 400);
   }
   return data({ ...at, error: "Unknown action" }, 400);
 }
 
 /** After a refusal the page keeps its data, except when the theme changed under it: then it shows what it is now. */
-export const shouldRevalidate = ({ actionStatus, defaultShouldRevalidate }: { actionStatus?: number; defaultShouldRevalidate: boolean }) => actionStatus === 409 || defaultShouldRevalidate;
+export const shouldRevalidate = ({ actionStatus, defaultShouldRevalidate }: { actionStatus?: number; defaultShouldRevalidate: boolean }) => actionStatus === 409 || actionStatus === 403 || defaultShouldRevalidate;
 
 export async function action({ request }: Route.ActionArgs) {
   const result = await act(request);
-  const { id, intent } = "intent" in result ? result : result.data;
+  const answer = "intent" in result ? result : result.data;
+  const { id, intent } = answer;
+  answer.nth = crypto.randomUUID();
   return afterChange(request, result, id && intent !== "delete" ? id : null);
 }
 
@@ -332,9 +341,13 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
 function Said({ result }: { result?: Result }) {
   return (
     <div aria-live="polite" className="empty:hidden">
-      {result?.error && !result.field && !result.unchanged && <p className="form-error">{result.error}</p>}
+      {result?.error && !result.field && (
+        <p key={result.nth} className="form-error">
+          {result.error}
+        </p>
+      )}
       {result?.ok && result.said && (
-        <p className="form-ok" tabIndex={-1} data-answer="">
+        <p key={result.nth} className="form-ok" tabIndex={-1} data-answer="">
           {result.said}
         </p>
       )}
@@ -396,6 +409,8 @@ function LibraryCard({ theme: t, handle, origin, under, result, switched, once: 
   const isPublic = t.visibility === "public" && !!t.slug;
   // Without JavaScript an answer from inside is a new page: open where it happened.
   const [open, setOpen] = useState(!!result?.field || result?.intent === "publish");
+  // The page's own data is asked for again after a refusal, so it has the reason too, until an agent changes the theme.
+  const cannot = t.cannot_share;
   const path = themePath({ slug: t.slug ?? "", author: { handle } });
   const facts = [t.made_by === "agent" ? `Made with ${t.made_with ?? "an agent"}` : null, isPublic ? (t.install_count ? `Shared, ${t.install_count.toLocaleString("en-US")} using it` : "Shared") : null].filter(Boolean);
   const hidden = (intent: string) => (
@@ -441,7 +456,7 @@ function LibraryCard({ theme: t, handle, origin, under, result, switched, once: 
           )}
         </div>
         {/* Shared: said where the button was, with the link. */}
-        <Said result={result?.intent === "publish" && result.ok ? undefined : result} />
+        <Said result={result?.intent === "publish" && (result.ok || cannot) ? undefined : result} />
         <details className="theme-more border-t border-line pt-1" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary className="btn-quiet -ml-3 w-fit">
             Edit or share<span className="sr-only"> {t.name}</span>
@@ -479,10 +494,10 @@ function LibraryCard({ theme: t, handle, origin, under, result, switched, once: 
                     </Form>
                   </div>
                 </>
-              ) : result?.unchanged ? (
-                // Only the server can tell that a copy is still exactly what it was copied from, and only when asked.
-                <p className="text-[0.88rem] break-words text-ink-2" role="alert" tabIndex={-1} data-answer="">
-                  {unchangedCopy(t.source?.author_handle ?? null)}
+              ) : cannot ? (
+                // Known beforehand, or since the button was pressed: then it is the answer to that press.
+                <p key={result?.nth} className="text-[0.88rem] break-words text-ink-2" {...(result?.cannot ? { role: "alert", tabIndex: -1, "data-answer": "" } : {})}>
+                  {cannotShare(cannot, t.source?.author_handle ?? null)}
                 </p>
               ) : (
                 <>

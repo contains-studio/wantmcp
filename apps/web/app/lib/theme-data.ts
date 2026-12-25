@@ -77,7 +77,7 @@ export function libraryThemes(v: unknown): LibraryTheme[] {
     id: o.id as string, name: str(o.name, 40), description: strOrNull(o.description, 160), doc: themeDoc(o.doc), version: count(o.version),
     visibility: o.visibility === "public" ? "public" : "private", slug: typeof o.slug === "string" && THEME_SLUG.test(o.slug) ? o.slug : null,
     made_by: o.made_by === "agent" ? "agent" : "person", made_with: strOrNull(o.made_with, 80), source: source(o.source), install_count: count(o.install_count),
-    active: o.active === true, created_at: str(o.created_at, 40), updated_at: str(o.updated_at, 40), published_at: strOrNull(o.published_at, 40),
+    active: o.active === true, cannot_share: o.cannot_share === "unchanged_copy" || o.cannot_share === "taken_down" ? o.cannot_share : null, created_at: str(o.created_at, 40), updated_at: str(o.updated_at, 40), published_at: strOrNull(o.published_at, 40),
   }));
 }
 

@@ -143,6 +143,11 @@ export interface Theme {
   source: ThemeSource | null;
   install_count: number;
   active: boolean;
+  /**
+   * Why publishing it now would be refused: it is someone else's theme, unchanged, or The Want MCP took it, or one of this
+   * name and document, down. Null when neither holds, and while it is public.
+   */
+  cannot_share: "unchanged_copy" | "taken_down" | null;
   created_at: Timestamp;
   updated_at: Timestamp;
   /** Null while private. */

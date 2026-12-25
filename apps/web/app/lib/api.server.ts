@@ -32,6 +32,8 @@ interface ApiInit {
   onHeaders?: (headers: Headers) => void;
   /** A source tag (`?ref=`), sent as X-Want-Ref; the API trusts it only beside the proxy secret. */
   ref?: string | null;
+  /** Gives the request up, upstream too, when it aborts; the call then throws the signal's own reason, not an ApiError. */
+  signal?: AbortSignal;
 }
 
 let mockModule: Promise<typeof import("../../mock/api")> | null = null;
@@ -116,10 +118,13 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
         method: init.method ?? "GET",
         headers,
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        ...(init.signal ? { signal: init.signal } : {}),
       }),
     );
   } catch (err) {
-    console.error(errorLine({ kind: "upstream_error", ref: currentTrace()?.ref ?? "", route: url.pathname, status: 503, build: __BUILD_ID__, code: "network" }));
+    const gaveUp = init.signal?.aborted === true;
+    console.error(errorLine({ kind: "upstream_error", ref: currentTrace()?.ref ?? "", route: url.pathname, status: 503, build: __BUILD_ID__, code: gaveUp ? "timeout" : "network" }));
+    if (gaveUp) throw init.signal!.reason;
     throw new ApiError(503, "network", "We couldn't reach the Want MCP API. Try again in a moment.");
   }
   // A stale session cookie (expired, signed out elsewhere, account deleted) must not break

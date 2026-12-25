@@ -94,12 +94,19 @@ test("installing copies once, credits the author, and an unchanged copy can't be
   assert.equal(again.theme.id, first.theme.id);
   assert.equal((await call("GET", "/themes/thm_terminal")).body.install_count, 2);
   assert.equal((await call("POST", `/me/themes/${first.theme.id}/publish`, { token })).status, 403);
+  // Said beforehand, and before a pause, which will end.
+  assert.equal(first.theme.cannot_share, "unchanged_copy");
+  assert.equal((await call("POST", `/me/themes/${first.theme.id}/publish`, { token, paused: true })).status, 403);
   // A copy of the copy is still someone else's.
   const copy = (await call("POST", "/me/themes", { token, body: { name: "Copy", theme: { ...first.theme.doc.colors, type: first.theme.doc.type, shape: first.theme.doc.shape }, source_theme_id: first.theme.id } })).body.theme;
   assert.equal(copy.source.id, "thm_terminal");
-  await call("PATCH", `/me/themes/${first.theme.id}`, { token, body: { theme: themeFromColor("#7b2cbf", "rich") } });
+  assert.equal(copy.cannot_share, "unchanged_copy");
+  const mine = (await call("PATCH", `/me/themes/${first.theme.id}`, { token, body: { theme: themeFromColor("#7b2cbf", "rich") } })).body.theme;
+  assert.equal(mine.cannot_share, null);
+  assert.equal((await call("POST", `/me/themes/${first.theme.id}/publish`, { token, paused: true })).status, 503);
   const published = (await call("POST", `/me/themes/${first.theme.id}/publish`, { token })).body.theme;
   assert.equal(published.slug, "terminal");
+  assert.equal(published.cannot_share, null);
 });
 
 test("private, unpublished and taken-down themes and unshown profiles are not found; an old username says where", async () => {
