@@ -5,7 +5,12 @@ type Failure = { status: number; code: string; message: string; details?: unknow
 /** Sharing is paused on the server: nothing shared can be opened, used or published. A person's own themes still work. */
 export const isPaused = (err: Pick<Failure, "status" | "code">) => err.status === 503 && err.code === "unavailable";
 
-const PARTS: Record<string, string> = { name: "The name", description: "The description", display_name: "Your display name", about: "About" };
+const FIELDS = { name: "Name", description: "Description", display_name: "Display name", about: "About" } as const;
+export type ThemeField = keyof typeof FIELDS;
+/** The field a refusal is about, when it names one: its message goes beside that field. */
+export function themeField(err: Failure): ThemeField | undefined {
+  return err.code === "invalid" ? (/^(name|description|display_name|about)\b/.exec(err.message)?.[1] as ThemeField | undefined) : undefined;
+}
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 /** One plain sentence for each way the API can refuse something about themes and profiles, where the person meets it. */
@@ -22,8 +27,9 @@ export function themeError(err: Failure, intent: string): string {
       if (/publishes_per_day|published today/.test(err.message)) return "You've shared as many themes as you can today. Try again tomorrow.";
       return friendlyError(err);
     case "invalid": {
-      const part = /^(name|description|display_name|about)\b.*\blink\b/.exec(err.message)?.[1];
-      return part ? `${PARTS[part]} can't have a link or a web address in it.` : friendlyError(err);
+      // The API's own words, with the field called what the page calls it.
+      const field = themeField(err);
+      return field ? sentence(FIELDS[field] + err.message.slice(field.length)) : friendlyError(err);
     }
     case "forbidden":
       return sentence(friendlyError(err));

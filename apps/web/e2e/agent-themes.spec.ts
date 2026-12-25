@@ -348,7 +348,7 @@ test("sharing paused: shared pages say so plainly, and a person's own themes go 
   expect(await themeCookie(context)).toBe("thm_solar_desk");
   const refused = await post("use", "thm_midnight_garden");
   expect(refused.status()).toBe(503);
-  expect(await refused.text()).toContain("Sharing is paused for now.");
+  expect(/<main[\s\S]*?<\/main>/.exec(await refused.text())![0]).toContain("Sharing is paused for now.");
   expect(await themeCookie(context)).toBe("thm_solar_desk");
   expect((await page.request.get("/sitemap.xml")).status()).toBe(200);
   // The same by following a link on a page that is already open.
@@ -372,14 +372,81 @@ test("sharing paused: shared pages say so plainly, and a person's own themes go 
   await expect(card(page, "Dusk").getByText("Only you can see it now.")).toBeVisible();
 });
 
-test("a refusal is one plain sentence where it happened", async ({ page, baseURL }) => {
+test("an agent going back to the standard look is said, and can be undone, though there is no theme then", async ({ page }) => {
+  const email = freshEmail("agent-standard");
+  await signIn(page, email);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  await agentDoes(page, email, { agent: "Codex", standard: true });
+  await page.goto("/app/customize");
+  await expect(page.getByTestId("theme-on")).toHaveText("The standard look");
+  const banner = page.getByTestId("agent-changed");
+  await expect(banner).toHaveText(/Codex changed your theme\.\s*Undo/);
+  await banner.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("theme-on")).toHaveText("Rainy Lisbon");
+});
+
+test("undoing the only change to someone else's shared theme says it isn't shared any more", async ({ browser }) => {
+  const { ctx, page } = await withoutScripts(browser);
+  const email = freshEmail("undo-private");
+  await signIn(page, email);
+  const { theme } = (await agentDoes(page, email, { install: "thm_solar_desk" })) as unknown as { theme: { id: string } };
+  await agentDoes(page, email, { id: theme.id, agent: "Claude Code", theme: DUSK, publish: true });
+  await page.goto(`/t/${theme.id}`);
+  await expect(page.getByText("Solar Desk is on.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Undone, and no longer shared");
+  await expect(page.getByRole("alert")).toContainText("Solar Desk is the same as the theme it came from again, so only you can see it now.");
+  await page.getByRole("link", { name: "Your themes" }).click();
+  await expect(page.locator(`#${theme.id}`)).toBeVisible();
+  await expect(page.locator(`#${theme.id}`).getByText(/^Shared/)).toHaveCount(0);
+  expect((await page.request.get(`/t/${theme.id}`)).status()).toBe(404);
+  await ctx.close();
+});
+
+test("a name refused is said beside the name, with or without JavaScript", async ({ page, browser }) => {
+  const bare = await withoutScripts(browser);
+  for (const p of [page, bare.page]) {
+    const email = freshEmail("bad-name");
+    await signIn(p, email);
+    const { id } = await agentDoes(p, email, { agent: "Claude Code", name: "Dusk", theme: DUSK });
+    await p.goto("/app/customize");
+    const c = p.locator(`#${id}`);
+    await c.getByText("Edit or share").click();
+    await c.getByLabel("Name").fill("Visit example.shop");
+    await c.getByRole("button", { name: "Save" }).click();
+    await expect(c.locator(".field-error")).toBeVisible();
+    await expect(c.locator(".field-error")).toHaveText("Name can't contain a link or a web address.");
+    await expect(p.getByTestId("theme-on")).toHaveText("Dusk");
+  }
+  await bare.ctx.close();
+});
+
+test("a refusal is one plain sentence where it happened", async ({ page, browser, baseURL }) => {
   const email = freshEmail("refused");
   await signIn(page, email);
   const { id } = await agentDoes(page, email, { agent: "Claude Code", name: "Dusk", theme: DUSK, publish: true, down: true });
-  const post = async (form: Record<string, string>) => (await page.request.post("/theme/change", { form: { back: "/", ...form }, headers: { origin: baseURL! }, maxRedirects: 0 })).text();
+  // What is on the page, not only somewhere in its source.
+  const post = async (form: Record<string, string>) => {
+    const html = await (await page.request.post("/theme/change", { form: { back: "/", ...form }, headers: { origin: baseURL!, accept: "text/html" }, maxRedirects: 0 })).text();
+    return /<main[\s\S]*?<\/main>/.exec(html)?.[0] ?? "";
+  };
   expect(await post({ intent: "undo" })).not.toContain("Nothing changed");
   expect(await post({ intent: "undo" })).toMatch(/There(&#x27;|')s nothing to undo\./);
   expect(await post({ intent: "use", id: "thm_taken_down" })).toMatch(/This theme isn(&#x27;|')t shared any more\./);
+  // And in a page that is already open: the theme stopped being shared after it was drawn.
+  const author = freshEmail("author");
+  const theirs = await browser.newContext({ extraHTTPHeaders: ON });
+  const authorPage = await theirs.newPage();
+  await signIn(authorPage, author);
+  const shared = await agentDoes(authorPage, author, { agent: "Codex", name: "Here and gone", theme: LISBON, publish: true });
+  await page.goto(`/t/${shared.id}`);
+  await agentDoes(authorPage, author, { id: shared.id, down: true });
+  await theirs.close();
+  await page.getByRole("button", { name: "Use this theme" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nothing changed");
+  await expect(page.getByRole("alert")).toHaveText("This theme isn't shared any more.");
+  await expect(page.getByRole("link", { name: "Go back" })).toBeVisible();
+
   await page.goto("/app/customize");
   await page.locator(`#${id}`).getByText("Edit or share").click();
   await page.locator(`#${id}`).getByRole("button", { name: "Share it with everyone" }).click();
@@ -392,7 +459,9 @@ test("a refusal is one plain sentence where it happened", async ({ page, baseURL
   const section = page.locator("#public-profile");
   await section.getByLabel("About").fill("See https://x.example");
   await section.getByRole("button", { name: "Save profile" }).click();
-  await expect(section.locator(".form-error")).toHaveText("About can't have a link or a web address in it.");
+  await expect(section.locator(".form-error")).toHaveCount(0);
+  await expect(section.locator(".field-error")).toHaveText("About can't contain a link or a web address.");
+  await expect(section.getByLabel("About")).toHaveAttribute("aria-invalid", "true");
 });
 
 test("an agent's change shows within three seconds, says who made it, and keeps the person's place", async ({ page }) => {

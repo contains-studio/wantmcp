@@ -2,8 +2,8 @@ import { data } from "react-router";
 import { api, ApiError, apiOptional, formError, toRouteError } from "./api.server";
 import { themesOn } from "./config.server";
 import { clearGuestThemeCookie, guestThemeId } from "./session.server";
-import { publicTheme } from "./theme-data";
-import { isPaused, themeError } from "./theme-errors";
+import { libraryThemes, publicTheme } from "./theme-data";
+import { isPaused, themeError, themeField, type ThemeField } from "./theme-errors";
 import type { PublicTheme, UserSelf } from "./types";
 import { isThemeId } from "../themes/theme-doc";
 
@@ -60,11 +60,24 @@ export const guestThemeOver = (request: Request): { headers?: { "Set-Cookie": st
 
 /** One step back: whichever theme or palette, and whichever version of it, was on before the last change. */
 export const undoTheme = (request: Request) => api(request, "/me/theme/undo", { method: "POST", body: {} });
+/**
+ * The same, and the name of a shared theme that stopped being shared with it: undoing the only change to someone else's
+ * theme leaves it theirs, and the API makes it private. Worked out from the library before and after; null when none did.
+ */
+export async function undoThemeSaying(request: Request): Promise<string | null> {
+  const shared = async () => libraryThemes(await api<unknown>(request, "/me/themes").catch(() => null)).filter((t) => t.source && t.visibility === "public");
+  const before = await shared();
+  await undoTheme(request);
+  if (!before.length) return null;
+  // Asked again only now, and only believed when it answers.
+  const after = await api<unknown>(request, "/me/themes").then(libraryThemes, () => null);
+  return before.find((t) => after?.some((x) => x.id === t.id && x.visibility === "private"))?.name ?? null;
+}
 /** The standard look itself, not whichever built-in palette was on before the theme. */
 export const backToStandard = (request: Request) => api(request, "/me", { method: "PATCH", body: { active_theme_id: null, account_theme: "stickerbook" } });
 
 /** What a form about themes says when the API refuses it. A session that ended still leads to signing in. */
-export const themeFormError = (err: unknown, intent: string): { error: string } => (err instanceof ApiError && err.status !== 401 ? { error: themeError(err, intent) } : formError(err));
+export const themeFormError = (err: unknown, intent: string): { error: string; field?: ThemeField } => (err instanceof ApiError && err.status !== 401 ? { error: themeError(err, intent), field: themeField(err) } : formError(err));
 
 /** For a page of something shared: null while sharing is paused (draw SharingPaused); any other failure is the page's own. */
 export async function unlessPaused<T>(answer: Promise<T>): Promise<T | null> {

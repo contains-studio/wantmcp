@@ -66,8 +66,14 @@ export interface UserSelf {
    * comes as `builtin:{account_theme}`.
    */
   theme?: ActiveTheme | null;
-  /** Whether POST /me/theme/undo has a step to go back to. Said here too because `theme` is null on the standard look. */
+  /**
+   * The last change to how Want looks: whether POST /me/theme/undo has a step to go back to, and who made it when. The
+   * same as inside `theme`, and here as well because that is null on the standard look. All three null: never changed.
+   */
   theme_can_undo?: boolean;
+  theme_changed_by?: "person" | "agent" | null;
+  theme_changed_with?: string | null;
+  theme_changed_at?: Timestamp | null;
   prefs?: Prefs;
   /** Public, up to 40 characters. */
   display_name?: string | null;

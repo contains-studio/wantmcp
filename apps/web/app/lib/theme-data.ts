@@ -24,7 +24,7 @@ export function activeTheme(v: unknown): ActiveTheme | null {
 }
 export const isBuiltin = (t: Pick<ActiveTheme, "id">) => t.id.startsWith("builtin:");
 
-const NEW_ON_ME = ["theme", "theme_can_undo", "prefs", "display_name", "about", "profile_public", "profile_lists"] as const;
+const NEW_ON_ME = ["theme", "theme_can_undo", "theme_changed_by", "theme_changed_with", "theme_changed_at", "prefs", "display_name", "about", "profile_public", "profile_lists"] as const;
 
 /** GET /me as the site uses it: without anything about themes while they are off, with a checked theme while on. */
 export function meWithThemes(me: UserSelf, on: boolean): UserSelf {
@@ -32,8 +32,12 @@ export function meWithThemes(me: UserSelf, on: boolean): UserSelf {
   const out = { ...me };
   if (on) {
     out.theme = activeTheme(me.theme);
-    // `theme` is null on the standard look, and when its document can't be drawn: either way Undo may still have a step.
+    // Said beside `theme`, which is null on the standard look and when its document can't be drawn.
+    const by = me.theme_changed_by;
     out.theme_can_undo = me.theme_can_undo === true || obj(me.theme).can_undo === true;
+    out.theme_changed_by = by === "agent" || by === "person" ? by : null;
+    out.theme_changed_with = strOrNull(me.theme_changed_with, 80);
+    out.theme_changed_at = strOrNull(me.theme_changed_at, 40);
   } else for (const k of NEW_ON_ME) delete out[k];
   return out;
 }
@@ -88,5 +92,5 @@ export function publicProfile(v: unknown): PublicProfile | null {
 export const themePath = (t: Pick<PublicTheme, "slug"> & { author: { handle: string } }) => `/u/${t.author.handle}/${t.slug}`;
 
 /** Changes whenever what is drawn, who changed it, or whether it can be undone does. */
-export const themeStamp = ({ theme: t, theme_can_undo: undo }: Pick<UserSelf, "theme" | "theme_can_undo">): string =>
-  `${t ? `${t.id}-${nameSeed(JSON.stringify(t)).toString(36)}` : "standard"}${undo ? "-undo" : ""}`;
+export const themeStamp = (me: Pick<UserSelf, "theme" | "theme_can_undo" | "theme_changed_by" | "theme_changed_with" | "theme_changed_at">): string =>
+  `${me.theme?.id ?? "standard"}-${nameSeed(JSON.stringify([me.theme, me.theme_can_undo, me.theme_changed_by, me.theme_changed_with, me.theme_changed_at])).toString(36)}`;

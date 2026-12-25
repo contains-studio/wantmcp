@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPaused, themeError } from "./theme-errors.ts";
+import { isPaused, themeError, themeField } from "./theme-errors.ts";
 
 const say = (status: number, code: string, message: string, intent: string, details?: unknown) => themeError({ status, code, message, details }, intent);
 
@@ -16,6 +16,7 @@ test("each refusal is a sentence a person can act on, with no field or setting n
     say(429, "rate_limited", "Too many themes published today; try again tomorrow (themes.publishes_per_day)", "publish", { retry_after: 40_000 }),
     say(429, "rate_limited", "Too many themes added this hour; try again later (themes.installs_per_hour)", "use", { retry_after: 600 }),
     say(400, "invalid", "display_name can't contain a link or a web address", "public-profile"),
+    say(400, "invalid", "name must be 1 to 40 characters", "rename"),
     say(500, "internal", "boom", "publish"),
   ];
   assert.equal(new Set(said).size, said.length);
@@ -27,6 +28,14 @@ test("each refusal is a sentence a person can act on, with no field or setting n
   assert.match(said[6]!, /Delete one/);
   assert.match(said[7]!, /tomorrow/);
   assert.match(said[8]!, /10 minutes/);
+});
+
+test("a refusal of one field is told apart, so it can stand beside it", () => {
+  const field = (code: string, message: string) => themeField({ status: 400, code, message });
+  assert.equal(field("invalid", "display_name can't contain a link or a web address"), "display_name");
+  assert.equal(field("invalid", "name must be 1 to 40 characters"), "name");
+  assert.equal(field("invalid", "names are odd"), undefined);
+  assert.equal(field("forbidden", "name of a theme that was taken down"), undefined);
 });
 
 test("only the server's own pause counts as paused", () => {

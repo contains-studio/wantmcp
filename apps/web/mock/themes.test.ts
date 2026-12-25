@@ -59,7 +59,7 @@ test("switched off, no route exists and /me says nothing new", async () => {
   for (const [m, p] of [["GET", "/me/themes"], ["POST", "/me/themes"], ["POST", "/me/theme/undo"], ["GET", "/themes"], ["GET", "/themes/thm_terminal"], ["GET", "/users/brave-heron-1207"], ["POST", "/themes/thm_terminal/install"]] as const)
     assert.equal((await call(m, p, { token, on: false, ...(m === "POST" ? { body: {} } : {}) })).status, 404, `${m} ${p}`);
   const me = (await call("GET", "/me", { token, on: false })).body;
-  for (const k of ["theme", "theme_can_undo", "prefs", "display_name", "about", "profile_public", "profile_lists"]) assert.equal(k in me, false, k);
+  for (const k of ["theme", "theme_can_undo", "theme_changed_by", "theme_changed_with", "theme_changed_at", "prefs", "display_name", "about", "profile_public", "profile_lists"]) assert.equal(k in me, false, k);
   // Fields it doesn't know are passed over.
   assert.equal((await call("PATCH", "/me", { token, on: false, body: { active_theme_id: null, display_name: "X", profile_public: true } })).status, 200);
   const later = (await call("GET", "/me", { token })).body;
@@ -115,11 +115,14 @@ test("private, unpublished and taken-down themes and unshown profiles are not fo
 
 test("going back to the standard look can be undone, and /me says so although it has no theme", async () => {
   const token = await signIn("standard@example.com");
-  assert.equal((await call("GET", "/me", { token })).body.theme_can_undo, false);
+  const first = (await call("GET", "/me", { token })).body;
+  assert.deepEqual([first.theme_can_undo, first.theme_changed_by, first.theme_changed_with, first.theme_changed_at], [false, null, null, null]);
   await call("PATCH", "/me", { token, body: { account_theme: "cobalt" } });
   const me = (await call("PATCH", "/me", { token, body: { active_theme_id: null, account_theme: "stickerbook" } })).body;
   assert.equal(me.theme, null);
   assert.equal(me.theme_can_undo, true);
+  assert.equal(me.theme_changed_by, "person");
+  assert.ok(me.theme_changed_at);
   assert.equal((await call("POST", "/me/theme/undo", { token })).body.theme.id, "builtin:cobalt");
 });
 
@@ -183,4 +186,26 @@ test("a full library is a limit, not a mistake", async () => {
   for (let i = 0; i < 50; i++) await call("POST", "/me/themes", { token, body: { name: `T${i}`, theme, apply: false } });
   const res = await call("POST", "/me/themes", { token, body: { name: "One more", theme } });
   assert.deepEqual([res.status, res.body.error.code], [429, "rate_limited"]);
+});
+
+test("a shared theme never becomes someone else's unchanged one: an edit is refused, and an undo makes it private", async () => {
+  const token = await signIn("remixer@example.com");
+  const { theme } = (await call("POST", "/themes/thm_terminal/install", { token, body: {} })).body;
+  const same = { ...theme.doc.colors, type: theme.doc.type, shape: theme.doc.shape };
+  await call("PATCH", `/me/themes/${theme.id}`, { token, body: { theme: themeFromColor("#7b2cbf", "rich") } });
+  assert.equal((await call("POST", `/me/themes/${theme.id}/publish`, { token })).status, 200);
+  assert.equal((await call("PATCH", `/me/themes/${theme.id}`, { token, body: { name: "Mine", theme: same } })).status, 403);
+  assert.equal((await call("POST", "/me/theme/undo", { token })).status, 200);
+  const now = (await call("GET", "/me/themes", { token })).body.themes[0];
+  assert.deepEqual([now.name, now.visibility], ["Terminal", "private"]);
+});
+
+test("what strangers read holds no web address and nothing invisible", async () => {
+  const token = await signIn("words@example.com");
+  for (const about of ["see example.shop", "https://x", "ｅｘａｍｐｌｅ.com"]) {
+    const res = await call("PATCH", "/me", { token, body: { about } });
+    assert.equal(res.status, 400, about);
+    assert.match(res.body.error.message, /^about /);
+  }
+  assert.equal((await call("PATCH", "/me", { token, body: { display_name: "Ro\u200bbin" } })).body.display_name, "Robin");
 });

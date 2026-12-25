@@ -285,7 +285,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
 }
 
 /** What other people can see at /u/{username}: off until it is turned on here. */
-function PublicProfileSection({ user, result, busy }: { user: UserSelf; result?: { ok?: boolean; error?: string; intent?: string }; busy: boolean }) {
+function PublicProfileSection({ user, result, busy }: { user: UserSelf; result?: { ok?: boolean; error?: string; field?: string; intent?: string }; busy: boolean }) {
   const mine = result?.intent === "public-profile" ? result : undefined;
   return (
     <section id="public-profile" aria-labelledby="public-profile-h" className="card grid scroll-mt-24 gap-4 p-5 sm:p-6">
@@ -309,10 +309,10 @@ function PublicProfileSection({ user, result, busy }: { user: UserSelf; result?:
       </div>
       <Form method="post" preventScrollReset className="grid gap-4">
         <input type="hidden" name="intent" value="public-profile" />
-        <Field label="Display name" hint="Shown to anyone, with your username">
+        <Field label="Display name" hint="Shown to anyone, with your username" error={mine?.field === "display_name" && mine.error}>
           {(p) => <Input {...p} name="display_name" maxLength={40} defaultValue={user.display_name ?? ""} autoComplete="off" />}
         </Field>
-        <Field label="About" hint="Shown to anyone. No links">
+        <Field label="About" hint="Shown to anyone. No links" error={mine?.field === "about" && mine.error}>
           {(p) => <Textarea {...p} name="about" maxLength={200} rows={2} defaultValue={user.about ?? ""} />}
         </Field>
         <div className="grid gap-1">
@@ -326,7 +326,7 @@ function PublicProfileSection({ user, result, busy }: { user: UserSelf; result?:
           </label>
         </div>
         <div aria-live="polite" className="empty:hidden">
-          {mine?.error && <p className="form-error">{mine.error}</p>}
+          {mine?.error && !mine.field && <p className="form-error">{mine.error}</p>}
           {mine?.ok && <p className="form-ok">Saved.</p>}
         </div>
         <button className="btn w-fit" disabled={busy}>

@@ -8,7 +8,7 @@ import { StickerHeading } from "~/components/Sticker";
 import { api, ApiError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, safeNext } from "~/lib/session.server";
-import { backToStandard, guestThemeOver, installTheme, notFound, requireThemes, themeFormError, undoTheme } from "~/lib/themes.server";
+import { backToStandard, guestThemeOver, installTheme, requireThemes, themeFormError, undoThemeSaying } from "~/lib/themes.server";
 import { isThemeId } from "~/themes/theme-doc";
 
 export function meta() {
@@ -23,6 +23,7 @@ export async function action({ request }: Route.ActionArgs) {
   const back = safeNext(String(form.get("back") ?? ""), "/");
   const headers = new Headers({ "Cache-Control": "private, no-store" });
   const user = await getUser(request);
+  let madePrivate: string | null = null;
   try {
     if (intent === "use") {
       const id = String(form.get("id") ?? "");
@@ -34,7 +35,7 @@ export async function action({ request }: Route.ActionArgs) {
         headers.append("set-cookie", guestThemeCookie(request, id));
       }
     } else if (intent === "undo" && user) {
-      await undoTheme(request);
+      madePrivate = await undoThemeSaying(request);
     } else if (intent === "reset") {
       if (user) await backToStandard(request);
       else headers.append("set-cookie", clearGuestThemeCookie(request));
@@ -42,28 +43,36 @@ export async function action({ request }: Route.ActionArgs) {
       return data({ error: "Choose a theme first.", back }, 400);
     }
   } catch (err) {
-    return data({ ...themeFormError(err, String(intent)), back }, err instanceof ApiError && [404, 409, 429, 503].includes(err.status) ? err.status : 400);
+    return data({ error: themeFormError(err, String(intent)).error, back }, err instanceof ApiError && [404, 409, 429, 503].includes(err.status) ? err.status : 400);
   }
   const over = user && guestThemeOver(request).headers;
   if (over) headers.append("Set-Cookie", over["Set-Cookie"]);
+  // The page it was pressed on may be the shared one, which is gone now: say so here instead of going back to it.
+  if (madePrivate) return data({ madePrivate, back: "/app/customize#your-themes" }, { status: 200, headers });
   return redirect(back, { status: 303, headers });
 }
 
-export function loader() {
-  throw notFound();
+/**
+ * Opened rather than posted to, there is nothing here. Said by status, not by throwing: this also runs right after the
+ * action, and an error thrown then would replace what the action has to say.
+ */
+export function loader({ request }: Route.LoaderArgs) {
+  requireThemes(request);
+  return data(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export default function ThemeChange({ actionData }: Route.ComponentProps) {
+  const madePrivate = actionData && "madePrivate" in actionData ? actionData.madePrivate : null;
   return (
     <div className="wrap grid justify-items-start gap-4 py-16">
       <StickerHeading sticker="layouts-themes" className="serif text-[2.25rem] leading-tight">
-        Nothing changed
+        {madePrivate ? "Undone, and no longer shared" : actionData ? "Nothing changed" : "Nothing here"}
       </StickerHeading>
-      <p role="alert" className="text-ink-2">
-        {actionData?.error}
+      <p role="alert" className="max-w-[60ch] break-words text-ink-2">
+        {madePrivate ? `${madePrivate} is the same as the theme it came from again, so only you can see it now. Change it and you can share it again.` : actionData && "error" in actionData ? actionData.error : "This page doesn't exist."}
       </p>
       <Link to={actionData?.back ?? "/"} className="btn">
-        Go back
+        {madePrivate ? "Your themes" : actionData ? "Go back" : "Go to the start page"}
       </Link>
     </div>
   );

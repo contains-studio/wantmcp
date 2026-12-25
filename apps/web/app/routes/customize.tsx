@@ -22,6 +22,7 @@ import { afterChange } from "~/lib/prg.server";
 import { assertSameOrigin } from "~/lib/session.server";
 import { libraryThemes, themePath, themeStamp, type LibraryTheme } from "~/lib/theme-data";
 import { guestThemeOver, hasThemes, notFound, requireThemes, themeFormError } from "~/lib/themes.server";
+import type { ThemeField } from "~/lib/theme-errors";
 import type { ThemeInput } from "~/lib/types";
 import { accountPalette } from "~/themes/account";
 import { resolveLook } from "~/themes/catalogue.server";
@@ -48,7 +49,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return data(
     {
       ask, library, looks, handle: user.handle, origin: siteOrigin(request), stamp: themeStamp(user),
-      on: user.theme ?? null, undo: user.theme_can_undo === true, doc: user.theme?.doc ?? paletteDoc(palette), standard: !user.theme && palette.id === "stickerbook",
+      on: user.theme ?? null, undo: user.theme_can_undo === true, by: user.theme_changed_by ?? null, using: user.theme_changed_with ?? null, at: user.theme_changed_at ?? null, doc: user.theme?.doc ?? paletteDoc(palette), standard: !user.theme && palette.id === "stickerbook",
       startPage: user.prefs?.start_page ?? "lists",
       // Switched on, but not something this site can draw: said, never drawn.
       unreadable: library.find((t) => t.active && !t.doc)?.name ?? null,
@@ -75,7 +76,7 @@ function colorInput(form: FormData): ThemeInput | null {
   });
 }
 
-type Result = { ok?: true; intent: string; id?: string; error?: string; said?: string; adjusted?: string[] };
+type Result = { ok?: true; intent: string; id?: string; error?: string; field?: ThemeField; said?: string; adjusted?: string[] };
 
 async function act(request: Request): Promise<Result | ReturnType<typeof data<Result>>> {
   assertSameOrigin(request);
@@ -116,7 +117,7 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
       return { ok: true, ...at };
     }
   } catch (err) {
-    return data({ ...at, error: themeFormError(err, intent).error }, 400);
+    return data({ ...at, ...themeFormError(err, intent) }, 400);
   }
   return data({ ...at, error: "Unknown action" }, 400);
 }
@@ -182,12 +183,12 @@ function useThemeWatch(stamp: string) {
 }
 
 export default function Customize({ loaderData }: Route.ComponentProps) {
-  const { on, undo, doc, standard, library, unreadable, stamp, startPage, looks } = loaderData;
+  const { on, undo, at, doc, standard, library, unreadable, stamp, startPage, looks } = loaderData;
   const result = useActionData<typeof action>() as Result | undefined;
   const busy = useNavigation().state !== "idle";
   useThemeWatch(stamp);
   const name = on?.name ?? "The standard look";
-  const byAgent = on?.changed_by === "agent" ? (on.changed_with ?? "Your agent") : null;
+  const byAgent = loaderData.by === "agent" ? (loaderData.using ?? "Your agent") : null;
   const says = (intent: string) => (result?.intent === intent && !result.id ? result : undefined);
   return (
     <div className="wrap grid gap-8 py-8 sm:gap-10 sm:py-10">
@@ -218,10 +219,10 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
               </h2>
               <p className="text-[0.88rem] text-ink-3">
                 On now
-                {on && (
+                {at && (
                   <>
                     {byAgent ? `, by ${byAgent} ` : ", since "}
-                    <Time ts={on.changed_at} />
+                    <Time ts={at} />
                   </>
                 )}
               </p>
@@ -307,7 +308,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
 function Said({ result }: { result?: Result }) {
   return (
     <div aria-live="polite" className="empty:hidden">
-      {result?.error && <p className="form-error">{result.error}</p>}
+      {result?.error && !result.field && <p className="form-error">{result.error}</p>}
       {result?.ok && result.said && <p className="form-ok">{result.said}</p>}
       {!!result?.adjusted?.length && (
         <ul className="mt-2 grid gap-1 text-[0.88rem] text-ink-2">
@@ -413,7 +414,7 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
           {isPublic && <CopyButton text={`${origin}/t/${t.id}`} label="Copy link" doneText="Link copied" className="btn-quiet" shareTitle={t.name} />}
         </div>
         <Said result={result} />
-        <details className="border-t border-line pt-1">
+        <details className="border-t border-line pt-1" open={result?.field ? true : undefined}>
           <summary className="btn-quiet -ml-3 w-fit">
             Edit or share<span className="sr-only"> {t.name}</span>
           </summary>
@@ -421,8 +422,8 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
             <Form method="post" preventScrollReset className="grid gap-3">
               {hidden("rename")}
               {/* Keyed by what they show: a name an agent changed meanwhile replaces the old one instead of being saved over. */}
-              <Field label="Name">{(p) => <Input {...p} key={t.name} name="name" required maxLength={40} defaultValue={t.name} />}</Field>
-              <Field label="Description" hint="One line">
+              <Field label="Name" error={result?.field === "name" && result.error}>{(p) => <Input {...p} key={t.name} name="name" required maxLength={40} defaultValue={t.name} />}</Field>
+              <Field label="Description" hint="One line" error={result?.field === "description" && result.error}>
                 {(p) => <Input {...p} key={t.description ?? ""} name="description" maxLength={160} defaultValue={t.description ?? ""} />}
               </Field>
               <button className="btn w-fit" disabled={busy}>
@@ -501,7 +502,7 @@ function FromColor({ result, busy }: { result?: Result; busy: boolean }) {
             <Choice label="Type" name="face" of={FACE_NAMES} value="default" />
             <Choice label="Corners" name="radius" of={RADIUS_NAMES} value="soft" />
             <Choice label="Cards" name="card" of={CARD_NAMES} value="raised" />
-            <Field label="Name">{(p) => <Input {...p} name="name" maxLength={40} placeholder="My color" autoComplete="off" />}</Field>
+            <Field label="Name" error={result?.field === "name" && result.error}>{(p) => <Input {...p} name="name" maxLength={40} placeholder="My color" autoComplete="off" />}</Field>
           </div>
           <button className="btn w-fit" disabled={busy}>
             Make this theme

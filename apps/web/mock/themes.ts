@@ -34,7 +34,8 @@ interface Settings {
   active: string | null;
   by: "person" | "agent";
   with: string | null;
-  at: string;
+  /** Null: never changed. */
+  at: string | null;
   undo: Was | null;
   prefs: Prefs;
   display_name: string | null;
@@ -80,7 +81,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
   const user = (id: string) => store().users.find((u) => u.id === id);
   const of = (u: UserRow): Settings => {
     let s = settings.get(u.id);
-    if (!s) settings.set(u.id, (s = { active: null, by: "person", with: null, at: u.created_at, undo: null, prefs: { start_page: "lists", new_list_looks: {} }, display_name: null, about: null, profile_public: false, profile_lists: true }));
+    if (!s) settings.set(u.id, (s = { active: null, by: "person", with: null, at: null, undo: null, prefs: { start_page: "lists", new_list_looks: {} }, display_name: null, about: null, profile_public: false, profile_lists: true }));
     return s;
   };
   const builtin = (u: UserRow) => accountPalette(u.account_theme);
@@ -94,7 +95,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     if (!t && p.id === "stickerbook") return null;
     return {
       ...(t ? { id: t.id, name: t.name, doc: served(t) } : { id: `builtin:${p.id}`, name: p.name, doc: paletteDoc(p) }),
-      changed_by: s.by, changed_with: s.by === "agent" ? s.with : null, changed_at: s.at, can_undo: !!s.undo,
+      changed_by: s.by, changed_with: s.by === "agent" ? s.with : null, changed_at: s.at ?? u.created_at, can_undo: !!s.undo,
     };
   }
 
@@ -137,8 +138,8 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
 
   const words = (field: string, v: unknown, max: number, required = false): string => {
     const s = h.text(field, v, max, required);
-    if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|dev|app)\b/i.test(s)) throw h.invalid(`${field} can't contain a link or a web address`);
-    return s.replace(/\s+/g, " ");
+    if (/:\/\/|www\.|[a-z0-9-]\.[a-z]{2,}/i.test(s.normalize("NFKC"))) throw h.invalid(`${field} can't contain a link or a web address`);
+    return s.replace(/\s+/g, " ").replace(/[\p{Cf}\p{Cc}]/gu, "").trim();
   };
   const resolve = (v: unknown) => {
     try {
@@ -159,13 +160,18 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     themes.unshift(t);
     return t;
   }
+  /** Someone else's theme with nothing changed, whatever it is called. */
+  const theirs = (t: ThemeRow, doc = t.doc) => {
+    if (!t.source || t.source.author_id === t.owner_id) return false;
+    const now = themes.find((x) => x.id === t.source!.id);
+    return [t.source.doc, now && JSON.stringify(now.doc)].includes(JSON.stringify(doc));
+  };
   function publish(t: ThemeRow) {
     if (t.down) throw h.forbidden("The Want MCP took this theme down, so it can't be published again. You can still use it");
     if (t.public) return;
     if (!sharing) throw h.paused(PAUSED);
-    const theirs = t.source && themes.find((x) => x.id === t.source!.id);
-    if (t.source && t.source.author_id !== t.owner_id && [t.source.doc, theirs && JSON.stringify(theirs.doc)].includes(JSON.stringify(t.doc)))
-      throw h.forbidden("This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs");
+    if (theirs(t)) throw h.forbidden("This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs");
+    if (themes.some((x) => x.down && x.owner_id === t.owner_id && x.name.toLowerCase() === t.name.toLowerCase())) throw h.forbidden("A theme of yours with this name was taken down. Give this one another name to publish it");
     if (!t.slug) {
       const base = t.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36) || "theme";
       const taken = (s: string) => themes.some((x) => x.owner_id === t.owner_id && x.slug === s);
@@ -219,12 +225,13 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
   gated("PATCH", "/me/themes/{id}", ({ caller, params, body }) => {
     const { user: u } = h.requireSession(caller);
     const t = mine(u, params[0]!);
-    if (body.name !== undefined) t.name = words("name", body.name, 40, true);
-    if (body.description !== undefined) t.description = words("description", body.description, 160) || null;
+    const name = body.name !== undefined ? words("name", body.name, 40, true) : t.name;
+    const description = body.description !== undefined ? words("description", body.description, 160) || null : t.description;
     let adjusted: string[] = [];
     if (body.theme !== undefined) {
       const r = resolve(body.theme);
       adjusted = r.adjusted;
+      if (t.public && theirs(t, r.doc)) throw h.forbidden("That would make it the same as the theme it came from, which is someone else's. Stop sharing it first, or change it another way");
       const set = () => {
         t.doc = r.doc;
         t.version++;
@@ -239,7 +246,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
         if (s.undo?.active === t.id) Object.assign(s.undo, { doc: structuredClone(t.doc), made_by: t.made_by, made_with: t.made_with });
       }
     }
-    t.updated_at = h.nowIso();
+    Object.assign(t, { name, description, updated_at: h.nowIso() });
     return { theme: out(t), adjusted };
   });
   gated("DELETE", "/me/themes/{id}", ({ caller, params }) => {
@@ -271,6 +278,8 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     u.account_theme = was.palette;
     if (t && was.doc && JSON.stringify(was.doc) !== JSON.stringify(t.doc)) {
       Object.assign(t, { doc: was.doc, version: t.version + 1, made_by: was.made_by, made_with: was.made_with });
+      // Undoing the only change leaves someone else's theme: it can't stay public as this person's.
+      if (theirs(t)) t.public = false;
     }
     Object.assign(s, { undo: null, by: "person", with: null, at: h.nowIso() });
     return { theme: active(u) };
@@ -342,6 +351,13 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     if (!u) throw h.notFound("No such person");
     const agent = typeof body.agent === "string" ? body.agent : null;
     if (typeof body.install === "string") return install(u, body.install, true, agent);
+    if (body.standard) {
+      change(u, agent, () => {
+        of(u).active = null;
+        u.account_theme = "stickerbook";
+      });
+      return {};
+    }
     const doc = body.theme ? resolve(body.theme).doc : paletteDoc(ACCOUNT_PALETTES[6]!);
     let t = body.id ? mine(u, String(body.id)) : undefined;
     if (t) {
@@ -413,7 +429,9 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     me(u: UserRow): Partial<UserSelf> {
       if (!on) return {};
       const s = of(u);
-      return { theme: active(u), theme_can_undo: !!s.undo, prefs: s.prefs, display_name: s.display_name, about: s.about, profile_public: s.profile_public, profile_lists: s.profile_lists };
+      const t = active(u);
+      const changed = t ?? (s.at ? { changed_by: s.by, changed_with: s.by === "agent" ? s.with : null, changed_at: s.at } : null);
+      return { theme: t, theme_can_undo: !!s.undo, theme_changed_by: changed?.changed_by ?? null, theme_changed_with: changed?.changed_with ?? null, theme_changed_at: changed?.changed_at ?? null, prefs: s.prefs, display_name: s.display_name, about: s.about, profile_public: s.profile_public, profile_lists: s.profile_lists };
     },
     /** PATCH /me's part. Runs before the rest of the route changes anything. */
     patch(u: UserRow, body: Record<string, unknown>) {

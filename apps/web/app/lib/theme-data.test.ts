@@ -15,7 +15,7 @@ const shared = {
 };
 
 test("while themes are off, /me is what it was: nothing about them gets through", () => {
-  const sent = { ...me, theme: active, theme_can_undo: true, prefs: { start_page: "activity", new_list_looks: {} }, display_name: "x", about: "y", profile_public: true, profile_lists: true } as UserSelf;
+  const sent = { ...me, theme: active, theme_can_undo: true, theme_changed_by: "agent", theme_changed_with: "Codex", theme_changed_at: "2026-12-24T00:00:00Z", prefs: { start_page: "activity", new_list_looks: {} }, display_name: "x", about: "y", profile_public: true, profile_lists: true } as UserSelf;
   assert.deepEqual(meWithThemes(sent, false), me);
   assert.equal(meWithThemes(me, true), me);
 });
@@ -36,6 +36,12 @@ test("Undo is offered from either place the API says it, on the standard look to
   assert.equal(can({ theme: null, theme_can_undo: true }), true);
   assert.equal(can({ theme: null }), false);
   assert.equal(can({ theme: { ...active, can_undo: false }, theme_can_undo: "yes" }), false);
+  const who = (over: object) => {
+    const m = meWithThemes({ ...me, theme: null, ...over } as UserSelf, true);
+    return [m.theme_changed_by, m.theme_changed_with, m.theme_changed_at];
+  };
+  assert.deepEqual(who({ theme_changed_by: "agent", theme_changed_with: "Codex", theme_changed_at: "2026-12-24T00:00:00Z" }), ["agent", "Codex", "2026-12-24T00:00:00Z"]);
+  assert.deepEqual(who({ theme_changed_by: "someone", theme_changed_with: { a: 1 }, theme_changed_at: 7 }), [null, null, null]);
 });
 
 test("a shared theme is rebuilt from checked fields; addresses from the API are never used", () => {
@@ -66,7 +72,8 @@ test("a profile keeps only lists and themes it can link to", () => {
 
 test("the stamp changes with anything drawn or said about the theme", () => {
   const of = (theme: ActiveTheme | null, theme_can_undo = false) => themeStamp({ theme, theme_can_undo });
-  assert.equal(of(null), "standard");
+  assert.match(of(null), /^standard-/);
+  assert.notEqual(of(null), themeStamp({ theme: null, theme_can_undo: false, theme_changed_by: "agent" }));
   assert.notEqual(of(null), of(null, true));
   assert.notEqual(of(active), of({ ...active, doc: paletteDoc(accountPalette("firefly")) }));
   assert.notEqual(of(active), of({ ...active, can_undo: false }));
