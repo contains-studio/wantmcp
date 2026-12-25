@@ -150,9 +150,18 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   background: repeating-linear-gradient(-45deg, var(--notebook-spine) 0 4px, var(--notebook-paper) 4px 8px);
 }
 
-.header-brand { margin-inline-start: -.5rem; }
+/* Bricolage at 35px and the 30px handshake both paint 27.5px of ink.
+   Scale them together when the navigation leaves less room for the 4.2em name. */
+.header-brand {
+  margin-inline-start: -.5rem;
+  container-type: inline-size;
+  --brand-size: clamp(1rem, (100cqi - 50px) / 4.25, 2.1875rem);
+}
+.brand-name, .brand-mark { font-size: var(--brand-size, 2.1875rem); }
+.brand-mark { width: calc(6em / 7); height: auto; }
+.brand-name { position: relative; top: 1px; }
 .mark-picker { position: relative; }
-.mark-trigger { display: grid; place-items: center; width: 44px; height: 44px; border-radius: .6rem; list-style: none; cursor: pointer; }
+.mark-trigger { display: grid; place-items: center end; padding-inline-end: 7px; width: 44px; height: 44px; border-radius: .6rem; list-style: none; cursor: pointer; }
 .mark-trigger:focus-visible { outline-offset: -3px; } /* Keep the ring clear of the adjacent wordmark. */
 .mark-trigger::-webkit-details-marker { display: none; }
 .mark-trigger svg { transition: transform 360ms cubic-bezier(.22, .61, .36, 1); }

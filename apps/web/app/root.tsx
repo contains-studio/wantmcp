@@ -52,9 +52,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
 }
 
+// Give browsers and link previews fresh URLs after the change from the tag to the handshake.
+const ICON_VERSION = "sharelist-1";
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const root = useRouteLoaderData<typeof loader>("root");
   const icon = root?.icon ?? DEFAULT_ICON;
+  const tabIcon = `/icons/${icon}.png?v=${ICON_VERSION}`;
   const pending = useFetchers().find((f) => f.key === "account-appearance" && f.state !== "idle")?.formData;
   const preset = markPalette(pending?.get("preset"));
   const mode = preset?.mode ?? pending?.get("appearance");
@@ -83,9 +87,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: STYLESHEET_GUARD }} />
         <Meta />
         <Links />
-        {icon === DEFAULT_ICON && <link rel="icon" href="/favicon.ico" sizes="48x48" />}
-        <link key={icon} rel="icon" href={`/icons/${icon}.svg`} type="image/svg+xml" sizes="any" />
-        <link rel="apple-touch-icon" href={`/icons/${icon}.png`} />
+        {icon === DEFAULT_ICON && <link rel="icon" href={`/favicon.ico?v=${ICON_VERSION}`} sizes="16x16 32x32 48x48 64x64" />}
+        <link rel="icon" type="image/png" href={tabIcon} sizes="180x180" />
+        <link key={icon} rel="icon" href={`/icons/${icon}.svg?v=${ICON_VERSION}`} type="image/svg+xml" sizes="any" />
+        <link rel="apple-touch-icon" href={tabIcon} sizes="180x180" />
       </head>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="skip-link">
@@ -128,10 +133,10 @@ function Header({ minimal = false }: { minimal?: boolean }) {
         className={`absolute inset-x-0 top-0 h-0.5 origin-left bg-want transition-transform duration-500 ${nav.state === "idle" ? "scale-x-0" : "scale-x-75"}`}
       />
       <div className="wrap flex h-16 items-center gap-1 sm:gap-2">
-        <div className="header-brand mr-auto flex flex-none items-center">
+        <div className="header-brand flex min-w-0 flex-1 items-center">
           <MarkPalettePicker />
           <Link to={user ? "/app" : "/"} className="brand-home flex min-h-11 items-center rounded-md" aria-label={user ? "ShareList, your lists" : "ShareList, home"}>
-            <BrandName className={user ? "max-[339px]:hidden" : ""} />
+            <BrandName />
           </Link>
         </div>
         {!minimal && (

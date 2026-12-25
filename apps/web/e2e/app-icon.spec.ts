@@ -7,6 +7,14 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await page.goto("/");
   const mark = page.locator(".mark-trigger image");
   await expect(mark).toHaveAttribute("href", "/icons/team.svg");
+  const vector = page.locator('link[rel="icon"][type="image/svg+xml"]');
+  const bitmap = page.locator('link[rel="icon"][type="image/png"]');
+  const touch = page.locator('link[rel="apple-touch-icon"]');
+  const fallback = page.locator('link[rel="icon"][href*="favicon.ico"]');
+  await expect(fallback).toHaveAttribute("href", /^\/favicon\.ico\?v=.+/);
+  await expect(vector).toHaveAttribute("href", /^\/icons\/team\.svg\?v=.+/);
+  await expect(bitmap).toHaveAttribute("href", /^\/icons\/team\.png\?v=.+/);
+  await expect(touch).toHaveAttribute("href", (await bitmap.getAttribute("href"))!);
   const social = await page.locator('meta[property="og:image"]').getAttribute("content");
   await page.getByRole("button", { name: "Choose a color palette" }).focus();
   await page.keyboard.press("Enter");
@@ -33,8 +41,10 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await pick.getByRole("button", { name: "Save icon" }).click();
   await expect(saved).toBeVisible();
   await expect(mark).toHaveAttribute("href", "/icons/agents.svg");
-  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/icons/agents.svg");
-  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/agents.png");
+  await expect(fallback).toHaveCount(0);
+  await expect(vector).toHaveAttribute("href", /^\/icons\/agents\.svg\?v=.+/);
+  await expect(bitmap).toHaveAttribute("href", /^\/icons\/agents\.png\?v=.+/);
+  await expect(touch).toHaveAttribute("href", (await bitmap.getAttribute("href"))!);
   const res = await page.goto("/");
   expect(res!.headers()["cache-control"]).toMatch(/no-store/);
   await expect(mark).toHaveAttribute("href", "/icons/agents.svg");
@@ -48,6 +58,8 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await expect(pick.getByLabel("Person and agent", { exact: true })).toBeChecked();
   await page.reload();
   await expect(mark).toHaveAttribute("href", "/icons/team.svg");
+  await expect(bitmap).toHaveAttribute("href", /^\/icons\/team\.png\?v=.+/);
+  await expect(fallback).toHaveCount(1);
 });
 
 test("a saved pairing survives the switch to transparent icons and a dark palette @phone", async ({ page, context, baseURL }) => {
