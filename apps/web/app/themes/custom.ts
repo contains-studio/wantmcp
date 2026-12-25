@@ -60,7 +60,7 @@ const CUSTOM_SEED_RE = /^c-([0-9a-f]{6})-([nsr])(?:-([rfod])([mcred]))?$/;
 const hex2rgb = (h: string) => [0, 2, 4].map((i) => parseInt(h.replace("#", "").slice(i, i + 2), 16) / 255);
 const rgb2hex = (c: number[]) => `#${c.map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, "0")).join("")}`;
 
-function toHsl(hex: string): [number, number, number] {
+export function toHsl(hex: string): [number, number, number] {
   const [r, g, b] = hex2rgb(hex);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
   if (max === min) return [0, 0, l];
@@ -69,29 +69,36 @@ function toHsl(hex: string): [number, number, number] {
   return [h * 60, s, l];
 }
 
-function hsl(h: number, s: number, l: number): string {
+export function hsl(h: number, s: number, l: number): string {
   const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   return rgb2hex([0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
 }
 
-const lum = (hex: string) => {
+/** WCAG relative luminance, 0 (black) to 1 (white). */
+export const luminance = (hex: string) => {
   const [r, g, b] = hex2rgb(hex).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
 export const ratio = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
 
 /** The color of hue h and saturation s nearest to lightness `from` that reaches `need` against every background. */
-function reach(h: number, s: number, from: number, against: string[], need: number, dir: -1 | 1): string {
+export function reach(h: number, s: number, from: number, against: string[], need: number, dir: -1 | 1): string {
   for (let l = from; l >= 0 && l <= 1; l += dir * 0.005) {
     const c = hsl(h, s, l);
     if (against.every((bg) => ratio(c, bg) >= need + 0.05)) return c;
   }
   return dir < 0 ? "#000000" : "#ffffff";
 }
+
+/** `a` with `t` (0 to 1) of `b` mixed in, in sRGB as CSS color-mix does. */
+export const mix = (a: string, b: string, t: number) => {
+  const [x, y] = [hex2rgb(a), hex2rgb(b)];
+  return rgb2hex(x.map((v, i) => v + (y[i]! - v) * t));
+};
 
 export const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 

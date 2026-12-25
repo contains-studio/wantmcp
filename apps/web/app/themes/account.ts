@@ -4,7 +4,8 @@ import type { StickerName } from "../components/Sticker.tsx";
 import { SITE } from "./site.ts";
 import type { Palette } from "./types.ts";
 
-type Surface = Pick<Palette, "paper" | "card" | "sunk" | "ink" | "ink2" | "ink3" | "line" | "lineStrong" | "want" | "wantInk" | "wantSoft">;
+/** The eleven colors an account palette sets. */
+export type Surface = Pick<Palette, "paper" | "card" | "sunk" | "ink" | "ink2" | "ink3" | "line" | "lineStrong" | "want" | "wantInk" | "wantSoft">;
 interface AccountPalette {
   id: AccountTheme;
   name: string;
