@@ -18,7 +18,7 @@ export function headers() {
 }
 
 export function meta() {
-  return [{ title: "Your feedback · The Want MCP" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }];
+  return [{ title: "Your feedback · ShareList" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "no-referrer" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {

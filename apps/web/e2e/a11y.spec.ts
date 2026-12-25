@@ -45,7 +45,7 @@ test("/app has no accessibility violations", async ({ page }) => {
 // leaves it empty, so the tile cannot be clicked. Check the server's HTML as the browser parses it, without scripts.
 test("look tiles stay whole links in the server HTML", async ({ browser }) => {
   // On Black Friday 2026, when all five of the season's occasions are still to come (helpers.ts: atTime).
-  const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-now": BLACK_FRIDAY_2026 } });
+  const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-sharelist-check": "1", "x-wantmcp-now": BLACK_FRIDAY_2026 } });
   const page = await ctx.newPage();
   for (const path of ["/", "/themes"]) {
     await page.goto(path);
@@ -219,7 +219,7 @@ test("signed-in switches have WCAG 1.4.11 contrast and standalone mobile links m
 });
 
 test.describe("routines launched accessibility and mobile touch targets", () => {
-  test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-routines": "launched" } });
+  test.use({ extraHTTPHeaders: { "x-sharelist-check": "1", "x-sharelist-routines": "launched" } });
 
   test("/app/routines and /app/account have no accessibility violations, dark and light", async ({ page }) => {
     await signIn(page, DEMO);
@@ -503,7 +503,7 @@ test("/connect scheduler links, footer links, and skip-link meet 44x44 touch tar
     hasTouch: true,
     colorScheme: "dark",
     reducedMotion: "reduce",
-    extraHTTPHeaders: { "x-wantmcp-check": "1" },
+    extraHTTPHeaders: { "x-sharelist-check": "1" },
   });
   const page = await ctx.newPage();
   try {
@@ -554,13 +554,13 @@ test("/connect, /themes/doc, and /explorations/redesigning-the-looks mobile link
     }
   };
 
-  // /connect: download our skill, .app-links a, /llms.txt, Build with The Want MCP, Account › API-key routine agents
+  // /connect: download our skill, .app-links a, /llms.txt, Build with ShareList, Account › API-key routine agents
   await page.goto("/connect");
   const connectMain = page.getByRole("main");
   await assertTap44AfterHeight(connectMain.locator("a", { hasText: "download our skill" }), "/connect download our skill");
   await assertTap44AfterHeight(connectMain.locator(".app-links a"), "/connect .app-links a");
   await assertTap44AfterHeight(connectMain.locator('a[href="/llms.txt"]'), "/connect /llms.txt");
-  await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Build with The Want MCP" }), "/connect Build with The Want MCP");
+  await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Build with ShareList" }), "/connect Build with ShareList");
   await assertTap44AfterHeight(connectMain.locator("a", { hasText: "Account › API-key routine agents" }), "/connect Account › API-key routine agents");
 
   // /connect?app=chatgpt: .app-links a and #for-agents summary vs /llms.txt have no tap-box overlap

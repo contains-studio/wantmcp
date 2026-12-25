@@ -1,7 +1,7 @@
 import { siteShareImage } from "~/lib/share-image";
 import { Sticker, StickerHeading } from "~/components/Sticker";
 /**
- * /developers (SPEC 24.3): "Build with The Want MCP", the guide the MCP layer keeps in the server repo and checks against
+ * /developers (SPEC 24.3): "Build with ShareList", the guide the MCP layer keeps in the server repo and checks against
  * the live server, copied in as app/content/developers.md (pnpm developers:build). Nothing here is retyped: the page
  * lays the same text out — the three ways in as cards, a contents list, code with a copy button and one tab per
  * language — and /developers.md serves it as it is for a coding agent.
@@ -21,10 +21,10 @@ export function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
-  const description = "Put The Want MCP into your app, website or tool: three ways in, the endpoints, and code in curl, TypeScript and Swift.";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
+  const description = "Put ShareList into your app, website or tool: three ways in, the endpoints, and code in curl, TypeScript and Swift.";
   return [
-    { title: `${guide.title} · The Want MCP` },
+    { title: `${guide.title} · ShareList` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/developers` },
     { tagName: "link", rel: "alternate", type: "text/markdown", href: `${origin}/developers.md` },

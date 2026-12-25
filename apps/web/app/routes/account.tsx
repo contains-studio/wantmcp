@@ -1,3 +1,4 @@
+import { AppIconPicker } from "~/components/AppIconPicker";
 import { Sticker, StickerHeading } from "~/components/Sticker";
 import { saveAccountAppearance } from "~/lib/appearance.server";
 import { afterChange } from "~/lib/prg.server";
@@ -20,7 +21,7 @@ import { kindFlag, routinesOn } from "~/lib/routines";
 import { ACCOUNT_ROUTINE_INTENTS, accountRoutineAction, myEmailPrefs, myEndpoints, myExaKey, myRoutineAgents } from "~/lib/routines.server";
 
 export function meta() {
-  return [{ title: "Account · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Account · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -151,6 +152,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       <StickerHeading sticker="account" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2rem]">Account</StickerHeading>
 
       <Appearance />
+      <AppIconPicker />
 
       {/* One form, one Save: who you are here, and what your agents should know. */}
       <section aria-labelledby="profile-h" className="card grid gap-4 p-5 sm:p-6">

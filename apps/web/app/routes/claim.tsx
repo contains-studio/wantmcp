@@ -24,7 +24,7 @@ import { assertSameOrigin, claimCookie, getSessionToken } from "~/lib/session.se
  */
 export function meta({ loaderData }: Route.MetaArgs) {
   const title = loaderData?.claim ? `Keep “${loaderData.claim.list.title}”` : "Link expired";
-  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
+  return [{ title: `${title} · ShareList` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 // same-origin, not no-referrer: no-referrer makes a form post sent before the page is live (a tap before JavaScript

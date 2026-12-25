@@ -130,7 +130,7 @@ export const ESSAY = {
   title: "Redesigning the looks",
   kicker: "An interactive essay",
   description: "An interactive essay: the eight layouts of a list page, before and after a redesign, live. Switch them, scroll them, tick them. Six were adopted, two were kept.",
-  standfirst: "The Want MCP keeps lists that AI agents work on, and a look is how a list is laid out. We redrew all eight, had them judged blind, adopted six and kept two. Every example here is the real page: switch it, scroll it, tick it.",
+  standfirst: "ShareList keeps lists that AI agents work on, and a look is how a list is laid out. We redrew all eight, had them judged blind, adopted six and kept two. Every example here is the real page: switch it, scroll it, tick it.",
   /** The owner's words, verbatim; "Impeccable" is the link. */
   credit: ["The redesign and the critique follow the method of ", "Impeccable", " (Apache 2.0), a design skill for coding agents. None of its files are in this site."] as const,
   creditHref: "https://github.com/pbakaus/impeccable",

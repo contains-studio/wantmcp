@@ -42,10 +42,10 @@ export function headers() {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
   const description = "Sample lists for real jobs: big purchases, research, coding agents and more. See what your AI agent can do with each, then start your own.";
   return [
-    { title: "Lists for every kind of job · The Want MCP" },
+    { title: "Lists for every kind of job · ShareList" },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/for` },
     { property: "og:title", content: "Lists for every kind of job" },

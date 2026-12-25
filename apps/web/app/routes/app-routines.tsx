@@ -21,7 +21,7 @@ import type { ListSummary, Routine } from "~/lib/types";
 import { AgentsSwitch } from "./app";
 
 export function meta() {
-  return [{ title: "Routines · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Routines · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 type Mine = Routine & { list: { id: string; title: string } | null };

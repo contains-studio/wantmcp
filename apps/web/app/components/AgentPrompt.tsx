@@ -78,7 +78,7 @@ export function AgentPromptBuilder({ mcpUrl, lists, selected, signedIn }: { mcpU
       {!signedIn && (
         <label className="field">
           <span className="label">Your list's link</span>
-          <input className="input" value={typed} onChange={(e) => setTyped(e.target.value.trim())} placeholder="https://wantmcp.com/l/…" inputMode="url" />
+          <input className="input" value={typed} onChange={(e) => setTyped(e.target.value.trim())} placeholder="https://sharelist.app/l/…" inputMode="url" />
         </label>
       )}
       <AgentPrompt mcpUrl={mcpUrl} listUrl={listUrl || "[paste the link to your list here]"} />
@@ -91,7 +91,7 @@ export function AgentPromptBuilder({ mcpUrl, lists, selected, signedIn }: { mcpU
  * The real key is never shown here: list settings fills it in right after a key is created.
  */
 export function KeyPromptExample({ mcpUrl, agent }: { mcpUrl: string; agent: string }) {
-  const text = fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl, listUrl: "https://wantmcp.com/l/YOUR_LIST", key: "wk_YOUR_WRITE_KEY" });
+  const text = fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl, listUrl: "https://sharelist.app/l/YOUR_LIST", key: "wk_YOUR_WRITE_KEY" });
   return (
     <div className="grid gap-2">
       <pre className="codeblock text-[0.78rem]" tabIndex={0} role="region" aria-label={`Prompt for ${agent}, with a write key`}>{text}</pre>

@@ -1,4 +1,4 @@
-# Coding Agent Guide (`contains-studio/wantmcp`)
+# ShareList coding agent guide
 
 Quick instructions for every coding agent working in this repository.
 
@@ -22,9 +22,9 @@ Read **[`docs/icons.md`](docs/icons.md)** before adding or changing any icon, st
 
 ## Repository Layout
 
-- [`apps/web`](apps/web) — React Router v8 web app (`wantmcp.com`) running on Cloudflare Workers, plus an in-process mock API (`API_BASE_URL=mock`).
-- [`packages/api-types`](packages/api-types) — Shared TypeScript REST API types (`@wantmcp/api-types`).
-- [`skills/list-want-mcp`](skills/list-want-mcp) — Agent skill bundle (reference docs synced from the live guide via `pnpm --filter @wantmcp/web skill:build`).
+- [`apps/web`](apps/web) — React Router v8 web app (`sharelist.app`) running on Cloudflare Workers, plus an in-process mock API (`API_BASE_URL=mock`).
+- [`packages/api-types`](packages/api-types) — Shared TypeScript REST API types (`@sharelist/api-types`).
+- [`skills/sharelist`](skills/sharelist) — Agent skill bundle (reference docs synced from the live guide via `pnpm --filter @sharelist/web skill:build`).
 - [`docs`](docs) — Cross-client standards and quick references ([`design-standards.md`](docs/design-standards.md), [`icons.md`](docs/icons.md)).
 
 ## Verification Commands
@@ -39,7 +39,7 @@ pnpm build   # production build
 For targeted browser/a11y checks in `apps/web`:
 
 ```sh
-pnpm --filter @wantmcp/web test:e2e -- e2e/<spec>.spec.ts
+pnpm --filter @sharelist/web test:e2e -- e2e/<spec>.spec.ts
 ```
 
 Never commit credentials, private server internals, or machine-specific paths to this public repository.

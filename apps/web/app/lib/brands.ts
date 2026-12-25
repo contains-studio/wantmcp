@@ -3,7 +3,7 @@
  *
  * Third-party marks live in public/brands/ (see public/brands/NOTICE.md, which records where each
  * file came from): they are trademarks of their owners, shown unmodified to say the client works
- * with The Want MCP, and are not covered by this repository's licence. Some vendors ask for
+ * with ShareList, and are not covered by this repository's licence. Some vendors ask for
  * permission before their marks are used; the owner of this site has chosen to show them. To
  * show a client as its name instead, delete its `logo` line: nothing else changes.
  */

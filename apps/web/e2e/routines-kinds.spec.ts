@@ -176,7 +176,7 @@ test("ask my agent to check: one of my own agents, what to check, and whether it
   // The server's sentence, as sent.
   await expect(card).toContainText("Claude sees this the next time it looks (last seen 1 hour ago). To make it look on a schedule, set up a scheduled task in Claude with the instruction on the Connect page.");
   await expect(card.getByRole("region", { name: "Instruction for a scheduled run" })).toHaveText(
-    "Every morning, call get_updates on my Want MCP lists, re-check the prices you posted, and answer what is new.",
+    "Every morning, call get_updates on my lists on ShareList, re-check the prices you posted, and answer what is new.",
   );
   await expect(card.getByRole("button", { name: "Copy" })).toBeVisible();
   await card.locator("summary", { hasText: "Apps that can run on a schedule" }).click();

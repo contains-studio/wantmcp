@@ -714,7 +714,7 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       body_template: [
         "# How I keep my places",
         "",
-        "- **Point on the map:** Send `place` with the name, the address, and `lat`/`lng` you found yourself. The Want MCP never looks addresses up.",
+        "- **Point on the map:** Send `place` with the name, the address, and `lat`/`lng` you found yourself. ShareList never looks addresses up.",
         "- **Kind and booking:** Set `kind` (`Eat`, `Drink`, `See`, `Shop`, `Stay`); for a place that needs a booking, set `book_by` and the `link`.",
         "- **Booking boundary:** Never reserve, book or buy anything without asking via `ask_owner`.",
       ].join("\n"),

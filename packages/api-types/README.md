@@ -1,10 +1,10 @@
-# @wantmcp/api-types
+# @sharelist/api-types
 
-TypeScript types for the JSON the public Want MCP REST API returns (`https://api.wantmcp.com/v1`), in the
+TypeScript types for the JSON the public ShareList REST API returns (`https://api.sharelist.app/v1`), in the
 API's own snake_case shapes. Every TypeScript client in this repository imports them from here:
 
 ```ts
-import type { ListSummary, Item, Entry } from "@wantmcp/api-types";
+import type { ListSummary, Item, Entry } from "@sharelist/api-types";
 ```
 
 The package is types only: nothing is emitted at runtime. It is copied from the API contract; when the API

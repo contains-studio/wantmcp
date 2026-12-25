@@ -143,7 +143,7 @@ test("the header palette applies immediately and survives navigation and reload 
   await expect(page.locator("html")).toHaveAttribute("data-account-theme", finalTheme);
   await expect(page.locator("html")).toHaveAttribute("data-theme", finalMode);
   await expect(page.locator("body")).toHaveCSS("background-color", finalBg);
-  await page.getByRole("link", { name: "The Want MCP, home" }).click();
+  await page.getByRole("link", { name: "ShareList, home" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
 

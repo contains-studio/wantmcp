@@ -60,10 +60,10 @@ export function headers() {
 }
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
   const description = "Layouts from Planner, Agenda and Board to Sheet, plus color presets and occasion themes.";
   return [
-    { title: "Layouts and themes · The Want MCP" },
+    { title: "Layouts and themes · ShareList" },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/themes` },
     ...(location.search ? [{ name: "robots", content: "noindex, follow" }] : []),

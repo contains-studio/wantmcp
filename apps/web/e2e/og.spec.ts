@@ -5,7 +5,7 @@ import { addItem, createList, freshEmail, resetMock, signIn } from "./helpers";
 test.beforeAll(resetMock);
 
 // A fresh ?v= skips the edge cache, so the image is really rendered. A failed render redirects to /og.png.
-for (const path of ["/og/home.png", "/og/l/lst_desk2026.png", "/og/for/black-friday-shopping-list.png"]) {
+for (const path of ["/og/home.png", "/og/l/lst_desk2026.png", "/og/for/black-friday-shopping-list.png", "/og/explorations/redesigning-the-looks.png"]) {
   test(`share image renders: ${path}`, async ({ request }) => {
     const res = await request.get(`${path}?v=${Date.now()}`, { maxRedirects: 0 });
     expect(res.status()).toBe(200);
@@ -17,12 +17,12 @@ for (const path of ["/og/home.png", "/og/l/lst_desk2026.png", "/og/for/black-fri
 test("site shares use the same light card for readers with a dark preference", async ({ request, page, baseURL }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.context().addCookies([{ name: "wm_palette", value: "cobalt", url: baseURL! }]);
-  for (const path of ["/", "/connect", "/developers", "/for", "/themes", "/themes/doc"]) {
+  for (const path of ["/", "/connect", "/developers", "/for", "/themes", "/themes/doc", "/privacy", "/terms", "/icon"]) {
     await page.goto(path);
     const image = await page.locator('meta[property="og:image"]').getAttribute("content");
     expect(image).toMatch(/\/og\/home\.png\?v=\d+$/);
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image!);
-    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /What Do You Want\?/);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /ShareList at sharelist\.app/);
   }
   const render = await request.get(`/og/home.png?v=${Date.now()}`, { maxRedirects: 0 });
   const fallback = await request.get("/og.png");

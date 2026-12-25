@@ -84,7 +84,7 @@ test("a list card says which question was answered", async ({ page }) => {
 });
 
 test.describe("/connect", () => {
-  test("step 3's screenshot has no caption repeating the step, and is dark in dark mode", async ({ page }) => {
+  test("step 3's illustration has no caption repeating the step, and is dark in dark mode", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/connect?app=claude");
     const fig = page.locator("figure").filter({ has: page.locator('img[src*="claude-add-custom-connector"]') });

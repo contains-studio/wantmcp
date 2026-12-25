@@ -30,7 +30,7 @@ export function headers() {
 }
 
 export function meta() {
-  return [{ title: "Feedback · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Feedback · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -189,7 +189,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
         )}
         <p className="pt-1">
           <Link to={signedIn ? "/app" : "/"} className="link tap-44 inline-block text-[0.92rem] text-ink-2">
-            {signedIn ? "Back to your lists" : "Back to The Want MCP"}
+            {signedIn ? "Back to your lists" : "Back to ShareList"}
           </Link>
         </p>
       </div>

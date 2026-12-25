@@ -45,7 +45,7 @@ test("an old link into the feed's second page still lands on the home page, whic
   expect(html).not.toContain('content="noindex');
   expect(html).toMatch(/<link rel="canonical" href="[^"]+\/"\/>/);
   await page.goto("/?cursor=abc123#feed-h");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The todo list for Agents & Humans.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One list for you, your friends and AI.");
 });
 
 test("signed in, /about ends on a new list", async ({ page }) => {

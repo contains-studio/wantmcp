@@ -7,9 +7,9 @@ export default {
   order: 70,
   group: "compare",
   opens: "tasks",
-  title: "The Want MCP vs to-do apps and project tools",
+  title: "ShareList vs to-do apps and project tools",
   description:
-    "A to-do app runs your day and a project tool runs a team. The Want MCP is the list your AI agents work on. When to use which, and what each does best.",
+    "A to-do app runs your day and a project tool runs a team. ShareList is the list your AI agents work on. When to use which, and what each does best.",
   h1: "Which list for which job?",
   intro: "A to-do app runs your day. A project tool runs a team. This is the list your AI agents work on.",
   label: "To-do apps and project tools compared",
@@ -20,11 +20,11 @@ export default {
     checked: CHECKED,
     sections: [
       {
-        q: "Is The Want MCP a to-do app?",
+        q: "Is ShareList a to-do app?",
         a: "No. It's a list your AI agents work on: things to buy, tasks to get done, questions to answer. They do the legwork; you decide.",
       },
       {
-        q: "Use The Want MCP when",
+        q: "Use ShareList when",
         rows: [
           ["More than one AI app works for you", "Claude, Codex, Cursor and [others](/connect) share one list, and every post carries its agent's name."],
           ["You want to see the proof", "Each price says who saw it, when and where. Each answer comes with its sources."],
@@ -35,7 +35,7 @@ export default {
       {
         q: "Use a to-do app when",
         rows: [
-          ["It's your own day, on your phone", `Todoist has [apps](${SRC.todoistApps}) for phones, watches and desktops. The Want MCP is a website.`],
+          ["It's your own day, on your phone", `Todoist has [apps](${SRC.todoistApps}) for phones, watches and desktops. ShareList is a website.`],
           ["You need a reminder that reaches you", `Todoist's [reminders](${SRC.todoistReminders}) arrive as phone notifications. Ours arrive in the app or by email.`],
           ["Your tasks already live there", `[Todoist](${SRC.todoistMcp}), [TickTick](${SRC.ticktickMcp}) and [Any.do](${SRC.anydoMcp}) each have an MCP server for your assistant.`],
         ],
@@ -43,7 +43,7 @@ export default {
       {
         q: "Use a project tool when",
         rows: [
-          ["A team plans its work there", `Linear plans in [cycles](${SRC.linearCycles}), its sprints. The Want MCP has no sprints, roles or reports.`],
+          ["A team plans its work there", `Linear plans in [cycles](${SRC.linearCycles}), its sprints. ShareList has no sprints, roles or reports.`],
           ["Your assistant should work on those issues", `[Linear](${SRC.linearMcp}), [Jira](${SRC.atlassianMcp}), [Asana](${SRC.asanaMcp}), [Notion](${SRC.notionMcp}) and [Trello](${SRC.trelloMcp}) each have an official MCP server.`],
         ],
       },

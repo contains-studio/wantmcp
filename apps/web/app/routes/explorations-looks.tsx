@@ -50,11 +50,11 @@ export function headers() {
 }
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
   const url = `${origin}${ESSAY_PATH}`;
   const title = `${ESSAY.title}: an interactive essay`;
   return [
-    { title: `${title} · The Want MCP` },
+    { title: `${title} · ShareList` },
     { name: "description", content: ESSAY.description },
     { tagName: "link", rel: "canonical", href: url },
     // One page to index: the views a reader can set are the same essay.
@@ -63,10 +63,13 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     { property: "og:title", content: title },
     { property: "og:description", content: ESSAY.description },
     { property: "og:url", content: url },
-    { property: "og:image", content: `${origin}/og/explorations/redesigning-the-looks.png?v=1` },
+    { property: "og:site_name", content: "ShareList" },
+    { property: "og:image", content: `${origin}/og/explorations/redesigning-the-looks.png?v=3` },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
     { property: "og:image:alt", content: `${ESSAY.kicker}: ${ESSAY.title}` },
+    { name: "twitter:image", content: `${origin}/og/explorations/redesigning-the-looks.png?v=3` },
+    { name: "twitter:image:alt", content: `${ESSAY.kicker}: ${ESSAY.title}` },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }

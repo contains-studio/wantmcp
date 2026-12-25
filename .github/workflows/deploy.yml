@@ -1,6 +1,6 @@
 name: Deploy
 
-# Deploys the web app (wantmcp.com) after CI passes on a push to main, then runs the production smoke check.
+# Deploys the web app (sharelist.app) after CI passes on a push to main, then runs the production smoke check.
 # Needs the CLOUDFLARE_API_TOKEN secret in the production environment. Runs only in contains-studio/wantmcp, never
 # in forks.
 on:

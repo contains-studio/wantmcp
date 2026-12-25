@@ -50,7 +50,7 @@ test("/themes#occ-h lands on the Theme heading, wholly below the top bar, at 390
 test("in-page anchors people land on clear the top bar, both as an address and from an in-app link", async ({ page }) => {
   await page.setViewportSize(PHONE);
   // /privacy has its Routines block once Routines are launched.
-  await page.setExtraHTTPHeaders({ "x-wantmcp-routines": "launched" });
+  await page.setExtraHTTPHeaders({ "x-sharelist-routines": "launched" });
   // Settings' Routines section opens only for its address, so it is checked as an address alone.
   const targets: Array<[path: string, id: string, heading: string, linked?: false]> = [
     ["/terms", "routines", "#routines"],
@@ -123,7 +123,7 @@ test("account anchors land the same in WebKit, as on an iPhone: the page is not 
   if (!engine && !/Executable doesn't exist|playwright install/i.test(why)) throw new Error(`WebKit did not start: ${why}`);
   if (!engine && process.env.E2E_REQUIRE_WEBKIT) throw new Error(`WebKit is required here and did not start: ${why}`);
   test.skip(!engine, "Playwright's WebKit is not installed here");
-  const ctx = await engine!.newContext({ baseURL: info.project.use.baseURL, viewport: PHONE, isMobile: true, hasTouch: true, colorScheme: "dark", reducedMotion: "reduce", extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+  const ctx = await engine!.newContext({ baseURL: info.project.use.baseURL, viewport: PHONE, isMobile: true, hasTouch: true, colorScheme: "dark", reducedMotion: "reduce", extraHTTPHeaders: { "x-sharelist-check": "1" } });
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message.split("\n")[0]));

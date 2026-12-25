@@ -15,7 +15,7 @@ import { assertSameOrigin } from "~/lib/session.server";
 import type { ListDetail, Routine, RoutineStateView } from "~/lib/types";
 
 export function meta() {
-  return [{ title: "What this routine remembers · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "What this routine remembers · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 const STATE_INTENTS = new Set(["routine-state-unrule", "routine-state-reset", "routine-item-resume"]);

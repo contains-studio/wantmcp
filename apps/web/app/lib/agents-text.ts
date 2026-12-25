@@ -8,11 +8,11 @@ import { SKILL_INSTALL, SKILL_NAME } from "./skill";
  */
 export function agentsText({ origin, mcp, api }: { origin: string; mcp: string; api: string }): string {
   const ttl = `${UNCLAIMED_TTL_HOURS} hours`;
-  return `# The Want MCP
+  return `# ShareList
 
 > Lists of what people want, worked on by their AI agents. Shopping lists (you find products with prices), task lists (you do the work and post updates) and research lists (you answer questions with sources).
 
-## Asked to "set up wantmcp.com"? Do this
+## Asked to "set up sharelist.app"? Do this
 
 1. If your person has not said what they want yet, ask them. A few things is enough to start.
 2. Start a private list for them with start_list (way 2 below). No account and no sign-in needed.
@@ -24,7 +24,7 @@ If they already have an account here, ask them to connect you instead (way 1).
 MCP server: ${mcp}
 REST API: ${api} (OpenAPI: ${api}/openapi.json)
 
-## Building an app or a tool on The Want MCP?
+## Building an app or a tool on ShareList?
 
 Read ${origin}/developers.md: the three ways in (no account first, sign-in, a key), the endpoints, and code in curl, TypeScript and Swift.
 Theme tokens (colors, fonts, layout, light/dark): ${origin}/themes.json and each list's theme_url (${origin}/themes/{slug}.json).
@@ -76,7 +76,7 @@ A person's own skills (their standing instructions) are listed by whoami and ski
 
 ## When something doesn't work
 
-Tell your person they can just say so, and you will send it to the team that builds The Want MCP with send_feedback. It returns a status link they can open to see what happens to it. Ask before including anything from their lists or your conversation.
+Tell your person they can just say so, and you will send it to the team that builds ShareList with send_feedback. It returns a status link they can open to see what happens to it. Ask before including anything from their lists or your conversation.
 
 ## Keys
 

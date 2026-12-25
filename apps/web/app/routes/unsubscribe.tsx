@@ -18,7 +18,7 @@ export function headers() {
 }
 
 export function meta() {
-  return [{ title: "Feature emails · The Want MCP" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
+  return [{ title: "Feature emails · ShareList" }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -50,8 +50,8 @@ export default function Unsubscribe({ loaderData, actionData }: Route.ComponentP
             <StickerHeading sticker="email-delivery" className="text-[1.6rem] leading-tight font-semibold">This link doesn't work</StickerHeading>
             <p className="text-ink-2">
               To stop feature emails, write to{" "}
-              <a href="mailto:hello@wantmcp.com" className="link">
-                hello@wantmcp.com
+              <a href="mailto:hello@sharelist.app" className="link">
+                hello@sharelist.app
               </a>{" "}
               from the address that gets them.
             </p>

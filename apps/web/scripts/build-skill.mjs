@@ -1,5 +1,5 @@
 /**
- * Builds the skill's reference files (skills/list-want-mcp/reference/*.md at the repo root) from the guides The Want MCP
+ * Builds the skill's reference files (skills/sharelist/reference/*.md at the repo root) from the guides ShareList
  * server serves, so they are never copied by hand. Reads only: initialize, resources/read and tools/list, no account.
  *
  *   node scripts/build-skill.mjs            # write the reference files from the live server
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { GUIDES, SKILL_NAME, guideToReference } from "../app/lib/skill.ts";
 
 const CHECK = process.argv.includes("--check");
-const MCP = process.env.MCP_URL ?? "https://mcp.wantmcp.com/mcp";
+const MCP = process.env.MCP_URL ?? "https://mcp.sharelist.app/mcp";
 const DIR = fileURLToPath(new URL(`../../../skills/${SKILL_NAME}/`, import.meta.url));
 
 let session;
@@ -35,7 +35,7 @@ async function rpc(method, params) {
 }
 
 try {
-  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "wantmcp-skill-build", version: "1" } });
+  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "sharelist-skill-build", version: "1" } });
   await rpc("notifications/initialized");
 } catch (err) {
   if (!CHECK) throw err;
@@ -69,7 +69,7 @@ if (CHECK) {
   const fields = new Set(tools.flatMap((t) => [t.inputSchema, t.outputSchema].flatMap((sch) => Object.keys(sch?.properties ?? {}))));
   const skill = await readFile(`${DIR}SKILL.md`, "utf8");
   const named = new Set([...skill.matchAll(/`([a-z]+(?:_[a-z]+)*)`/g)].map((m) => m[1]));
-  const NOT_TOOLS = new Set(["price_source", "how_to_work", "text_by", "retailer_page", "aggregator", "search", "user", "wantmcp"]);
+  const NOT_TOOLS = new Set(["price_source", "how_to_work", "text_by", "retailer_page", "aggregator", "search", "user", "sharelist"]);
   for (const n of named) {
     if (NOT_TOOLS.has(n)) continue;
     if (names.has(n) || fields.has(n)) continue;

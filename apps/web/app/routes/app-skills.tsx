@@ -17,7 +17,7 @@ import type { AgentInfo, MiniappBlueprint, Skill, SkillList } from "~/lib/types"
 import { AgentsSwitch } from "./app";
 
 export function meta() {
-  return [{ title: "Preferences · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Preferences · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 const MAX_SKILLS = 20;

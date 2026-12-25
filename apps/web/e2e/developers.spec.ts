@@ -4,16 +4,16 @@ import { resetMock } from "./helpers";
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
 
-/** SPEC 24.3: Build with The Want MCP, the page and its Markdown, from the server's guide. */
+/** SPEC 24.3: Build with ShareList, the page and its Markdown, from the server's guide. */
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 test("/developers: three ways in as cards, contents, code with a copy button and one tab per language", async ({ page, request }) => {
   await page.goto("/developers");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build with The Want MCP");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build with ShareList");
   await expect(page.locator("main")).not.toContainText("check:developers");
   const ways = page.locator(".dev-ways > li");
   await expect(ways).toHaveCount(3);
-  await expect(ways.nth(2)).toContainText("https://wantmcp.com/connect/key?app=");
+  await expect(ways.nth(2)).toContainText("https://sharelist.app/connect/key?app=");
   await ways.first().getByRole("link", { name: /How it works/ }).click();
   await expect(page).toHaveURL(/#1-no-account-first$/);
 
@@ -29,9 +29,9 @@ test("/developers: three ways in as cards, contents, code with a copy button and
   const panel = page.locator("[id='code-no-account-first-curl']");
   await panel.getByRole("button", { name: /^Copy/ }).click();
   // The copy is asynchronous, and the browser's clipboard outlives a test: wait for this panel's own code.
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^API=https:\/\/api\.wantmcp\.com\/v1/);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^API=https:\/\/api\.sharelist\.app\/v1/);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied.startsWith("API=https://api.wantmcp.com/v1")).toBe(true);
+  expect(copied.startsWith("API=https://api.sharelist.app/v1")).toBe(true);
   expect(md).toContain(copied);
 });
 
@@ -47,15 +47,15 @@ test("/developers.md is the same guide as Markdown, without the server's own che
   const res = await request.get("/developers.md");
   expect(res.headers()["content-type"]).toBe("text/markdown; charset=utf-8");
   const md = await res.text();
-  expect(md.startsWith("# Build with The Want MCP\n")).toBe(true);
+  expect(md.startsWith("# Build with ShareList\n")).toBe(true);
   expect(md).not.toMatch(/check:developers|server repo/);
   expect(md).toContain("checked against the live server.");
 });
 
 test("found from the footer, /connect, /llms.txt and the sitemap", async ({ page, request }) => {
   await page.goto("/connect");
-  await expect(page.locator("main").getByRole("link", { name: "Build with The Want MCP" })).toHaveAttribute("href", "/developers");
-  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Build with The Want MCP" })).toHaveAttribute("href", "/developers");
+  await expect(page.locator("main").getByRole("link", { name: "Build with ShareList" })).toHaveAttribute("href", "/developers");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Build with ShareList" })).toHaveAttribute("href", "/developers");
   expect(await (await request.get("/llms.txt")).text()).toMatch(/\/developers\.md/);
   expect(await (await request.get("/sitemap.xml")).text()).toMatch(/\/developers<\/loc>/);
 });

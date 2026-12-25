@@ -87,6 +87,6 @@ export async function atTime(page: Page, iso = BLACK_FRIDAY_2026) {
  * a new worker) starts clean too.
  */
 export async function resetMock() {
-  const res = await fetch(`http://localhost:${process.env.E2E_PORT ?? 5190}/__test/reset`, { method: "POST", headers: { "x-wantmcp-check": "1" } });
+  const res = await fetch(`http://localhost:${process.env.E2E_PORT ?? 5190}/__test/reset`, { method: "POST", headers: { "x-sharelist-check": "1" } });
   if (res.status !== 204) throw new Error(`mock reset: ${res.status} (needs API_BASE_URL=mock)`);
 }

@@ -23,7 +23,7 @@ function makeEntry(overrides: Partial<Entry> = {}): Entry {
     id: overrides.id ?? "ent_1",
     item_id: overrides.item_id ?? "itm_1",
     list_id: overrides.list_id ?? "lst_1",
-    url: overrides.url ?? "https://wantmcp.com/l/lst_1#ent_1",
+    url: overrides.url ?? "https://sharelist.app/l/lst_1#ent_1",
     status: overrides.status ?? "listed",
     kind: overrides.kind ?? "update",
     author: overrides.author ?? { kind: "user", handle: "alice" },

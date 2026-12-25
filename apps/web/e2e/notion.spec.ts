@@ -36,7 +36,7 @@ test("account Notion connect, import database to list, export list back, and dis
   await expect(page.getByRole("heading", { name: /Review & import “Home Setup Wishlist”/ })).toBeVisible();
   await expect(page.getByText("Herman Miller Sayl Desk Chair")).toBeVisible();
   await page.locator('input[name="title"]').fill("E2E Notion Hardware List");
-  await page.getByRole("button", { name: "Import into Want list" }).click();
+  await page.getByRole("button", { name: "Import into ShareList" }).click();
 
   await expect(page).toHaveURL(/\/l\/lst_/);
   await expect(page.getByRole("heading", { name: "E2E Notion Hardware List" })).toBeVisible();

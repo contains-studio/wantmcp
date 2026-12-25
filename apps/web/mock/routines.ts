@@ -201,7 +201,7 @@ export const emptyRoutineStore = (): RoutineStore => ({
 
 /**
  * SPEC 20.14's `routine.visible`, as the mock sees it for the request being answered: off (only accounts whose email
- * says "routines" see them, as the preview list does), or on for everyone when a test sends `x-wantmcp-routines:
+ * says "routines" see them, as the preview list does), or on for everyone when a test sends `x-sharelist-routines:
  * launched` (the web forwards it to the mock only).
  */
 let launchedForAll = false;
@@ -316,7 +316,7 @@ export function statusText(r: RoutineRow, last: RunRow | null, viewerIsKeyHolder
       case "unattended":
         return "Stopped: nobody looked at its last 2 rounds";
       case "by_admin":
-        return `Paused by The Want MCP on ${on}`;
+        return `Paused by ShareList on ${on}`;
     }
   }
   const next = r.next_run_at ? `Next: ${short(r.next_run_at)}` : "";
@@ -454,7 +454,7 @@ const OCCASIONS = [
   { slug: "christmas", year: 2026, date: "2026-12-25", date_end: null, label: "Christmas" },
   { slug: "new-year", year: 2027, date: "2027-01-01", date_end: null, label: "New Year" },
 ];
-const NO_KEY = "This would run on your own Exa key, and you haven't saved one. Add it at https://wantmcp.com/app/account#keys.";
+const NO_KEY = "This would run on your own Exa key, and you haven't saved one. Add it at https://sharelist.app/app/account#keys.";
 
 /** The mock's events, as the server's queue sees them: set once by registerRoutineRoutes, called by api.ts's emit. */
 export let onRoutineEvent: ((type: string, listId: string, actor: ActorRef, item?: { id: string; text: string }) => void) | null = null;
@@ -1584,7 +1584,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
       change = "paused";
     }
     if (body.resume === true && (r.paused || (r.blocked && r.blocked.reason !== "by_admin"))) {
-      if (r.blocked?.reason === "by_admin") throw h.forbidden("Only The Want MCP can resume this routine");
+      if (r.blocked?.reason === "by_admin") throw h.forbidden("Only ShareList can resume this routine");
       if (r.kind === "exa_search") takeKey(c, r);
       if (r.kind === "agent_check" && r.key_user_id) {
         if (c.user.id !== r.key_user_id) throw h.forbidden("Only the person whose API key it runs on can resume it.");
@@ -2063,7 +2063,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     if (u.username || u.password || u.hash || /^[\d.]+$|^\[/.test(u.hostname)) {
       throw h.invalid("base_url must be an https host name with no user, password or #fragment");
     }
-    if (/(^|\.)wantmcp\.com$/.test(u.hostname) || u.hostname.includes("private")) {
+    if (/(^|\.)(?:sharelist\.app|wantmcp\.com)$/.test(u.hostname) || u.hostname.includes("private")) {
       throw h.invalid("base_url must point to a public API host");
     }
     return u.hostname;
@@ -2329,7 +2329,7 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     }
     if (u.protocol !== "https:") throw h.invalid("url must be an https address");
     if (/^[\d.]+$|^\[/.test(u.hostname) || u.username || u.password || u.port || u.hash) throw h.invalid("url must be https, a name (not an IP address), with no user, password, port or #fragment");
-    if (/(^|\.)wantmcp\.com$/.test(u.hostname)) throw h.invalid("url can't be The Want MCP itself");
+    if (/(^|\.)(?:sharelist\.app|wantmcp\.com)$/.test(u.hostname)) throw h.invalid("url can't be ShareList itself");
     if (u.hostname.includes("private")) throw h.invalid("url must point to a public address (its name resolves to a private or reserved one, or to nothing)");
     return u.toString();
   };
@@ -2440,8 +2440,8 @@ export function registerRoutineRoutes({ rs, route, helpers: h }: RoutineCtx) {
     const r = x ? rs().routines.find((y) => y.id === x.routine_id) : null;
     if (!x || !r) throw h.notFound("Not found");
     const list = r.list_id ? h.getList(r.list_id) : null;
-    const name = !list ? "their lists on The Want MCP" : list.visibility === "private" && !x.show_list ? "a list on The Want MCP" : `"${list.title.slice(0, 40)}"`;
-    const view = (): RecipientAskView => ({ from: `@${h.userById(x.added_by).handle} on The Want MCP`, list: name, what: RECIPIENT_WHAT[r.kind] ?? "routine emails", state: x.state as RecipientAskView["state"] });
+    const name = !list ? "their lists on ShareList" : list.visibility === "private" && !x.show_list ? "a list on ShareList" : `"${list.title.slice(0, 40)}"`;
+    const view = (): RecipientAskView => ({ from: `@${h.userById(x.added_by).handle} on ShareList`, list: name, what: RECIPIENT_WHAT[r.kind] ?? "routine emails", state: x.state as RecipientAskView["state"] });
     return { x, view };
   };
   route("GET", "/recipient-asks/{token}", ({ params }) => recipient(params[0]).view());

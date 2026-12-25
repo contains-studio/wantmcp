@@ -6,7 +6,7 @@ import { isDocumentPost } from "~/lib/prg.server";
 import { assertSameOrigin } from "~/lib/session.server";
 
 export function meta() {
-  return [{ title: "Report · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Report · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -45,8 +45,8 @@ export default function Report() {
           <StickerHeading sticker="feedback" className="serif text-[2.25rem] leading-tight">Thanks for the report</StickerHeading>
           <p className="mt-3 text-ink-2">
             We'll take a look. You can also email{" "}
-            <a href="mailto:hello@wantmcp.com" className="link">
-              hello@wantmcp.com
+            <a href="mailto:hello@sharelist.app" className="link">
+              hello@sharelist.app
             </a>
             .
           </p>
@@ -57,8 +57,8 @@ export default function Report() {
           <StickerHeading sticker="feedback" className="serif text-[2.25rem] leading-tight">Your report didn't go through</StickerHeading>
           <p className="mt-3 text-ink-2">
             {result && "error" in result && result.error !== "Pick a reason." ? `${result.error} ` : ""}Email{" "}
-            <a href="mailto:hello@wantmcp.com" className="link">
-              hello@wantmcp.com
+            <a href="mailto:hello@sharelist.app" className="link">
+              hello@sharelist.app
             </a>{" "}
             and we'll take a look.
           </p>

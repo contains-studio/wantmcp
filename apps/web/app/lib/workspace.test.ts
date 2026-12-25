@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { applyWorkspaceHeaders, requireStandaloneHandoff, WORKSPACE_ORIGIN, workspaceEntryDocument, workspaceRequestAllowed } from "./workspace.server.ts";
+import { applyWorkspaceHeaders, isPluginWorkspace, requireStandaloneHandoff, WORKSPACE_ORIGIN, workspaceEntryDocument, workspaceRequestAllowed } from "./workspace.server.ts";
 
 const workspace = new URL("/app", WORKSPACE_ORIGIN);
-const website = new URL("https://wantmcp.com/app");
+const website = new URL("https://sharelist.app/app");
 
 test("only this plugin's remote host and sandbox can frame the workspace", () => {
   const headers = new Headers({ "x-frame-options": "DENY", "content-security-policy": "script-src 'nonce-abc'; frame-ancestors 'none'; object-src 'none'" });
@@ -13,18 +13,21 @@ test("only this plugin's remote host and sandbox can frame the workspace", () =>
   assert.match(headers.get("content-security-policy")!, /frame-ancestors 'none'/);
   applyWorkspaceHeaders(workspace, headers);
   assert.equal(headers.get("x-frame-options"), null);
-  const hash = createHash("sha256").update("https://mcp.wantmcp.com/mcp").digest("hex").slice(0, 32);
+  const hash = createHash("sha256").update("https://mcp.sharelist.app/mcp").digest("hex").slice(0, 32);
+  const oldHash = createHash("sha256").update("https://mcp.wantmcp.com/mcp").digest("hex").slice(0, 32);
   assert.equal(headers.get("content-security-policy"), [
     "script-src 'nonce-abc'", "object-src 'none'",
-    "frame-ancestors 'self' https://chatgpt.com https://wantmcp-com.web-sandbox.oaiusercontent.com https://workspace-wantmcp-com.web-sandbox.oaiusercontent.com " +
-      `https://mcp-endpoint-${hash}.web-sandbox.oaiusercontent.com`,
+    "frame-ancestors 'self' https://chatgpt.com https://sharelist-app.web-sandbox.oaiusercontent.com https://workspace-sharelist-app.web-sandbox.oaiusercontent.com " +
+      `https://mcp-endpoint-${hash}.web-sandbox.oaiusercontent.com ` +
+      "https://wantmcp-com.web-sandbox.oaiusercontent.com https://workspace-wantmcp-com.web-sandbox.oaiusercontent.com " +
+      `https://mcp-endpoint-${oldHash}.web-sandbox.oaiusercontent.com`,
   ].join("; "));
   assert.equal(headers.get("cache-control"), "private, no-store");
 });
 
 test("session creation and attempt expiry remain separate, partitioned, host-only cookies", () => {
   const headers = new Headers();
-  headers.append("set-cookie", "wm_session=abc; Path=/; Domain=wantmcp.com; HttpOnly; SameSite=Lax; Max-Age=900; Secure");
+  headers.append("set-cookie", "wm_session=abc; Path=/; Domain=sharelist.app; HttpOnly; SameSite=Lax; Max-Age=900; Secure");
   headers.append("set-cookie", "wm_attempt=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure");
   applyWorkspaceHeaders(workspace, headers);
   assert.deepEqual(headers.getSetCookie(), [
@@ -85,4 +88,16 @@ test("workspace entry is an uncached frame-protected document with no attached s
   const pageHeaders = new Headers();
   applyWorkspaceHeaders(workspace, pageHeaders);
   assert.equal(policy.split("; ").find(value => value.startsWith("frame-ancestors ")), pageHeaders.get("content-security-policy"));
+});
+
+test("the two plugin workspaces accept writes only from their own origin", () => {
+  const old = new URL("https://workspace.wantmcp.com/app");
+  for (const target of [old, workspace]) {
+    assert.equal(isPluginWorkspace(target), true);
+    for (const from of [old, workspace, website]) {
+      const request = new Request(target, { method: "POST", headers: { origin: from.origin } });
+      assert.equal(workspaceRequestAllowed(request, target), from.origin === target.origin);
+    }
+  }
+  assert.equal(isPluginWorkspace(new URL("https://workspace.wantmcp.com.example/app")), false);
 });

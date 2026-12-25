@@ -133,7 +133,7 @@ test("every owner's name shows: a visitor reads both, and the share image's word
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(`${new URL(page.url()).origin}/l/lst_desk2026`);
   await expect(visitor.locator("main")).toContainText("by quiet-otter-4821 and brave-heron-1207");
-  await expect(visitor.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /a want list by quiet-otter-4821 and brave-heron-1207$/);
+  await expect(visitor.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /a shopping list by quiet-otter-4821 and brave-heron-1207 on ShareList$/);
   const deskLd = JSON.parse((await visitor.locator('script[type="application/ld+json"]').textContent()) ?? "{}");
   expect(deskLd.author).toEqual([
     { "@type": "Person", name: "quiet-otter-4821" },

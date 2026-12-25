@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useFetcher } from "react-router";
+import { Link, useFetcher } from "react-router";
 import { useRootData } from "~/lib/hooks";
 import { accountPalette, MARK_PALETTES, markPalette } from "~/themes/account";
-import { LOGO_HEART_PATH, LogoMark } from "./Logo";
+import { LogoMark } from "./Logo";
 
-// The logo corners measure 15.4px on a 111px-wide tag. At 54 units, each arc has a 7.5-unit radius.
+// The six color samples pivot around a round paper fastener.
 const SWATCH_PATH = "M3.197 22.697L22.697 3.197A7.5 7.5 0 0 1 28 1H247.5A7.5 7.5 0 0 1 255 8.5V47.5A7.5 7.5 0 0 1 247.5 55H28A7.5 7.5 0 0 1 22.697 52.803L3.197 33.303A7.5 7.5 0 0 1 3.197 22.697Z";
 
 export function MarkPalettePicker() {
@@ -119,10 +119,11 @@ export function MarkPalettePicker() {
                 </button>
               );
             })}
-            <svg className="mark-pin" viewBox="8.4 8.2 7.8 6.5" aria-hidden="true" focusable="false">
-              <path d={LOGO_HEART_PATH} />
+            <svg className="mark-pin" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" fillRule="evenodd" />
             </svg>
           </fetcher.Form>
+          <Link to="/icon" className="mark-icon-link" onClick={() => close(false)}>Choose app icon</Link>
           {fetcher.data?.error && !pending && <p role="alert" className="form-error px-2 py-1">{fetcher.data.error}</p>}
         </div>
       </div>

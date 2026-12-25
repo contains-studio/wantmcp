@@ -31,7 +31,7 @@ importers:
       '@fontsource/inter':
         specifier: ^5.3.0
         version: 5.3.0
-      '@wantmcp/api-types':
+      '@sharelist/api-types':
         specifier: workspace:*
         version: link:../../packages/api-types
       isbot:

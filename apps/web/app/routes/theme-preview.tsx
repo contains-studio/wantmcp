@@ -40,13 +40,13 @@ export function headers() {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
   const { theme, origin } = loaderData;
   const title = theme.name;
   const url = `${origin}/themes/${theme.slug}`;
   // The same share tags as the other public pages; looks have no card of their own, so the site's card.
   return [
-    { title: `${title} · The Want MCP` },
+    { title: `${title} · ShareList` },
     { name: "description", content: theme.idea },
     { tagName: "link", rel: "canonical", href: url },
     { property: "og:title", content: title },

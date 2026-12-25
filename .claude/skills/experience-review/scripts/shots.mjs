@@ -2,7 +2,7 @@
 // with the phone image cut into screen-height slices, plus words, controls and page height per screen.
 //
 // Run from a folder where @playwright/test resolves (the web app's apps/web checkout):
-//   node shots.mjs --base https://wantmcp.com --out ./review [--session session.json] / /login /connect
+//   node shots.mjs --base https://sharelist.app --out ./review [--session session.json] / /login /connect
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -16,7 +16,7 @@ const opt = (name, fallback = null) => {
   const [, value] = args.splice(i, 2);
   return value;
 };
-const base = opt("base", "https://wantmcp.com").replace(/\/$/, "");
+const base = opt("base", "https://sharelist.app").replace(/\/$/, "");
 const out = opt("out", "./review");
 const sessionFile = opt("session");
 const channel = opt("channel", "chrome");

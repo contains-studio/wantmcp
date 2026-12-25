@@ -57,15 +57,14 @@ export function headers() {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
-  const title = "The Want MCP: an MCP server for getting what you want";
-  const description = "Write down what you want to buy, get done or find out. Wabi, ChatGPT, Claude or any AI agent works on it. Free, no affiliate links.";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
+  const title = "ShareList · Shared lists for people and AI";
+  const description = "Start a private list for shopping, tasks or research. Invite friends and connect ChatGPT, Claude or another AI assistant to work on it together.";
   return [
     { title },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/` },
     { property: "og:type", content: "website" },
-    { property: "og:site_name", content: "The Want MCP" },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/` },
@@ -77,7 +76,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
       "script:ld+json": {
         "@context": "https://schema.org",
         "@type": "WebSite",
-        name: "The Want MCP",
+        name: "ShareList",
         url: `${origin}/`,
         description,
       },
@@ -101,7 +100,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <section className="wrap book-intro">
         <div className="book-cover">
           <div className="book-pitch">
-            <h1>The todo list for Agents & Humans.</h1>
+            <h1>One list for you, your friends and AI.</h1>
             <div className="mt-4 flex flex-wrap items-center gap-5">
               <Link to={user ? "/app" : "/login?next=/app/new"} className="btn btn-want btn-lg">
                 {user ? "My lists" : "Start a list"}
@@ -209,7 +208,7 @@ function WorksWith() {
 }
 
 /**
- * "Lists for any type of want." (owner, 29 Nov 2026: "more weight to the section titles than the fact that there are 3
+ * "What can you do together?." (owner, 29 Nov 2026: "more weight to the section titles than the fact that there are 3
  * lists": To buy. To get done. To research., side by side, each with its picture and its button). Before that, "Three
  * kinds of list." (owner, 28 Nov 2026, of an earlier one made of rows of text: "They don't feel like Apple
  * designed"; of this one: "I like D. Ship it."). Three tiles, a wide one and two under it from 768px. The list itself is
@@ -224,7 +223,7 @@ function Kinds({ kinds, signedIn, origin }: { kinds: Kind[]; signedIn: boolean; 
       <div className="wrap sec grid gap-6 sm:gap-8">
         {/* Quieter than the three names under it: they are what the section says (owner, 29 Nov 2026). */}
         <h2 id="kinds-h" className="kinds-h">
-          Lists for any type of want
+          What can you do together?
         </h2>
         <div className="kind-tiles">
           {kinds.map((k, i) => (

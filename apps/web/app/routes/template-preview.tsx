@@ -31,9 +31,9 @@ export function headers() {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
   return [
-    { title: `${loaderData.blueprint.name} · Templates · The Want MCP` },
+    { title: `${loaderData.blueprint.name} · Templates · ShareList` },
     { name: "robots", content: "noindex" },
   ];
 }
@@ -87,7 +87,7 @@ function buildPreviewData(
           };
         });
 
-  const actor = { kind: "user" as const, handle: bp.owner_handle ?? "wantmcp" };
+  const actor = { kind: "user" as const, handle: bp.owner_handle ?? "sharelist" };
   const items: ItemWithEntries[] = seeds.map((seed, idx) => {
     const id = `itm_preview_${idx + 1}`;
     const fieldsBy = seed.fields
@@ -120,7 +120,7 @@ function buildPreviewData(
     url: `${origin}/templates/${encodeURIComponent(bp.slug)}`,
     title: bp.name,
     description: bp.tagline,
-    owner_handle: bp.owner_handle ?? "wantmcp",
+    owner_handle: bp.owner_handle ?? "sharelist",
     item_count: items.length,
     allow_outside_suggestions: false,
     theme: bp.theme,

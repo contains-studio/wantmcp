@@ -30,24 +30,24 @@ test("pages are counted as their route pattern, never a real id", () => {
 });
 
 test("the referrer is a host: lowercased, no www., direct when absent, our own host for a click within the site", () => {
-  assert.equal(refHost(null, "wantmcp.com"), "direct");
-  assert.equal(refHost("https://WWW.News.YCombinator.com/item?id=1", "wantmcp.com"), "news.ycombinator.com");
-  assert.equal(refHost("https://wantmcp.com/for", "wantmcp.com"), "wantmcp.com");
-  assert.equal(refHost("https://www.wantmcp.com/", "wantmcp.com"), "wantmcp.com");
-  assert.equal(refHost("not a url", "wantmcp.com"), "direct");
+  assert.equal(refHost(null, "sharelist.app"), "direct");
+  assert.equal(refHost("https://WWW.News.YCombinator.com/item?id=1", "sharelist.app"), "news.ycombinator.com");
+  assert.equal(refHost("https://sharelist.app/for", "sharelist.app"), "sharelist.app");
+  assert.equal(refHost("https://www.sharelist.app/", "sharelist.app"), "sharelist.app");
+  assert.equal(refHost("not a url", "sharelist.app"), "direct");
 });
 
 test("?ref= is a tag only when it is plain", () => {
-  assert.equal(visitTag(new URL("https://wantmcp.com/?ref=x-post")), "x-post");
-  assert.equal(visitTag(new URL("https://wantmcp.com/?ref=Bad%20Tag")), null);
-  assert.equal(visitTag(new URL("https://wantmcp.com/?ref=" + "a".repeat(33))), null);
+  assert.equal(visitTag(new URL("https://sharelist.app/?ref=x-post")), "x-post");
+  assert.equal(visitTag(new URL("https://sharelist.app/?ref=Bad%20Tag")), null);
+  assert.equal(visitTag(new URL("https://sharelist.app/?ref=" + "a".repeat(33))), null);
 });
 
 test("our checks, headless browsers and bots are skipped", () => {
   const h = (o: Record<string, string>) => new Headers(o);
   const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
   assert.equal(skipVisit(h({ "user-agent": safari })), false);
-  assert.equal(skipVisit(h({ "user-agent": safari, "x-wantmcp-check": "1" })), true);
+  assert.equal(skipVisit(h({ "user-agent": safari, "x-sharelist-check": "1" })), true);
   assert.equal(skipVisit(h({ "user-agent": "Mozilla/5.0 HeadlessChrome/120" })), true);
   assert.equal(skipVisit(h({ "user-agent": "Googlebot/2.1" })), true);
   assert.equal(skipVisit(h({ "user-agent": "curl/8.0" })), true);
@@ -55,8 +55,8 @@ test("our checks, headless browsers and bots are skipped", () => {
 });
 
 test("the sign-up source is the tag, else the referring host", () => {
-  assert.equal(sourceOf(new URL("https://wantmcp.com/?ref=x-post"), new Headers({ referer: "https://t.co/x" })), "x-post");
-  assert.equal(sourceOf(new URL("https://wantmcp.com/"), new Headers({ referer: "https://www.reddit.com/r/x" })), "reddit.com");
-  assert.equal(sourceOf(new URL("https://wantmcp.com/"), new Headers()), null);
-  assert.equal(sourceOf(new URL("https://wantmcp.com/l/x"), new Headers({ referer: "https://wantmcp.com/" })), null);
+  assert.equal(sourceOf(new URL("https://sharelist.app/?ref=x-post"), new Headers({ referer: "https://t.co/x" })), "x-post");
+  assert.equal(sourceOf(new URL("https://sharelist.app/"), new Headers({ referer: "https://www.reddit.com/r/x" })), "reddit.com");
+  assert.equal(sourceOf(new URL("https://sharelist.app/"), new Headers()), null);
+  assert.equal(sourceOf(new URL("https://sharelist.app/l/x"), new Headers({ referer: "https://sharelist.app/" })), null);
 });

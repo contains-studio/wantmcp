@@ -55,6 +55,10 @@ test("usage analytics render cleanly across 30-day and 7-day views without JS er
   await expect(page.getByRole("region", { name: "What's happening" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Connected agents" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Top MCP tools" })).toContainText("get_list");
+  const addresses = page.getByRole("region", { name: "MCP addresses" });
+  await expect(addresses).toContainText("mcp.sharelist.app");
+  await expect(addresses).toContainText("mcp.wantmcp.com");
+  await expect(addresses).toContainText("authenticated");
 
   await page.getByRole("link", { name: "7 days" }).click();
   await expect(page.locator(".usage-bar-slot")).toHaveCount(7);
@@ -125,7 +129,7 @@ test.describe("a real visit (not one of our checks)", () => {
   test.use({ extraHTTPHeaders: {}, userAgent: SAFARI });
 
   test("a page view from a tagged link is counted, and its source is kept once for sign-up", async ({ page, browser }) => {
-    const owner = await (await browser.newContext({ extraHTTPHeaders: { "x-wantmcp-check": "1" } })).newPage();
+    const owner = await (await browser.newContext({ extraHTTPHeaders: { "x-sharelist-check": "1" } })).newPage();
     await signIn(owner, DEMO);
     const before = await counts(owner, "hn-launch");
 
@@ -154,7 +158,7 @@ test("our own checks are never counted", async ({ page, browser }) => {
   const owner = await (await browser.newContext()).newPage();
   await signIn(owner, DEMO);
   const before = await counts(owner, "check-only");
-  await page.goto("/?ref=check-only"); // the suite sends x-wantmcp-check: 1
+  await page.goto("/?ref=check-only"); // the suite sends x-sharelist-check: 1
   const res = await page.goto("/?ref=check-only");
   expect((await res!.allHeaders())["set-cookie"] ?? "").not.toMatch(/wm_src=/);
   expect((await counts(owner, "check-only")).tag).toBe(before.tag);
