@@ -93,7 +93,7 @@ export function MarkPalettePicker() {
             hoverOnly.current = false;
           }
         }}>
-        <LogoMark size={26} />
+        <LogoMark size={30} />
       </summary>
       <div className="mark-flyout" id="header-palette-options">
         <div className="mark-tray">

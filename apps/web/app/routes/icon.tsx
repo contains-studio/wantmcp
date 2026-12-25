@@ -12,7 +12,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { title: "App icon · ShareList" },
     { name: "robots", content: "noindex" },
     { property: "og:title", content: "Choose your ShareList icon" },
-    { property: "og:description", content: "Pick a handshake and a background for this browser." },
+    { property: "og:description", content: "Choose a handshake that follows your ShareList theme in this browser." },
     ...siteShareImage(loaderData?.origin ?? "https://sharelist.app"),
   ];
 }

@@ -1,28 +1,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_ICON, HANDSHAKES, ICON_BACKGROUNDS, iconFor, isAppIcon } from "./app-icon.ts";
+import { DEFAULT_ICON, HANDSHAKES, iconFor, isAppIcon } from "./app-icon.ts";
 
-test("the icon menu has sixteen distinct drawings and opaque square touch icons", () => {
+test("the browser offers four transparent handshakes and matching touch icons", () => {
   const svg = new Set<string>();
-  for (const [pair] of HANDSHAKES) {
-    for (const [color, , fill] of ICON_BACKGROUNDS) {
-      const name = `${pair}-${color}`;
-      assert.ok(isAppIcon(name));
-      assert.equal(iconFor(name), name);
-      const file = (ext: string) => new URL(`../../public/icons/${name}.${ext}`, import.meta.url);
-      const text = readFileSync(file("svg"), "utf8");
-      assert.ok(text.includes(fill));
-      svg.add(text);
-      const png = readFileSync(file("png"));
-      assert.equal(png.readUInt32BE(16), 180);
-      assert.equal(png.readUInt32BE(20), 180);
-      assert.ok([2, 6].includes(png[25]));
-    }
+  for (const [name] of HANDSHAKES) {
+    assert.ok(isAppIcon(name));
+    assert.equal(iconFor(name), name);
+    const file = (ext: string) => new URL(`../../public/icons/${name}.${ext}`, import.meta.url);
+    const text = readFileSync(file("svg"), "utf8");
+    assert.doesNotMatch(text, /<rect\b[^>]*fill=/);
+    svg.add(text);
+    const png = readFileSync(file("png"));
+    assert.equal(png.readUInt32BE(16), 180);
+    assert.equal(png.readUInt32BE(20), 180);
+    assert.equal(png[25], 6, "RGBA touch icon");
   }
-  assert.equal(svg.size, 16);
+  assert.equal(svg.size, 4);
   const fallback = readFileSync(new URL("../../public/favicon.svg", import.meta.url), "utf8");
   assert.equal(fallback, readFileSync(new URL(`../../public/icons/${DEFAULT_ICON}.svg`, import.meta.url), "utf8"));
+});
+
+test("existing cookies keep their handshake, but new choices are just the pairing", () => {
+  for (const [name] of HANDSHAKES) {
+    for (const color of ["aqua", "cream", "mint", "butter"]) {
+      assert.equal(iconFor(`${name}-${color}`), name);
+      assert.equal(isAppIcon(`${name}-${color}`), false);
+    }
+  }
 });
 
 test("shares use the default handshake without the Aqua tile", () => {
@@ -34,8 +40,8 @@ test("shares use the default handshake without the Aqua tile", () => {
 });
 
 test("unknown icon cookies never become paths", () => {
-  for (const value of [null, "", "../people-aqua", "agents-aqua/foo", "team-unknown", "team-aqua.svg", "team-aqua\n", "constructor", 2]) {
+  for (const value of [null, "", "../people-aqua", "agents-aqua/foo", "people-unknown", "agents-mint-cream", "people-aqua.svg", "people-aqua\n", "constructor", 2]) {
     assert.equal(isAppIcon(value), false);
-    assert.equal(iconFor(value), "team-aqua");
+    assert.equal(iconFor(value), DEFAULT_ICON);
   }
 });

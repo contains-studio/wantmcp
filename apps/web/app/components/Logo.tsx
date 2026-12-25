@@ -18,7 +18,7 @@ export function BrandName({ className = "" }: { className?: string }) {
 export function Wordmark({ textClass = "" }: { textClass?: string }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      <LogoMark size={24} />
+      <LogoMark size={28} />
       <BrandName className={textClass} />
     </span>
   );

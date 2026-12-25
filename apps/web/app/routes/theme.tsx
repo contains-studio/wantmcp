@@ -13,8 +13,8 @@ export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
   if (form.get("intent") === "app-icon") {
-    const icon = form.get("reset") === "yes" ? DEFAULT_ICON : `${form.get("pair")}-${form.get("background")}`;
-    if (!isAppIcon(icon)) return data({ error: "Choose a handshake and a background." }, 400);
+    const icon = form.get("reset") === "yes" ? DEFAULT_ICON : form.get("pair");
+    if (!isAppIcon(icon)) return data({ error: "Choose a handshake." }, 400);
     const cookie = icon === DEFAULT_ICON
       ? `${ICON_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
       : `${ICON_COOKIE}=${icon}${flags}`;
