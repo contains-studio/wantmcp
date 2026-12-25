@@ -151,12 +151,14 @@ export function guidesOf<T extends { kind?: string }>(entries: T[]): T[] {
   return entries.filter((e) => e.kind === "guide");
 }
 
-/** A path on this site from the notice's link (absolute on sharelist.app, or already a path); else the app's home. */
+const NOTICE_HOSTS = new Set(["sharelist.app", "www.sharelist.app", "wantmcp.com", "www.wantmcp.com"]);
+
+/** A path on this site from the notice's link (absolute on sharelist.app or the old wantmcp.com, or already a path); else the app's home. */
 export function noticePath(to: string | null): string {
   if (!to) return "/app";
   try {
     const u = new URL(to, "https://sharelist.app");
-    if (u.hostname !== "sharelist.app" && u.hostname !== "www.sharelist.app") return "/app";
+    if (!NOTICE_HOSTS.has(u.hostname)) return "/app";
     const path = `${u.pathname}${u.search}${u.hash}`;
     return path.startsWith("/") && !path.startsWith("//") ? path : "/app";
   } catch {
