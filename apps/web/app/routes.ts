@@ -11,6 +11,8 @@ export default [
   route("oauth/accept", "routes/oauth-accept.ts"),
   route("app", "routes/app.tsx"),
   route("app/account", "routes/account.tsx"),
+  route("app/customize", "routes/customize.tsx"),
+  route("app/customize/state", "routes/customize-state.ts"),
   route("app/new", "routes/app-new.tsx"),
   route("app/places/search", "routes/place-search.ts"),
   route("app/import/notion", "routes/app-import-notion.tsx"),
@@ -30,6 +32,7 @@ export default [
   route("app/notices/:id/open", "routes/app-notice-open.ts"),
   // Tests only: resets the in-process mock; a 404 unless API_BASE_URL=mock.
   route("__test/reset", "routes/test-reset.ts"),
+  route("__test/theme", "routes/test-theme.ts"),
   route("routine-asks/:token", "routes/routine-ask.tsx"),
   route("routine-email-stops/:token", "routes/routine-email-stop.tsx"),
   route("recipient-asks/:token", "routes/recipient-ask.tsx"),
@@ -53,6 +56,11 @@ export default [
   route("explorations/redesigning-the-looks/frame/:version/:slug", "routes/explorations-looks-frame.tsx"),
   // The comparison's first address, from before it was an essay.
   route("themes/compare/*", "routes/redirects.ts", { id: "redirect-compare" }),
+  // Account themes people have shared. Before :slug, and no look may take the name (RESERVED_LOOK_SLUGS).
+  route("themes/community", "routes/themes-community.tsx"),
+  route("u/:handle", "routes/profile.tsx"),
+  route("u/:handle/:slug", "routes/public-theme.tsx"),
+  route("t/:id", "routes/theme-short.ts"),
   route("themes/:slug.json", "routes/theme-json.ts"),
   route("themes/:slug", "routes/theme-preview.tsx"),
   route("for", "routes/for.tsx"),
@@ -69,6 +77,7 @@ export default [
   route("feedback", "routes/feedback.tsx"),
   route("feedback/:id", "routes/feedback-status.tsx"),
   route("theme", "routes/theme.tsx"),
+  route("theme/change", "routes/theme-change.tsx"),
   route("live", "routes/live.ts"),
   route("waiting", "routes/waiting.ts"),
   route("l/:id/comments", "routes/list-comments.ts"),

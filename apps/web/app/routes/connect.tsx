@@ -13,7 +13,7 @@ import type { AgentInfo, ListSummary } from "~/lib/types";
 import type { Route } from "./+types/connect";
 import { CopyButton } from "~/components/CopyButton";
 import { Time } from "~/components/Time";
-import { apiBaseUrl, mcpUrl, siteOrigin } from "~/lib/config.server";
+import { apiBaseUrl, mcpUrl, siteOrigin, themesOn } from "~/lib/config.server";
 import { signinUrl, useRootData } from "~/lib/hooks";
 import { agentMark, BRANDS, MSGBLAST_WANTS_RELEASED, msgblastNote, type Brand } from "~/lib/brands";
 import { BrandArt, BrandLogo } from "~/components/BrandLogo";
@@ -37,7 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const asked = new URL(request.url).searchParams.get("list");
   const selected = mine.find((l) => l.id === asked)?.id ?? mine[0]?.id ?? null;
   const base = apiBaseUrl();
-  const forAgents = agentsText({ origin: siteOrigin(request), mcp: mcpUrl(), api: base === "mock" ? "https://api.wantmcp.com/v1" : base });
+  const forAgents = agentsText({ origin: siteOrigin(request), mcp: mcpUrl(), api: base === "mock" ? "https://api.wantmcp.com/v1" : base, themes: themesOn(request) });
   const asked_app = new URL(request.url).searchParams.get("app");
   const app = CLIENTS.some((c) => c.id === asked_app) ? asked_app : null;
   return data(
@@ -906,7 +906,7 @@ const ASKS: Array<[string, string]> = [
 ];
 
 export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
-  const { mcpUrl, user } = useRootData();
+  const { mcpUrl, user, themes } = useRootData();
   const showSignedIn = loaderData.signedIn && Boolean(user);
   const removeError = actionData && "error" in actionData ? actionData.error : undefined;
   const app = useChosenApp(loaderData.app);
@@ -945,6 +945,14 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
       <AwaySection />
 
+      {themes && (
+        <p className="text-ink-2">
+          Your agent can change how Want looks, too. It reads the guide called themes first.{" "}
+          <Link to={user ? "/app/customize" : "/themes/community"} className="link tap-44 inline-block font-medium text-ink">
+            {user ? "Customize" : "See themes"}
+          </Link>
+        </p>
+      )}
 
       {/* The same text agents read at /llms.txt and /agents.txt: folded for people, still in the page for agents reading it. */}
       <section id="for-agents" aria-label="For agents" className="grid scroll-mt-24 gap-3 border-t border-line pt-6">

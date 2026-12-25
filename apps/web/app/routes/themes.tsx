@@ -102,7 +102,7 @@ function Choice({ to, current, view, sample, origin, label, note }: { to: string
 
 export default function Themes({ loaderData }: Route.ComponentProps) {
   const { templates, presets, occasions, chosen, template, occasion, season, samples, origin } = loaderData;
-  const { user } = useRootData();
+  const { user, themes } = useRootData();
   const sample = chosen.layout === "map" ? samples.map : samples[chosen.natural];
   const startHref = season ? `/start?occasion=${season.slug}` : `/app/new?${new URLSearchParams({ format: chosen.natural, look: chosen.slug })}`;
   const q = (t: string, o: string | null, param: "occasion" | "theme" = "occasion") => `?layout=${t}${o ? `&${param}=${o}` : ""}`;
@@ -111,6 +111,15 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
       <header className="book-panel book-amber">
         <StickerHeading sticker="layouts-themes" className="serif text-[2.2rem] sm:text-[2.6rem]">Layouts and themes</StickerHeading>
         <p className="mt-2 text-ink-2">A layout, and a theme if you like. Pick one when you start a list, or customize colors in the list's settings.</p>
+        {themes && (
+          <p className="mt-2 text-ink-2">
+            These dress a list. To change your whole Want, see{" "}
+            <Link to="/themes/community" className="link tap-44 inline-block font-medium text-ink">
+              themes for your Want
+            </Link>
+            .
+          </p>
+        )}
       </header>
 
       <section aria-labelledby="tpl-h" className="grid gap-3">

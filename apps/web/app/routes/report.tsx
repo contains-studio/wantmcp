@@ -2,6 +2,7 @@ import { StickerHeading } from "~/components/Sticker";
 import { data, Link, redirect, useActionData, useLoaderData } from "react-router";
 import type { Route } from "./+types/report";
 import { api, ApiError } from "~/lib/api.server";
+import { themesOn } from "~/lib/config.server";
 import { isDocumentPost } from "~/lib/prg.server";
 import { assertSameOrigin } from "~/lib/session.server";
 
@@ -15,7 +16,8 @@ export async function action({ request }: Route.ActionArgs) {
   const type = String(form.get("target_type") ?? "");
   const id = String(form.get("target_id") ?? "");
   const reason = [String(form.get("reason") ?? ""), String(form.get("details") ?? "").trim()].filter(Boolean).join(": ").slice(0, 1000);
-  if (!["list", "item", "entry", "comment"].includes(type) || !id || !reason) return data({ error: "Pick a reason." }, 400);
+  const kinds = ["list", "item", "entry", "comment", ...(themesOn(request) ? ["theme", "profile"] : [])];
+  if (!kinds.includes(type) || !id || !reason) return data({ error: "Pick a reason." }, 400);
   try {
     await api(request, "/reports", { method: "POST", body: { target_type: type, target_id: id, reason } });
   } catch (err) {

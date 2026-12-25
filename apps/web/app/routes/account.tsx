@@ -4,11 +4,13 @@ import { afterChange } from "~/lib/prg.server";
 import { ACCOUNT_PALETTES, accountSwatchStyle, isAccountTheme, isAppearanceMode, markPalette } from "~/themes/account";
 import { data, Form, Link, redirect, useActionData, useFetcher, useNavigation } from "react-router";
 import { useRootData } from "~/lib/hooks";
-import { Field, Select } from "~/components/ui";
+import { Field, Input, Select, Textarea } from "~/components/ui";
 import { COUNTRIES, COUNTRY_CURRENCY, CURRENCIES } from "~/lib/locales";
 import type { Route } from "./+types/account";
 import { api, apiOptional, formError } from "~/lib/api.server";
 import type { AccountTheme, AppearanceMode, AgentInfo, UserSelf } from "~/lib/types";
+import { themesOn } from "~/lib/config.server";
+import { meWithThemes } from "~/lib/theme-data";
 import { Time } from "~/components/Time";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { requireUser } from "~/lib/auth.server";
@@ -33,7 +35,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!me.country && country) {
     const currency = me.currency ?? COUNTRY_CURRENCY[country] ?? null;
     const saved = await api<typeof me>(request, "/me", { method: "PATCH", body: { country, currency } }).catch(() => null);
-    user = { ...me, ...(saved ?? {}), country, currency };
+    user = { ...me, ...(saved ? meWithThemes(saved, themesOn(request)) : {}), country, currency };
   }
   // SPEC 13.6: account keys agents made with their own sign-up. Older API builds don't have the route: none.
   const [agentKeys, notionStatus] = await Promise.all([
@@ -111,6 +113,19 @@ async function act({ request }: Route.ActionArgs) {
       });
       return { ok: true, intent };
     }
+    if (intent === "public-profile") {
+      if (!themesOn(request)) return data({ error: "Unknown action", intent }, 400);
+      await api(request, "/me", {
+        method: "PATCH",
+        body: {
+          display_name: String(form.get("display_name") ?? "").trim() || null,
+          about: String(form.get("about") ?? "").trim() || null,
+          profile_public: form.get("profile_public") === "on",
+          profile_lists: form.get("profile_lists") === "on",
+        },
+      });
+      return { ok: true, intent };
+    }
     if (intent === "bio") {
       // SPEC 12.2: the bio and where the person shops from. Only their own agents see it.
       await api(request, "/me", {
@@ -144,6 +159,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   const { user, agentKeys, routines } = loaderData;
   const result = useActionData<typeof action>() as { ok?: boolean; error?: string; intent?: string } | undefined;
   const nav = useNavigation();
+  // Themes and profiles: switched on here, and by the API for this person.
+  const themes = useRootData().themes && user.prefs ? true : false;
   return (
     // The same grey page as the other app pages (review E3).
     <div className="bg-sunk">
@@ -160,14 +177,14 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         <div className="grid gap-1">
           <p className="label">Email</p>
           <p className="break-all text-ink-2">{user.email}</p>
-          <p className="hint">Only you can see this. Everyone else sees your handle.</p>
+          <p className="hint">{themes ? "Only you can see this. Everyone else sees your username." : "Only you can see this. Everyone else sees your handle."}</p>
         </div>
         <Form method="post" className="grid gap-4">
           <input type="hidden" name="intent" value="profile" />
           <label className="field">
-            <span className="label">Handle</span>
+            <span className="label">{themes ? "Username" : "Handle"}</span>
             <input id="handle" name="handle" required minLength={3} maxLength={40} pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{2,39}" defaultValue={user.handle} className="input scroll-mt-28 font-mono" />
-            <span className="hint">Shown on your lists and comments.</span>
+            <span className="hint">Shown on your lists and comments.{themes && " If you change it, links with the old one keep working for 90 days."}</span>
           </label>
           <div id="bio" className="grid scroll-mt-24 gap-4 border-t border-line pt-4">
             {/* What agents should know lives in Preferences, one place (SPEC 18.5, review E1). The API keeps bio; no page writes it. */}
@@ -214,6 +231,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
           </button>
         </Form>
       </section>
+
+      {themes && <PublicProfileSection user={user} result={result} busy={nav.state !== "idle"} />}
 
       {routines && (
         <>
@@ -263,12 +282,65 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/** What other people can see at /u/{username}: off until it is turned on here. */
+function PublicProfileSection({ user, result, busy }: { user: UserSelf; result?: { ok?: boolean; error?: string; intent?: string }; busy: boolean }) {
+  const mine = result?.intent === "public-profile" ? result : undefined;
+  return (
+    <section id="public-profile" aria-labelledby="public-profile-h" className="card grid scroll-mt-24 gap-4 p-5 sm:p-6">
+      <div>
+        <h2 id="public-profile-h" className="text-xl font-semibold">
+          Public profile
+        </h2>
+        <p className="hint mt-1">
+          {user.profile_public ? (
+            <>
+              Anyone can see it at{" "}
+              <Link to={`/u/${user.handle}`} className="link tap-44 inline-block font-medium text-ink">
+                your profile
+              </Link>
+              .
+            </>
+          ) : (
+            "Off: nobody else can open it."
+          )}
+        </p>
+      </div>
+      <Form method="post" preventScrollReset className="grid gap-4">
+        <input type="hidden" name="intent" value="public-profile" />
+        <Field label="Display name" hint="Shown to anyone, with your username">
+          {(p) => <Input {...p} name="display_name" maxLength={40} defaultValue={user.display_name ?? ""} autoComplete="off" />}
+        </Field>
+        <Field label="About" hint="Shown to anyone. No links">
+          {(p) => <Textarea {...p} name="about" maxLength={200} rows={2} defaultValue={user.about ?? ""} />}
+        </Field>
+        <div className="grid gap-1">
+          <label className="check">
+            <input type="checkbox" name="profile_public" defaultChecked={user.profile_public === true} />
+            Show my profile to anyone
+          </label>
+          <label className="check">
+            <input type="checkbox" name="profile_lists" defaultChecked={user.profile_lists !== false} />
+            Include my public lists
+          </label>
+        </div>
+        <div aria-live="polite" className="empty:hidden">
+          {mine?.error && <p className="form-error">{mine.error}</p>}
+          {mine?.ok && <p className="form-ok">Saved.</p>}
+        </div>
+        <button className="btn w-fit" disabled={busy}>
+          Save profile
+        </button>
+      </Form>
+    </section>
+  );
+}
+
 const DISPLAY_MODES: Array<[AppearanceMode, string]> = [
   ["system", "Match device"], ["light", "Light"], ["dark", "Dark"],
 ];
 
 function Appearance() {
-  const { theme, palette: rootPalette } = useRootData();
+  const { theme, palette: rootPalette, themes } = useRootData();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>({ key: "account-appearance" });
   const result = useActionData<typeof action>() as { intent?: string; error?: string } | undefined;
   const pending = fetcher.state !== "idle";
@@ -276,7 +348,8 @@ function Appearance() {
   const pendingMode = preset?.mode ?? fetcher.formData?.get("appearance");
   const pendingPalette = preset?.theme ?? fetcher.formData?.get("account_theme");
   const mode = pending && isAppearanceMode(pendingMode) ? pendingMode : theme;
-  const palette = pending && isAccountTheme(pendingPalette) ? pendingPalette : rootPalette;
+  // With a theme of one's own on, no palette is; saving the display mode alone must not pick one.
+  const palette = pending && isAccountTheme(pendingPalette) ? pendingPalette : themes?.on ? null : rootPalette;
   const error = fetcher.data?.error ?? (result?.intent === "appearance" ? result.error : undefined);
   function save(field: "account_theme" | "appearance", value: AccountTheme | AppearanceMode) {
     fetcher.submit({ intent: "appearance", [field]: value }, { method: "post", flushSync: true });
@@ -287,6 +360,18 @@ function Appearance() {
         <h2 id="appearance-h" className="text-xl font-semibold">Appearance</h2>
         <p className="hint mt-1">Your workspace colors follow you across devices. Shared lists keep their own layout and theme.</p>
       </div>
+      {themes && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {themes.on && (
+            <span className="min-w-0 break-words">
+              <strong className="font-semibold">{themes.on.name}</strong> is on.
+            </span>
+          )}
+          <Link to="/app/customize" className="btn">
+            Customize
+          </Link>
+        </p>
+      )}
       <fetcher.Form method="post" className="grid gap-4" aria-busy={pending}>
         <input type="hidden" name="intent" value="appearance" />
         <fieldset disabled={pending}>
