@@ -38,7 +38,7 @@ import {
   type PlannerSmartView,
   type PlannerSort,
 } from "~/lib/planner";
-import { applyOptimisticOrder } from "~/lib/reorder";
+import { answersOrder, applyOptimisticOrder, type ReorderAnswer } from "~/lib/reorder";
 import type { Comment, Entry, Field, ListSummary } from "~/lib/types";
 
 export interface PlannerCollection {
@@ -182,7 +182,7 @@ export function PlannerView({
   const labelFetcher = useFetcher<{ ok?: boolean; error?: string; intent?: string }>();
 
   // Drag-to-reorder state (reuses ListReorder.ts)
-  const reorderFetcher = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
+  const reorderFetcher = useFetcher<ReorderAnswer>();
   const [pendingOrders, setPendingOrders] = useState<Record<string, string[]>>({});
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
@@ -202,6 +202,7 @@ export function PlannerView({
   useEffect(() => {
     if (reorderFetcher.state !== "idle" || !inFlightRef.current) return;
     const done = inFlightRef.current;
+    if (!answersOrder(reorderFetcher.data, done.ids)) return;
     inFlightRef.current = null;
     if (reorderFetcher.data?.error) setReorderError(reorderFetcher.data.error);
     setPendingOrders((prev) => {
