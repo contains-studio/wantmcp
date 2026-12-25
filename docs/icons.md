@@ -158,10 +158,10 @@ Configured in [`apps/web/app/lib/brands.ts`](../apps/web/app/lib/brands.ts) and 
 
 ## App Mark, Favicons & Layout Glyphs
 
-- **ShareList Mark & Wordmark:** [`apps/web/app/components/Logo.tsx`](../apps/web/app/components/Logo.tsx) exports `LogoMark` (the selected handshake, defaulting to a person and an agent on Aqua), `BrandName`, and `Wordmark`.
+- [`Logo.tsx`](../apps/web/app/components/Logo.tsx) exports `LogoMark`, `BrandName`, and `Wordmark`. The default handshake shows a person and an agent on a transparent background.
 - **Static app icons & OG image:**
   - <img src="../assets/handshake.svg" width="24" height="24" alt=""> [Transparent handshake](../assets/handshake.svg) beside the ShareList name on every share card. Refresh [the fallback](../apps/web/public/og.png) from `/og/home.png` after changing the artwork.
-  - [App icon choices](../apps/web/public/icons/) pair four handshakes with Aqua, Cream, Mint and Butter. The [picker](https://sharelist.app/icon) saves a browser preference. Public cards always show the person and agent together.
+  - The [picker](https://sharelist.app/icon) saves one of [four transparent handshakes](../apps/web/public/icons/) for this browser. Changing the theme changes the surface behind the icon. Older preferences keep their handshake. Public cards always show the person and agent together.
   - <img src="../assets/icon.svg" width="24" height="24" alt=""> [`assets/icon.svg`](../assets/icon.svg) — repo README icon
   - <img src="../apps/web/public/favicon.svg" width="24" height="24" alt=""> [`apps/web/public/favicon.svg`](../apps/web/public/favicon.svg), [`favicon.ico`](../apps/web/public/favicon.ico), [`apple-touch-icon.png`](../apps/web/public/apple-touch-icon.png), [`og.png`](../apps/web/public/og.png)
 - **Layout Swatch Glyphs (`LookGlyph.tsx`):** [`apps/web/app/components/LookGlyph.tsx`](../apps/web/app/components/LookGlyph.tsx) draws structural `32×22` inline SVG thumbnails styled via the layout's `--tl-*` / `--td-*` CSS custom properties for all 11 templates:

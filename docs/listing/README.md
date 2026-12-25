@@ -14,7 +14,7 @@ Artwork for app directories and connector listings.
 
 The screenshots are 1280 × 800 CSS pixels at 1×, light mode, taken from the development server's
 built-in sample data (`apps/web/mock`). Every handle, list, product and retailer in them is
-invented. No real account appears.
+invented. No real account appears. The [website picker](https://sharelist.app/icon) uses four transparent handshakes so the current theme shows through. Directory artwork keeps its Aqua background.
 
 ## Share previews
 
