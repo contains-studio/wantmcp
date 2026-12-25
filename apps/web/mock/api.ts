@@ -1,3 +1,4 @@
+import { registerThemeRoutes } from "./themes.ts";
 import { isAccountTheme, isAppearanceMode } from "../app/themes/account.ts";
 /**
  * A mock of the Want MCP REST API (https://api.wantmcp.com/v1), in memory.
@@ -36,6 +37,7 @@ function seedAll() {
   store = seedStore();
   routineStore = emptyRoutineStore();
   resetMockNotion();
+  themeApi.reset();
   seedRoutines(store, routineStore);
 }
 
@@ -621,6 +623,8 @@ function userSelf(u: UserRow): UserSelf {
     bio: u.bio ?? "", country: u.country ?? null, currency: u.currency ?? null, created_at: u.created_at,
     // SPEC 20.14: absent until routines are visible for this person (mock rule in mock/routines.ts).
     ...(routinesFor(u.email) ? { time_zone: u.time_zone ?? null, routines: routinesFor(u.email) } : {}),
+    // Account themes and profiles: absent until launched (mock/themes.ts).
+    ...themeApi.me(u),
     // SPEC 30.14: absent until custom fields are visible for this person (launched globally, or a preview email).
     ...(fieldsSwitchFor(u.email) ? { fields: { visible: true } } : {}),
   };
@@ -723,11 +727,14 @@ route("PATCH", "/me", ({ caller, body }) => {
   const { user } = requireSession(caller);
   if (body.account_theme !== undefined && !isAccountTheme(body.account_theme)) throw invalid("Unknown account theme");
   if (body.appearance !== undefined && !isAppearanceMode(body.appearance)) throw invalid("Unknown appearance");
+  themeApi.patch(user, body);
   if (body.handle !== undefined) {
     const h = text("handle", body.handle, 40, true).toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(h)) throw invalid("Handles are 3 to 40 letters, numbers and dashes");
-    if (store.users.some((u) => u.handle === h && u.id !== user.id)) throw new HttpError(409, "conflict", "That handle is taken");
+    if (store.users.some((u) => u.handle === h && u.id !== user.id) || themeApi.held(h, user)) throw new HttpError(409, "conflict", "That handle is taken");
+    const old = user.handle;
     user.handle = h;
+    if (old !== h) themeApi.renamed(user, old);
   }
   if (typeof body.updates_opt_in === "boolean") user.updates_opt_in = body.updates_opt_in;
   // SPEC 20.4: an IANA zone for new routines, set on the web.
@@ -758,6 +765,7 @@ route("PATCH", "/me", ({ caller, body }) => {
 });
 route("DELETE", "/me", ({ caller }) => {
   const { user } = requireSession(caller);
+  themeApi.forget(user);
   store.users = store.users.filter((u) => u.id !== user.id);
   for (const [t, uid] of store.sessions) if (uid === user.id) store.sessions.delete(t);
   return userSelf(user);
@@ -3059,7 +3067,8 @@ route("GET", "/me/events", ({ caller, url }) => {
 // reports + sitemap
 route("POST", "/reports", ({ body }) => {
   const tt = String(body.target_type ?? "");
-  if (!["list", "item", "entry", "comment"].includes(tt)) throw invalid("Unknown report target");
+  const known = ["list", "item", "entry", "comment"].includes(tt) || (tt === "theme" && themeApi.isTheme(String(body.target_id))) || (tt === "profile" && themeApi.isProfile(String(body.target_id)));
+  if (!known) throw invalid("Unknown report target");
   const reason = text("reason", body.reason, 1000, true);
   store.reports.push({ target_type: tt, target_id: String(body.target_id ?? ""), reason, created_at: nowIso() });
   console.log(`[mock api] report on ${tt} ${body.target_id}: ${reason}`);
@@ -3239,6 +3248,12 @@ registerNotionRoutes({
   },
 });
 
+const themeApi = registerThemeRoutes({
+  store: () => store,
+  route: route as never,
+  helpers: { nowIso, newId, requireSession: requireSession as never, notFound, invalid, conflict, forbidden, created, text, listSummary: listSummary as never, vis, noContent: NO_CONTENT, webUrl: WEB },
+});
+
 /** A routine as nobody in particular sees it (for list summaries' sentences). */
 const routineOut = (r: Parameters<typeof routineApi.out>[0]) => routineApi.out(r, null);
 
@@ -3247,6 +3262,7 @@ export async function handleMockRequest(req: Request): Promise<Response> {
   // Tests only: the launch switches for this request (forwarded by the web, against the mock only).
   setMockRoutinesLaunched(req.headers.get("x-wantmcp-routines") === "launched");
   fieldsLaunchedForAll = req.headers.get("x-wantmcp-fields") === "launched";
+  themeApi.switchOn(req.headers.get("x-wantmcp-themes") === "on");
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";
   try {
