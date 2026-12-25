@@ -7,8 +7,8 @@ import type { Route } from "./+types/theme-change";
 import { StickerHeading } from "~/components/Sticker";
 import { api, ApiError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
-import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, guestThemeId, safeNext } from "~/lib/session.server";
-import { backToStandard, installTheme, notFound, requireThemes, themeFormError, undoTheme } from "~/lib/themes.server";
+import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, safeNext } from "~/lib/session.server";
+import { backToStandard, guestThemeOver, installTheme, notFound, requireThemes, themeFormError, undoTheme } from "~/lib/themes.server";
 import { isThemeId } from "~/themes/theme-doc";
 
 export function meta() {
@@ -44,7 +44,8 @@ export async function action({ request }: Route.ActionArgs) {
   } catch (err) {
     return data({ ...themeFormError(err, String(intent)), back }, err instanceof ApiError && [404, 409, 429, 503].includes(err.status) ? err.status : 400);
   }
-  if (user && guestThemeId(request)) headers.append("set-cookie", clearGuestThemeCookie(request));
+  const over = user && guestThemeOver(request).headers;
+  if (over) headers.append("Set-Cookie", over["Set-Cookie"]);
   return redirect(back, { status: 303, headers });
 }
 

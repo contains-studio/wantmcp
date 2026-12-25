@@ -21,7 +21,7 @@ import { useRootData } from "~/lib/hooks";
 import { afterChange } from "~/lib/prg.server";
 import { assertSameOrigin } from "~/lib/session.server";
 import { libraryThemes, themePath, themeStamp, type LibraryTheme } from "~/lib/theme-data";
-import { hasThemes, notFound, requireThemes, themeFormError } from "~/lib/themes.server";
+import { guestThemeOver, hasThemes, notFound, requireThemes, themeFormError } from "~/lib/themes.server";
 import type { ThemeInput } from "~/lib/types";
 import { accountPalette } from "~/themes/account";
 import { resolveLook } from "~/themes/catalogue.server";
@@ -91,7 +91,7 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
       const theme = colorInput(form);
       if (!theme) return data({ ...at, error: "Choose a color first." }, 400);
       const made = await api<{ adjusted?: unknown }>(request, "/me/themes", { method: "POST", body: { name: String(form.get("name") ?? "").trim() || "My color", theme } });
-      return { ok: true, ...at, said: "Your theme is on.", adjusted: Array.isArray(made.adjusted) ? made.adjusted.filter((s) => typeof s === "string").slice(0, 12) : [] };
+      return data<Result>({ ok: true, ...at, said: "Your theme is on.", adjusted: Array.isArray(made.adjusted) ? made.adjusted.filter((s) => typeof s === "string").slice(0, 12) : [] }, guestThemeOver(request));
     }
     if (intent === "prefs") {
       const prefs = form.has("clear_looks") ? { new_list_looks: null } : { start_page: pick(form.get("start_page"), START_PAGES, "lists") };
@@ -101,7 +101,7 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
     if (!isThemeId(id)) return data({ ...at, error: "Choose a theme first." }, 400);
     if (intent === "switch") {
       await api(request, "/me", { method: "PATCH", body: { active_theme_id: id } });
-      return { ok: true, ...at };
+      return data<Result>({ ok: true, ...at }, guestThemeOver(request));
     }
     if (intent === "rename") {
       await api(request, `/me/themes/${id}`, { method: "PATCH", body: { name: String(form.get("name") ?? "").trim(), description: String(form.get("description") ?? "").trim() || null } });
@@ -123,7 +123,8 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
 
 export async function action({ request }: Route.ActionArgs) {
   const result = await act(request);
-  return afterChange(request, result, "intent" in result && result.id && result.intent !== "delete" ? result.id : null);
+  const { id, intent } = "intent" in result ? result : result.data;
+  return afterChange(request, result, id && intent !== "delete" ? id : null);
 }
 
 const EVERY = 2_000;
@@ -417,11 +418,12 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
             Edit or share<span className="sr-only"> {t.name}</span>
           </summary>
           <div className="grid gap-4 pt-3">
-            <Form key={`${t.name}\n${t.description ?? ""}`} method="post" preventScrollReset className="grid gap-3">
+            <Form method="post" preventScrollReset className="grid gap-3">
               {hidden("rename")}
-              <Field label="Name">{(p) => <Input {...p} name="name" required maxLength={40} defaultValue={t.name} />}</Field>
+              {/* Keyed by what they show: a name an agent changed meanwhile replaces the old one instead of being saved over. */}
+              <Field label="Name">{(p) => <Input {...p} key={t.name} name="name" required maxLength={40} defaultValue={t.name} />}</Field>
               <Field label="Description" hint="One line">
-                {(p) => <Input {...p} name="description" maxLength={160} defaultValue={t.description ?? ""} />}
+                {(p) => <Input {...p} key={t.description ?? ""} name="description" maxLength={160} defaultValue={t.description ?? ""} />}
               </Field>
               <button className="btn w-fit" disabled={busy}>
                 Save

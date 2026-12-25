@@ -290,6 +290,32 @@ test("signed in: a built-in palette turns the theme off; saving only the display
   await expect(page.getByTestId("theme-on")).toHaveText("Rainy Lisbon");
 });
 
+test("a theme kept from before signing in never comes back over a later choice", async ({ browser, baseURL }) => {
+  const { ctx, page } = await withoutScripts(browser);
+  const email = freshEmail("later-choice");
+  await signIn(page, email);
+  // Left behind when signing in couldn't install it.
+  const left = () => ctx.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  const { id } = await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON, apply: false });
+  const post = (path: string, form: Record<string, string>) => page.request.post(path, { form, headers: { origin: baseURL!, accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" }, maxRedirects: 0 });
+  for (const [path, form] of [
+    ["/app/customize", { intent: "switch", id }],
+    ["/app/customize", { intent: "color", accent: "#7a4fd0" }],
+    ["/app/account", { intent: "appearance", account_theme: "cobalt" }],
+    ["/theme/change", { intent: "undo", back: "/app" }],
+    ["/theme/change", { intent: "reset", back: "/app" }],
+  ] as const) {
+    await left();
+    expect((await post(path, form as Record<string, string>)).status(), `${path} ${form.intent}`).toBe(303);
+    expect(await themeCookie(ctx), `${path} ${form.intent}`).toBeUndefined();
+  }
+  // Only the display mode: not a choice of theme.
+  await left();
+  await post("/app/account", { intent: "appearance", appearance: "dark" });
+  expect(await themeCookie(ctx)).toBe("thm_solar_desk");
+  await ctx.close();
+});
+
 test("going back to the standard look can be undone, once", async ({ browser }) => {
   const { ctx, page } = await withoutScripts(browser);
   const email = freshEmail("undo-standard");
@@ -395,6 +421,17 @@ test("an agent's change shows within three seconds, says who made it, and keeps 
   await banner.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByTestId("theme-on")).toHaveText("The standard look");
   await expect(banner).toHaveCount(0);
+});
+
+test("a theme renamed elsewhere is renamed in the open form too, so saving can't put the old name back", async ({ page }) => {
+  const email = freshEmail("renamed");
+  await signIn(page, email);
+  const { id } = await agentDoes(page, email, { agent: "Claude Code", name: "First name", theme: LISBON });
+  await page.goto("/app/customize");
+  const name = page.locator(`#${id} input[name=name]`);
+  await expect(name).toHaveValue("First name");
+  await agentDoes(page, email, { id, agent: "Claude Code", name: "Second name", theme: DUSK });
+  await expect(name).toHaveValue("Second name", { timeout: 5_000 });
 });
 
 test("a list keeps its own look; a plain one takes the reader's theme", async ({ page }) => {

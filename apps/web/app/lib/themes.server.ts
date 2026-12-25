@@ -52,6 +52,12 @@ export async function keepGuestTheme(request: Request, token: string, headers: H
   headers.append("set-cookie", clearGuestThemeCookie(request));
 }
 
+/**
+ * For the answer to any choice made while signed in: a theme this browser still kept for the account, because signing in
+ * couldn't install it, must not come back over that choice at the next sign-in.
+ */
+export const guestThemeOver = (request: Request): { headers?: { "Set-Cookie": string } } => (themesOn(request) && guestThemeId(request) ? { headers: { "Set-Cookie": clearGuestThemeCookie(request) } } : {});
+
 /** One step back: whichever theme or palette, and whichever version of it, was on before the last change. */
 export const undoTheme = (request: Request) => api(request, "/me/theme/undo", { method: "POST", body: {} });
 /** The standard look itself, not whichever built-in palette was on before the theme. */

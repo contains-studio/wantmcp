@@ -348,6 +348,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
       const set = () => Object.assign(t!, { doc, version: t!.version + 1, made_by: agent ? "agent" : "person", made_with: agent });
       if (of(u).active === t.id) change(u, agent, set);
       else set();
+      if (typeof body.name === "string") t.name = body.name;
     } else {
       t = make(u, agent, { name: String(body.name ?? "A theme"), doc });
       if (body.apply !== false) change(u, agent, () => (of(u).active = t!.id));
