@@ -121,6 +121,25 @@ workers/app.ts   Worker entry: SSR handler plus security headers
 Agents connect to `MCP_URL` (`https://mcp.wantmcp.com/mcp`). Clients that only sign in when they first connect use
 `MCP_URL?signin=1`. `/.well-known/ai-catalog.json` on this site redirects to the same path on the MCP host.
 
+## Account themes
+
+Not to be confused with a list's look (below): an account theme changes the colors, type and corners of the whole site
+for the person who uses it, and nobody else. Eight palettes are built in (`app/themes/account.ts`). A person's agent can
+also make one through the API: a `ThemeDoc` (`packages/api-types`), eleven colors for light and for dark plus a few
+words for type and shape. People can share those (`/u/{username}/{slug}`, `/themes/community`), and show a profile.
+
+- **Off unless the Worker variable `ACCOUNT_THEMES` is `on`.** Off, every page is as it was and the new addresses are
+  404s. The API has its own switch, which goes on first. Tests switch it on per request against the mock, with
+  `x-wantmcp-themes: on`.
+- **A document is never trusted.** `themeDoc()` (`app/themes/theme-doc.ts`) rebuilds it from values that match a strict
+  hex pattern or a known word, and answers null for anything else; only its result reaches a style attribute. The same
+  file works out everything a theme doesn't say (covers, the notebook, status colors), and `check:contrast` checks that
+  over a sweep of generated themes.
+- `/app/customize` asks `/app/customize/state` every two seconds while it is open, so an agent's change shows as it
+  happens.
+- `IOS_APP_IDS` (`<team id>.<bundle id>`, comma-separated) serves `/.well-known/apple-app-site-association` for `/t/*`.
+  Unset, there is none.
+
 ## List themes
 
 A list's look is two choices in list settings → Look: a **layout** (Sheet, Checklist, Doc, Board, Sections, Heat,

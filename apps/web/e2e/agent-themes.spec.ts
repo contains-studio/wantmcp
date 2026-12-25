@@ -1,0 +1,475 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type APIResponse, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { createList, freshEmail, resetMock, signIn } from "./helpers";
+
+test.beforeAll(resetMock);
+
+const CHECK = { "x-wantmcp-check": "1" };
+const ON = { ...CHECK, "x-wantmcp-themes": "on" };
+test.use({ extraHTTPHeaders: ON });
+
+const GARDEN = "/u/brave-heron-1207/midnight-garden";
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const LISBON = { light: { paper: "#eef2f4", ink: "#1d2b36", accent: "#a2542b" }, dark: { paper: "#141c23", ink: "#e6edf2", accent: "#f0a878" }, type: { display: "serif" }, shape: { radius: "round", card: "flat" } };
+const DUSK = { light: { paper: "#f7ecf2", ink: "#2b1722", accent: "#9c2f63" } };
+
+/** What the person's agent (or a server gone wrong) does to their themes: mock/themes.ts, POST /__themes. */
+async function agentDoes(page: Page, email: string, what: Record<string, unknown>) {
+  const res = await page.request.post("/__test/theme", { data: { email, ...what } });
+  expect(res.ok(), await res.text()).toBe(true);
+  return (await res.json()) as { id: string };
+}
+/** The <html> tag exactly as the server sent it. */
+const htmlTag = async (res: APIResponse) => /<html[^>]*>/.exec(await res.text())![0];
+const serverTag = async (page: Page, path: string) => htmlTag(await page.request.get(path, { headers: { accept: "text/html" } }));
+const themeCookie = async (c: BrowserContext) => (await c.cookies()).find((k) => k.name === "wm_theme_id")?.value;
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const withoutScripts = async (browser: Browser) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: ON });
+  return { ctx, page: await ctx.newPage() };
+};
+const card = (page: Page, name: string) => page.locator(`[data-theme-card="${name}"]`);
+
+test.describe("switched off", () => {
+  test.use({ extraHTTPHeaders: CHECK });
+
+  test("every new address is a 404 and nothing on the existing pages mentions it", async ({ page, context, baseURL }) => {
+    const paths = ["/themes/community", "/u/brave-heron-1207", GARDEN, "/t/thm_midnight_garden", "/app/customize", "/app/customize/state", "/og/t/thm_midnight_garden.png", "/og/u/brave-heron-1207.png", "/.well-known/apple-app-site-association", "/theme/change"];
+    const all404 = async () => {
+      for (const path of paths) expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+      expect((await page.request.post("/theme/change", { form: { intent: "use", id: "thm_midnight_garden" }, headers: { origin: baseURL! }, maxRedirects: 0 })).status()).toBe(404);
+    };
+    await all404();
+    // A cookie left from when it was on does nothing.
+    await context.addCookies([{ name: "wm_theme_id", value: "thm_midnight_garden", url: baseURL! }]);
+    for (const path of ["/", "/themes", "/connect", "/llms.txt", "/sitemap.xml"]) {
+      const body = await (await page.request.get(path)).text();
+      for (const word of ["themes/community", "Themes for your Want", "read_skill with \"themes\"", 'data-account-theme="custom"', "Midnight Garden"]) expect(body.includes(word), `${path}: ${word}`).toBe(false);
+    }
+    await signIn(page, freshEmail("off"));
+    await all404();
+    const account = await (await page.request.get("/app/account")).text();
+    for (const word of ["Public profile", "/app/customize", "Username", "profile_public", "new_list_looks"]) expect(account.includes(word), word).toBe(false);
+    expect((await page.request.get("/")).url()).toMatch(/\/app$/);
+  });
+});
+
+test("the theme is on <html> in the first bytes the server sends, on a page and on an error page", async ({ page }) => {
+  const email = freshEmail("first-bytes");
+  await signIn(page, email);
+  expect(await serverTag(page, "/app")).toContain('data-account-theme="stickerbook"');
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  for (const path of ["/app", "/app/customize", "/no-such-page", "/l/lst_nope"]) {
+    const tag = await serverTag(page, path);
+    expect(tag, path).toContain('data-account-theme="custom"');
+    expect(tag, path).toContain("--paper:light-dark(#eef2f4, #141c23)");
+    expect(tag, path).toMatch(/--font-display:&quot;Newsreader/);
+    expect(tag, path).toContain("--r-card:28px");
+  }
+  // What is drawn is what was sent: nothing repaints after the page wakes up.
+  await page.goto("/app");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(238, 242, 244)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(20, 28, 35)");
+});
+
+test("light or dark chrome follows the paper, not the name of the mode", async ({ page }) => {
+  const email = freshEmail("always-dark");
+  await signIn(page, email);
+  const night = { paper: "#0b0f0b", ink: "#d7f5d3", accent: "#6fe07a" };
+  await agentDoes(page, email, { agent: "Codex", name: "Always dark", theme: { light: night, dark: { ...night, paper: "#000000" } } });
+  for (const [scheme, paper] of [["light", "rgb(11, 15, 11)"], ["dark", "rgb(0, 0, 0)"]] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/app");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+    await expect(page.locator("body")).toHaveCSS("background-color", paper);
+  }
+});
+
+test("a hostile document never reaches the page: the standard look is drawn and everything still works", async ({ page }) => {
+  const good = { v: 1, colors: { light: {}, dark: {} }, type: { display: "default", body: "default" }, shape: { radius: "soft", card: "raised" } } as Record<string, unknown>;
+  const keys = ["paper", "card", "sunk", "ink", "ink_2", "ink_3", "line", "line_strong", "accent", "on_accent", "accent_soft"];
+  const colors = (over: Record<string, unknown> = {}) => ({ ...Object.fromEntries(keys.map((k) => [k, "#123456"])), ...over });
+  const doc = (over: Record<string, unknown>) => ({ ...good, colors: { light: colors(over), dark: colors() } });
+  const hostile: unknown[] = [
+    doc({ paper: "red;background-image:url(https://x.example/injected)" }),
+    doc({ paper: "#fff}body{display:none" }),
+    doc({ paper: `#${"a".repeat(10_000)}` }),
+    doc({ paper: "var(--injected)" }),
+    { ...good, colors: { light: colors(), dark: colors() }, type: { display: "url(https://x.example/injected)", body: "default" } },
+    { ...good, colors: { light: colors(), dark: colors() }, shape: { radius: "injected", card: "raised" } },
+    { ...good, colors: { light: colors({ injected: "#ffffff" }), dark: colors() } },
+    { ...good, colors: { light: { paper: "#123456" }, dark: colors() } },
+    "injected",
+    null,
+  ];
+  for (const [i, raw] of hostile.entries()) {
+    const email = freshEmail(`hostile-${i}`);
+    await signIn(page, email);
+    const { id } = await agentDoes(page, email, { agent: "Someone", name: "Hostile", raw, publish: true });
+    for (const path of ["/app", "/app/customize", "/no-such-page", `/themes/community?q=hostile`]) {
+      const res = await page.request.get(path, { headers: { accept: "text/html" } });
+      const html = await res.text();
+      expect(html, `${i} ${path}`).not.toMatch(/x\.example|injected|display:none|a{200}/);
+      expect(/<html[^>]*>/.exec(html)![0], `${i} ${path}`).toContain('data-account-theme="stickerbook"');
+      expect(html, `${i} ${path}`).not.toContain("#123456");
+    }
+    expect((await page.request.get(`/t/${id}`)).status(), `${i}: its page`).toBe(404);
+    // It can still be left behind.
+    await page.goto("/app/customize");
+    await expect(page.getByText("can't be drawn here. You see the standard look instead")).toBeVisible();
+    await page.context().clearCookies();
+  }
+});
+
+test("names and descriptions other people wrote are text, never markup or links", async ({ page }) => {
+  const email = freshEmail("markup");
+  await signIn(page, email);
+  const name = "<img src=x onerror=alert(1)>";
+  const { id } = await agentDoes(page, email, { agent: "<b>Agent</b>", name, theme: DUSK, publish: true });
+  for (const path of [`/t/${id}`, "/themes/community?sort=new", "/app/customize"]) {
+    await page.goto(path);
+    await expect(page.getByText(name).first()).toBeVisible();
+    await expect(page.locator('img[src="x"]')).toHaveCount(0);
+  }
+});
+
+test("opening a page never installs or changes anything", async ({ page, context }) => {
+  for (const path of [GARDEN, "/t/thm_midnight_garden", "/themes/community"]) await page.goto(path);
+  for (const q of ["intent=use&id=thm_midnight_garden", "intent=reset", "intent=undo"]) expect((await page.request.get(`/theme/change?${q}`)).status()).toBe(404);
+  expect(await themeCookie(context)).toBeUndefined();
+  const email = freshEmail("get");
+  await signIn(page, email);
+  for (const path of [GARDEN, "/app/customize", "/app/customize?intent=switch&id=thm_midnight_garden", "/app/customize/state"]) await page.request.get(path);
+  expect(await serverTag(page, "/app")).toContain('data-account-theme="stickerbook"');
+  await page.goto("/app/customize");
+  await expect(page.getByText("Themes you or your agent make are kept here.")).toBeVisible();
+});
+
+test("a post from another site changes nothing", async ({ page, context }) => {
+  const res = await page.request.post("/theme/change", { form: { intent: "use", id: "thm_midnight_garden" }, headers: { origin: "https://elsewhere.example" }, maxRedirects: 0 });
+  expect(res.status()).toBeGreaterThanOrEqual(400);
+  expect(await themeCookie(context)).toBeUndefined();
+});
+
+test("without JavaScript: use, undo, switch, rename, share, stop sharing, delete, make one and go back", async ({ browser }) => {
+  const { ctx, page } = await withoutScripts(browser);
+  await signIn(page, freshEmail("no-js"));
+  const on = page.getByTestId("theme-on");
+
+  await page.goto(GARDEN);
+  await page.getByRole("button", { name: "Use this theme" }).click();
+  await expect(page).toHaveURL(new RegExp(`${GARDEN}$`));
+  await expect(page.getByText("Midnight Garden is on.")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "custom");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Use this theme" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "stickerbook");
+
+  await page.goto("/app/customize");
+  await card(page, "Midnight Garden").getByRole("button", { name: "Use Midnight Garden" }).click();
+  await expect(on).toHaveText("Midnight Garden");
+
+  // Someone else's theme, unchanged, can't be shared as one's own; the page says so.
+  const garden = card(page, "Midnight Garden");
+  await garden.getByText("Edit or share").click();
+  await garden.getByRole("button", { name: "Share it with everyone" }).click();
+  await expect(garden.locator(".form-error")).toContainText("someone else's theme");
+
+  await page.goto("/app/customize");
+  const color = page.locator("section", { has: page.getByRole("heading", { name: "Start from a color" }) });
+  await color.getByLabel("Name").fill("Plum");
+  await color.getByLabel("Type").selectOption("serif");
+  await color.getByRole("button", { name: "Make this theme" }).click();
+  await expect(on).toHaveText("Plum");
+
+  await card(page, "Plum").getByText("Edit or share").click();
+  await card(page, "Plum").getByLabel("Name").fill("Dark plum");
+  await card(page, "Plum").getByRole("button", { name: "Save" }).click();
+  await expect(on).toHaveText("Dark plum");
+
+  const plum = card(page, "Dark plum");
+  await plum.getByText("Edit or share").click();
+  await expect(plum.getByText("Sharing shows the name, the description and your username")).toBeVisible();
+  await plum.getByRole("button", { name: "Share it with everyone" }).click();
+  await expect(plum.getByText(/^Shared$/)).toBeVisible();
+  await plum.getByText("Edit or share").click();
+  const url = (await plum.getByRole("link", { name: "its page" }).getAttribute("href"))!;
+  expect(url).toMatch(/^\/u\/[a-z0-9-]+\/dark-plum$|^\/u\/[a-z0-9-]+\/plum$/);
+  expect((await page.request.get(url)).status()).toBe(200);
+  await plum.getByRole("button", { name: "Stop sharing" }).click();
+  expect((await page.request.get(url)).status()).toBe(404);
+
+  await plum.getByText("Edit or share").click();
+  await plum.getByText("Delete…").click();
+  await plum.getByRole("button", { name: /^Delete this theme/ }).click();
+  await expect(plum).toHaveCount(0);
+  await expect(on).toHaveText("The standard look");
+
+  await card(page, "Midnight Garden").getByRole("button", { name: "Use Midnight Garden" }).click();
+  await page.getByRole("button", { name: "Back to the standard look" }).click();
+  await expect(on).toHaveText("The standard look");
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "stickerbook");
+
+  // An example fills in the prompt from the address.
+  await page.getByRole("button", { name: "a green-on-black terminal" }).click();
+  await expect(page.getByRole("region", { name: "Prompt for your agent" })).toContainText("make it look like this: a green-on-black terminal");
+  await ctx.close();
+});
+
+test("signed out: the theme is kept in this browser, never in a shared cache, and moves to the account at sign-in", async ({ browser }) => {
+  const { ctx, page } = await withoutScripts(browser);
+  expect((await page.request.get(GARDEN)).headers()["cache-control"]).toMatch(/public/);
+  await page.goto(GARDEN);
+  await page.getByRole("button", { name: "Use this theme" }).click();
+  await expect(page.getByText("Midnight Garden is on.")).toBeVisible();
+  expect(await themeCookie(ctx)).toBe("thm_midnight_garden");
+  for (const path of ["/", GARDEN, "/themes/community", "/connect"]) {
+    const res = await page.request.get(path);
+    expect(res.headers()["cache-control"], path).toBe("private, no-store");
+    expect(await htmlTag(res), path).toContain("--paper:light-dark(#f1f4ea, #0f1a16)");
+  }
+  // Signing in the way a person does, from the offer beside the theme.
+  await page.getByRole("link", { name: "Sign in to keep it" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(freshEmail("keep"));
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByLabel("Code").fill("123456");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(new RegExp(`${GARDEN}$`));
+  expect(await themeCookie(ctx)).toBeUndefined();
+  await expect(page.getByText("Midnight Garden is on.")).toBeVisible();
+  await page.goto("/app/customize");
+  await expect(page.getByTestId("theme-on")).toHaveText("Midnight Garden");
+  await ctx.close();
+});
+
+test("signed out: a palette from the picker, or Stop using it, ends the theme; one that isn't shared any more ends itself", async ({ page, context, baseURL }) => {
+  const use = () => context.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  await use();
+  await page.goto("/u/brave-heron-1207/solar-desk");
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "custom");
+  await page.getByRole("button", { name: "Stop using it" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "stickerbook");
+  expect(await themeCookie(context)).toBeUndefined();
+
+  await use();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Choose a color palette" }).click();
+  await expect(page.locator(".mark-swatch[aria-pressed=true]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cobalt" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "cobalt");
+  await expect.poll(() => themeCookie(context)).toBeUndefined();
+  expect(await serverTag(page, "/")).toContain('data-account-theme="cobalt"');
+
+  await context.addCookies([{ name: "wm_theme_id", value: "thm_taken_down", url: baseURL! }]);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "cobalt");
+  expect(await themeCookie(context)).toBeUndefined();
+});
+
+test("signed in: a built-in palette turns the theme off; saving only the display mode leaves it on", async ({ page }) => {
+  const email = freshEmail("palette");
+  await signIn(page, email);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  await page.goto("/app/account");
+  await expect(page.getByText("Rainy Lisbon is on.")).toBeVisible();
+  await expect(page.locator('input[name="account_theme"]:checked')).toHaveCount(0);
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await expect(page.getByText("Appearance saved.")).toBeAttached();
+  expect(await serverTag(page, "/app")).toContain("--paper:#141c23");
+
+  await page.getByRole("button", { name: "Choose a color palette" }).click();
+  await page.getByRole("button", { name: "Firefly" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "firefly");
+  await expect.poll(() => serverTag(page, "/app")).toContain('data-account-theme="firefly"');
+  await page.goto("/app/customize");
+  await expect(page.getByTestId("theme-on")).toHaveText("Firefly");
+  // The palette was the last change, so Undo brings the theme back.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("theme-on")).toHaveText("Rainy Lisbon");
+});
+
+test("an agent's change shows within three seconds, says who made it, and keeps the person's place", async ({ page }) => {
+  const email = freshEmail("live");
+  await signIn(page, email);
+  await page.goto("/app/customize");
+  await expect(page.getByTestId("theme-on")).toHaveText("The standard look");
+  await page.getByRole("button", { name: "my favorite old paperback" }).click();
+  await expect(page.getByRole("region", { name: "Prompt for your agent" })).toContainText("make it look like this: my favorite old paperback");
+  const field = page.locator("section", { has: page.getByRole("heading", { name: "Start from a color" }) }).getByLabel("Name");
+  await field.fill("Half typed");
+  const top = await page.evaluate(() => {
+    (window as unknown as { stayed: boolean }).stayed = true;
+    return scrollY;
+  });
+  expect(top).toBeGreaterThan(0);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  const banner = page.getByTestId("agent-changed");
+  await expect(banner).toHaveText(/Claude Code changed your theme\.\s*Undo/, { timeout: 3_500 });
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(238, 242, 244)");
+  await expect(page.locator('[data-preview="dark"]')).toHaveCSS("background-color", "rgb(20, 28, 35)");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Half typed");
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  await expect(page.getByLabel("Make Want look like")).toHaveValue("my favorite old paperback");
+  await banner.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("theme-on")).toHaveText("The standard look");
+  await expect(banner).toHaveCount(0);
+});
+
+test("a list keeps its own look; a plain one takes the reader's theme", async ({ page }) => {
+  const email = freshEmail("lists");
+  await signIn(page, email);
+  const id = await createList(page, { format: "Shopping", title: "Plain" });
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  await page.goto(`/l/${id}`);
+  const paper = (sel: string) => page.locator(sel).first().evaluate((el) => {
+    const probe = el.appendChild(document.createElement("i"));
+    probe.style.background = "var(--paper)";
+    const c = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return c;
+  });
+  expect(await paper(".themed")).toBe("rgb(238, 242, 244)");
+  await page.goto("/themes/sheet--ocean");
+  expect(await paper(".themed")).not.toBe("rgb(238, 242, 244)");
+});
+
+test("private, taken-down and unknown themes and profiles nobody turned on are plain 404s; an old username redirects", async ({ page }) => {
+  for (const path of ["/t/thm_private_one", "/t/thm_taken_down", "/t/thm_nope", "/t/nope", "/u/brave-heron-1207/not-shared", "/u/amber-lynx-3390", "/u/amber-lynx-3390/taken-down", "/u/nobody-here-1", "/u/No%20one", "/u/brave-heron-1207/%2e%2e%2fx"]) {
+    const res = await page.request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(404);
+    expect(res.headers()["cache-control"], path).toBe("private, no-store");
+  }
+  const to = async (path: string) => (await page.request.get(path, { maxRedirects: 0 })).headers()["location"];
+  expect(await to("/u/early-heron-1100")).toBe("/u/brave-heron-1207");
+  expect(await to("/u/early-heron-1100/solar-desk")).toBe("/u/brave-heron-1207/solar-desk");
+  expect(await to("/t/thm_solar_desk")).toBe("/u/brave-heron-1207/solar-desk");
+  // Shared themes stand without a profile, and don't link to one.
+  await page.goto("/t/thm_terminal");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terminal");
+  await expect(page.locator('main a[href="/u/amber-lynx-3390"]')).toHaveCount(0);
+});
+
+test("the gallery sorts, searches and leads to a theme; the theme says where it came from", async ({ page }) => {
+  await page.goto("/themes");
+  await page.getByRole("link", { name: "themes for your Want" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes for your Want");
+  await page.getByRole("link", { name: "New", exact: true }).click();
+  await expect(page).toHaveURL(/sort=new/);
+  // Newest first: Garden at Noon (yesterday) before Quiet Ink (a month ago), which leads it on installs.
+  const names = async () => (await page.locator(".theme-cards > li a").allTextContents()).filter((n) => n === "Garden at Noon" || n === "Quiet Ink");
+  await expect.poll(names).toEqual(["Garden at Noon", "Quiet Ink"]);
+  await page.getByRole("searchbox", { name: "Search themes" }).fill("garden");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/q=garden/);
+  await expect(page.locator(".theme-cards > li")).toHaveCount(2);
+  await page.getByRole("link", { name: "Garden at Noon" }).click();
+  await expect(page.getByText("Based on Midnight Garden by brave-heron-1207")).toBeVisible();
+  await expect(page.locator('[data-preview="light"]')).toBeVisible();
+  await page.getByRole("link", { name: "Dark", exact: true }).click();
+  await expect(page.locator('[data-preview="dark"]')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dark colors" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Prompt for your agent" })).toContainText("/t/thm_garden_noon");
+  await page.goto("/themes/community?q=zzzz");
+  await expect(page.getByText("No theme matches “zzzz”.")).toBeVisible();
+});
+
+test("a profile is off until its person turns it on, and follows a new username", async ({ page }) => {
+  await signIn(page, freshEmail("profile"));
+  await page.goto("/app/account");
+  const old = await page.getByLabel("Username").inputValue();
+  await expect(page.getByText("links with the old one keep working for 90 days")).toBeVisible();
+  expect((await page.request.get(`/u/${old}`)).status()).toBe(404);
+  const section = page.locator("#public-profile");
+  await section.getByLabel("Display name").fill("Robin");
+  await section.getByLabel("About").fill("Lists about lamps.");
+  await section.getByLabel("Show my profile to anyone").check();
+  await section.getByRole("button", { name: "Save profile" }).click();
+  await expect(section.getByText("Saved.")).toBeVisible();
+  await page.goto(`/u/${old}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Robin");
+  await expect(page.getByText("Lists about lamps.")).toBeVisible();
+
+  const now = `new-robin-${Date.now().toString(36)}`;
+  await page.goto("/app/account");
+  await page.getByLabel("Username").fill(now);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("section", { has: page.locator("#profile-h") }).getByText("Saved.")).toBeVisible();
+  expect((await page.request.get(`/u/${old}`, { maxRedirects: 0 })).headers()["location"]).toBe(`/u/${now}`);
+});
+
+test("Want opens where the person chose", async ({ page }) => {
+  await signIn(page, freshEmail("start"));
+  await page.goto("/app/customize");
+  await page.getByLabel("First page").selectOption("activity");
+  await page.locator("section", { has: page.getByRole("heading", { name: "Where Want opens" }) }).getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/app\/activity$/);
+});
+
+test("reports, the sitemap, the agents' text and share images know about themes", async ({ page, baseURL }) => {
+  await page.goto(GARDEN);
+  await page.getByRole("button", { name: "Report this theme" }).click();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Thanks. We'll take a look.")).toBeVisible();
+  const map = await (await page.request.get("/sitemap.xml")).text();
+  for (const path of ["/themes/community", GARDEN, "/u/brave-heron-1207", "/u/amber-lynx-3390/terminal"]) expect(map).toContain(`${path}</loc>`);
+  expect(map).not.toMatch(/\/u\/amber-lynx-3390<|taken-down|not-shared/);
+  expect(await (await page.request.get("/llms.txt")).text()).toContain('read_skill with "themes"');
+  for (const path of ["/og/t/thm_midnight_garden.png", "/og/u/brave-heron-1207.png"]) {
+    const res = await page.request.get(path);
+    expect(res.headers()["content-type"], path).toBe("image/png");
+    expect(res.url(), path).toBe(`${baseURL}${path}`);
+  }
+  expect((await page.request.get("/og/t/thm_private_one.png")).url()).toBe(`${baseURL}/og.png`);
+});
+
+test("every new page passes axe, light and dark, on the standard look and on a theme @phone", async ({ page }) => {
+  test.setTimeout(180_000);
+  const email = freshEmail("axe");
+  await signIn(page, email);
+  const audit = async (paths: string[]) => {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const path of paths) {
+        await page.goto(path);
+        for (const d of await page.locator("main .theme-cards details > summary").all()) if (await d.isVisible()) await d.click();
+        const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`), `${path} ${scheme}`).toEqual([]);
+        expect(await sideways(page), `${path} ${scheme}`).toBeLessThanOrEqual(0);
+      }
+    }
+  };
+  const all = ["/app/customize", "/app/account", GARDEN, `${GARDEN}?mode=dark`, "/u/brave-heron-1207", "/themes/community", "/no-such-page"];
+  await audit(all);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON, publish: true });
+  await audit([...all, "/", "/connect"]);
+});
+
+test("on a phone every control on the new pages is at least 44px tall, and keyboard focus shows @phone-only", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = freshEmail("touch");
+  await signIn(page, email);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  for (const path of ["/app/customize", GARDEN, "/u/brave-heron-1207", "/themes/community"]) {
+    await page.goto(path);
+    for (const d of await page.locator("main .theme-cards details > summary").all()) if (await d.isVisible()) await d.click();
+    const small = await page.locator("main :is(button, summary, select, input:not([type=hidden]), a)").evaluateAll((els) =>
+      els.filter((el) => (el as HTMLElement).checkVisibility()).flatMap((el) => {
+        const after = getComputedStyle(el, "::after");
+        const h = Math.max(el.getBoundingClientRect().height, after.content !== "none" && after.position === "absolute" ? parseFloat(after.height) || 0 : 0);
+        return h < 43.5 ? [`${el.tagName} "${el.textContent?.trim().slice(0, 30)}" ${Math.round(h)}`] : [];
+      }),
+    );
+    expect(small, path).toEqual([]);
+  }
+  await page.goto(GARDEN);
+  const use = page.getByRole("button", { name: "Customize it" }).or(page.getByRole("button", { name: "Use this theme" }));
+  await page.getByRole("link", { name: "Dark", exact: true }).focus();
+  for (let i = 0; i < 6 && !(await use.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(use).toBeFocused();
+  expect(await use.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+});

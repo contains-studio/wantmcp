@@ -23,6 +23,14 @@ test("pages are counted as their route pattern, never a real id", () => {
   assert.equal(visitPath("/compare/notion"), "/compare/:slug");
   assert.equal(visitPath("/templates"), "/templates");
   assert.equal(visitPath("/templates/home-renovation"), "/templates/:slug");
+  // Account themes and profiles: a username, a theme or an id is never in the pattern.
+  assert.equal(visitPath("/themes/community"), "/themes/community");
+  assert.equal(visitPath("/themes/sheet"), "/themes/:slug");
+  assert.equal(visitPath("/u/brave-heron-1207"), "/u/:handle");
+  assert.equal(visitPath("/u/brave-heron-1207/solar-desk"), "/u/:handle/:slug");
+  assert.equal(visitPath("/t/thm_abc"), "/t/:id");
+  assert.equal(visitPath("/app/customize"), "/app/customize");
+  assert.equal(visitPath("/app/customize/state"), null);
   assert.equal(visitPath("/l/lst_x.data"), "/l/:id"); // never reached: data requests aren't HTML
   assert.equal(visitPath("/assets/app.js"), null);
   assert.equal(visitPath("/og/l/lst_x.png"), null);
