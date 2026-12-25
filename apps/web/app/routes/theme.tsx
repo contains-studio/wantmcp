@@ -4,7 +4,8 @@ import { saveAccountAppearance } from "~/lib/appearance.server";
 import { getUser } from "~/lib/auth.server";
 import { formError } from "~/lib/api.server";
 import { isDocumentPost } from "~/lib/prg.server";
-import { assertSameOrigin, safeNext } from "~/lib/session.server";
+import { themesOn } from "~/lib/config.server";
+import { assertSameOrigin, clearGuestThemeCookie, guestThemeId, safeNext } from "~/lib/session.server";
 import { isAppearanceMode, markPalette } from "~/themes/account";
 
 export async function action({ request }: Route.ActionArgs) {
@@ -27,6 +28,8 @@ export async function action({ request }: Route.ActionArgs) {
   const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
   headers.append("Set-Cookie", `wm_theme=${appearance}${flags}`);
   if (preset) headers.append("Set-Cookie", `wm_palette=${preset.theme}${flags}`);
+  // A palette takes the place of a theme this browser was using.
+  if (preset && themesOn(request) && guestThemeId(request)) headers.append("Set-Cookie", clearGuestThemeCookie(request));
   if (isDocumentPost(request) || request.headers.get("accept")?.includes("text/html")) {
     const ref = request.headers.get("referer");
     const back = ref ? new URL(ref) : new URL("/", request.url);

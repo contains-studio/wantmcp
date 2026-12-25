@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { apiBaseUrl, proxySecret } from "./config.server";
+import { apiBaseUrl, proxySecret, themesOn } from "./config.server";
 import { getSessionToken } from "./session.server";
 import type { ApiError as ApiErrorBody, ErrorCode } from "./types";
 import { errorLine } from "./telemetry";
@@ -52,6 +52,7 @@ function callerHeaders(request: Request, token: string | null, ref?: string | nu
   // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-routines")) headers.set("x-wantmcp-routines", request.headers.get("x-wantmcp-routines")!);
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
+  if (apiBaseUrl() === "mock" && themesOn(request)) headers.set("x-wantmcp-themes", "on");
   if (token) headers.set("authorization", `Bearer ${token}`);
   // The API trusts the forwarded client address (for rate limits) only alongside the
   // proxy secret, which is a Worker secret and never reaches the browser.

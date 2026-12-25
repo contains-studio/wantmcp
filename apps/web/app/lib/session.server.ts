@@ -2,6 +2,8 @@
  * The API session token lives in an httpOnly cookie on the web origin. Only server code
  * (loaders and actions) reads it, and forwards it to the API as `Authorization: Bearer`.
  */
+import { isThemeId } from "../themes/theme-doc";
+
 const COOKIE = "wm_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
@@ -110,6 +112,23 @@ export function clearFeedbackAttemptCookie(request: Request): string {
 export function getFeedbackAttemptId(request: Request): string | null {
   const t = readCookie(request, FEEDBACK_ATTEMPT_COOKIE);
   return t && /^[A-Za-z0-9_-]{1,200}$/.test(t) ? t : null;
+}
+
+/**
+ * A theme someone signed out is using (its public id), for this browser. Set and cleared only by a post; signing in
+ * installs it to the account and clears it. In PERSONAL_COOKIE (workers/app.ts), so no page drawn with it is cached.
+ */
+const GUEST_THEME_COOKIE = "wm_theme_id";
+
+export function guestThemeCookie(request: Request, id: string): string {
+  return `${GUEST_THEME_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secureFlag(request)}`;
+}
+export function clearGuestThemeCookie(request: Request): string {
+  return `${GUEST_THEME_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
+}
+export function guestThemeId(request: Request): string | null {
+  const id = readCookie(request, GUEST_THEME_COOKIE);
+  return isThemeId(id) ? id : null;
 }
 
 export function clearFlashCookie(request: Request): string {

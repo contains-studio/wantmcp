@@ -146,7 +146,7 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 :root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"]) .weekend-paper {
   --notebook-mark-filter: brightness(.8);
 }
-:root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"]) .weekend-paper::after {
+:root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"], [data-account-theme="custom"]) .weekend-paper::after {
   background: repeating-linear-gradient(-45deg, var(--notebook-spine) 0 4px, var(--notebook-paper) 4px 8px);
 }
 
@@ -270,3 +270,50 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   --ink: inherit; --ink-2: inherit; --ink-3: inherit;
   --line: inherit; --line-strong: inherit; --want: inherit; --want-ink: inherit; --want-soft: inherit;
 }
+
+/* ---- A theme of one's own (app/themes/theme-doc.ts sets its tokens on <html>, all of them checked values). ---- */
+/* One color for each device setting while the page keeps one scheme ("always dark", with two dark sets): exactly one of
+   the pair is empty, and the other falls back to its color. */
+:root[data-account-theme="custom"] { --dev-light: initial; --dev-dark: ; }
+@media (prefers-color-scheme: dark) { :root[data-account-theme="custom"] { --dev-light: ; --dev-dark: initial; } }
+:root[data-account-theme="custom"] .weekend-paper::before { border-left-color: var(--notebook-spine); }
+:root[data-account-theme="custom"] .notebook-binding i { background: var(--notebook-rule); }
+/* Its corners reach every card-like panel, never a button or a field. */
+:root[data-account-theme="custom"] :is(.book-panel, .idea-group, .share-tile, .routine-tile, .skill-preview, .kind-tile) { border-radius: var(--r-card); }
+:root[data-account-theme="custom"] .kind-start { border-radius: 0 0 var(--r-card) var(--r-card); }
+/* A list with a plain layout takes the reader's status colors and shadow with the rest of the palette (the rule above). */
+:root[data-account-theme="custom"] [data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda, .tpl-planner) {
+  --danger: inherit; --deal: inherit; --deal-soft: inherit; --warn: inherit; --warn-soft: inherit; --shadow: inherit;
+}
+/* Every other look is its owner's: the reader's type, corners and card edges stop at its door. No specificity, so
+   whatever the look sets for itself still wins. */
+:where(:root[data-account-theme="custom"] .themed:not([data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda, .tpl-planner))) {
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  --r-card: 18px; --card-border-w: 1px;
+}
+
+/* A theme shown inside a page dressed in another: its own tokens, in one mode (scopeStyle). */
+.theme-scope {
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  --action: var(--want); --action-ink: var(--want-ink); --focus: var(--want);
+  --color-paper: var(--paper); --color-card: var(--card); --color-sunk: var(--sunk);
+  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-want: var(--want); --color-want-ink: var(--want-ink); --color-want-soft: var(--want-soft);
+  background: var(--paper); color: var(--ink); font-family: var(--font-sans);
+}
+
+/* ---- Pictures of themes (ThemePreview, ThemeTile) and the grids they sit in. ---- */
+.theme-preview { overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-card); }
+.theme-preview .card { border-width: var(--card-border-w); box-shadow: var(--shadow); }
+.theme-preview.is-large { font-size: 1.05rem; }
+@media (min-width: 640px) { .theme-preview.is-large > div { padding-inline: 1.75rem; } .theme-preview.is-large > div:last-child { gap: 1.1rem; padding-block: 1.75rem; } }
+.theme-pair { display: grid; grid-template-columns: 1fr 1fr; }
+.theme-mini { display: grid; align-content: center; gap: .45rem; padding: .75rem .9rem; min-width: 0; }
+.theme-mini-card { display: grid; gap: .3rem; padding: .5rem .55rem; background: var(--card); border: var(--card-border-w) solid var(--line); border-radius: calc(var(--r-card) / 2.6); box-shadow: var(--shadow); }
+.theme-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.theme-prompt { max-height: 14rem; overflow: auto; }
+.color-field { padding: .3rem; cursor: pointer; }
+.mark-more { position: relative; pointer-events: auto; margin-left: .7rem; background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); }

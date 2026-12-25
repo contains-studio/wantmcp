@@ -19,6 +19,10 @@
 		// Server SPEC 37.2: signed out, the sign-in page asks the OAuth pages whether this browser is signed in there (an
 		// app or the Chrome extension) before asking for an email. Remove to turn off.
 		"SIGNIN_HANDOFF": "on"
+		// Account themes made by agents, theme sharing and public profiles. Off unless "on"; the API has its own switch,
+		// which goes on first. IOS_APP_IDS ("<team id>.<bundle id>", comma-separated) lets that app open /t/ links.
+		// "ACCOUNT_THEMES": "on",
+		// "IOS_APP_IDS": ""
 	},
 	"routes": [
 		{ "pattern": "wantmcp.com", "custom_domain": true },

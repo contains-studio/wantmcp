@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
-import type { AccountTheme, UserSelf } from "./types";
+import type { AccountTheme, ActiveTheme, UserSelf } from "./types";
 import { defaultCurrency } from "./currency";
 
-type RootData = { user: UserSelf | null; now: number; palette: AccountTheme; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null };
+/** Present only while account themes are switched on. `on`: the theme drawn instead of a built-in palette. */
+export type RootThemes = { on: Pick<ActiveTheme, "id" | "name" | "doc"> | null; guest: boolean };
+type RootData = { themes?: RootThemes; user: UserSelf | null; now: number; palette: AccountTheme; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null };
 
 export function useRootData(): RootData {
   const data = useRouteLoaderData("root") as RootData | undefined;

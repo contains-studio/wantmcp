@@ -9,6 +9,7 @@ import { getUser } from "~/lib/auth.server";
 import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
 import { mcpUrl, signinHandoffOn } from "~/lib/config.server";
 import { cleanRef, RefField } from "~/lib/ref";
+import { keepGuestTheme } from "~/lib/themes.server";
 import { safeNext } from "~/lib/url";
 import type { VerifyResult } from "~/lib/types";
 import { SEASON } from "~/lib/season";
@@ -79,6 +80,7 @@ export async function action({ request }: Route.ActionArgs) {
       const headers = new Headers();
       headers.append("set-cookie", sessionCookie(request, res.token));
       headers.append("set-cookie", clearAttemptCookie(request));
+      await keepGuestTheme(request, res.token, headers);
       return redirect(next, { headers });
     } catch (err) {
       if (err instanceof ApiError) return data<ActionResult>({ step: "code", email, optIn, error: loginError(err) }, err.status);

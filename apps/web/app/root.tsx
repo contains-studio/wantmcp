@@ -28,12 +28,15 @@ import { STYLESHEET_GUARD, useNonce } from "./lib/nonce";
 import { feedbackAbout } from "./lib/feedback";
 import { frameAppearance } from "./lib/exhibits";
 import { getUser } from "./lib/auth.server";
-import { mcpUrl, siteOrigin, sourceUrl, webAnalyticsToken } from "./lib/config.server";
+import { mcpUrl, siteOrigin, sourceUrl, themesOn, webAnalyticsToken } from "./lib/config.server";
 import { BUILD_ID, forgetTarget, installBuildGuard, isHydrated, markHydrated, rememberTarget, takeLastErrorRef } from "./lib/build";
 import { newRef } from "./lib/telemetry";
 import { currentTrace } from "./lib/trace.server";
-import { useRootData } from "./lib/hooks";
-import { clearSessionCookie, getSessionToken, readCookie } from "./lib/session.server";
+import { useRootData, type RootThemes } from "./lib/hooks";
+import { clearGuestThemeCookie, clearSessionCookie, getSessionToken, readCookie } from "./lib/session.server";
+import { isBuiltin } from "./lib/theme-data";
+import { guestTheme } from "./lib/themes.server";
+import { paintTheme } from "./themes/theme-doc";
 
 export const links: Route.LinksFunction = () => [
   // The .ico first for browsers that ask for it; the SVG (with its dark-mode colours) for those that take it.
@@ -53,10 +56,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   // The cookie names a session the API no longer knows: drop it.
   const headers = !user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
   // ref: this request's reference, shown if the page turns out to be an error page.
-  return data(
-    { user, now: Date.now(), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() },
-    { headers },
-  );
+  const root = { user, now: Date.now(), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() };
+  // Nothing about account themes is in the page at all while they are off.
+  if (!themesOn(request)) return data(root as typeof root & { themes?: RootThemes }, { headers });
+  const guest = user ? null : await guestTheme(request);
+  const all = new Headers(headers);
+  if (guest?.gone) all.append("set-cookie", clearGuestThemeCookie(request));
+  const on = user ? (user.theme && !isBuiltin(user.theme) ? user.theme : null) : guest?.theme;
+  const themes: RootThemes = { on: on ? { id: on.id, name: on.name, doc: on.doc } : null, guest: !!guest?.theme };
+  return data({ ...root, themes }, { headers: all });
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -67,18 +75,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const choice = preset?.theme ?? pending?.get("account_theme");
   const theme = isAppearanceMode(mode) ? mode : root?.theme ?? "system";
   const palette = accountPalette(isAccountTheme(choice) ? choice : root?.palette);
+  // A theme of one's own is drawn instead of a palette, until a palette is picked.
+  const own = isAccountTheme(choice) ? null : root?.themes?.on;
+  const painted = own ? paintTheme(own.doc, theme) : null;
+  const scheme = painted ? painted.scheme : theme === "system" ? undefined : theme;
+  const bars = painted?.bars ?? { light: palette.light.paper, dark: palette.dark.paper };
   const nonce = useNonce();
   return (
-    <html lang="en-US" data-theme={theme === "system" ? undefined : theme} data-account-theme={palette.id} style={accountStyle(palette)}>
+    <html lang="en-US" data-theme={scheme} data-account-theme={painted ? "custom" : palette.id} style={painted ? painted.style : accountStyle(palette)}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         {theme === "system" ? (
           <>
-            <meta name="theme-color" content={palette.light.paper} media="(prefers-color-scheme: light)" />
-            <meta name="theme-color" content={palette.dark.paper} media="(prefers-color-scheme: dark)" />
+            <meta name="theme-color" content={bars.light} media="(prefers-color-scheme: light)" />
+            <meta name="theme-color" content={bars.dark} media="(prefers-color-scheme: dark)" />
           </>
-        ) : <meta name="theme-color" content={palette[theme].paper} />}
+        ) : <meta name="theme-color" content={bars[theme]} />}
         {/* Search engine ownership checks (Google Search Console, Bing Webmaster Tools). Public by design. The owner verified
             wantmcp.com with these two on 28 Nov 2026: do not remove or change them, or the site is un-verified
             (e2e/search-verification.spec.ts fails if either goes). */}
@@ -119,8 +132,10 @@ function Header({ minimal = false }: { minimal?: boolean }) {
     pathname.startsWith("/app/routines") ||
     pathname === "/connect" ||
     pathname.startsWith("/connect/");
+  // How Want looks is part of Account.
+  const accountToo = pathname.startsWith("/app/customize");
   const listsOn =
-    ((pathname.startsWith("/app") && !pathname.startsWith("/app/account") && !agentsOn) || pathname.startsWith("/l/"));
+    ((pathname.startsWith("/app") && !pathname.startsWith("/app/account") && !accountToo && !agentsOn) || pathname.startsWith("/l/"));
   const onListPage = /^\/l\/[^/]+\/?$/.test(pathname);
   const navCls = ({ isActive }: { isActive: boolean }) =>
     `inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-[0.92rem] font-medium sm:px-3 ${isActive ? "text-ink underline decoration-1 underline-offset-[6px]" : "text-ink-2 hover:text-ink"}`;
@@ -154,9 +169,15 @@ function Header({ minimal = false }: { minimal?: boolean }) {
               >
                 Agents
               </Link>
-              <NavLink to="/app/account" className={navCls}>
-                Account
-              </NavLink>
+              {accountToo ? (
+                <Link to="/app/account" className={navCls({ isActive: true })} aria-current="true">
+                  Account
+                </Link>
+              ) : (
+                <NavLink to="/app/account" className={navCls}>
+                  Account
+                </NavLink>
+              )}
             </>
           ) : (
             <>

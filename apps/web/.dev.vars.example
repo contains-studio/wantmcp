@@ -10,3 +10,6 @@ SITE_ORIGIN=http://localhost:5173
 # Optional. Must match the API server's WEB_PROXY_SECRET for it to trust x-forwarded-for.
 # In production set it with: pnpm wrangler secret put WEB_PROXY_SECRET
 WEB_PROXY_SECRET=
+
+# Optional. "on" shows account themes made by agents, theme sharing and public profiles. Off by default.
+# ACCOUNT_THEMES=on
