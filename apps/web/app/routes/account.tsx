@@ -12,6 +12,7 @@ import type { AccountTheme, AppearanceMode, AgentInfo, UserSelf } from "~/lib/ty
 import { themesOn } from "~/lib/config.server";
 import { meWithThemes } from "~/lib/theme-data";
 import { Time } from "~/components/Time";
+import { themeFormError } from "~/lib/themes.server";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { requireUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearGuestThemeCookie, clearSessionCookie, guestThemeId } from "~/lib/session.server";
@@ -151,7 +152,8 @@ async function act({ request }: Route.ActionArgs) {
       return redirect("/?account=deleted", { headers: { "set-cookie": clearSessionCookie(request) } });
     }
   } catch (err) {
-    return data({ ...formError(err), intent }, 400);
+    // With themes on, the page speaks of a username, and a display name or an about can be refused.
+    return data({ ...(themesOn(request) && (intent === "profile" || intent === "public-profile") ? themeFormError(err, intent) : formError(err)), intent }, 400);
   }
   return data({ error: "Unknown action", intent }, 400);
 }

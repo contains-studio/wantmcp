@@ -8,5 +8,5 @@ import { themeStamp } from "~/lib/theme-data";
 export async function loader({ request }: Route.LoaderArgs) {
   requireThemes(request);
   const user = await getUser(request);
-  return data(user ? { stamp: themeStamp(user.theme) } : { stamp: null, disabled: true }, { headers: { "Cache-Control": "private, no-store" } });
+  return data(user ? { stamp: themeStamp(user) } : { stamp: null, disabled: true }, { headers: { "Cache-Control": "private, no-store" } });
 }

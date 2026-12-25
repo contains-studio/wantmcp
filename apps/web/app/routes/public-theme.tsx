@@ -3,9 +3,10 @@ import { data, Link, redirect } from "react-router";
 import type { Route } from "./+types/public-theme";
 import { CopyButton } from "~/components/CopyButton";
 import { ReportLink } from "~/components/Report";
+import { PAUSED_META, SharingPaused } from "~/components/SharingPaused";
 import { PromptText, ThemeChange } from "~/components/ThemeForms";
 import { ThemePreview, ThemeSwatches } from "~/components/ThemePreview";
-import { api, apiOptional, toRouteError } from "~/lib/api.server";
+import { api } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { siteOrigin } from "~/lib/config.server";
 import { remixPrompt } from "~/lib/customize-prompt";
@@ -13,22 +14,20 @@ import { useRootData } from "~/lib/hooks";
 import { guestThemeId } from "~/lib/session.server";
 import { shareImage } from "~/lib/share-image";
 import { libraryThemes, publicTheme, themePath } from "~/lib/theme-data";
-import { hasThemes, movedTo, notFound, requireThemes } from "~/lib/themes.server";
+import { hasThemes, notFound, paused, requireThemes, unlessPaused } from "~/lib/themes.server";
 import { THEME_SLUG, USERNAME, type Scheme } from "~/themes/theme-doc";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   requireThemes(request);
   const handle = params.handle.toLowerCase(), slug = params.slug.toLowerCase();
   if (!USERNAME.test(handle) || !THEME_SLUG.test(slug)) throw notFound();
-  const found = await apiOptional<unknown>(request, `/users/${handle}/themes/${slug}`, { anonymous: true }).catch(toRouteError);
-  if (found === null) {
-    const now = await movedTo(request, handle);
-    if (now) throw redirect(`/u/${now}/${slug}`, 302);
-    throw notFound();
-  }
+  const found = await unlessPaused(api<object>(request, `/users/${handle}/themes/${slug}`, { anonymous: true }));
+  if (!found) return paused();
   const theme = publicTheme(found);
   // Not a theme this site can draw: nothing of it is shown.
   if (!theme) throw notFound();
+  // Asked for by a username its author gave up: on to where it is now.
+  if (theme.author.handle !== handle || theme.slug !== slug) throw redirect(themePath(theme), 302);
   const url = new URL(request.url);
   const asked = url.searchParams.get("mode");
   const user = await getUser(request);
@@ -37,7 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const mine = user?.handle === theme.author.handle;
   return data(
     {
-      theme, mine, mode: (asked === "light" || asked === "dark" ? asked : null) as Scheme | null,
+      paused: false as const, theme, mine, mode: (asked === "light" || asked === "dark" ? asked : null) as Scheme | null,
       using: user ? on?.id === theme.id || on?.source?.id === theme.id : guestThemeId(request) === theme.id,
       origin: siteOrigin(request),
     },
@@ -51,6 +50,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (loaderData.paused) return PAUSED_META;
   const { theme, origin } = loaderData;
   const by = theme.author.display_name ?? theme.author.handle;
   const title = `${theme.name}, a theme by ${by}`;
@@ -68,6 +68,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function PublicThemePage({ loaderData }: Route.ComponentProps) {
+  return loaderData.paused ? <SharingPaused /> : <Shared loaderData={loaderData} />;
+}
+
+function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { paused: false }> }) {
   const { theme, mine, using, origin } = loaderData;
   const { user, mcpUrl, theme: display, themes } = useRootData();
   const mode = loaderData.mode ?? (display === "dark" ? "dark" : "light");
@@ -126,7 +130,7 @@ export default function PublicThemePage({ loaderData }: Route.ComponentProps) {
                   <Link to="/app/customize" className="btn btn-want">
                     Customize it
                   </Link>
-                  {user.theme?.can_undo && <ThemeChange intent="undo" back={here}>Undo</ThemeChange>}
+                  {user.theme_can_undo && <ThemeChange intent="undo" back={here}>Undo</ThemeChange>}
                 </div>
               ) : (
                 <>

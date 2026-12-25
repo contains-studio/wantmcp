@@ -2,16 +2,17 @@
 import { data, Link, redirect } from "react-router";
 import type { Route } from "./+types/profile";
 import { ReportLink } from "~/components/Report";
+import { PAUSED_META, SharingPaused } from "~/components/SharingPaused";
 import { Sticker, formatSticker } from "~/components/Sticker";
 import { ThemeCard } from "~/components/ThemeCard";
 import { Avatar } from "~/components/ThemePreview";
-import { api, toRouteError } from "~/lib/api.server";
+import { api } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { siteOrigin } from "~/lib/config.server";
 import { useRootData } from "~/lib/hooks";
 import { shareImage } from "~/lib/share-image";
 import { publicProfile } from "~/lib/theme-data";
-import { notFound, requireThemes } from "~/lib/themes.server";
+import { notFound, paused, requireThemes, unlessPaused } from "~/lib/themes.server";
 import { ACCOUNT_PALETTES } from "~/themes/account";
 import { paletteDoc, USERNAME } from "~/themes/theme-doc";
 
@@ -19,13 +20,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   requireThemes(request);
   const handle = params.handle.toLowerCase();
   if (!USERNAME.test(handle)) throw notFound();
-  const found = await api<{ moved_to?: unknown }>(request, `/users/${handle}`, { anonymous: true }).catch(toRouteError);
+  const found = await unlessPaused(api<{ moved_to?: unknown }>(request, `/users/${handle}`, { anonymous: true }));
+  if (!found) return paused();
   if (typeof found.moved_to === "string" && USERNAME.test(found.moved_to) && found.moved_to !== handle) throw redirect(`/u/${found.moved_to}`, 302);
   const profile = publicProfile(found);
   if (!profile) throw notFound();
   if (params.handle !== handle) throw redirect(`/u/${handle}`, 301);
   const user = await getUser(request);
-  return data({ profile, mine: user?.handle === handle, origin: siteOrigin(request) }, { headers: { "Cache-Control": user ? "private, no-store" : "public, max-age=0, s-maxage=60" } });
+  return data({ paused: false as const, profile, mine: user?.handle === handle, origin: siteOrigin(request) }, { headers: { "Cache-Control": user ? "private, no-store" : "public, max-age=0, s-maxage=60" } });
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -34,6 +36,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (loaderData.paused) return PAUSED_META;
   const { profile, origin } = loaderData;
   const name = profile.display_name ?? profile.handle;
   const description = profile.about ?? `Themes and lists ${name} shares on The Want MCP.`;
@@ -58,6 +61,10 @@ function joinedText(ym: string): string | null {
 }
 
 export default function ProfilePage({ loaderData }: Route.ComponentProps) {
+  return loaderData.paused ? <SharingPaused /> : <Person loaderData={loaderData} />;
+}
+
+function Person({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { paused: false }> }) {
   const { profile, mine } = loaderData;
   const { theme: display } = useRootData();
   const doc = profile.themes[0]?.doc ?? paletteDoc(ACCOUNT_PALETTES[0]!);

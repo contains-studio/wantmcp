@@ -5,10 +5,10 @@
 import { data, Link, redirect } from "react-router";
 import type { Route } from "./+types/theme-change";
 import { StickerHeading } from "~/components/Sticker";
-import { api, ApiError, formError } from "~/lib/api.server";
+import { api, ApiError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, guestThemeId, safeNext } from "~/lib/session.server";
-import { backToStandard, installTheme, notFound, requireThemes, undoTheme } from "~/lib/themes.server";
+import { backToStandard, installTheme, notFound, requireThemes, themeFormError, undoTheme } from "~/lib/themes.server";
 import { isThemeId } from "~/themes/theme-doc";
 
 export function meta() {
@@ -29,7 +29,7 @@ export async function action({ request }: Route.ActionArgs) {
       if (user) {
         await installTheme(request, id);
       } else {
-        if (!isThemeId(id)) throw new ApiError(404, "not_found", "");
+        if (!isThemeId(id)) throw new ApiError(404, "not_found", "Theme not found");
         await api(request, `/themes/${id}`, { anonymous: true });
         headers.append("set-cookie", guestThemeCookie(request, id));
       }
@@ -42,8 +42,7 @@ export async function action({ request }: Route.ActionArgs) {
       return data({ error: "Choose a theme first.", back }, 400);
     }
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) return data({ error: "This theme isn't shared any more.", back }, 404);
-    return data({ error: formError(err).error, back }, 400);
+    return data({ ...themeFormError(err, String(intent)), back }, err instanceof ApiError && [404, 409, 429, 503].includes(err.status) ? err.status : 400);
   }
   if (user && guestThemeId(request)) headers.append("set-cookie", clearGuestThemeCookie(request));
   return redirect(back, { status: 303, headers });

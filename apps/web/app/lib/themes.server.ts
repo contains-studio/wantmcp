@@ -1,9 +1,11 @@
-import { api, ApiError, apiOptional } from "./api.server";
+import { data } from "react-router";
+import { api, ApiError, apiOptional, formError, toRouteError } from "./api.server";
 import { themesOn } from "./config.server";
 import { clearGuestThemeCookie, guestThemeId } from "./session.server";
 import { publicTheme } from "./theme-data";
+import { isPaused, themeError } from "./theme-errors";
 import type { PublicTheme, UserSelf } from "./types";
-import { isThemeId, USERNAME } from "../themes/theme-doc";
+import { isThemeId } from "../themes/theme-doc";
 
 const GONE = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 export const notFound = () => new Response("Not found", { status: 404, headers: GONE });
@@ -31,7 +33,7 @@ export async function guestTheme(request: Request): Promise<{ theme: PublicTheme
 
 /** Install a public theme to the account behind this request, or behind `token` (a sign-in that has no cookie yet). */
 export async function installTheme(request: Request, id: string, token?: string) {
-  if (!isThemeId(id)) throw new ApiError(404, "not_found", "This theme isn't shared any more.");
+  if (!isThemeId(id)) throw new ApiError(404, "not_found", "Theme not found");
   await api(request, `/themes/${id}/install`, { method: "POST", body: { apply: true }, ...(token ? { token } : {}) });
 }
 
@@ -55,8 +57,12 @@ export const undoTheme = (request: Request) => api(request, "/me/theme/undo", { 
 /** The standard look itself, not whichever built-in palette was on before the theme. */
 export const backToStandard = (request: Request) => api(request, "/me", { method: "PATCH", body: { active_theme_id: null, account_theme: "stickerbook" } });
 
-/** The username someone goes by now, when `handle` is one they gave up recently. */
-export async function movedTo(request: Request, handle: string): Promise<string | null> {
-  const r = await apiOptional<{ moved_to?: unknown }>(request, `/users/${handle}`, { anonymous: true }).catch(() => null);
-  return typeof r?.moved_to === "string" && USERNAME.test(r.moved_to) && r.moved_to !== handle ? r.moved_to : null;
+/** What a form about themes says when the API refuses it. A session that ended still leads to signing in. */
+export const themeFormError = (err: unknown, intent: string): { error: string } => (err instanceof ApiError && err.status !== 401 ? { error: themeError(err, intent) } : formError(err));
+
+/** For a page of something shared: null while sharing is paused (draw SharingPaused); any other failure is the page's own. */
+export async function unlessPaused<T>(answer: Promise<T>): Promise<T | null> {
+  return answer.catch((err) => (err instanceof ApiError && isPaused(err) ? null : toRouteError(err)));
 }
+/** The loader's answer while sharing is paused: a page that says so, asked for again later, and kept by no cache. */
+export const paused = () => data({ paused: true as const }, { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "3600" } });

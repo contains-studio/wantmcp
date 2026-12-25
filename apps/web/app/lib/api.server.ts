@@ -53,6 +53,7 @@ function callerHeaders(request: Request, token: string | null, ref?: string | nu
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-routines")) headers.set("x-wantmcp-routines", request.headers.get("x-wantmcp-routines")!);
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
   if (apiBaseUrl() === "mock" && themesOn(request)) headers.set("x-wantmcp-themes", "on");
+  if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-sharing")) headers.set("x-wantmcp-sharing", request.headers.get("x-wantmcp-sharing")!);
   if (token) headers.set("authorization", `Bearer ${token}`);
   // The API trusts the forwarded client address (for rate limits) only alongside the
   // proxy secret, which is a Worker secret and never reaches the browser.

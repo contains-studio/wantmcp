@@ -66,6 +66,8 @@ export interface UserSelf {
    * comes as `builtin:{account_theme}`.
    */
   theme?: ActiveTheme | null;
+  /** Whether POST /me/theme/undo has a step to go back to. Said here too because `theme` is null on the standard look. */
+  theme_can_undo?: boolean;
   prefs?: Prefs;
   /** Public, up to 40 characters. */
   display_name?: string | null;
@@ -111,7 +113,7 @@ export interface ThemeInput {
   shape?: Partial<ThemeDoc["shape"]>;
 }
 
-/** The credit on an installed copy or a remix. `available` is false once the source is private, deleted or taken down. */
+/** The credit on an installed copy or a remix. `available` is false once the source is private, deleted or taken down; then `author_handle` is null. */
 export interface ThemeSource {
   id: string;
   name: string;
@@ -137,6 +139,7 @@ export interface Theme {
   active: boolean;
   created_at: Timestamp;
   updated_at: Timestamp;
+  /** Null while private. */
   published_at: Timestamp | null;
 }
 
@@ -150,6 +153,7 @@ export interface PublicTheme {
   slug: string;
   url: string;
   short_url: string;
+  /** `display_name` only when the author's profile is public. */
   author: { handle: string; display_name: string | null; has_profile: boolean };
   made_with: string | null;
   source: ThemeSource | null;
@@ -176,7 +180,13 @@ export interface Prefs {
   new_list_looks: Partial<Record<ListFormat, string>>;
 }
 
-/** GET /users/{handle}: only while the person has turned their profile on. */
+/** What PATCH /me takes as `prefs`: a key left out stays as it is, and null puts it (or one kind of list) back to its default. */
+export interface PrefsInput {
+  start_page?: Prefs["start_page"] | null;
+  new_list_looks?: Partial<Record<ListFormat, string | null>> | null;
+}
+
+/** GET /users/{handle}: only while the person has turned their profile on. A username given up answers `{ moved_to }`. */
 export interface Profile {
   handle: string;
   display_name: string | null;
@@ -543,7 +553,8 @@ export type ErrorCode =
   | "conflict"
   | "rate_limited"
   | "not_implemented"
-  | "email_unavailable"; // sending email failed (e.g. daily quota): HTTP 503, retry shortly
+  | "email_unavailable" // sending email failed (e.g. daily quota): HTTP 503, retry shortly
+  | "unavailable"; // this part is paused or not set up, e.g. sharing themes: HTTP 503
 
 /** GET /lists/{id}/prices: price history for every entry the caller can see on the list, oldest first. */
 export interface ListPrices {

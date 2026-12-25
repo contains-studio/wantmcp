@@ -15,7 +15,7 @@ const shared = {
 };
 
 test("while themes are off, /me is what it was: nothing about them gets through", () => {
-  const sent = { ...me, theme: active, prefs: { start_page: "activity", new_list_looks: {} }, display_name: "x", about: "y", profile_public: true, profile_lists: true } as UserSelf;
+  const sent = { ...me, theme: active, theme_can_undo: true, prefs: { start_page: "activity", new_list_looks: {} }, display_name: "x", about: "y", profile_public: true, profile_lists: true } as UserSelf;
   assert.deepEqual(meWithThemes(sent, false), me);
   assert.equal(meWithThemes(me, true), me);
 });
@@ -25,8 +25,17 @@ test("while they are on, a theme that isn't exactly a ThemeDoc is dropped and th
   for (const bad of [hostile, null, "red", [], { ...doc, extra: 1 }, { ...doc, v: 2 }]) {
     const out = meWithThemes({ ...me, theme: { ...active, doc: bad } } as unknown as UserSelf, true);
     assert.equal(out.theme, null);
+    assert.equal(out.theme_can_undo, true);
     assert.equal(out.handle, me.handle);
   }
+});
+
+test("Undo is offered from either place the API says it, on the standard look too", () => {
+  const can = (over: object) => meWithThemes({ ...me, prefs: {}, ...over } as UserSelf, true).theme_can_undo;
+  assert.equal(can({ theme: active }), true);
+  assert.equal(can({ theme: null, theme_can_undo: true }), true);
+  assert.equal(can({ theme: null }), false);
+  assert.equal(can({ theme: { ...active, can_undo: false }, theme_can_undo: "yes" }), false);
 });
 
 test("a shared theme is rebuilt from checked fields; addresses from the API are never used", () => {
@@ -56,8 +65,10 @@ test("a profile keeps only lists and themes it can link to", () => {
 });
 
 test("the stamp changes with anything drawn or said about the theme", () => {
-  assert.equal(themeStamp(null), "standard");
-  assert.notEqual(themeStamp(active), themeStamp({ ...active, doc: paletteDoc(accountPalette("firefly")) }));
-  assert.notEqual(themeStamp(active), themeStamp({ ...active, can_undo: false }));
-  assert.equal(themeStamp(active), themeStamp(structuredClone(active)));
+  const of = (theme: ActiveTheme | null, theme_can_undo = false) => themeStamp({ theme, theme_can_undo });
+  assert.equal(of(null), "standard");
+  assert.notEqual(of(null), of(null, true));
+  assert.notEqual(of(active), of({ ...active, doc: paletteDoc(accountPalette("firefly")) }));
+  assert.notEqual(of(active), of({ ...active, can_undo: false }));
+  assert.equal(of(active), of(structuredClone(active)));
 });

@@ -290,6 +290,85 @@ test("signed in: a built-in palette turns the theme off; saving only the display
   await expect(page.getByTestId("theme-on")).toHaveText("Rainy Lisbon");
 });
 
+test("going back to the standard look can be undone, once", async ({ browser }) => {
+  const { ctx, page } = await withoutScripts(browser);
+  const email = freshEmail("undo-standard");
+  await signIn(page, email);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  await page.goto("/app/customize");
+  const on = page.getByTestId("theme-on");
+  await page.getByRole("button", { name: "Back to the standard look" }).click();
+  await expect(on).toHaveText("The standard look");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(on).toHaveText("Rainy Lisbon");
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await ctx.close();
+});
+
+test("sharing paused: shared pages say so plainly, and a person's own themes go on working", async ({ page, context, baseURL }) => {
+  const paused = (on: boolean) => context.setExtraHTTPHeaders(on ? { ...ON, "x-wantmcp-sharing": "paused" } : ON);
+  const post = (intent: string, id: string) => page.request.post("/theme/change", { form: { intent, id, back: "/" }, headers: { origin: baseURL! }, maxRedirects: 0 });
+  // Signed out, with a shared theme on: it can't be drawn for now, and the browser keeps it for later.
+  await context.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  await paused(true);
+  for (const path of ["/themes/community", GARDEN, "/u/brave-heron-1207", "/t/thm_midnight_garden"]) {
+    const res = (await page.goto(path))!;
+    expect(res.status(), path).toBe(503);
+    expect(res.headers()["cache-control"], path).toBe("private, no-store");
+    await expect(page.getByRole("heading", { level: 1 }), path).toHaveText("Sharing is paused");
+    await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
+    await expect(page.locator("html")).toHaveAttribute("data-account-theme", "stickerbook");
+  }
+  expect(await themeCookie(context)).toBe("thm_solar_desk");
+  const refused = await post("use", "thm_midnight_garden");
+  expect(refused.status()).toBe(503);
+  expect(await refused.text()).toContain("Sharing is paused for now.");
+  expect(await themeCookie(context)).toBe("thm_solar_desk");
+  expect((await page.request.get("/sitemap.xml")).status()).toBe(200);
+  // The same by following a link on a page that is already open.
+  await page.goto("/themes");
+  await page.getByRole("link", { name: "themes for your Want" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sharing is paused");
+  await context.clearCookies({ name: "wm_theme_id" });
+
+  const email = freshEmail("paused");
+  await signIn(page, email);
+  await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON });
+  await agentDoes(page, email, { agent: "Claude Code", name: "Dusk", theme: DUSK, publish: true });
+  await page.goto("/app/customize");
+  await card(page, "Rainy Lisbon").getByRole("button", { name: "Use Rainy Lisbon" }).click();
+  await expect(page.getByTestId("theme-on")).toHaveText("Rainy Lisbon");
+  await card(page, "Rainy Lisbon").getByText("Edit or share").click();
+  await card(page, "Rainy Lisbon").getByRole("button", { name: "Share it with everyone" }).click();
+  await expect(card(page, "Rainy Lisbon").locator(".form-error")).toHaveText("Sharing is paused for now. Nothing changed, and your own themes still work.");
+  await card(page, "Dusk").getByText("Edit or share").click();
+  await card(page, "Dusk").getByRole("button", { name: "Stop sharing" }).click();
+  await expect(card(page, "Dusk").getByText("Only you can see it now.")).toBeVisible();
+});
+
+test("a refusal is one plain sentence where it happened", async ({ page, baseURL }) => {
+  const email = freshEmail("refused");
+  await signIn(page, email);
+  const { id } = await agentDoes(page, email, { agent: "Claude Code", name: "Dusk", theme: DUSK, publish: true, down: true });
+  const post = async (form: Record<string, string>) => (await page.request.post("/theme/change", { form: { back: "/", ...form }, headers: { origin: baseURL! }, maxRedirects: 0 })).text();
+  expect(await post({ intent: "undo" })).not.toContain("Nothing changed");
+  expect(await post({ intent: "undo" })).toMatch(/There(&#x27;|')s nothing to undo\./);
+  expect(await post({ intent: "use", id: "thm_taken_down" })).toMatch(/This theme isn(&#x27;|')t shared any more\./);
+  await page.goto("/app/customize");
+  await page.locator(`#${id}`).getByText("Edit or share").click();
+  await page.locator(`#${id}`).getByRole("button", { name: "Share it with everyone" }).click();
+  await expect(page.locator(`#${id} .form-error`)).toContainText("can't be published again");
+
+  await page.goto("/app/account");
+  await page.getByLabel("Username").fill("brave-heron-1207");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("That username is taken. Try another.")).toBeVisible();
+  const section = page.locator("#public-profile");
+  await section.getByLabel("About").fill("See https://x.example");
+  await section.getByRole("button", { name: "Save profile" }).click();
+  await expect(section.locator(".form-error")).toHaveText("About can't have a link or a web address in it.");
+});
+
 test("an agent's change shows within three seconds, says who made it, and keeps the person's place", async ({ page }) => {
   const email = freshEmail("live");
   await signIn(page, email);

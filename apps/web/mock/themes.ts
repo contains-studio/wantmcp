@@ -1,6 +1,7 @@
 /**
  * Mock account themes, sharing and profiles. Dark (every route "not found", nothing on /me) unless the request
- * carries `x-wantmcp-themes: on`, as the server is with its launch switch off.
+ * carries `x-wantmcp-themes: on`, as the server is with its launch switch off. `x-wantmcp-sharing: paused` beside it is
+ * the server's second switch: nothing shared can be read, used or published.
  */
 import type { ActiveTheme, ListFormat, ListSummary, Prefs, Profile, PublicTheme, Theme, ThemeDoc, ThemeInput, UserSelf } from "../app/lib/types.ts";
 import { ACCOUNT_PALETTES, accountPalette } from "../app/themes/account.ts";
@@ -20,13 +21,15 @@ interface ThemeRow {
   made_by: "person" | "agent";
   made_with: string | null;
   source: { id: string; name: string; author_id: string; doc: string } | null;
+  /** Made by "Use this theme": asked for again, it is the same copy. */
+  installed?: boolean;
   /** Taken down by the operator: out of every public route, and it can't be published again. */
   down?: boolean;
   created_at: string;
   updated_at: string;
   published_at: string | null;
 }
-interface Was { active: string | null; palette: UserSelf["account_theme"]; doc: ThemeDoc | null }
+interface Was { active: string | null; palette: UserSelf["account_theme"]; doc: ThemeDoc | null; made_by?: ThemeRow["made_by"]; made_with?: string | null }
 interface Settings {
   active: string | null;
   by: "person" | "agent";
@@ -48,6 +51,8 @@ interface Helpers {
   invalid(what: string): Error;
   conflict(what: string): Error;
   forbidden(what?: string): Error;
+  limited(what: string): Error;
+  paused(what: string): Error;
   created(v: unknown): unknown;
   text(field: string, v: unknown, max: number, required?: boolean): string;
   listSummary(l: ListRow, c: null): ListSummary;
@@ -59,11 +64,12 @@ type Ctx = { req: Request; url: URL; caller: { kind: string; user: UserRow } | n
 type Route = (method: string, path: string, handler: (ctx: Ctx) => unknown) => void;
 
 const MAX = 50;
-/** What PATCH /me takes only while themes are on. */
-const ME_KEYS = ["active_theme_id", "prefs", "display_name", "about", "profile_public", "profile_lists"];
+
+const PAUSED = "Sharing themes is paused for now. Nothing was changed; try again later";
 
 export function registerThemeRoutes({ store, route, helpers: h }: { store: () => Store; route: Route; helpers: Helpers }) {
   let on = false;
+  let sharing = true;
   let themes: ThemeRow[] = [];
   let settings = new Map<string, Settings>();
   let installs = new Map<string, Set<string>>();
@@ -96,7 +102,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
   function change(u: UserRow, agent: string | null, to: () => void) {
     const s = of(u);
     const t = s.active ? themes.find((x) => x.id === s.active) : undefined;
-    s.undo = { active: s.active, palette: u.account_theme, doc: t ? structuredClone(t.doc) : null };
+    s.undo = { active: s.active, palette: u.account_theme, doc: t ? structuredClone(t.doc) : null, made_by: t?.made_by, made_with: t?.made_with };
     to();
     s.by = agent ? "agent" : "person";
     s.with = agent;
@@ -105,8 +111,9 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
 
   const source = (t: ThemeRow): Theme["source"] => {
     if (!t.source) return null;
-    const s = themes.find((x) => x.id === t.source!.id);
-    return { id: t.source.id, name: t.source.name, author_handle: user(t.source.author_id)?.handle ?? null, available: live(s) };
+    const available = live(themes.find((x) => x.id === t.source!.id));
+    // The name stays for the credit; whose it was does not.
+    return { id: t.source.id, name: t.source.name, author_handle: available ? (user(t.source.author_id)?.handle ?? null) : null, available };
   };
   const count = (t: ThemeRow) => (live(t) ? (installs.get(t.id)?.size ?? 0) : 0);
   function out(t: ThemeRow): Theme {
@@ -123,14 +130,14 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const u = user(t.owner_id)!, s = of(u), src = source(t);
     return {
       id: t.id, name: t.name, description: t.description, doc: served(t), version: t.version, slug: t.slug!, url: `${h.webUrl}/u/${u.handle}/${t.slug}`, short_url: `${h.webUrl}/t/${t.id}`,
-      author: { handle: u.handle, display_name: s.display_name, has_profile: s.profile_public },
+      author: { handle: u.handle, display_name: s.profile_public ? s.display_name : null, has_profile: s.profile_public },
       made_with: t.made_by === "agent" ? t.made_with : null, source: src?.available ? src : null, install_count: count(t), published_at: t.published_at!, updated_at: t.updated_at,
     };
   }
 
   const words = (field: string, v: unknown, max: number, required = false): string => {
     const s = h.text(field, v, max, required);
-    if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|dev|app)\b/i.test(s)) throw h.invalid(`${field} can't contain a link`);
+    if (/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|dev|app)\b/i.test(s)) throw h.invalid(`${field} can't contain a link or a web address`);
     return s.replace(/\s+/g, " ");
   };
   const resolve = (v: unknown) => {
@@ -142,19 +149,23 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     }
   };
 
-  function make(u: UserRow, agent: string | null, p: { name: string; description?: string | null; doc: ThemeDoc; source?: ThemeRow["source"]; at?: string; id?: string }): ThemeRow {
-    if (themes.filter((t) => t.owner_id === u.id).length >= MAX) throw h.invalid(`You have ${MAX} themes. Delete one first.`);
+  function make(u: UserRow, agent: string | null, p: { name: string; description?: string | null; doc: ThemeDoc; source?: ThemeRow["source"]; installed?: boolean; at?: string; id?: string }): ThemeRow {
+    if (themes.filter((t) => t.owner_id === u.id).length >= MAX) throw h.limited(`You have ${MAX} themes, which is as many as an account can keep. Delete one to add another (themes.max_per_account)`);
     const now = p.at ?? h.nowIso();
     const t: ThemeRow = {
       id: p.id ?? h.newId("thm"), owner_id: u.id, name: p.name, description: p.description ?? null, doc: p.doc, version: 1, public: false, slug: null,
-      made_by: agent ? "agent" : "person", made_with: agent, source: p.source ?? null, created_at: now, updated_at: now, published_at: null,
+      made_by: agent ? "agent" : "person", made_with: agent, source: p.source ?? null, installed: p.installed, created_at: now, updated_at: now, published_at: null,
     };
     themes.unshift(t);
     return t;
   }
   function publish(t: ThemeRow) {
-    if (t.down) throw h.forbidden("This theme was taken down and can't be published again.");
-    if (t.source && t.source.author_id !== t.owner_id && t.source.doc === JSON.stringify(t.doc)) throw h.invalid("This is someone else's theme, unchanged. Change it before you publish it.");
+    if (t.down) throw h.forbidden("The Want MCP took this theme down, so it can't be published again. You can still use it");
+    if (t.public) return;
+    if (!sharing) throw h.paused(PAUSED);
+    const theirs = t.source && themes.find((x) => x.id === t.source!.id);
+    if (t.source && t.source.author_id !== t.owner_id && [t.source.doc, theirs && JSON.stringify(theirs.doc)].includes(JSON.stringify(t.doc)))
+      throw h.forbidden("This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs");
     if (!t.slug) {
       const base = t.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36) || "theme";
       const taken = (s: string) => themes.some((x) => x.owner_id === t.owner_id && x.slug === s);
@@ -177,6 +188,21 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
       return handler(ctx);
     });
 
+  /** The same, for what other people shared: closed as well while sharing is paused. */
+  const open: Route = (method, path, handler) =>
+    gated(method, path, (ctx) => {
+      if (!sharing) throw h.paused(PAUSED);
+      return handler(ctx);
+    });
+  /** Where a new theme started. Someone else's stays credited through any number of the person's own copies of it. */
+  const startFrom = (u: UserRow, id: unknown): ThemeRow["source"] => {
+    const from = themes.find((t) => t.id === id && (t.owner_id === u.id || live(t)));
+    if (!from) throw h.notFound("Theme not found");
+    if (from.owner_id !== u.id && !sharing) throw h.paused(PAUSED);
+    if (from.owner_id === u.id && from.source && from.source.author_id !== u.id) return { ...from.source };
+    return { id: from.id, name: from.name, author_id: from.owner_id, doc: JSON.stringify(from.doc) };
+  };
+
   gated("GET", "/me/themes", ({ caller }) => {
     const { user: u } = h.requireSession(caller);
     return { themes: themes.filter((t) => t.owner_id === u.id).map(out), limit: MAX };
@@ -186,8 +212,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const name = words("name", body.name, 40, true);
     const description = words("description", body.description, 160) || null;
     const { doc, adjusted } = resolve(body.theme);
-    const src = body.source_theme_id ? themes.find((t) => t.id === body.source_theme_id) : undefined;
-    const t = make(u, null, { name, description, doc, source: src && (live(src) || src.owner_id === u.id) ? { id: src.id, name: src.name, author_id: src.owner_id, doc: JSON.stringify(src.doc) } : null });
+    const t = make(u, null, { name, description, doc, source: body.source_theme_id == null ? null : startFrom(u, body.source_theme_id) });
     if (body.apply !== false) change(u, null, () => (of(u).active = t.id));
     return h.created({ theme: out(t), adjusted });
   });
@@ -206,8 +231,13 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
         t.made_by = "person";
         t.made_with = null;
       };
-      if (of(u).active === t.id) change(u, null, set);
-      else set();
+      const s = of(u);
+      if (s.active === t.id) change(u, null, set);
+      else {
+        set();
+        // Undo goes back to this theme as it now is, so the edit is never lost.
+        if (s.undo?.active === t.id) Object.assign(s.undo, { doc: structuredClone(t.doc), made_by: t.made_by, made_with: t.made_with });
+      }
     }
     t.updated_at = h.nowIso();
     return { theme: out(t), adjusted };
@@ -216,7 +246,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const { user: u } = h.requireSession(caller);
     const t = mine(u, params[0]!);
     const s = of(u);
-    if (s.active === t.id) Object.assign(s, { active: null, by: "person", with: null, at: h.nowIso() });
+    if (s.active === t.id) Object.assign(s, { active: null, undo: null, by: "person", with: null, at: h.nowIso() });
     if (s.undo?.active === t.id) s.undo = null;
     themes = themes.filter((x) => x !== t);
     return h.noContent;
@@ -234,20 +264,19 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
   gated("POST", "/me/theme/undo", ({ caller }) => {
     const { user: u } = h.requireSession(caller);
     const s = of(u);
-    if (!s.undo) throw h.invalid("There is nothing to undo.");
+    if (!s.undo) throw h.conflict("There is nothing to undo: only the last change can be put back, once");
     const was = s.undo;
     const t = was.active ? themes.find((x) => x.id === was.active) : undefined;
     s.active = t ? t.id : null;
     u.account_theme = was.palette;
     if (t && was.doc && JSON.stringify(was.doc) !== JSON.stringify(t.doc)) {
-      t.doc = was.doc;
-      t.version++;
+      Object.assign(t, { doc: was.doc, version: t.version + 1, made_by: was.made_by, made_with: was.made_with });
     }
     Object.assign(s, { undo: null, by: "person", with: null, at: h.nowIso() });
     return { theme: active(u) };
   });
 
-  gated("GET", "/themes", ({ url }) => {
+  open("GET", "/themes", ({ url }) => {
     const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
     const sort = url.searchParams.get("sort") ?? "popular";
     if (sort !== "popular" && sort !== "new") throw h.invalid("sort must be popular or new");
@@ -262,15 +291,18 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     if (!t || !live(t)) throw h.notFound("Theme not found");
     return t;
   };
-  gated("GET", "/themes/{id}", ({ params }) => publicOut(shown(themes.find((t) => t.id === params[0]))));
-  gated("GET", "/users/{handle}/themes/{slug}", ({ params }) => publicOut(shown(themes.find((t) => t.slug === params[1] && user(t.owner_id)?.handle === params[0]))));
-  gated("GET", "/users/{handle}", ({ params }): Profile | { moved_to: string } => {
-    const u = store().users.find((x) => x.handle === params[0]);
-    if (!u) {
-      const now = user(gaveUp.get(params[0]!) ?? "");
-      if (now) return { moved_to: now.handle };
-    }
-    if (!u || !of(u).profile_public) throw h.notFound("Profile not found");
+  open("GET", "/themes/{id}", ({ params }) => publicOut(shown(themes.find((t) => t.id === params[0]))));
+  /** Whose username this is, or was until they gave it up. */
+  const holder = (handle: string) => store().users.find((x) => x.handle === handle) ?? user(gaveUp.get(handle) ?? "");
+  open("GET", "/users/{handle}/themes/{slug}", ({ params }) => {
+    const u = holder(params[0]!);
+    return publicOut(shown(themes.find((t) => t.slug === params[1] && t.owner_id === u?.id)));
+  });
+  open("GET", "/users/{handle}", ({ params }): Profile | { moved_to: string } => {
+    const u = holder(params[0]!);
+    // That two names are one person is told only of someone who is public under the new one.
+    if (u && u.handle !== params[0] && (of(u).profile_public || themes.some((t) => t.owner_id === u.id && live(t)))) return { moved_to: u.handle };
+    if (!u || u.handle !== params[0] || !of(u).profile_public) throw h.notFound("Profile not found");
     const s = of(u);
     return {
       handle: u.handle, display_name: s.display_name, about: s.about, joined: u.created_at.slice(0, 7),
@@ -283,15 +315,17 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     return install(u, params[0]!, body.apply !== false, null);
   });
   function install(u: UserRow, id: string, apply: boolean, agent: string | null) {
-    const src = shown(themes.find((t) => t.id === id));
+    const found = themes.find((t) => t.id === id);
+    if (found?.owner_id !== u.id && !sharing) throw h.paused(PAUSED);
+    const src = found?.owner_id === u.id ? found : shown(found);
     let t = src;
     let already = true;
     if (src.owner_id !== u.id) {
       const was = JSON.stringify(src.doc);
-      const copy = themes.find((x) => x.owner_id === u.id && x.source?.id === src.id);
+      const copy = themes.find((x) => x.owner_id === u.id && x.installed && x.source?.id === src.id);
       already = !!copy;
-      if (copy && copy.source!.doc === JSON.stringify(copy.doc)) Object.assign(copy, { doc: structuredClone(src.doc) }), (copy.source!.doc = was);
-      t = copy ?? make(u, null, { name: src.name, description: src.description, doc: structuredClone(src.doc), source: { id: src.id, name: src.name, author_id: src.owner_id, doc: was } });
+      if (copy && copy.source!.doc === JSON.stringify(copy.doc)) Object.assign(copy, { doc: structuredClone(src.doc), made_by: src.made_by, made_with: src.made_with }), (copy.source!.doc = was);
+      t = copy ?? make(u, src.made_by === "agent" ? src.made_with : null, { installed: true, name: src.name, description: src.description, doc: structuredClone(src.doc), source: { id: src.id, name: src.name, author_id: src.owner_id, doc: was } });
       if (raw.has(src.id)) raw.set(t.id, raw.get(src.id));
       (installs.get(src.id) ?? installs.set(src.id, new Set()).get(src.id)!).add(u.id);
     }
@@ -320,7 +354,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     }
     if ("raw" in body) raw.set(t.id, body.raw);
     if (body.publish) publish(t);
-    if (body.down) t.down = true;
+    if (body.down) Object.assign(t, { down: true, public: false });
     return out(t);
   });
 
@@ -355,14 +389,18 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     make(heron, null, { id: "thm_private_one", name: "Not shared", doc: garden.doc, at: ago(3) });
     const down = make(lynx, null, { id: "thm_taken_down", name: "Taken down", doc: garden.doc, at: ago(4) });
     publish(down);
-    down.down = true;
+    Object.assign(down, { down: true, public: false });
     Object.assign(of(heron), { display_name: "Heron", about: "I like independent shops, long walks and very dark greens.", profile_public: true });
     gaveUp.set("early-heron-1100", heron.id);
   }
 
   return {
-    switchOn: (v: boolean) => (on = v),
+    switchOn(v: boolean, share: boolean) {
+      on = v;
+      sharing = share;
+    },
     reset() {
+      sharing = true;
       themes = [];
       settings = new Map();
       installs = new Map();
@@ -374,15 +412,12 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     me(u: UserRow): Partial<UserSelf> {
       if (!on) return {};
       const s = of(u);
-      return { theme: active(u), prefs: s.prefs, display_name: s.display_name, about: s.about, profile_public: s.profile_public, profile_lists: s.profile_lists };
+      return { theme: active(u), theme_can_undo: !!s.undo, prefs: s.prefs, display_name: s.display_name, about: s.about, profile_public: s.profile_public, profile_lists: s.profile_lists };
     },
     /** PATCH /me's part. Runs before the rest of the route changes anything. */
     patch(u: UserRow, body: Record<string, unknown>) {
-      if (!on) {
-        const k = ME_KEYS.find((x) => body[x] !== undefined);
-        if (k) throw h.invalid(`Unknown field ${k}`);
-        return;
-      }
+      // Off, these are fields the server doesn't know, and it passes those over.
+      if (!on) return;
       const s = of(u);
       if (body.display_name !== undefined) s.display_name = words("display_name", body.display_name, 40) || null;
       if (body.about !== undefined) s.about = words("about", body.about, 200) || null;
@@ -395,13 +430,19 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
           if (v !== "lists" && v !== "needs_you" && v !== "activity") throw h.invalid("prefs.start_page must be lists, needs_you or activity");
           s.prefs = { ...s.prefs, start_page: v };
         }
-        if (p.new_list_looks !== undefined) s.prefs = { ...s.prefs, new_list_looks: (p.new_list_looks ?? {}) as Partial<Record<ListFormat, string>> };
+        // One kind of list at a time: a look replaces it, null removes it. Null for the whole field removes them all.
+        if (p.new_list_looks !== undefined) {
+          const looks = p.new_list_looks === null ? {} : { ...s.prefs.new_list_looks, ...(p.new_list_looks as Partial<Record<ListFormat, string | null>>) };
+          s.prefs = { ...s.prefs, new_list_looks: Object.fromEntries(Object.entries(looks).filter(([, v]) => v !== null)) as Prefs["new_list_looks"] };
+        }
       }
       const id = body.active_theme_id;
-      if (id !== undefined) {
-        if (id !== null) mine(u, String(id));
-        if (id !== s.active) change(u, null, () => (s.active = id as string | null));
-      } else if (body.account_theme !== undefined && (s.active || body.account_theme !== builtin(u).id)) change(u, null, () => (s.active = null));
+      if (id === undefined && body.account_theme === undefined) return;
+      if (id != null) mine(u, String(id));
+      const to = (id ?? null) as string | null;
+      // The palette under a theme that stays on isn't on show, so changing only that is nothing to undo.
+      const same = to === s.active && (to !== null || (body.account_theme ?? builtin(u).id) === builtin(u).id);
+      if (!same) change(u, null, () => (s.active = to));
     },
     renamed(u: UserRow, old: string) {
       gaveUp.set(old, u.id);

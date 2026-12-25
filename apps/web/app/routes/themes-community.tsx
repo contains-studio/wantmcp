@@ -1,15 +1,16 @@
 /** /themes/community: themes people have shared. These dress the reader's whole Want; /themes dresses one list. */
 import { data, Form, Link } from "react-router";
 import type { Route } from "./+types/themes-community";
+import { PAUSED_META, SharingPaused } from "~/components/SharingPaused";
 import { StickerHeading } from "~/components/Sticker";
 import { ThemeCard } from "~/components/ThemeCard";
-import { api, toRouteError } from "~/lib/api.server";
+import { api } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { siteOrigin } from "~/lib/config.server";
 import { useRootData } from "~/lib/hooks";
 import { siteShareImage } from "~/lib/share-image";
 import { publicThemes } from "~/lib/theme-data";
-import { requireThemes } from "~/lib/themes.server";
+import { paused, requireThemes, unlessPaused } from "~/lib/themes.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
   requireThemes(request);
@@ -17,10 +18,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   const sort = params.get("sort") === "new" ? ("new" as const) : ("popular" as const);
   const q = (params.get("q") ?? "").trim().slice(0, 80);
   const cursor = (params.get("cursor") ?? "").slice(0, 200);
-  const page = await api<{ themes?: unknown; next_cursor?: unknown }>(request, "/themes", { anonymous: true, query: { sort, q, cursor, limit: 24 } }).catch(toRouteError);
+  const page = await unlessPaused(api<{ themes?: unknown; next_cursor?: unknown }>(request, "/themes", { anonymous: true, query: { sort, q, cursor, limit: 24 } }));
+  if (!page) return paused();
   const signedIn = (await getUser(request)) !== null;
   return data(
-    { themes: publicThemes(page.themes), next: typeof page.next_cursor === "string" ? page.next_cursor : null, sort, q, paged: !!cursor, origin: siteOrigin(request) },
+    { paused: false as const, themes: publicThemes(page.themes), next: typeof page.next_cursor === "string" ? page.next_cursor : null, sort, q, paged: !!cursor, origin: siteOrigin(request) },
     { headers: { "Cache-Control": signedIn ? "private, no-store" : "public, max-age=0, s-maxage=60" } },
   );
 }
@@ -31,6 +33,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (loaderData.paused) return PAUSED_META;
   const { origin } = loaderData;
   const description = "Colors, type and corners for your whole Want, made by people and their agents. Use one in a click.";
   return [
@@ -46,6 +49,10 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
 }
 
 export default function Community({ loaderData }: Route.ComponentProps) {
+  return loaderData.paused ? <SharingPaused /> : <Gallery loaderData={loaderData} />;
+}
+
+function Gallery({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { paused: false }> }) {
   const { themes, next, sort, q, paged } = loaderData;
   const { user } = useRootData();
   const to = (p: Record<string, string>) => {

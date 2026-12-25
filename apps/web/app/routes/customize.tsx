@@ -12,7 +12,7 @@ import { PromptText, ThemeChange } from "~/components/ThemeForms";
 import { ThemePreview, ThemeTile } from "~/components/ThemePreview";
 import { Time } from "~/components/Time";
 import { Field, Input, Select } from "~/components/ui";
-import { api, formError } from "~/lib/api.server";
+import { api } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { checkBuild, isStale } from "~/lib/build";
 import { siteOrigin } from "~/lib/config.server";
@@ -21,7 +21,7 @@ import { useRootData } from "~/lib/hooks";
 import { afterChange } from "~/lib/prg.server";
 import { assertSameOrigin } from "~/lib/session.server";
 import { libraryThemes, themePath, themeStamp, type LibraryTheme } from "~/lib/theme-data";
-import { hasThemes, notFound, requireThemes } from "~/lib/themes.server";
+import { hasThemes, notFound, requireThemes, themeFormError } from "~/lib/themes.server";
 import type { ThemeInput } from "~/lib/types";
 import { accountPalette } from "~/themes/account";
 import { resolveLook } from "~/themes/catalogue.server";
@@ -47,8 +47,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   return data(
     {
-      ask, library, looks, handle: user.handle, origin: siteOrigin(request), stamp: themeStamp(user.theme),
-      on: user.theme ?? null, doc: user.theme?.doc ?? paletteDoc(palette), standard: !user.theme && palette.id === "stickerbook",
+      ask, library, looks, handle: user.handle, origin: siteOrigin(request), stamp: themeStamp(user),
+      on: user.theme ?? null, undo: user.theme_can_undo === true, doc: user.theme?.doc ?? paletteDoc(palette), standard: !user.theme && palette.id === "stickerbook",
       startPage: user.prefs?.start_page ?? "lists",
       // Switched on, but not something this site can draw: said, never drawn.
       unreadable: library.find((t) => t.active && !t.doc)?.name ?? null,
@@ -116,7 +116,7 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
       return { ok: true, ...at };
     }
   } catch (err) {
-    return data({ ...at, error: formError(err).error }, 400);
+    return data({ ...at, error: themeFormError(err, intent).error }, 400);
   }
   return data({ ...at, error: "Unknown action" }, 400);
 }
@@ -181,7 +181,7 @@ function useThemeWatch(stamp: string) {
 }
 
 export default function Customize({ loaderData }: Route.ComponentProps) {
-  const { on, doc, standard, library, unreadable, stamp, startPage, looks } = loaderData;
+  const { on, undo, doc, standard, library, unreadable, stamp, startPage, looks } = loaderData;
   const result = useActionData<typeof action>() as Result | undefined;
   const busy = useNavigation().state !== "idle";
   useThemeWatch(stamp);
@@ -195,7 +195,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
           Make Want yours
         </StickerHeading>
         <div aria-live="polite">
-          {byAgent && on?.can_undo && (
+          {byAgent && undo && (
             <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3 pl-4" data-testid="agent-changed">
               <p className="mr-auto min-w-0 break-words">
                 <strong className="font-semibold">{byAgent}</strong> changed your theme.
@@ -226,7 +226,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
               </p>
             </div>
             {/* The banner above has its own Undo right after an agent's change. */}
-            {on?.can_undo && !byAgent && <ThemeChange intent="undo">Undo</ThemeChange>}
+            {undo && !byAgent && <ThemeChange intent="undo">Undo</ThemeChange>}
             {(!standard || unreadable) && (
               <ThemeChange intent="reset" className="btn btn-ghost">
                 Back to the standard look

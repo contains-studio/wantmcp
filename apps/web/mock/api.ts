@@ -3251,7 +3251,7 @@ registerNotionRoutes({
 const themeApi = registerThemeRoutes({
   store: () => store,
   route: route as never,
-  helpers: { nowIso, newId, requireSession: requireSession as never, notFound, invalid, conflict, forbidden, created, text, listSummary: listSummary as never, vis, noContent: NO_CONTENT, webUrl: WEB },
+  helpers: { nowIso, newId, requireSession: requireSession as never, notFound, invalid, conflict, forbidden, limited: (what: string) => new HttpError(429, "rate_limited", what), paused: (what: string) => new HttpError(503, "unavailable", what), created, text, listSummary: listSummary as never, vis, noContent: NO_CONTENT, webUrl: WEB },
 });
 
 /** A routine as nobody in particular sees it (for list summaries' sentences). */
@@ -3262,7 +3262,7 @@ export async function handleMockRequest(req: Request): Promise<Response> {
   // Tests only: the launch switches for this request (forwarded by the web, against the mock only).
   setMockRoutinesLaunched(req.headers.get("x-wantmcp-routines") === "launched");
   fieldsLaunchedForAll = req.headers.get("x-wantmcp-fields") === "launched";
-  themeApi.switchOn(req.headers.get("x-wantmcp-themes") === "on");
+  themeApi.switchOn(req.headers.get("x-wantmcp-themes") === "on", req.headers.get("x-wantmcp-sharing") !== "paused");
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";
   try {
