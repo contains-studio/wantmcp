@@ -16,9 +16,10 @@ test("Share a list follows Lists for any type of want, with one heading", async 
   expect(next).toBe("Share a list.");
   await expect(section(page).getByRole("heading")).toHaveCount(1);
   await expect(section(page).getByRole("heading", { level: 2, name: "Share a list." })).toBeVisible();
-  // Pictures, not forms: the only control is one quiet link, and no second blue button.
-  await expect(section(page).locator("a, button, input, summary")).toHaveCount(1);
+  // Pictures, not forms: the only controls are two quiet links, and no second blue button.
+  await expect(section(page).locator("a, button, input, summary")).toHaveCount(2);
   await expect(section(page).getByRole("link", { name: "How agents connect" })).toHaveAttribute("href", "/connect");
+  await expect(section(page).getByRole("link", { name: "ShareList for ChatGPT" })).toHaveAttribute("href", "/chatgpt");
   await expect(section(page).locator(".btn-want")).toHaveCount(0);
 });
 

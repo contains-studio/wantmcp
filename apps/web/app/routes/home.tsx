@@ -357,9 +357,10 @@ function Sharing() {
         </div>
 
 
-        <Link to="/connect" className="link-more sec-tail sec-tail-close justify-self-center">
-          How agents connect<span aria-hidden="true">&nbsp;›</span>
-        </Link>
+        <div className="sec-tail sec-tail-close flex flex-wrap items-center justify-center gap-x-6">
+          <Link to="/connect" className="link-more tap-44">How agents connect</Link>
+          <Link to="/chatgpt" className="link-more tap-44">ShareList for ChatGPT</Link>
+        </div>
       </div>
     </section>
   );

@@ -11,6 +11,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { lists } = await api<{ lists: Array<{ id: string; updated_at: string }> }>(request, "/sitemap", { anonymous: true });
   const urls = [
     `<url><loc>${origin}/</loc><changefreq>hourly</changefreq></url>`,
+    `<url><loc>${origin}/chatgpt</loc></url>`,
     `<url><loc>${origin}/connect</loc></url>`,
     `<url><loc>${origin}/developers</loc></url>`,
     `<url><loc>${origin}/themes</loc></url>`,
