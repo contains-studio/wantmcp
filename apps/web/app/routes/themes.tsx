@@ -2,6 +2,7 @@ import { siteShareImage } from "~/lib/share-image";
 import { StickerHeading } from "~/components/Sticker";
 import { Link, redirect } from "react-router";
 import type { Route } from "./+types/themes";
+import { looksTitle } from "~/lib/looks-title";
 import { ListView } from "~/components/ListView";
 import { ThemeThumb, type ThemeSample } from "~/components/ThemeThumb";
 import { requestNow } from "~/lib/clock.server";
@@ -59,15 +60,16 @@ export function headers() {
   return { "Cache-Control": "public, max-age=300, s-maxage=3600" };
 }
 
-export function meta({ loaderData, location }: Route.MetaArgs) {
+export function meta({ loaderData, location, matches }: Route.MetaArgs) {
+  const title = looksTitle(matches[0]?.loaderData?.themes);
   const origin = loaderData?.origin ?? "https://wantmcp.com";
   const description = "Layouts from Planner, Agenda and Board to Sheet, plus color presets and occasion themes.";
   return [
-    { title: "Layouts and themes · The Want MCP" },
+    { title: `${title} · The Want MCP` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/themes` },
     ...(location.search ? [{ name: "robots", content: "noindex, follow" }] : []),
-    { property: "og:title", content: "Layouts and themes" },
+    { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/themes` },
     ...siteShareImage(origin),
@@ -109,11 +111,15 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
   return (
     <div className="wrap grid gap-10 py-10">
       <header className="book-panel book-amber">
-        <StickerHeading sticker="layouts-themes" className="serif text-[2.2rem] sm:text-[2.6rem]">Layouts and themes</StickerHeading>
-        <p className="mt-2 text-ink-2">A layout, and a theme if you like. Pick one when you start a list, or customize colors in the list's settings.</p>
+        <StickerHeading sticker="layouts-themes" className="serif text-[2.2rem] sm:text-[2.6rem]">{looksTitle(themes)}</StickerHeading>
+        <p className="mt-2 text-ink-2">
+          {themes
+            ? "A look changes one list, for everyone who opens it. Pick one when you start a list, or change it in the list's settings."
+            : "A layout, and a theme if you like. Pick one when you start a list, or customize colors in the list's settings."}
+        </p>
         {themes && (
           <p className="mt-2 text-ink-2">
-            These dress a list. To change your whole Want, see{" "}
+            To change your whole Want, see{" "}
             <Link to="/themes/community" className="link tap-44 inline-block font-medium text-ink">
               themes for your Want
             </Link>

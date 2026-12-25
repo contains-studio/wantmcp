@@ -3,8 +3,8 @@ import { useRouteLoaderData } from "react-router";
 import type { AccountTheme, ActiveTheme, UserSelf } from "./types";
 import { defaultCurrency } from "./currency";
 
-/** Present only while account themes are switched on. `on`: the theme drawn instead of a built-in palette. */
-export type RootThemes = { on: Pick<ActiveTheme, "id" | "name" | "doc"> | null; guest: boolean };
+/** Present only while account themes are switched on. `on`: the theme drawn instead of a built-in palette. `notice`: why the theme from before signing in isn't on, once. */
+export type RootThemes = { on: Pick<ActiveTheme, "id" | "name" | "doc"> | null; guest: boolean; notice?: string };
 type RootData = { themes?: RootThemes; user: UserSelf | null; now: number; palette: AccountTheme; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null };
 
 export function useRootData(): RootData {

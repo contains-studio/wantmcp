@@ -5,13 +5,13 @@ import { ReportLink } from "~/components/Report";
 import { PAUSED_META, SharingPaused } from "~/components/SharingPaused";
 import { Sticker, formatSticker } from "~/components/Sticker";
 import { ThemeCard } from "~/components/ThemeCard";
-import { Avatar } from "~/components/ThemePreview";
+import { Avatar, ByDevice } from "~/components/ThemePreview";
 import { api } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { siteOrigin } from "~/lib/config.server";
 import { useRootData } from "~/lib/hooks";
 import { shareImage } from "~/lib/share-image";
-import { publicProfile } from "~/lib/theme-data";
+import { authorName, publicProfile } from "~/lib/theme-data";
 import { notFound, paused, requireThemes, unlessPaused } from "~/lib/themes.server";
 import { ACCOUNT_PALETTES } from "~/themes/account";
 import { paletteDoc, USERNAME } from "~/themes/theme-doc";
@@ -38,7 +38,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
   if (loaderData.paused) return PAUSED_META;
   const { profile, origin } = loaderData;
-  const name = profile.display_name ?? profile.handle;
+  const name = authorName(profile);
   const description = profile.about ?? `Themes and lists ${name} shares on The Want MCP.`;
   const url = `${origin}/u/${profile.handle}`;
   return [
@@ -70,9 +70,9 @@ function Person({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
   const doc = profile.themes[0]?.doc ?? paletteDoc(ACCOUNT_PALETTES[0]!);
   const joined = joinedText(profile.joined);
   return (
-    <div className="wrap grid gap-10 py-8 sm:py-10">
+    <div className="theme-page wrap grid gap-10 py-8 sm:py-10">
       <header className="flex flex-wrap items-start gap-x-5 gap-y-4">
-        <Avatar handle={profile.handle} colors={doc.colors[display === "dark" ? "dark" : "light"]} size={84} />
+        <ByDevice mode={display === "system" ? null : display}>{(mode) => <Avatar handle={profile.handle} colors={doc.colors[mode]} size={84} />}</ByDevice>
         <div className="grid min-w-[14rem] flex-1 gap-1">
           <h1 className="serif text-[2rem] leading-tight break-words sm:text-[2.4rem]">{profile.display_name ?? profile.handle}</h1>
           <p className="text-[0.92rem] text-ink-3">
@@ -102,7 +102,18 @@ function Person({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
             ))}
           </ul>
         ) : (
-          <p className="text-ink-2">No shared themes yet.</p>
+          <p className="text-ink-2">
+            {mine ? (
+              <>
+                You haven't shared a theme yet.{" "}
+                <Link to="/app/customize#your-themes" className="link tap-44 inline-block font-medium text-ink">
+                  Your themes
+                </Link>
+              </>
+            ) : (
+              "No shared themes yet."
+            )}
+          </p>
         )}
       </section>
 

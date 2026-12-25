@@ -6,8 +6,8 @@ import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { getUser } from "~/lib/auth.server";
-import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
-import { mcpUrl, signinHandoffOn } from "~/lib/config.server";
+import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, guestThemeId, sessionCookie } from "~/lib/session.server";
+import { mcpUrl, signinHandoffOn, themesOn } from "~/lib/config.server";
 import { cleanRef, RefField } from "~/lib/ref";
 import { keepGuestTheme } from "~/lib/themes.server";
 import { safeNext } from "~/lib/url";
@@ -35,8 +35,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
   }
   // "Email me about new features" starts unticked everywhere (owner, 29 Nov 2026): the person ticks it if they want it.
-  return { optInDefault: false, occasion: occasionName(next) };
+  return { optInDefault: false, occasion: occasionName(next), ...(themesOn(request) && guestThemeId(request) && THEME_PAGE.test(next) ? { keeping: true } : {}) };
 }
+
+/** Where "Sign in to keep it" comes from: a shared theme's own page. */
+const THEME_PAGE = /^\/u\/[^/?#]+\/[^/?#]+$/;
 
 /** Starting an occasion's list (/start?occasion=black-friday): the occasion's own name, so the title can say it. */
 function occasionName(next: string): string | null {
@@ -136,7 +139,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   return (
     <div className="wrap grid place-items-center py-12">
       <div className="card note-form w-full max-w-md p-6 sm:p-8">
-        <StickerHeading sticker={onCode ? "email-delivery" : "private-list"} className="serif text-[2rem]">{onCode ? "Check your email" : claiming ? "Keep your list" : starting ? (loaderData?.occasion ? `Start your ${loaderData.occasion} list` : "Start your list") : "Sign in"}</StickerHeading>
+        <StickerHeading sticker={onCode ? "email-delivery" : "private-list"} className="serif text-[2rem]">{onCode ? "Check your email" : claiming ? "Keep your list" : starting ? (loaderData?.occasion ? `Start your ${loaderData.occasion} list` : "Start your list") : loaderData?.keeping ? "Sign in to keep this theme" : "Sign in"}</StickerHeading>
 
         {onCode ? (
           <Form method="post" action={action} className="mt-6 grid gap-4" key="code">

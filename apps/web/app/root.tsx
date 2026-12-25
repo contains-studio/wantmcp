@@ -33,7 +33,7 @@ import { BUILD_ID, forgetTarget, installBuildGuard, isHydrated, markHydrated, re
 import { newRef } from "./lib/telemetry";
 import { currentTrace } from "./lib/trace.server";
 import { useRootData, type RootThemes } from "./lib/hooks";
-import { clearGuestThemeCookie, clearSessionCookie, getSessionToken, readCookie } from "./lib/session.server";
+import { clearGuestThemeCookie, clearNotKeptCookie, clearSessionCookie, getSessionToken, readCookie, readNotKept } from "./lib/session.server";
 import { isBuiltin } from "./lib/theme-data";
 import { guestTheme } from "./lib/themes.server";
 import { paintTheme } from "./themes/theme-doc";
@@ -62,8 +62,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const guest = user ? null : await guestTheme(request);
   const all = new Headers(headers);
   if (guest?.gone) all.append("set-cookie", clearGuestThemeCookie(request));
+  const notice = user ? readNotKept(request) : null;
+  if (notice) all.append("set-cookie", clearNotKeptCookie(request));
   const on = user ? (user.theme && !isBuiltin(user.theme) ? user.theme : null) : guest?.theme;
-  const themes: RootThemes = { on: on ? { id: on.id, name: on.name, doc: on.doc } : null, guest: !!guest?.theme };
+  const themes: RootThemes = { on: on ? { id: on.id, name: on.name, doc: on.doc } : null, guest: !!guest?.theme, ...(notice ? { notice } : {}) };
   return data({ ...root, themes }, { headers: all });
 }
 
@@ -284,11 +286,24 @@ export default function App() {
   useRememberRef();
   // Sign-in shows no navigation or footer: nothing to do there but sign in.
   const minimal = useMatches().at(-1)?.id === "routes/login";
+  const notice = useRootData().themes?.notice;
+  const page = <Outlet key="page" />;
   return (
     <>
       <Header minimal={minimal} />
       <main id="main" tabIndex={-1}>
-        <Outlet />
+        {/* Alone when there is no notice, so the ids React gives a page (useId counts siblings) stay as they were; keyed, so
+            the page keeps its state when a notice goes. */}
+        {notice
+          ? [
+              <div key="notice" className="wrap pt-5">
+                <p role="alert" className="card p-4">
+                  {notice}
+                </p>
+              </div>,
+              page,
+            ]
+          : page}
       </main>
       {!minimal && <Footer />}
       <BuildGuard />

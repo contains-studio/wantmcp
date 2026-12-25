@@ -3,16 +3,22 @@
  * forms, so all three work without JavaScript; the answer is a redirect back to the page. A GET changes nothing.
  */
 import { data, Link, redirect } from "react-router";
+import { useEffect } from "react";
 import type { Route } from "./+types/theme-change";
 import { StickerHeading } from "~/components/Sticker";
 import { api, ApiError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, safeNext } from "~/lib/session.server";
 import { backToStandard, guestThemeOver, installTheme, requireThemes, themeFormError, undoTheme } from "~/lib/themes.server";
+import { isFull } from "~/lib/theme-errors";
 import { isThemeId } from "~/themes/theme-doc";
 
+const MADE_PRIVATE = "Undone, and no longer shared";
+const headingOf = (answer: unknown) => (typeof answer !== "object" || answer === null ? "Nothing here" : "madePrivate" in answer ? MADE_PRIVATE : "Nothing changed");
+
+// The title is in the page below: it says what happened, which only the action knows.
 export function meta() {
-  return [{ title: "Themes · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ name: "robots", content: "noindex" }];
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -43,7 +49,7 @@ export async function action({ request }: Route.ActionArgs) {
       return data({ error: "Choose a theme first.", back }, 400);
     }
   } catch (err) {
-    return data({ error: themeFormError(err, String(intent)).error, back }, err instanceof ApiError && [404, 409, 429, 503].includes(err.status) ? err.status : 400);
+    return data({ error: themeFormError(err, String(intent)).error, full: err instanceof ApiError && isFull(err), back }, err instanceof ApiError && [404, 409, 429, 503].includes(err.status) ? err.status : 400);
   }
   const over = user && guestThemeOver(request).headers;
   if (over) headers.append("Set-Cookie", over["Set-Cookie"]);
@@ -63,17 +69,30 @@ export function loader({ request }: Route.LoaderArgs) {
 
 export default function ThemeChange({ actionData }: Route.ComponentProps) {
   const madePrivate = actionData && "madePrivate" in actionData ? actionData.madePrivate : null;
+  const full = !!actionData && "full" in actionData && actionData.full === true;
+  // The page the button was on is gone: the answer is where the keyboard and a screen reader go on from.
+  useEffect(() => {
+    if (actionData) document.getElementById("answer-h")?.focus();
+  }, [actionData]);
   return (
     <div className="wrap grid justify-items-start gap-4 py-16">
-      <StickerHeading sticker="layouts-themes" className="serif text-[2.25rem] leading-tight">
-        {madePrivate ? "Undone, and no longer shared" : actionData ? "Nothing changed" : "Nothing here"}
+      <title>{`${headingOf(actionData)} · The Want MCP`}</title>
+      <StickerHeading sticker="layouts-themes" className="serif text-[2.25rem] leading-tight" id="answer-h" tabIndex={-1}>
+        {headingOf(actionData)}
       </StickerHeading>
       <p role="alert" className="max-w-[60ch] break-words text-ink-2">
         {madePrivate ? `As it was before, ${madePrivate} can't be shared, so only you can see it now. Change it and you can share it again.` : actionData && "error" in actionData ? actionData.error : "This page doesn't exist."}
       </p>
-      <Link to={actionData?.back ?? "/"} className="btn">
-        {madePrivate ? "Your themes" : actionData ? "Go back" : "Go to the start page"}
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        {full && (
+          <Link to="/app/customize#your-themes" className="btn btn-want">
+            Your themes
+          </Link>
+        )}
+        <Link to={actionData?.back ?? "/"} className="btn">
+          {madePrivate ? "Your themes" : actionData ? "Go back" : "Go to the start page"}
+        </Link>
+      </div>
     </div>
   );
 }

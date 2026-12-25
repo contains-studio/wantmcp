@@ -131,6 +131,17 @@ export function guestThemeId(request: Request): string | null {
   return isThemeId(id) ? id : null;
 }
 
+/** Why the theme from before signing in isn't on: said once, on the first page after (app/root.tsx), then cleared. */
+const NOT_KEPT_COOKIE = "wm_theme_not_kept";
+
+export function notKeptCookie(request: Request, message: string): string {
+  return `${NOT_KEPT_COOKIE}=${encodeURIComponent(message.slice(0, 200))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60${secureFlag(request)}`;
+}
+export const readNotKept = (request: Request): string | null => readCookie(request, NOT_KEPT_COOKIE)?.slice(0, 200) || null;
+export function clearNotKeptCookie(request: Request): string {
+  return `${NOT_KEPT_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
+}
+
 export function clearFlashCookie(request: Request): string {
   return `${FLASH_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
 }

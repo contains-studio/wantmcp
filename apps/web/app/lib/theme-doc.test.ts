@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACCOUNT_PALETTES } from "../themes/account.ts";
 import { luminance, ratio } from "../themes/custom.ts";
-import { isThemeId, paintTheme, paletteDoc, schemeOf, scopeStyle, themeDoc, themeFromColor, THEME_KEYS, themeTokens } from "../themes/theme-doc.ts";
+import { isThemeId, paintTheme, paletteDoc, schemeOf, scopeStyle, themeDoc, themeFromColor, THEME_KEYS, themeTokens, tileStyle } from "../themes/theme-doc.ts";
 import type { ThemeDoc } from "./types.ts";
 
 const good = (): ThemeDoc => structuredClone(paletteDoc(ACCOUNT_PALETTES[5]!));
@@ -69,7 +69,8 @@ test("what is painted is only colors, light-dark(), the two switches, known font
         for (const [k, v] of Object.entries(style)) {
           assert.match(k, /^--[a-z0-9-]+$/);
           assert.doesNotMatch(String(v), /[;{}<>]|url|@|\/\*/, `${k}: ${v}`);
-          if (!/^--font-|^--r-card$|^--card-border-w$|^--shadow$/.test(k)) assert.match(String(v), /^(#[0-9a-f]{6}|light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)|var\(--dev-light, #[0-9a-f]{6}\) var\(--dev-dark, #[0-9a-f]{6}\))$/, k);
+          if (k === "--display-tracking") assert.match(String(v), /^-?\.\d{1,3}em$/);
+          else if (!/^--font-|^--r-card$|^--card-border-w$|^--shadow$/.test(k)) assert.match(String(v), /^(#[0-9a-f]{6}|light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)|var\(--dev-light, #[0-9a-f]{6}\) var\(--dev-dark, #[0-9a-f]{6}\))$/, k);
         }
       }
     }
@@ -123,4 +124,15 @@ test("a theme from one color carries every color, as plain hex", () => {
 test("a theme id is the API's own kind and nothing else", () => {
   assert.ok(isThemeId("thm_abc123"));
   for (const v of ["thm_", "thm_a b", "lst_abc", "thm_a;x=1", "thm_../me", null, 3, "builtin:cobalt"]) assert.equal(isThemeId(v), false, String(v));
+});
+
+test("a small picture of a theme works out only what it draws, and draws it the same", () => {
+  const doc = good();
+  doc.type = { display: "serif", body: "mono" };
+  for (const mode of ["light", "dark"] as const) {
+    const tile = tileStyle(doc, mode) as Record<string, string>, whole = scopeStyle(doc, mode) as Record<string, string>;
+    for (const [k, v] of Object.entries(tile)) assert.equal(v, whole[k], k);
+    assert.deepEqual(Object.keys(tile).filter((k) => /agent|book|notebook|danger|warn|deal|cover/.test(k)), []);
+    assert.ok(Object.keys(tile).length <= 12);
+  }
 });

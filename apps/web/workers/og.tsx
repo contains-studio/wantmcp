@@ -32,7 +32,7 @@ import instinctPng from "./og-art/instinct.png?inline";
 import { api } from "../app/lib/api.server";
 import { formatMoney } from "../app/lib/format";
 import type { ListDetail, PublicTheme, ThemeColors, ThemeDoc } from "../app/lib/types";
-import { publicProfile, publicTheme, type PublicProfile } from "../app/lib/theme-data";
+import { authorName, publicProfile, publicTheme, type PublicProfile } from "../app/lib/theme-data";
 import { resolveLook } from "../app/themes/catalogue.server";
 import { lookColors } from "../app/themes/view";
 import { SITE } from "../app/themes/site";
@@ -311,7 +311,7 @@ function ThemeCard({ theme }: { theme: PublicTheme }) {
         <div style={{ display: "flex", flexDirection: "column", width: 480 }}>
           <div style={{ display: "flex", fontSize: 26, color: C.ink3, fontWeight: 500 }}>A theme for your Want</div>
           <div style={{ display: "flex", marginTop: 14, fontSize: theme.name.length > 18 ? 60 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2 }}>{theme.name}</div>
-          <div style={{ display: "flex", marginTop: 22, fontSize: 28, color: C.ink2, fontWeight: 400 }}>{cut(`by ${theme.author.display_name ?? theme.author.handle}`, 40)}</div>
+          <div style={{ display: "flex", marginTop: 22, fontSize: 28, color: C.ink2, fontWeight: 400 }}>{`by ${authorName({ handle: theme.author.handle, display_name: theme.author.display_name && cut(theme.author.display_name, 28) })}`}</div>
         </div>
         <div style={{ display: "flex", gap: 24 }}>
           <MiniPage c={theme.doc.colors.light} radius={radius} />

@@ -6,6 +6,8 @@ import { CHAPTERS, ESSAY, SCORES } from "~/explorations/looks-essay";
 import { siteOrigin } from "~/lib/config.server";
 import { ESSAY_PATH, framePath, type Appearance, type FrameVersion } from "~/lib/exhibits";
 import { FORMATS } from "~/lib/formats";
+import { useRootData } from "~/lib/hooks";
+import { looksTitle } from "~/lib/looks-title";
 import type { ListFormat } from "~/lib/types";
 import { OFFERED_OCCASIONS, TEMPLATES } from "~/themes/catalogue.server";
 
@@ -308,7 +310,7 @@ export default function LooksEssay({ loaderData }: Route.ComponentProps) {
         <p className="essay-end">
           Choose a layout for a list of your own in{" "}
           <Link to="/themes" className="link tap-44 inline-block">
-            Layouts and themes
+            {looksTitle(useRootData().themes)}
           </Link>
           , or read{" "}
           <Link to="/explorations" className="link tap-44 inline-block">

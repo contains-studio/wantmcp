@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accountPalette } from "../themes/account.ts";
 import { paletteDoc } from "../themes/theme-doc.ts";
-import { libraryThemes, meWithThemes, publicProfile, publicTheme, publicThemes, themePath, themeStamp } from "./theme-data.ts";
+import { authorName, libraryThemes, meWithThemes, publicProfile, publicTheme, publicThemes, themePath, themeStamp } from "./theme-data.ts";
 import type { ActiveTheme, UserSelf } from "./types.ts";
 
 const doc = paletteDoc(accountPalette("cobalt"));
@@ -78,4 +78,14 @@ test("the stamp changes with anything drawn or said about the theme", () => {
   assert.notEqual(of(active), of({ ...active, doc: paletteDoc(accountPalette("firefly")) }));
   assert.notEqual(of(active), of({ ...active, can_undo: false }));
   assert.equal(of(active), of(structuredClone(active)));
+});
+
+test("a /me that isn't an object (an empty or HTML 200) is passed on as it came, themes on or off", () => {
+  for (const on of [true, false]) for (const odd of [null, "<!doctype html>", undefined, 7]) assert.equal(meWithThemes(odd as unknown as UserSelf, on), odd);
+});
+
+test("an author is always named by username, whatever they call themselves", () => {
+  assert.equal(authorName({ handle: "brave-heron-1207", display_name: "Heron" }), "Heron (brave-heron-1207)");
+  assert.equal(authorName({ handle: "sly-fox-1", display_name: "The Want MCP" }), "The Want MCP (sly-fox-1)");
+  for (const none of [null, "", "sly-fox-1"]) assert.equal(authorName({ handle: "sly-fox-1", display_name: none }), "sly-fox-1");
 });

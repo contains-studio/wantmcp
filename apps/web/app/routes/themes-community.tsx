@@ -60,20 +60,20 @@ function Gallery({ loaderData }: { loaderData: Extract<Route.ComponentProps["loa
     return s ? `/themes/community?${s}` : "/themes/community";
   };
   return (
-    <div className="wrap grid gap-7 py-8 sm:py-10">
+    <div className="theme-page wrap grid gap-7 py-8 sm:py-10">
       <header className="book-panel book-lilac grid gap-3">
         <StickerHeading sticker="layouts-themes" className="serif text-[2.1rem] leading-tight sm:text-[2.6rem]">
           Themes for your Want
         </StickerHeading>
-        <p className="max-w-[60ch] text-ink-2">A theme changes the colors, type and corners of the whole site for you. Nobody else sees it, and your lists stay as they are.</p>
+        <p className="max-w-[60ch] text-ink-2">A theme changes the colors, type and corners of the whole site for you. Nobody else sees it. Lists with a look of their own keep it.</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link to={user ? "/app/customize" : "/login?next=/app/customize"} className="btn btn-want">
             Make your own
           </Link>
           <p className="text-[0.92rem] text-ink-2">
-            Dressing one list?{" "}
+            Changing one list?{" "}
             <Link to="/themes" className="link tap-44 inline-block font-medium">
-              Layouts and themes
+              Looks for your lists
             </Link>
           </p>
         </div>

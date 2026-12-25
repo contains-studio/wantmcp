@@ -150,6 +150,8 @@ const RADIUS = { sharp: "4px", soft: "18px", round: "28px" } as const;
 export function themeShape(doc: ThemeDoc): Record<string, string> {
   const out: Record<string, string> = { "--r-card": RADIUS[doc.shape.radius] };
   if (doc.type.display !== "default") out["--font-display"] = FACE[doc.type.display];
+  // Large headings are set tight for the standard face; a serif's words run into each other at that.
+  if (doc.type.display === "serif") out["--display-tracking"] = "-.015em";
   if (doc.type.body !== "default") out["--font-sans"] = FACE[doc.type.body];
   out["--card-border-w"] = doc.shape.card === "outlined" ? "1.5px" : "1px";
   return out;
@@ -170,6 +172,19 @@ export interface Painted {
 export function scopeStyle(doc: ThemeDoc, mode: Scheme): CSSProperties {
   const c = doc.colors[mode];
   return { colorScheme: schemeOf(c.paper), ...themeTokens(c), ...themeShape(doc), "--shadow": shadow(doc, shade(c), shade(c)) } as CSSProperties;
+}
+
+/**
+ * The same for a small picture of a theme (ThemeTile), with only what it draws: a page can show fifty of them, and
+ * everything else in themeTokens() is worked out color by color.
+ */
+export function tileStyle(doc: ThemeDoc, mode: Scheme): CSSProperties {
+  const c = doc.colors[mode];
+  const { "--font-sans": _, ...shape } = themeShape(doc);
+  return {
+    colorScheme: schemeOf(c.paper), "--paper": c.paper, "--card": c.card, "--ink": c.ink, "--ink-3": c.ink_3, "--line": c.line, "--want": c.accent,
+    ...shape, "--shadow": shadow(doc, shade(c), shade(c)),
+  } as CSSProperties;
 }
 
 /**

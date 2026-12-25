@@ -1,9 +1,9 @@
 import { data } from "react-router";
-import { api, ApiError, apiOptional, formError, toRouteError } from "./api.server";
+import { api, ApiError, formError, toRouteError } from "./api.server";
 import { themesOn } from "./config.server";
-import { clearGuestThemeCookie, guestThemeId } from "./session.server";
+import { clearGuestThemeCookie, guestThemeId, notKeptCookie } from "./session.server";
 import { activeTheme, publicTheme } from "./theme-data";
-import { isPaused, themeError, themeField, type ThemeField } from "./theme-errors";
+import { isPaused, notKept, themeError, themeField, type ThemeField } from "./theme-errors";
 import type { PublicTheme, UserSelf } from "./types";
 import { isThemeId } from "../themes/theme-doc";
 
@@ -18,16 +18,33 @@ export function requireThemes(request: Request) {
 /** Signed in, on an API that has themes switched on (it says so by sending `prefs`). */
 export const hasThemes = (request: Request, user: UserSelf | null): user is UserSelf => themesOn(request) && user?.prefs !== undefined;
 
-/** The theme a signed-out browser is using. `gone`: it names one that isn't public any more. Never keeps a page from opening. */
+/** How long a page waits for the API about a theme before it goes on without it. */
+const PATIENCE = 1_500;
+class TooSlow extends Error {}
+/** `answer`, or a TooSlow error when it takes longer than a page can wait. */
+async function soon<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TooSlow()), PATIENCE);
+  });
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The theme a signed-out browser is using, for every page it opens: slow, broken or missing, the page is drawn in the
+ * standard palette instead. `gone`: the API said, with a 404, that it isn't public any more. Nothing else means that.
+ */
 export async function guestTheme(request: Request): Promise<{ theme: PublicTheme | null; gone: boolean }> {
   const id = guestThemeId(request);
   if (!id) return { theme: null, gone: false };
   try {
-    const found = await apiOptional<unknown>(request, `/themes/${id}`, { anonymous: true });
-    return { theme: publicTheme(found), gone: found === null };
+    return { theme: publicTheme(await soon(api<unknown>(request, `/themes/${id}`, { anonymous: true }))), gone: false };
   } catch (err) {
-    if (err instanceof ApiError || err instanceof TypeError) return { theme: null, gone: false };
-    throw err;
+    return { theme: null, gone: err instanceof ApiError && err.status === 404 };
   }
 }
 
@@ -38,18 +55,19 @@ export async function installTheme(request: Request, id: string, token?: string)
 }
 
 /**
- * Right after signing in: the theme this browser was using becomes the account's, and the cookie goes. Signing in never
- * fails over it: when the API can't be reached the cookie stays, and the next sign-in tries again.
+ * Right after signing in: the theme this browser was using becomes the account's. Tried once, and the cookie goes either
+ * way: kept for the next sign-in, it could replace a theme chosen since on a phone or by an agent. Signing in never
+ * fails or waits long over it; when it didn't work, the next page says so and why.
  */
 export async function keepGuestTheme(request: Request, token: string, headers: Headers) {
   const id = themesOn(request) ? guestThemeId(request) : null;
   if (!id) return;
-  try {
-    await installTheme(request, id, token);
-  } catch (err) {
-    if (!(err instanceof ApiError) || err.status >= 500 || err.status === 429) return;
-  }
   headers.append("set-cookie", clearGuestThemeCookie(request));
+  try {
+    await soon(installTheme(request, id, token));
+  } catch (err) {
+    headers.append("set-cookie", notKeptCookie(request, notKept(err)));
+  }
 }
 
 /**
@@ -76,5 +94,17 @@ export const themeFormError = (err: unknown, intent: string): { error: string; f
 export async function unlessPaused<T>(answer: Promise<T>): Promise<T | null> {
   return answer.catch((err) => (err instanceof ApiError && isPaused(err) ? null : toRouteError(err)));
 }
+/** A shared theme for its page. "gone": not shared, taken down, or never there, which are one and the same to a visitor. */
+export async function sharedTheme(request: Request, path: string): Promise<PublicTheme | "paused" | "gone"> {
+  try {
+    return publicTheme(await api<unknown>(request, path, { anonymous: true })) ?? "gone";
+  } catch (err) {
+    if (err instanceof ApiError && isPaused(err)) return "paused";
+    if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return "gone";
+    return toRouteError(err);
+  }
+}
+/** The loader's answer for one that is gone: a page that says so, and still a 404. */
+export const gone = () => data({ paused: false as const, gone: true as const }, { status: 404, headers: GONE });
 /** The loader's answer while sharing is paused: a page that says so, asked for again later, and kept by no cache. */
 export const paused = () => data({ paused: true as const }, { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "3600" } });

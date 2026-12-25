@@ -28,7 +28,8 @@ const NEW_ON_ME = ["theme", "theme_can_undo", "theme_changed_by", "theme_changed
 
 /** GET /me as the site uses it: without anything about themes while they are off, with a checked theme while on. */
 export function meWithThemes(me: UserSelf, on: boolean): UserSelf {
-  if (!NEW_ON_ME.some((k) => k in me)) return me;
+  // A 200 with an empty body or a page of HTML reaches here as null or a string: left as it is, as it always was.
+  if (typeof me !== "object" || me === null || !NEW_ON_ME.some((k) => k in me)) return me;
   const out = { ...me };
   if (on) {
     out.theme = activeTheme(me.theme);
@@ -41,6 +42,12 @@ export function meWithThemes(me: UserSelf, on: boolean): UserSelf {
   } else for (const k of NEW_ON_ME) delete out[k];
   return out;
 }
+
+/**
+ * Who made something, wherever strangers read it. The username is unique and always there; the display name is whatever
+ * its person typed, so it never stands alone.
+ */
+export const authorName = (a: { handle: string; display_name: string | null }): string => (a.display_name && a.display_name !== a.handle ? `${a.display_name} (${a.handle})` : a.handle);
 
 function source(v: unknown): ThemeSource | null {
   const o = obj(v);

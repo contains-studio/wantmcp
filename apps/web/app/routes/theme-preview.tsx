@@ -1,6 +1,7 @@
 import { siteShareImage } from "~/lib/share-image";
 import { Link, redirect } from "react-router";
 import { useRootData } from "~/lib/hooks";
+import { looksTitle } from "~/lib/looks-title";
 import type { Route } from "./+types/theme-preview";
 import { ListView } from "~/components/ListView";
 import { siteOrigin } from "~/lib/config.server";
@@ -58,14 +59,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function ThemePreview({ loaderData }: Route.ComponentProps) {
   const { theme, sample, format, season, origin } = loaderData;
-  const { user } = useRootData();
+  const { user, themes } = useRootData();
   // Not a dead end: start a list in this look (sign-in first when needed). An occasion's own preview starts its gift list.
   const startHref = season ? `/start?occasion=${season.slug}` : `/app/new?${new URLSearchParams({ format, look: theme.slug })}`;
   return (
     <div>
       <div className="wrap flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-[0.9rem]">
         <Link to="/themes" className="link inline-flex min-h-11 items-center text-ink-3">
-          ← Layouts and themes
+          {`← ${looksTitle(themes)}`}
         </Link>
         <span className="text-ink-2">
           <strong className="text-ink">{theme.name}</strong>

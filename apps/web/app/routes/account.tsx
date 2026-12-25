@@ -186,7 +186,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
           <label className="field">
             <span className="label">{themes ? "Username" : "Handle"}</span>
             <input id="handle" name="handle" required minLength={3} maxLength={40} pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{2,39}" defaultValue={user.handle} className="input scroll-mt-28 font-mono" />
-            <span className="hint">Shown on your lists and comments.{themes && " If you change it, links with the old one keep working for 90 days."}</span>
+            <span className="hint">Shown on your lists and comments.{themes && " If you change it, links with the old one keep working for 90 days. After that, someone else can take it."}</span>
           </label>
           <div id="bio" className="grid scroll-mt-24 gap-4 border-t border-line pt-4">
             {/* What agents should know lives in Preferences, one place (SPEC 18.5, review E1). The API keeps bio; no page writes it. */}
@@ -309,10 +309,10 @@ function PublicProfileSection({ user, result, busy }: { user: UserSelf; result?:
       </div>
       <Form method="post" preventScrollReset className="grid gap-4">
         <input type="hidden" name="intent" value="public-profile" />
-        <Field label="Display name" hint="Shown to anyone, with your username" error={mine?.field === "display_name" && mine.error}>
+        <Field label="Display name" hint="Shown with your username once your profile is on." error={mine?.field === "display_name" && mine.error}>
           {(p) => <Input {...p} name="display_name" maxLength={40} defaultValue={user.display_name ?? ""} autoComplete="off" />}
         </Field>
-        <Field label="About" hint="Shown to anyone. No links" error={mine?.field === "about" && mine.error}>
+        <Field label="About" hint="Shown on your profile once it is on. No links." error={mine?.field === "about" && mine.error}>
           {(p) => <Textarea {...p} name="about" maxLength={200} rows={2} defaultValue={user.about ?? ""} />}
         </Field>
         <div className="grid gap-1">
@@ -360,7 +360,9 @@ function Appearance() {
     <section aria-labelledby="appearance-h" className="card grid gap-4 p-5 sm:p-6">
       <div>
         <h2 id="appearance-h" className="text-xl font-semibold">Appearance</h2>
-        <p className="hint mt-1">Your workspace colors follow you across devices. Shared lists keep their own layout and theme.</p>
+        <p className="hint mt-1">
+          {themes ? "Your theme follows you across devices, and only you see it. Lists with a look of their own keep it." : "Your workspace colors follow you across devices. Shared lists keep their own layout and theme."}
+        </p>
       </div>
       {themes && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -377,7 +379,7 @@ function Appearance() {
       <fetcher.Form method="post" className="grid gap-4" aria-busy={pending}>
         <input type="hidden" name="intent" value="appearance" />
         <fieldset disabled={pending}>
-          <legend className="label mb-2">Account theme</legend>
+          <legend className="label mb-2">{themes ? "Your theme" : "Account theme"}</legend>
           <div className="account-palette-grid">
             {ACCOUNT_PALETTES.map((p) => (
               <label key={p.id} className="account-palette-option" style={accountSwatchStyle(p)}>

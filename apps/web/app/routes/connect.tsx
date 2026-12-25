@@ -947,7 +947,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
       {themes && (
         <p className="text-ink-2">
-          Your agent can change how Want looks, too. It reads the guide called themes first.{" "}
+          Your agent can change how Want looks, too. Just ask it.{" "}
           <Link to={user ? "/app/customize" : "/themes/community"} className="link tap-44 inline-block font-medium text-ink">
             {user ? "Customize" : "See themes"}
           </Link>

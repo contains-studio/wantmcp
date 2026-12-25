@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPaused, themeError, themeField } from "./theme-errors.ts";
+import { isFull, isPaused, isUnchanged, notKept, themeError, themeField, unchangedCopy } from "./theme-errors.ts";
 
 const say = (status: number, code: string, message: string, intent: string, details?: unknown) => themeError({ status, code, message, details }, intent);
 
@@ -41,4 +41,32 @@ test("a refusal of one field is told apart, so it can stand beside it", () => {
 test("only the server's own pause counts as paused", () => {
   assert.equal(isPaused({ status: 503, code: "unavailable" }), true);
   for (const e of [{ status: 503, code: "network" }, { status: 500, code: "internal" }, { status: 503, code: "email_unavailable" }]) assert.equal(isPaused(e), false);
+});
+
+test("sharing refused: a copy that is still someone else's says what to do, a theme taken down says so in the page's words", () => {
+  const unchanged = { status: 403, code: "forbidden", message: "This is someone else's theme, unchanged. Change its colors, type or shape first, then publish it as your own; it keeps a credit to theirs" };
+  assert.equal(isUnchanged(unchanged), true);
+  assert.equal(unchangedCopy("brave-heron-1207"), "This is still brave-heron-1207's theme. Ask your agent to change its colors, type or corners, then you can share it.");
+  assert.equal(themeError(unchanged, "publish"), unchangedCopy(null));
+  const down = { status: 403, code: "forbidden", message: "The Want MCP took this theme down, so it can't be published again. You can still use it" };
+  assert.equal(isUnchanged(down), false);
+  assert.equal(themeError(down, "publish"), "The Want MCP took this theme down, so it can't be shared again. You can still use it.");
+});
+
+test("words that look like a web address are refused in the server's own sentences, with the field as the page calls it", () => {
+  const message = "display_name can't contain a link or a web address. If this isn't a web address, put a space after the dot.";
+  assert.equal(say(400, "invalid", message, "public-profile"), "Display name can't contain a link or a web address. If this isn't a web address, put a space after the dot.");
+});
+
+test("two changes that crossed are said as that, whatever was being done", () => {
+  for (const intent of ["rename", "publish", "undo"]) assert.equal(say(409, "conflict", "This theme was being changed at the same time. Try again", intent), "Something else changed this theme at the same moment. Look at it again, then try once more.");
+});
+
+test("a theme from before signing in that couldn't be kept: what and why, and no promise when nobody knows", () => {
+  assert.equal(notKept({ status: 503, code: "unavailable", message: "x" }), "The theme you were using couldn't be kept. Sharing is paused for now.");
+  assert.equal(notKept({ status: 404, code: "not_found", message: "x" }), "The theme you were using couldn't be kept. This theme isn't shared any more.");
+  const full = { status: 429, code: "rate_limited", message: "You have 50 themes, which is as many as an account can keep (themes.max_per_account)" };
+  assert.equal(isFull(full), true);
+  assert.match(notKept(full), /couldn't be kept\. You have as many themes as an account can keep\. Delete one/);
+  for (const err of [new Error("Network connection lost."), null]) assert.match(notKept(err), /may not be on/);
 });

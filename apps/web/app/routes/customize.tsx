@@ -3,27 +3,28 @@
  * here; every theme they have is below. Every control is a plain form, so all of it works without JavaScript; with it,
  * the page asks for a stamp of the theme every two seconds (ThemeWatch) and redraws in place when an agent changes it.
  */
-import { data, Form, Link, useActionData, useNavigation, useRevalidator } from "react-router";
+import { data, Form, Link, redirect, useActionData, useRevalidator } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import type { Route } from "./+types/customize";
 import { CopyButton } from "~/components/CopyButton";
 import { StickerHeading } from "~/components/Sticker";
-import { PromptText, ThemeChange } from "~/components/ThemeForms";
+import { PromptText, Send, ThemeChange, useOnce, useOutcome } from "~/components/ThemeForms";
 import { ThemePreview, ThemeTile } from "~/components/ThemePreview";
 import { Time } from "~/components/Time";
 import { Field, Input, Select } from "~/components/ui";
-import { api } from "~/lib/api.server";
+import { api, ApiError } from "~/lib/api.server";
 import { requireUser } from "~/lib/auth.server";
 import { checkBuild, isStale } from "~/lib/build";
 import { siteOrigin } from "~/lib/config.server";
 import { customizePrompt, EXAMPLE_ASKS } from "~/lib/customize-prompt";
 import { useRootData } from "~/lib/hooks";
 import { afterChange } from "~/lib/prg.server";
+import { askedOnPage } from "~/lib/same-origin";
 import { assertSameOrigin } from "~/lib/session.server";
 import { libraryThemes, themePath, themeStamp, type LibraryTheme } from "~/lib/theme-data";
 import { guestThemeOver, hasThemes, notFound, requireThemes, themeFormError } from "~/lib/themes.server";
-import type { ThemeField } from "~/lib/theme-errors";
-import type { ThemeInput } from "~/lib/types";
+import { isUnchanged, unchangedCopy, type ThemeField } from "~/lib/theme-errors";
+import type { AgentInfo, Theme, ThemeInput } from "~/lib/types";
 import { accountPalette } from "~/themes/account";
 import { resolveLook } from "~/themes/catalogue.server";
 import { isHex, type Tint } from "~/themes/custom";
@@ -37,18 +38,29 @@ export function meta() {
 
 export async function loader({ request }: Route.LoaderArgs) {
   requireThemes(request);
+  const url = new URL(request.url);
+  // Words for the prompt come from this page's own form. From anywhere else they are someone else's words, about to be
+  // pasted to this person's agent as theirs: off with them, before signing in can carry them along.
+  if (url.searchParams.has("ask") && !askedOnPage(request, url.pathname.replace(/\.data$/, ""))) {
+    url.searchParams.delete("ask");
+    throw redirect(url.pathname.replace(/\.data$/, "") + url.search, { headers: PRIVATE });
+  }
   const user = await requireUser(request);
   if (!hasThemes(request, user)) throw notFound();
-  const library = libraryThemes(await api<unknown>(request, "/me/themes"));
+  const [found, agents] = await Promise.all([api<unknown>(request, "/me/themes"), api<AgentInfo[]>(request, "/me/agents").catch(() => null)]);
+  const library = libraryThemes(found);
   // An example's button sends its own words; the field beside them sends what is typed.
-  const ask = (new URL(request.url).searchParams.get("ask") ?? "").slice(0, 300);
+  const ask = (url.searchParams.get("ask") ?? "").slice(0, 300);
   const palette = accountPalette(user.account_theme);
   const looks = Object.entries(user.prefs?.new_list_looks ?? {}).flatMap(([format, slug]) =>
     (format === "shopping" || format === "tasks" || format === "research") && typeof slug === "string" && slug ? [`${FORMAT_NAMES[format]}: ${resolveLook(slug, format).template.name}`] : [],
   );
   return data(
     {
-      ask, library, looks, handle: user.handle, origin: siteOrigin(request), stamp: themeStamp(user),
+      ask, library, looks, noAgent: agents?.length === 0,
+      // What is on under a theme: deleting the theme that is on goes back to this.
+      under: palette.id === "stickerbook" ? null : palette.name,
+      handle: user.handle, origin: siteOrigin(request), stamp: themeStamp(user),
       on: user.theme ?? null, undo: user.theme_can_undo === true, by: user.theme_changed_by ?? null, using: user.theme_changed_with ?? null, at: user.theme_changed_at ?? null, doc: user.theme?.doc ?? paletteDoc(palette), standard: !user.theme && palette.id === "stickerbook",
       startPage: user.prefs?.start_page ?? "lists",
       // Switched on, but not something this site can draw: said, never drawn.
@@ -76,7 +88,7 @@ function colorInput(form: FormData): ThemeInput | null {
   });
 }
 
-type Result = { ok?: true; intent: string; id?: string; error?: string; field?: ThemeField; said?: string; adjusted?: string[] };
+type Result = { ok?: true; intent: string; id?: string; error?: string; field?: ThemeField; said?: string; unchanged?: boolean };
 
 async function act(request: Request): Promise<Result | ReturnType<typeof data<Result>>> {
   assertSameOrigin(request);
@@ -91,8 +103,11 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
     if (intent === "color") {
       const theme = colorInput(form);
       if (!theme) return data({ ...at, error: "Choose a color first." }, 400);
-      const made = await api<{ adjusted?: unknown }>(request, "/me/themes", { method: "POST", body: { name: String(form.get("name") ?? "").trim() || "My color", theme } });
-      return data<Result>({ ok: true, ...at, said: "Your theme is on.", adjusted: Array.isArray(made.adjusted) ? made.adjusted.filter((s) => typeof s === "string").slice(0, 12) : [] }, guestThemeOver(request));
+      const made = await api<{ theme?: Partial<Theme> }>(request, "/me/themes", { method: "POST", body: { name: String(form.get("name") ?? "").trim() || "My color", theme } });
+      // Colors the person didn't choose move all the time; only their own is worth a word, in the mode they see.
+      const got = themeDoc(made.theme?.doc)?.colors[user.appearance === "dark" ? "dark" : "light"].accent;
+      const moved = got !== undefined && got !== String(form.get("accent")).toLowerCase();
+      return data<Result>({ ok: true, ...at, said: moved ? "Your theme is on. We changed your color a little so words stay readable." : "Your theme is on." }, guestThemeOver(request));
     }
     if (intent === "prefs") {
       const prefs = form.has("clear_looks") ? { new_list_looks: null } : { start_page: pick(form.get("start_page"), START_PAGES, "lists") };
@@ -117,10 +132,13 @@ async function act(request: Request): Promise<Result | ReturnType<typeof data<Re
       return { ok: true, ...at };
     }
   } catch (err) {
-    return data({ ...at, ...themeFormError(err, intent) }, 400);
+    return data({ ...at, ...themeFormError(err, intent), ...(intent === "publish" && err instanceof ApiError && isUnchanged(err) ? { unchanged: true } : {}) }, err instanceof ApiError && err.status === 409 ? 409 : 400);
   }
   return data({ ...at, error: "Unknown action" }, 400);
 }
+
+/** After a refusal the page keeps its data, except when the theme changed under it: then it shows what it is now. */
+export const shouldRevalidate = ({ actionStatus, defaultShouldRevalidate }: { actionStatus?: number; defaultShouldRevalidate: boolean }) => actionStatus === 409 || defaultShouldRevalidate;
 
 export async function action({ request }: Route.ActionArgs) {
   const result = await act(request);
@@ -185,22 +203,30 @@ function useThemeWatch(stamp: string) {
 export default function Customize({ loaderData }: Route.ComponentProps) {
   const { on, undo, at, doc, standard, library, unreadable, stamp, startPage, looks } = loaderData;
   const result = useActionData<typeof action>() as Result | undefined;
-  const busy = useNavigation().state !== "idle";
+  const once = useOnce();
   useThemeWatch(stamp);
   const name = on?.name ?? "The standard look";
+  const outcome = useOutcome({ on: name, stamp, failed: !!result?.error });
   const byAgent = loaderData.by === "agent" ? (loaderData.using ?? "Your agent") : null;
   const says = (intent: string) => (result?.intent === intent && !result.id ? result : undefined);
   return (
-    <div className="wrap grid gap-8 py-8 sm:gap-10 sm:py-10">
+    <div className="theme-page wrap grid gap-8 py-8 sm:gap-10 sm:py-10">
       <header className="grid gap-4">
         <StickerHeading sticker="layouts-themes" className="serif text-[2.1rem] leading-tight sm:text-[2.6rem]">
           Make Want yours
         </StickerHeading>
-        <div aria-live="polite">
+        {/* Always here, so a screen reader hears what is put into it. Keyed by the state it speaks of: the same words
+            about a second change are new words. */}
+        <div aria-live="polite" className="grid gap-3 empty:hidden" data-testid="theme-said">
+          {outcome?.text && (
+            <p key={`said-${stamp}`} className="form-ok w-fit max-w-full break-words" tabIndex={-1} data-answer={outcome.intent === "switch" ? undefined : ""}>
+              {outcome.text}
+            </p>
+          )}
           {byAgent && undo && (
-            <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3 pl-4" data-testid="agent-changed">
+            <div key={`by-${stamp}`} className="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3 pl-4" data-testid="agent-changed">
               <p className="mr-auto min-w-0 break-words">
-                <strong className="font-semibold">{byAgent}</strong> changed your theme.
+                <strong className="font-semibold">{byAgent}</strong> changed your theme to {unreadable ?? (on ? on.name : "the standard look")}.
               </p>
               <ThemeChange intent="undo">Undo</ThemeChange>
             </div>
@@ -209,7 +235,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
       </header>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-10">
-        <TellYourAgent ask={loaderData.ask} />
+        <TellYourAgent ask={loaderData.ask} noAgent={loaderData.noAgent} />
 
         <section aria-labelledby="now-h" className="grid min-w-0 gap-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -221,7 +247,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
                 On now
                 {at && (
                   <>
-                    {byAgent ? `, by ${byAgent} ` : ", since "}
+                    {byAgent ? `, by ${byAgent} ` : ", changed "}
                     <Time ts={at} />
                   </>
                 )}
@@ -247,7 +273,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
         </section>
       </div>
 
-      <section id="your-themes" aria-labelledby="library-h" className="grid scroll-mt-24 gap-4">
+      <section id="your-themes" aria-labelledby="library-h" className="grid gap-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="library-h" className="serif text-[1.6rem] leading-tight">
             Your themes
@@ -259,7 +285,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
         {library.length ? (
           <ul className="theme-cards">
             {library.map((t) => (
-              <LibraryCard key={t.id} theme={t} handle={loaderData.handle} origin={loaderData.origin} result={result?.id === t.id ? result : undefined} busy={busy} />
+              <LibraryCard key={t.id} theme={t} handle={loaderData.handle} origin={loaderData.origin} under={loaderData.under} result={result?.id === t.id ? result : undefined} switched={outcome?.intent === "switch"} once={once} />
             ))}
           </ul>
         ) : (
@@ -267,13 +293,13 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
         )}
       </section>
 
-      <FromColor result={says("color")} busy={busy} />
+      <FromColor result={says("color")} once={once} />
 
       <section aria-labelledby="opens-h" className="card grid gap-3 p-5 sm:max-w-xl sm:p-6">
         <h2 id="opens-h" className="text-xl font-semibold">
           Where Want opens
         </h2>
-        <Form method="post" preventScrollReset className="flex flex-wrap items-end gap-2">
+        <Form method="post" preventScrollReset className="flex flex-wrap items-end gap-2" onSubmit={once.onSubmit}>
           <input type="hidden" name="intent" value="prefs" />
           <Field label="First page" className="min-w-[12rem] flex-1">
             {(p) => (
@@ -286,17 +312,15 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
               </Select>
             )}
           </Field>
-          <button className="btn" disabled={busy}>
-            Save
-          </button>
+          <Send busy={once.busy}>Save</Send>
         </Form>
         {looks.length > 0 && (
-          <Form method="post" preventScrollReset className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
+          <Form method="post" preventScrollReset className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3" onSubmit={once.onSubmit}>
             <input type="hidden" name="intent" value="prefs" />
             <p className="mr-auto text-[0.92rem] text-ink-2">New lists start with {looks.join(", ")}.</p>
-            <button name="clear_looks" value="1" className="btn-quiet" disabled={busy}>
+            <Send busy={once.busy} name="clear_looks" value="1" className="btn-quiet">
               Use the standard ones
-            </button>
+            </Send>
           </Form>
         )}
         <Said result={says("prefs")} />
@@ -308,22 +332,17 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
 function Said({ result }: { result?: Result }) {
   return (
     <div aria-live="polite" className="empty:hidden">
-      {result?.error && !result.field && <p className="form-error">{result.error}</p>}
-      {result?.ok && result.said && <p className="form-ok">{result.said}</p>}
-      {!!result?.adjusted?.length && (
-        <ul className="mt-2 grid gap-1 text-[0.88rem] text-ink-2">
-          {result.adjusted.map((s) => (
-            <li key={s} className="break-words">
-              {s}
-            </li>
-          ))}
-        </ul>
+      {result?.error && !result.field && !result.unchanged && <p className="form-error">{result.error}</p>}
+      {result?.ok && result.said && (
+        <p className="form-ok" tabIndex={-1} data-answer="">
+          {result.said}
+        </p>
       )}
     </div>
   );
 }
 
-function TellYourAgent({ ask }: { ask: string }) {
+function TellYourAgent({ ask, noAgent }: { ask: string; noAgent: boolean }) {
   const { mcpUrl } = useRootData();
   const [words, setWords] = useState(ask);
   return (
@@ -359,18 +378,25 @@ function TellYourAgent({ ask }: { ask: string }) {
         ))}
       </Form>
       <PromptText text={customizePrompt(mcpUrl, words)} primary />
-      <p className="text-[0.92rem] text-ink-2">
-        No agent connected yet?{" "}
-        <Link to="/connect" className="link tap-44 inline-block font-medium text-ink">
-          Connect one
-        </Link>
-      </p>
+      {noAgent && (
+        <p className="text-[0.92rem] text-ink-2">
+          No agent connected yet?{" "}
+          <Link to="/connect" className="link tap-44 inline-block font-medium text-ink">
+            Connect one
+          </Link>
+        </p>
+      )}
     </section>
   );
 }
 
-function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: LibraryTheme; handle: string; origin: string; result?: Result; busy: boolean }) {
+type Once = ReturnType<typeof useOnce>;
+
+function LibraryCard({ theme: t, handle, origin, under, result, switched, once: { busy, onSubmit } }: { theme: LibraryTheme; handle: string; origin: string; under: string | null; result?: Result; switched: boolean; once: Once }) {
   const isPublic = t.visibility === "public" && !!t.slug;
+  // Without JavaScript an answer from inside is a new page: open where it happened.
+  const [open, setOpen] = useState(!!result?.field || result?.intent === "publish");
+  const path = themePath({ slug: t.slug ?? "", author: { handle } });
   const facts = [t.made_by === "agent" ? `Made with ${t.made_with ?? "an agent"}` : null, isPublic ? (t.install_count ? `Shared, ${t.install_count.toLocaleString("en-US")} using it` : "Shared") : null].filter(Boolean);
   const hidden = (intent: string) => (
     <>
@@ -379,7 +405,7 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
     </>
   );
   return (
-    <li id={t.id} className="card grid scroll-mt-24 content-start overflow-hidden" data-theme-card={t.name}>
+    <li id={t.id} className="card grid content-start overflow-hidden" data-theme-card={t.name}>
       {t.doc ? <ThemeTile doc={t.doc} className="h-28" /> : <p className="grid h-28 place-items-center bg-sunk p-4 text-center text-[0.88rem] text-ink-2">This theme can't be drawn here.</p>}
       <div className="grid gap-3 border-t border-line p-3.5">
         <div className="grid gap-0.5">
@@ -402,73 +428,86 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
         </div>
         <div className="flex min-h-11 flex-wrap items-center gap-2">
           {t.active ? (
-            <p className="mr-auto font-semibold text-want">On now</p>
+            <p className="mr-auto font-semibold text-want" tabIndex={-1} data-answer={switched && result?.id === t.id ? "" : undefined}>
+              On now
+            </p>
           ) : (
-            <Form method="post" preventScrollReset className="mr-auto">
+            <Form method="post" preventScrollReset className="mr-auto" onSubmit={onSubmit}>
               {hidden("switch")}
-              <button className="btn btn-ghost" disabled={busy || !t.doc}>
+              <Send busy={busy} unavailable={!t.doc}>
                 Use<span className="sr-only"> {t.name}</span>
-              </button>
+              </Send>
             </Form>
           )}
-          {isPublic && <CopyButton text={`${origin}/t/${t.id}`} label="Copy link" doneText="Link copied" className="btn-quiet" shareTitle={t.name} />}
         </div>
-        <Said result={result} />
-        <details className="border-t border-line pt-1" open={result?.field ? true : undefined}>
+        {/* Shared: said where the button was, with the link. */}
+        <Said result={result?.intent === "publish" && result.ok ? undefined : result} />
+        <details className="theme-more border-t border-line pt-1" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary className="btn-quiet -ml-3 w-fit">
             Edit or share<span className="sr-only"> {t.name}</span>
           </summary>
           <div className="grid gap-4 pt-3">
-            <Form method="post" preventScrollReset className="grid gap-3">
+            <Form method="post" preventScrollReset className="grid gap-3" onSubmit={onSubmit}>
               {hidden("rename")}
               {/* Keyed by what they show: a name an agent changed meanwhile replaces the old one instead of being saved over. */}
               <Field label="Name" error={result?.field === "name" && result.error}>{(p) => <Input {...p} key={t.name} name="name" required maxLength={40} defaultValue={t.name} />}</Field>
               <Field label="Description" hint="One line" error={result?.field === "description" && result.error}>
                 {(p) => <Input {...p} key={t.description ?? ""} name="description" maxLength={160} defaultValue={t.description ?? ""} />}
               </Field>
-              <button className="btn w-fit" disabled={busy}>
+              <Send busy={busy} className="btn w-fit">
                 Save
-              </button>
+              </Send>
             </Form>
             <div className="grid gap-2 border-t border-line pt-3">
               {isPublic ? (
                 <>
-                  <p className="text-[0.88rem] break-words text-ink-2">
-                    Shared at{" "}
-                    <Link to={themePath({ slug: t.slug!, author: { handle } })} className="link tap-44 inline-block font-medium text-ink">
-                      its page
+                  <p className="text-[0.88rem] text-ink-2" tabIndex={-1} data-answer={result?.intent === "publish" && result.ok ? "" : undefined} role="status">
+                    Anyone can open it at{" "}
+                    <Link to={path} className="link tap-44 inline-block font-semibold text-ink [overflow-wrap:anywhere]">
+                      {new URL(origin).host}
+                      {path}
                     </Link>
                     .
                   </p>
-                  <Form method="post" preventScrollReset>
-                    {hidden("unpublish")}
-                    <button className="btn" disabled={busy}>
-                      Stop sharing
-                    </button>
-                  </Form>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CopyButton text={`${origin}${path}`} label="Copy link" doneText="Link copied" className="btn" shareTitle={t.name} />
+                    <Form method="post" preventScrollReset onSubmit={onSubmit}>
+                      {hidden("unpublish")}
+                      <Send busy={busy} className="btn-quiet">
+                        Stop sharing
+                      </Send>
+                    </Form>
+                  </div>
                 </>
+              ) : result?.unchanged ? (
+                // Only the server can tell that a copy is still exactly what it was copied from, and only when asked.
+                <p className="text-[0.88rem] break-words text-ink-2" role="alert" tabIndex={-1} data-answer="">
+                  {unchangedCopy(t.source?.author_handle ?? null)}
+                </p>
               ) : (
                 <>
                   <p className="text-[0.88rem] break-words text-ink-2">
-                    Sharing shows the name, the description and your username, <strong className="font-semibold text-ink">{handle}</strong>, to anyone.
+                    Sharing puts this in the public gallery with its name, its description and your username, <strong className="font-semibold text-ink">{handle}</strong>.
                   </p>
-                  <Form method="post" preventScrollReset>
+                  <Form method="post" preventScrollReset onSubmit={onSubmit}>
                     {hidden("publish")}
-                    <button className="btn" disabled={busy || !t.doc}>
+                    <Send busy={busy} unavailable={!t.doc}>
                       Share it with everyone
-                    </button>
+                    </Send>
                   </Form>
                 </>
               )}
             </div>
             <details className="border-t border-line pt-1">
               <summary className="btn-quiet -ml-3 w-fit text-danger">Delete…</summary>
-              <Form method="post" preventScrollReset className="grid gap-2 pt-2">
+              <Form method="post" preventScrollReset className="grid gap-2 pt-2" onSubmit={onSubmit}>
                 {hidden("delete")}
-                <p className="text-[0.88rem] text-ink-2">This can't be undone.{isPublic && " People already using it keep their copy."}</p>
-                <button className="btn btn-danger w-fit" disabled={busy}>
+                {/* For the words that say it is gone. */}
+                <input type="hidden" name="was" value={t.name} />
+                <p className="text-[0.88rem] text-ink-2">This can't be undone.{t.active && ` Want goes back to ${under ?? "the standard look"}.`}{isPublic && " People already using it keep their copy."}</p>
+                <Send busy={busy} className="btn btn-danger w-fit">
                   Delete this theme<span className="sr-only">: {t.name}</span>
-                </button>
+                </Send>
               </Form>
             </details>
           </div>
@@ -478,7 +517,7 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
   );
 }
 
-function FromColor({ result, busy }: { result?: Result; busy: boolean }) {
+function FromColor({ result, once }: { result?: Result; once: Once }) {
   const [draft, setDraft] = useState(() => themeDoc({ v: 1, ...docOf(themeFromColor("#7a4fd0", "soft")) }));
   const form = useRef<HTMLFormElement>(null);
   const redraw = () => {
@@ -494,7 +533,7 @@ function FromColor({ result, busy }: { result?: Result; busy: boolean }) {
           </h2>
           <p className="hint mt-1">No agent needed. The rest is worked out so everything stays readable.</p>
         </div>
-        <Form method="post" preventScrollReset className="grid gap-4" ref={form} onChange={redraw}>
+        <Form method="post" preventScrollReset className="grid gap-4" ref={form} onChange={redraw} onSubmit={once.onSubmit}>
           <input type="hidden" name="intent" value="color" />
           <div className="grid gap-4 min-[420px]:grid-cols-2">
             <Field label="Color">{(p) => <input {...p} type="color" name="accent" defaultValue="#7a4fd0" className="input color-field" />}</Field>
@@ -504,9 +543,9 @@ function FromColor({ result, busy }: { result?: Result; busy: boolean }) {
             <Choice label="Cards" name="card" of={CARD_NAMES} value="raised" />
             <Field label="Name" error={result?.field === "name" && result.error}>{(p) => <Input {...p} name="name" maxLength={40} placeholder="My color" autoComplete="off" />}</Field>
           </div>
-          <button className="btn w-fit" disabled={busy}>
+          <Send busy={once.busy} className="btn w-fit">
             Make this theme
-          </button>
+          </Send>
           <Said result={result} />
         </Form>
       </div>

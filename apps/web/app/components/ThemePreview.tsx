@@ -3,8 +3,20 @@
  * and all three weights of text. A picture, not controls: one image with a name, nothing in it can be focused.
  */
 import type { ThemeColors, ThemeDoc } from "~/lib/types";
-import { nameSeed, scopeStyle, THEME_KEYS, THEME_LABELS, type Scheme } from "~/themes/theme-doc";
+import { nameSeed, scopeStyle, tileStyle, THEME_KEYS, THEME_LABELS, type Scheme } from "~/themes/theme-doc";
+import type { ReactNode } from "react";
 import { LogoMark } from "./Logo";
+
+/** Something drawn in one mode. `mode` null: in both, of which the device's own setting shows one, without a script. */
+export function ByDevice({ mode, children }: { mode: Scheme | null; children: (mode: Scheme) => ReactNode }) {
+  if (mode) return children(mode);
+  return (
+    <>
+      <div className="when-light">{children("light")}</div>
+      <div className="when-dark">{children("dark")}</div>
+    </>
+  );
+}
 
 export function ThemePreview({ doc, mode, name, large = false }: { doc: ThemeDoc; mode: Scheme; name: string; large?: boolean }) {
   return (
@@ -47,7 +59,7 @@ export function ThemeTile({ doc, className = "" }: { doc: ThemeDoc; className?: 
   return (
     <span className={`theme-pair ${className}`} aria-hidden="true">
       {(["light", "dark"] as const).map((mode) => (
-        <span key={mode} className="theme-scope theme-mini" style={scopeStyle(doc, mode)}>
+        <span key={mode} className="theme-scope theme-mini" style={tileStyle(doc, mode)}>
           <span className="font-display text-[1.05rem] font-bold tracking-[-0.02em]">Aa</span>
           <span className="theme-mini-card">
             <span className="h-1.5 w-4/5 rounded-full bg-ink" />

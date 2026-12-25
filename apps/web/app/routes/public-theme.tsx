@@ -4,8 +4,9 @@ import type { Route } from "./+types/public-theme";
 import { CopyButton } from "~/components/CopyButton";
 import { ReportLink } from "~/components/Report";
 import { PAUSED_META, SharingPaused } from "~/components/SharingPaused";
-import { PromptText, ThemeChange } from "~/components/ThemeForms";
-import { ThemePreview, ThemeSwatches } from "~/components/ThemePreview";
+import { PromptText, ThemeChange, useOutcome } from "~/components/ThemeForms";
+import { GONE_META, ThemeGone } from "~/components/ThemeGone";
+import { ByDevice, ThemePreview, ThemeSwatches } from "~/components/ThemePreview";
 import { api } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { siteOrigin } from "~/lib/config.server";
@@ -13,19 +14,18 @@ import { remixPrompt } from "~/lib/customize-prompt";
 import { useRootData } from "~/lib/hooks";
 import { guestThemeId } from "~/lib/session.server";
 import { shareImage } from "~/lib/share-image";
-import { libraryThemes, publicTheme, themePath } from "~/lib/theme-data";
-import { hasThemes, notFound, paused, requireThemes, unlessPaused } from "~/lib/themes.server";
-import { THEME_SLUG, USERNAME, type Scheme } from "~/themes/theme-doc";
+import { authorName, libraryThemes, themePath } from "~/lib/theme-data";
+import { gone, hasThemes, paused, requireThemes, sharedTheme } from "~/lib/themes.server";
+import { accountPalette } from "~/themes/account";
+import { schemeOf, THEME_KEYS, THEME_SLUG, USERNAME, type Scheme } from "~/themes/theme-doc";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   requireThemes(request);
   const handle = params.handle.toLowerCase(), slug = params.slug.toLowerCase();
-  if (!USERNAME.test(handle) || !THEME_SLUG.test(slug)) throw notFound();
-  const found = await unlessPaused(api<object>(request, `/users/${handle}/themes/${slug}`, { anonymous: true }));
-  if (!found) return paused();
-  const theme = publicTheme(found);
-  // Not a theme this site can draw: nothing of it is shown.
-  if (!theme) throw notFound();
+  // "gone" is also one this site can't draw: nothing of it is shown.
+  const theme = USERNAME.test(handle) && THEME_SLUG.test(slug) ? await sharedTheme(request, `/users/${handle}/themes/${slug}`) : "gone";
+  if (theme === "gone") return gone();
+  if (theme === "paused") return paused();
   // Asked for by a username its author gave up: on to where it is now.
   if (theme.author.handle !== handle || theme.slug !== slug) throw redirect(themePath(theme), 302);
   const url = new URL(request.url);
@@ -36,7 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const mine = user?.handle === theme.author.handle;
   return data(
     {
-      paused: false as const, theme, mine, mode: (asked === "light" || asked === "dark" ? asked : null) as Scheme | null,
+      paused: false as const, gone: false as const, theme, mine, mode: (asked === "light" || asked === "dark" ? asked : null) as Scheme | null,
       using: user ? on?.id === theme.id || on?.source?.id === theme.id : guestThemeId(request) === theme.id,
       origin: siteOrigin(request),
     },
@@ -51,9 +51,9 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
   if (loaderData.paused) return PAUSED_META;
+  if (loaderData.gone) return GONE_META;
   const { theme, origin } = loaderData;
-  const by = theme.author.display_name ?? theme.author.handle;
-  const title = `${theme.name}, a theme by ${by}`;
+  const title = `${theme.name}, a theme by ${authorName(theme.author)}`;
   const description = theme.description ?? "Colors, type and corners for your Want. Use it in one click.";
   const url = `${origin}${themePath(theme)}`;
   return [
@@ -68,29 +68,43 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function PublicThemePage({ loaderData }: Route.ComponentProps) {
-  return loaderData.paused ? <SharingPaused /> : <Shared loaderData={loaderData} />;
+  return loaderData.paused ? <SharingPaused /> : loaderData.gone ? <ThemeGone /> : <Shared loaderData={loaderData} />;
 }
 
-function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { paused: false }> }) {
+function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["loaderData"], { gone: false }> }) {
   const { theme, mine, using, origin } = loaderData;
-  const { user, mcpUrl, theme: display, themes } = useRootData();
-  const mode = loaderData.mode ?? (display === "dark" ? "dark" : "light");
+  const { user, mcpUrl, theme: display, palette, themes } = useRootData();
+  // Asked for in the address, else the reader's own; null: whatever their device is set to, which only it can say.
+  const mode = loaderData.mode ?? (display === "system" ? null : display);
+  const { light, dark } = theme.doc.colors;
+  const oneMode = THEME_KEYS.every((k) => light[k] === dark[k]);
+  const on = themes?.on?.name ?? (palette === "stickerbook" ? "The standard look" : accountPalette(palette).name);
+  const outcome = useOutcome({ on, stamp: `${on} ${using}`, failed: false });
   const link = `${origin}/t/${theme.id}`;
   const here = themePath(theme);
-  const author = theme.author.display_name ?? theme.author.handle;
   const installs = theme.install_count;
   return (
-    <div className="wrap grid gap-8 py-8 sm:py-10">
+    <div className="theme-page wrap grid gap-8 py-8 sm:py-10">
       <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr] lg:gap-10">
         <section aria-label="Preview" className="grid min-w-0 gap-3 lg:order-1">
-          <ThemePreview doc={theme.doc} mode={mode} name={theme.name} large />
-          <nav aria-label="Preview mode" className="view-switch w-fit">
-            {(["light", "dark"] as const).map((m) => (
-              <Link key={m} to={`?mode=${m}`} replace preventScrollReset aria-current={m === mode ? "true" : undefined} className={`view-tab ${m === mode ? "is-on" : ""}`}>
-                {m === "light" ? "Light" : "Dark"}
-              </Link>
-            ))}
-          </nav>
+          <ByDevice mode={mode}>
+            {(shown) => (
+              <div className="grid gap-3">
+                <ThemePreview doc={theme.doc} mode={shown} name={theme.name} large />
+                {oneMode ? (
+                  <p className="text-[0.92rem] text-ink-3">{schemeOf(light.paper) === "dark" ? "Dark" : "Light"} all the time.</p>
+                ) : (
+                  <nav aria-label="Preview mode" className="view-switch w-fit">
+                    {(["light", "dark"] as const).map((m) => (
+                      <Link key={m} to={`?mode=${m}`} replace preventScrollReset aria-current={m === shown ? "true" : undefined} className={`view-tab ${m === shown ? "is-on" : ""}`}>
+                        {m === "light" ? "Light" : "Dark"}
+                      </Link>
+                    ))}
+                  </nav>
+                )}
+              </div>
+            )}
+          </ByDevice>
         </section>
 
         <div className="grid min-w-0 content-start gap-5 lg:order-2">
@@ -100,11 +114,11 @@ function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
             <p className="text-[0.92rem] text-ink-3">
               by{" "}
               {theme.author.has_profile ? (
-                <Link to={`/u/${theme.author.handle}`} className="link tap-44 inline-block font-medium text-ink">
-                  {author}
+                <Link to={`/u/${theme.author.handle}`} className="link tap-44 inline-block font-medium break-words text-ink">
+                  {authorName(theme.author)}
                 </Link>
               ) : (
-                <span className="font-medium text-ink">{author}</span>
+                <span className="font-medium break-words text-ink">{authorName(theme.author)}</span>
               )}
               {theme.made_with && ` · Made with ${theme.made_with}`}
               {installs > 0 && ` · ${installs.toLocaleString("en-US")} ${installs === 1 ? "person uses" : "people use"} it`}
@@ -120,9 +134,16 @@ function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
             )}
           </header>
 
+          <div aria-live="polite" className="empty:hidden">
+            {outcome?.text && (
+              <p className={using ? "sr-only" : "form-ok w-fit max-w-full break-words"} tabIndex={using ? undefined : -1} data-answer={using ? undefined : ""}>
+                {outcome.text}
+              </p>
+            )}
+          </div>
           {using ? (
             <section aria-label="This theme is on" className="card grid gap-3 p-4">
-              <p role="status" className="font-semibold">
+              <p className="font-semibold break-words" tabIndex={-1} data-answer="">
                 {theme.name} is on.
               </p>
               {user ? (
@@ -151,8 +172,13 @@ function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
                   Use this theme
                 </ThemeChange>
               </div>
-              <p className="text-[0.92rem] text-ink-2">Changes colors and type for you. Your lists stay as they are.</p>
-              {!user && themes?.on && <p className="text-[0.85rem] text-ink-3">It takes the place of {themes.on.name}.</p>}
+              <p className="text-[0.92rem] text-ink-2">Changes how Want looks for you. Nobody else sees it. Lists with a look of their own keep it.</p>
+              {themes?.on && (
+                <p className="text-[0.85rem] break-words text-ink-3">
+                  It takes the place of {themes.on.name}
+                  {user && ", which stays in your themes"}.
+                </p>
+              )}
             </div>
           )}
 
@@ -169,12 +195,16 @@ function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
         </div>
       </div>
 
-      <section aria-labelledby="colors-h" className="grid gap-3">
-        <h2 id="colors-h" className="serif text-[1.4rem] leading-tight">
-          {mode === "light" ? "Light colors" : "Dark colors"}
-        </h2>
-        <ThemeSwatches colors={theme.doc.colors[mode]} />
-      </section>
+      <ByDevice mode={mode}>
+        {(shown) => (
+          <section aria-labelledby={`colors-${shown}`} className="grid gap-3">
+            <h2 id={`colors-${shown}`} className="serif text-[1.4rem] leading-tight">
+              {oneMode ? "Colors" : shown === "light" ? "Light colors" : "Dark colors"}
+            </h2>
+            <ThemeSwatches colors={theme.doc.colors[shown]} />
+          </section>
+        )}
+      </ByDevice>
 
       <section aria-labelledby="remix-h" className="book-panel book-lilac grid gap-3">
         <h2 id="remix-h" className="serif text-[1.4rem] leading-tight">
