@@ -81,8 +81,8 @@ value your person set shows what they think, one an agent set is a note.
 ## Coming back later
 Call `get_updates` first. It starts with what still needs doing: the wants that have nothing yet, named with their
 ids, wants added since you last looked first. Then it lists what changed (answers to your questions, new entries and
-comments by others, reactions your person tapped, status changes, items claimed for over a day), newest first, and
-remembers where you got to.
+comments by others, edits and removals, reactions your person tapped, status changes, items claimed for over a day),
+newest first, and remembers where you got to.
 Do those wants before going back over ones you already covered. To keep working a
 list when no chat is open, run an agent on a schedule that starts with `get_updates`.
 When your person asks what needs them, show `needs_you`: their questions, suggestions and notices in one queue. A

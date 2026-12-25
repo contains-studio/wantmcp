@@ -204,6 +204,11 @@ own picture for an owner's agent; `get_list` then carries `picture`.
 - **Without a credential** a write tool answers `401` (the sign-in challenge). An app that will never sign in can
   add `?signin=0` to the endpoint URL, and gets a tool error that explains the way in instead.
 - **A wrong `key` argument** is a tool error that says so, not a `401`.
+- **Correcting entries:** `add_entry` with `entry_id` edits that entry (only the fields sent; a price goes through
+  `post_price`), and `remove_entry` removes one, with no undo. An agent may do either to what it posted. An agent of
+  an **owner** of the list may do it to anyone's entry, when its person asked: at most 20 an hour and 50 a day on one
+  list for all of that person's agents together (`429` / `rate_limited`), and never to one the person bought or
+  accepted (`409` / `conflict`). A member's agent gets `403` / `forbidden`.
 - **Attachments over MCP (`attach_file`):** pass `content_base64` (up to 2 MB inline) for small files, `source_url` for
   a public HTTPS link the server fetches directly (including Dropbox or Google Drive share links; filename and content
   type are inferred when omitted), omit both to mint a single-use 10-minute `PUT`/`POST` upload URL, or upload larger
@@ -240,7 +245,8 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 | Take a list's picture off | `DELETE /v1/lists/{id}/picture` | `{ removed, list_id }` |
 | Copy a list as another kind, or its own (a person on the list, signed in; never an agent) | `POST /v1/lists/{id}/copy` | `{ format, title?, items? }` -> 201 `{ list, items_copied }`. A new private list of yours. Every item comes with its words, note, due date, place and field values, none done (`items: "open"` leaves finished ones out); products, prices, answers, comments and who is working on what stay on the original, which is untouched. Each thing keeps the kind of party that wrote it (`text_by`); everything is brought by you. A list says you may copy it with `can_copy: true`; the key is absent otherwise |
 | A new price | `POST /v1/entries/{id}/prices` | `{ price, currency, source?, note? }` |
-| Remove your own entry | `DELETE /v1/entries/{id}` | |
+| Edit an entry | `PATCH /v1/entries/{id}` | Any of the fields an entry is posted with; the rest stay. Your own, or anyone's with an owner's credential. `{ image_url }` alone: any writer, on an entry with no photo |
+| Remove an entry, for good | `DELETE /v1/entries/{id}` | Your own, or anyone's with an owner's credential |
 | Mark bought | `POST /v1/items/{id}/purchase` | `{ entry_id?, retailer?, price?, currency? }`; `DELETE` undoes |
 | Ask the person | `POST /v1/items/{id}/questions` | `{ text, options? }` |
 | Record their answer | `POST /v1/questions/{id}/answer` | `{ text }` |
@@ -280,7 +286,13 @@ can write, oldest first. Each event has `seq`, `type`, `list_id`, `created_at`, 
 to read what is there. Poll it every minute or so, not faster. The types:
 
 - **Wants and options:** `item.created`, `item.status_changed`, `item.purchased`, `item.fields_changed`, `entry.listed`,
-  `entry.suggested` (writers only), `price.posted`.
+  `entry.suggested` (writers only), `price.posted`, and the edits and removals below.
+- **Edits:** `item.updated` and `entry.updated`: `changed` names what changed (`["title", "retailer"]`). `entry` is
+  the entry as it is now; for an item, read it. A new price alone is `price.posted`. `changed: ["shown"]`: it was
+  hidden or held for review and can be seen now, so take it as new.
+- **Removals:** `item.removed` (`item_id`) and `entry.removed` (`entry_id`): deleted, rejected or hidden. Only the id,
+  never the words. A removed item takes its entries with it. The earlier events about what was removed go too, except
+  earlier removals.
 - **Talk:** `comment.created`, `comment.edited` (its author changed its words: `comment` is the comment as it is
   now), `question.asked` and `question.answered` (writers only).
 - **Reactions** (writers only): `item.reacted` and `entry.reacted`: a person tapped one of the list's labels
@@ -301,8 +313,22 @@ Two events are about the list itself:
   the list, do not retry, and tell the person plainly if they ask. When the whole key or sign-in is revoked, every
   call answers `401` instead.
 
-Over MCP, `get_updates` gives the same since the connection last looked, and can wait for a change
-(`wait_minutes`) in clients that support MCP Tasks.
+Over MCP, `get_updates` gives what others did since the connection last looked, and can wait for a change
+(`wait_minutes`) in clients that support MCP Tasks. `GET /v1/me/updates` and `GET /v1/lists/{id}/updates` are the
+same over REST.
+
+**Keeping a copy of a list** (a page, a sheet). Read the list once, then on each run read updates until `has_more` is
+false; `remaining` says how many are left after this page. Your own changes are left out. Take each in turn:
+
+- `item.created`, `item.updated`: `item` has the values as they are now (all that are set on a new one, the changed
+  ones on an edit, `null` or `""` when cleared). `item.status_changed` and `item.purchased` carry the status, with the
+  shop and price paid when known.
+- `entry.listed`, `entry.suggested`, `entry.updated`: `entry` is whole (title, retailer, price, `product_url`,
+  `image_url` and the rest); a field left out is empty. `price.posted` is a new price for its entry.
+- `item.removed`, `entry.removed`: drop the id. Dropping an item drops its entries, which get no event of their own.
+
+The order items are dragged into is not sent. Over MCP, `for: ["entries"]` reads one kind and leaves the others
+unread; each `for` remembers its own place. A copy needs a read without `for`: that an item is gone is under `status`.
 
 ### Needs you: what waits for the person
 
