@@ -260,6 +260,96 @@ test("Flat Checklist: drag via .reorder-handle reorders open items and persists 
   await expect(titles()).toHaveText(["Third flat item", "First flat item", "Second flat item"]);
 });
 
+test("Flat list: a move made while the last one's answer is being drawn stays where it was put", async ({ page }) => {
+  test.setTimeout(120_000);
+  // React draws in small tasks, and a key press can land before any of them. `beforeTask` runs ahead of each one, so the
+  // press below is tried at every such moment instead of waiting for luck.
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage")!;
+    Object.defineProperty(MessagePort.prototype, "onmessage", {
+      ...own,
+      set(this: MessagePort, run: ((e: MessageEvent) => void) | null) {
+        own.set!.call(this, run && ((e: MessageEvent) => {
+          (window as unknown as { beforeTask?: () => void }).beforeTask?.();
+          run.call(this, e);
+        }));
+      },
+    });
+  });
+  await signIn(page, freshEmail("flat-race"));
+  const id = await createList(page, { format: "Tasks", title: "Flat race" });
+  await page.goto(`/l/${id}`);
+  for (const text of ["Alpha", "Beta", "Gamma"]) {
+    const form = page.locator("#add-item form");
+    await form.locator('input[name="text"]').fill(text);
+    await form.getByRole("button", { name: /^Add\b/ }).click();
+    await expect(page.locator(".item-section .item-title", { hasText: text })).toBeVisible();
+  }
+  await page.locator('.items-region[data-reorder-ready="1"]').waitFor();
+  const { tried, jumps } = await page.evaluate(async () => {
+    const w = window as unknown as { beforeTask?: () => void };
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const order = () => [...document.querySelectorAll(".items-region [data-reorder-item] .item-title")].map((e) => e.textContent!.trim()[0]).join("");
+    let answers = 0;
+    let held: Promise<unknown> | undefined;
+    const real = window.fetch;
+    window.fetch = async (...a) => {
+      await held;
+      const res = await real(...a);
+      answers++;
+      return res;
+    };
+    /** Moves Gamma one place, and says which order that is. */
+    const press = () => {
+      const now = order();
+      const up = now.indexOf("G") > 0;
+      const rest = now.replace("G", "");
+      const to = now.indexOf("G") + (up ? -1 : 1);
+      const row = [...document.querySelectorAll(".items-region [data-reorder-item]")].find((e) => e.querySelector(".item-title")!.textContent!.includes("Gamma"))!;
+      row.querySelector("[data-reorder-handle]")!.dispatchEvent(new KeyboardEvent("keydown", { key: up ? "ArrowUp" : "ArrowDown", bubbles: true, cancelable: true }));
+      return rest.slice(0, to) + "G" + rest.slice(to);
+    };
+    const settled = async () => {
+      for (let last = -1; last !== answers; ) {
+        last = answers;
+        await wait(200);
+      }
+    };
+    const jumps: string[] = [];
+    let tried = 0;
+    for (let nth = 0; nth < 8; nth++) {
+      const before = answers;
+      press();
+      let release = () => {};
+      const wanted = await new Promise<string | null>((done) => {
+        let tasks = 0;
+        // Counted from the last answer on: the move's own, then the page's data again.
+        w.beforeTask = () => {
+          if (answers < before + 2 || tasks++ < nth) return;
+          w.beforeTask = undefined;
+          // The new move's answer waits, so what is on the page meanwhile is the page's own doing.
+          held = new Promise<void>((r) => (release = r));
+          done(press());
+        };
+        setTimeout(() => done(null), 1_000);
+      });
+      w.beforeTask = undefined;
+      if (wanted) {
+        tried++;
+        await wait(100);
+        if (order() !== wanted) jumps.push(`task ${nth}: ${order()} instead of ${wanted}`);
+      }
+      release();
+      held = undefined;
+      await settled();
+      if (wanted && order() !== wanted) jumps.push(`task ${nth}: ${order()} in the end instead of ${wanted}`);
+    }
+    return { tried, jumps };
+  });
+  expect(jumps).toEqual([]);
+  expect(tried).toBeGreaterThan(1);
+});
+
 test("Board: same-column drag reorders cards by priority while cross-column drag still updates status", async ({ page }) => {
   await signIn(page, DEMO);
   await page.goto("/l/lst_remodel");

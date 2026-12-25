@@ -22,7 +22,7 @@ import { PlannerView, type PlannerCollection } from "~/components/PlannerView";
 import { ItemIndex } from "~/components/ItemIndex";
 import { useListReorder, type ReorderMeta } from "~/components/ListReorder";
 import { agendaDateHeading } from "~/lib/agenda";
-import { applyOptimisticOrder } from "~/lib/reorder";
+import { answersOrder, applyOptimisticOrder, type ReorderAnswer } from "~/lib/reorder";
 import { hasDatedItems } from "~/lib/calendar";
 import { fieldName } from "~/lib/fields";
 import { stampTzOffset } from "~/lib/due";
@@ -135,11 +135,12 @@ export function ListView(props: ListViewProps) {
   const [flatPendingOrder, setFlatPendingOrder] = useState<string[] | null>(null);
   const [flatReorderError, setFlatReorderError] = useState<string | null>(null);
   const [flatAnnouncement, setFlatAnnouncement] = useState("");
-  const flatReorderFetcher = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
+  const flatReorderFetcher = useFetcher<ReorderAnswer>();
   const flatInFlightRef = useRef<string[] | null>(null);
   useEffect(() => {
     if (flatReorderFetcher.state !== "idle" || !flatInFlightRef.current) return;
     const done = flatInFlightRef.current;
+    if (!answersOrder(flatReorderFetcher.data, done)) return;
     flatInFlightRef.current = null;
     if (flatReorderFetcher.data?.error) setFlatReorderError(flatReorderFetcher.data.error);
     setFlatPendingOrder((prev) => (prev === done ? null : prev));
