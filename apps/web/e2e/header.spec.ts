@@ -1,13 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { freshEmail, resetMock, signIn } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
 
-test("the ink of ShareList lines up with the handshake and fits beside the links @phone", async ({ page, isMobile }) => {
-  await page.goto("/icon");
-  await page.evaluate(() => document.fonts.ready);
-  const brand = page.locator(".header-brand");
+async function expectAlignedInk(brand: Locator) {
   // The SVG and the type both include padding. Compare painted rows, not their element boxes.
   const png = await brand.screenshot({ scale: "css", animations: "disabled" });
   const [mark, name] = await brand.evaluate(async (el, base64) => {
@@ -35,6 +32,22 @@ test("the ink of ShareList lines up with the handshake and fits beside the links
   expect(mark!.bottom - mark!.top).toBeGreaterThan(22);
   expect(Math.abs(mark!.top - name!.top)).toBeLessThanOrEqual(1);
   expect(Math.abs(mark!.bottom - name!.bottom)).toBeLessThanOrEqual(1);
+}
+
+test("the ink of ShareList lines up with the handshake and fits beside the links @phone", async ({ page, context, isMobile, baseURL }) => {
+  const brand = page.locator(".header-brand");
+  await page.goto("/icon");
+  await page.evaluate(() => document.fonts.ready);
+  await expectAlignedInk(brand);
+  // In a dark palette the three strokes at the top must remain visible.
+  await context.addCookies([
+    { name: "wm_palette", value: "cobalt", url: baseURL! },
+    { name: "wm_theme", value: "dark", url: baseURL! },
+  ]);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "cobalt");
+  await page.evaluate(() => document.fonts.ready);
+  await expectAlignedInk(brand);
   if (isMobile) {
     await signIn(page, freshEmail("header"));
     for (const width of [390, 340, 320]) {

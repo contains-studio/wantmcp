@@ -25,8 +25,12 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await expect(pick.getByRole("radio")).toHaveCount(4);
   await expect(pick.getByText("Background")).toHaveCount(0);
   await expect(pick.locator('[name="background"]')).toHaveCount(0);
-  for (const drawing of await pick.locator(".icon-option img").all()) {
-    const alpha = await drawing.evaluate(async (img: HTMLImageElement) => {
+  const drawings = pick.locator(".icon-option image");
+  await expect(drawings).toHaveCount(4);
+  for (const drawing of await drawings.all()) {
+    const alpha = await drawing.evaluate(async (source) => {
+      const img = new Image();
+      img.src = source.getAttribute("href")!;
       await img.decode();
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d")!;
@@ -36,7 +40,7 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
     expect(alpha).toEqual([0, 255, 0]);
   }
   await pick.getByLabel("Two agents", { exact: true }).check();
-  await expect(pick.locator("img").first()).toHaveAttribute("src", "/icons/agents.svg");
+  await expect(pick.locator("image").first()).toHaveAttribute("href", "/icons/agents.svg");
   await expect(mark).toHaveAttribute("href", "/icons/team.svg");
   await pick.getByRole("button", { name: "Save icon" }).click();
   await expect(saved).toBeVisible();
@@ -75,7 +79,7 @@ test("a saved pairing survives the switch to transparent icons and a dark palett
   await page.keyboard.press("Escape");
   await expect(page.locator(".mark-tray")).toBeHidden();
   await expect(page.locator(".mark-trigger image")).toHaveAttribute("href", "/icons/partner.svg");
-  await expect(pick.locator("img").first()).toHaveAttribute("src", "/icons/partner.svg");
+  await expect(pick.locator("image").first()).toHaveAttribute("href", "/icons/partner.svg");
   await pick.getByRole("button", { name: "Save icon" }).click();
   await expect(pick.getByRole("status")).toHaveText("Icon saved.");
   expect((await context.cookies()).find(c => c.name === "sl_icon")?.value).toBe("partner");
