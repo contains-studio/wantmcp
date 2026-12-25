@@ -24,6 +24,11 @@ test("anything that could leave the site falls back to /app", () => {
     "evil.example",
     "",
     "/%E0%A4%A",
+    // A dot segment goes away when the address is resolved, and leaves the two slashes behind.
+    "/.//evil.example",
+    "/x/..//evil.example",
+    "/%2e//evil.example",
+    "/x/%2E%2e//evil.example",
     "/" + "a".repeat(600),
   ]) {
     assert.equal(safeNext(bad), "/app", JSON.stringify(bad));

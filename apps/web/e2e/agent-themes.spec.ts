@@ -153,6 +153,19 @@ test("a post from another site changes nothing", async ({ page, context }) => {
   expect(await themeCookie(context)).toBeUndefined();
 });
 
+test("where to go next, or back to, never leaves the site", async ({ page, baseURL }) => {
+  const away = ["/.//evil.example", "/x/..//evil.example", "/%2e//evil.example"];
+  for (const back of away) {
+    const res = await page.request.post("/theme/change", { form: { intent: "reset", back }, headers: { origin: baseURL! }, maxRedirects: 0 });
+    expect(res.headers()["location"], back).toBe("/");
+  }
+  await signIn(page, freshEmail("next"));
+  for (const next of away) {
+    const res = await page.request.get(`/login?next=${encodeURIComponent(next)}`, { maxRedirects: 0 });
+    expect(res.headers()["location"], next).toBe("/app");
+  }
+});
+
 test("without JavaScript: use, undo, switch, rename, share, stop sharing, delete, make one and go back", async ({ browser }) => {
   const { ctx, page } = await withoutScripts(browser);
   await signIn(page, freshEmail("no-js"));
