@@ -39,7 +39,7 @@ export default {
         a: "On your list, with who looked, when, and whether it was read on the store's own page. The history stays.",
       },
       {
-        q: "Does The Want MCP watch prices?",
+        q: "Does ShareList watch prices?",
         a: "Your agent or a scheduled API-key routine checks prices. Routines tell you on price drops, back-in-stock items, or [your number](/for/wait-for-the-right-price).",
       },
       {

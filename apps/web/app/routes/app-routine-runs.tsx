@@ -15,7 +15,7 @@ import { AgentRunRow } from "~/components/RoutineHistory";
 import { Time } from "~/components/Time";
 
 export function meta() {
-  return [{ title: "Routine history · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Routine history · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {

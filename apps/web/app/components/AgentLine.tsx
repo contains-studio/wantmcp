@@ -5,7 +5,7 @@ import { useState } from "react";
  * set the list up by itself). The words are the owner's, written as the person would say them, so
  * they can be pasted to an agent as they are. Tapping copies them and says what to do next.
  */
-export const AGENT_LINE = "set up wantmcp.com for keeping track of the things I want";
+export const AGENT_LINE = "set up sharelist.app for keeping track of the things I want";
 
 async function copyText(text: string): Promise<boolean> {
   try {

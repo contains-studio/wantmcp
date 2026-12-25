@@ -22,7 +22,7 @@ import type {
 } from "~/lib/types";
 
 export function meta() {
-  return [{ title: "Import from Notion · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Import from Notion · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 const COLUMN_ROLES: ReadonlyArray<readonly [NotionColumnRole, string]> = [
@@ -37,7 +37,7 @@ const COLUMN_ROLES: ReadonlyArray<readonly [NotionColumnRole, string]> = [
   ["top_url", "Top URL (export)"],
   ["decision", "Decision (export)"],
   ["top_answer", "Top answer (export)"],
-  ["want_link", "Want link"],
+  ["want_link", "ShareList link"],
   ["ignore", "Ignore column"],
 ];
 
@@ -106,7 +106,7 @@ export async function action({ request }: Route.ActionArgs) {
   const destination = String(form.get("destination") ?? "new");
   const listId = destination === "existing" ? String(form.get("list_id") ?? "").trim() : "";
   if (destination === "existing" && !listId) {
-    return data({ error: "Choose an existing Want list to import into." }, 400);
+    return data({ error: "Choose a list to import into." }, 400);
   }
 
   const rawCols = String(form.get("columns_json") ?? "");
@@ -205,7 +205,7 @@ export default function ImportNotion({ loaderData }: Route.ComponentProps) {
         </Link>
         <StickerHeading sticker="send-changes">Import from Notion</StickerHeading>
         <p className="text-ink-2">
-          Turn a Notion database or checklist into a Want list that you and your agents can work on, with optional live sync.
+          Turn a Notion database or checklist into a list on ShareList that you and your agents can work on, with optional live sync.
         </p>
       </div>
 
@@ -382,7 +382,7 @@ function ImportPreviewForm({
               checked={destination === "new"}
               onChange={() => setDestination("new")}
             />
-            <span>Create a new Want list</span>
+            <span>Create a new list in ShareList</span>
           </label>
           {lists.length > 0 && (
             <label className="check">
@@ -393,7 +393,7 @@ function ImportPreviewForm({
                 checked={destination === "existing"}
                 onChange={() => setDestination("existing")}
               />
-              <span>Import into an existing Want list (updates previously imported items)</span>
+              <span>Use an existing list and update items you imported before</span>
             </label>
           )}
         </fieldset>
@@ -444,7 +444,7 @@ function ImportPreviewForm({
           </div>
         ) : (
           <label className="field">
-            <span className="label">Target Want list</span>
+            <span className="label">Target list</span>
             <select name="list_id" className="select" required>
               <option value="">Choose a list…</option>
               {lists.map((l) => (
@@ -561,7 +561,7 @@ function ImportPreviewForm({
         )}
 
         <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
-          {busy ? "Importing…" : "Import into Want list"}
+          {busy ? "Importing…" : "Import into ShareList"}
         </button>
       </Form>
     </section>

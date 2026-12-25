@@ -7,10 +7,10 @@ const md = readFileSync(new URL("../content/developers.md", import.meta.url), "u
 
 test("the guide reads into three ways in, its sections and code in several languages", () => {
   const g = readGuide(md);
-  assert.equal(g.title, "Build with The Want MCP");
+  assert.equal(g.title, "Build with ShareList");
   assert.equal(g.ways.length, 3);
   assert.deepEqual(g.ways.map((w) => w.href), ["#1-no-account-first", "#2-sign-in", null]);
-  assert.ok(g.ways[2].text.includes("https://wantmcp.com/connect/key?app="), "the key way names /connect/key");
+  assert.ok(g.ways[2].text.includes("https://sharelist.app/connect/key?app="), "the key way names /connect/key");
   const noAccount = g.code!.groups.find((x) => x.topic === "no account first")!;
   assert.deepEqual(noAccount.variants.map((v) => v.lang), ["curl", "TypeScript", "Swift"]);
   assert.deepEqual(g.code!.groups.find((x) => x.topic.startsWith("sign in"))!.variants.map((v) => v.lang), ["TypeScript", "Swift"]);

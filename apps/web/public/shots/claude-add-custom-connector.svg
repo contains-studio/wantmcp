@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 348" role="img" aria-labelledby="title">
+  <title id="title">Choose Sign in now under Authentication</title>
+  <rect width="760" height="348" fill="#fff"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" fill="#2d2532">
+    <text x="34" y="51" font-size="29" font-weight="600">Authentication</text>
+    <rect x="24" y="75" width="712" height="77" rx="16" fill="#f6effa" stroke="#624076" stroke-width="4"/>
+    <g fill="none" stroke="#86838a" stroke-width="3">
+      <circle cx="67" cy="114" r="16" stroke="#583368"/>
+      <circle cx="67" cy="202" r="16"/>
+      <circle cx="67" cy="290" r="16"/>
+    </g>
+    <circle cx="67" cy="114" r="9" fill="#583368"/>
+    <g font-size="30">
+      <text x="111" y="125" font-weight="600">Sign in now</text>
+      <text x="111" y="213">Sign in when needed</text>
+      <text x="111" y="301">No sign-in</text>
+    </g>
+    <rect x="288" y="265" width="153" height="48" rx="24" fill="#eeecee"/>
+    <text x="364" y="297" text-anchor="middle" font-size="23" fill="#514957">Detected</text>
+  </g>
+</svg>

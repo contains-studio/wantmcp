@@ -1,15 +1,15 @@
 <img src="../../assets/icon.svg" width="64" height="64" alt="">
 
-# The Want MCP for the web
+# ShareList for the web
 
-The web app for [The Want MCP](https://wantmcp.com), served at wantmcp.com: lists of things to buy, to get
+The web app for [ShareList](https://sharelist.app), served at sharelist.app: lists of things to buy, to get
 done and to find out, which your AI agents work on.
 
 You write down what you want. Your agents (ChatGPT, Claude, Codex, Grok, Cursor, anything that speaks
 [MCP](https://modelcontextprotocol.io)) attach real products with prices, coupons, deal windows and price
 history, and you compare them side by side. This repo is the website: sign-in, lists, the signed-in feed,
 list settings and the public, indexable list pages. The REST API and MCP server live elsewhere; this app
-only talks to the public REST API at `https://api.wantmcp.com/v1`.
+only talks to the public REST API at `https://api.sharelist.app/v1`.
 
 ## Run it locally
 
@@ -39,7 +39,7 @@ Set `API_BASE_URL` in `.dev.vars`, then restart `pnpm dev`:
 | `mock` | In-process mock API (default) |
 | `http://localhost:8788/v1` | The same mock as a standalone HTTP server: run `pnpm mock` in another terminal. Handy for curl. |
 | `http://localhost:8787/v1` | A local copy of the real API server |
-| `https://api.wantmcp.com/v1` | Production (the default in `wrangler.jsonc`) |
+| `https://api.sharelist.app/v1` | Production (the default in `wrangler.jsonc`) |
 
 When the API is a local development server that echoes sign-in codes and invite tokens in
 `x-dev-login-code` / `x-dev-invite-token` headers, the dev build shows them on screen. Production builds never do.
@@ -72,7 +72,7 @@ The suite runs against a dev server and the in-process mock API (`API_BASE_URL=m
 - **Sign in by request.** `signIn()` makes the login page's two posts as requests; `signInThroughPage()` is for the
   tests whose subject is signing in.
 - **Dates.** Tests that depend on today's date set it with `atTime()` (an `x-wantmcp-now` header the app honours
-  against the mock only); routines launched for everyone, with `x-wantmcp-routines: launched`, the same way.
+  against the mock only); routines launched for everyone, with `x-sharelist-routines: launched`, the same way.
 - **Side by side.** `pnpm test:e2e:local` runs the shards at once: `--shards <n>` (default 6), `--port <first>`
   (default 5201), and anything else goes to Playwright (a file, `-g`, …). The dev servers start eight seconds apart
   (the local Workers runtime locks its database while one starts; started together, some fail to come up). Each
@@ -118,7 +118,7 @@ workers/app.ts   Worker entry: SSR handler plus security headers
 
 ## MCP endpoint and discovery
 
-Agents connect to `MCP_URL` (`https://mcp.wantmcp.com/mcp`). Clients that only sign in when they first connect use
+Agents connect to `MCP_URL` (`https://mcp.sharelist.app/mcp`). Clients that only sign in when they first connect use
 `MCP_URL?signin=1`. `/.well-known/ai-catalog.json` on this site redirects to the same path on the MCP host.
 
 ## List themes
@@ -169,7 +169,7 @@ log server-side (`/lists/{id}/events`, `/me/events`) and the page revalidates wh
 
 ## Deploying
 
-The production Worker is named `wantmcp-web` (a service name; the repository is `wantmcp`). Set `API_BASE_URL`, `SITE_ORIGIN` and `MCP_URL` in
+The production Worker is named `wantmcp-web` (the existing deployment ID). Set `API_BASE_URL`, `SITE_ORIGIN` and `MCP_URL` in
 `wrangler.jsonc` (or as Worker variables), add the `WEB_PROXY_SECRET` secret, optionally set `SOURCE_URL` to show a
 "Source" link in the footer (hidden when unset), optionally set `CF_WEB_ANALYTICS_TOKEN` to count page views on
 public pages with Cloudflare Web Analytics (no cookies; unset means no beacon and nothing extra in the CSP), then,

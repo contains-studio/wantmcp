@@ -92,7 +92,7 @@ export function NotionSection({
             <span>Notion</span>
           </h2>
           <p className="mt-1 text-[0.9rem] text-ink-2">
-            Import databases or checklists into Want lists, export lists back to Notion, and keep them in sync.
+            Bring databases or checklists into ShareList, export lists to Notion, and keep them in sync.
           </p>
         </div>
         {conn && (

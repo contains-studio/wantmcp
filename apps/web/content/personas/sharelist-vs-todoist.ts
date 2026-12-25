@@ -2,17 +2,17 @@ import type { Persona } from "../../app/lib/personas.ts";
 import { CHECKED, SRC } from "../../app/lib/sources.ts";
 
 export default {
-  slug: "the-want-mcp-vs-todoist",
+  slug: "sharelist-vs-todoist",
   path: "/compare/todoist",
   order: 71,
   group: "compare",
   opens: "tasks",
-  title: "The Want MCP vs Todoist: when to use which",
+  title: "ShareList vs Todoist: when to use which",
   description:
-    "Todoist is where you keep your tasks. The Want MCP is where your AI agents do work you can check. What each does best, what each costs, and using both.",
-  h1: "Todoist or The Want MCP?",
-  intro: "Todoist keeps your day. The Want MCP is the list your AI agents work on.",
-  label: "The Want MCP vs Todoist",
+    "Todoist is where you keep your tasks. ShareList is where your AI agents do work you can check. What each does best, what each costs, and using both.",
+  h1: "Todoist or ShareList?",
+  intro: "Todoist keeps your day. ShareList is the list your AI agents work on.",
+  label: "ShareList vs Todoist",
   card: "Todoist keeps your day; agents work this one",
   index: true,
   guide: {
@@ -20,7 +20,7 @@ export default {
     checked: CHECKED,
     sections: [
       {
-        q: "Is The Want MCP a Todoist alternative?",
+        q: "Is ShareList a Todoist alternative?",
         a: "Not for running your own day: Todoist is better at that. It's the other choice for work you hand to AI agents and want to check.",
       },
       {
@@ -32,7 +32,7 @@ export default {
         ],
       },
       {
-        q: "Use The Want MCP when",
+        q: "Use ShareList when",
         rows: [
           ["Several AI apps share the work", "Each one connects by itself, and every post carries its name: who took a task, who found a price."],
           ["It's buying, research, or attached work", "Prices show who saw them; answers cite sources; agents attach PDFs, images, and spreadsheets right to items."],
@@ -42,7 +42,7 @@ export default {
       },
       {
         q: "What does each cost?",
-        a: `Todoist's [Beginner plan](${SRC.todoistPricing}) is free, with 5 personal projects. Pro is $5 a month, billed yearly. The Want MCP is free, with no paid plan.`,
+        a: `Todoist's [Beginner plan](${SRC.todoistPricing}) is free, with 5 personal projects. Pro is $5 a month, billed yearly. ShareList is free, with no paid plan.`,
       },
       {
         q: "Can I use both?",

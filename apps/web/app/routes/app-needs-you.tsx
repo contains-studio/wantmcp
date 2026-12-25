@@ -21,7 +21,7 @@ import { ViewSwitch } from "./app";
 import { NeedsYouCardView, type CardAction } from "~/components/NeedsYou";
 
 export function meta() {
-  return [{ title: "Needs you · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Needs you · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

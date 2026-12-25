@@ -1,5 +1,5 @@
 import { StickerHeading } from "~/components/Sticker";
-export const CONTACT_EMAIL = "hello@wantmcp.com";
+export const CONTACT_EMAIL = "hello@sharelist.app";
 export const EFFECTIVE_DATE = "24 November 2026";
 // The day in the US, where the owner is: dated by their calendar, not UTC's.
 export const UPDATED_DATE = "29 November 2026";

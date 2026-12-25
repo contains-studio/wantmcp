@@ -16,8 +16,8 @@ function ReportForm({ type, id }: { type: ReportTargetType; id: string }) {
     return (
       <p role="status" className="text-[0.85rem]">
         Thanks. We'll take a look. Urgent? Email{" "}
-        <a href="mailto:hello@wantmcp.com" className="link">
-          hello@wantmcp.com
+        <a href="mailto:hello@sharelist.app" className="link">
+          hello@sharelist.app
         </a>
         .
       </p>

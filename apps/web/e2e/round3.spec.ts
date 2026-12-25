@@ -49,7 +49,7 @@ test("unsubscribe: one button, then done; a bad link says where to write", async
   await expect(page.getByText("Done. You won't get feature emails.", { exact: false }).or(page.getByText("You won't get feature emails. You can still sign in as usual."))).toBeVisible();
   await page.goto("/unsubscribe/nope");
   await expect(page.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "hello@wantmcp.com" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "hello@sharelist.app" })).toBeVisible();
 });
 
 test("an agent's progress note says who wrote it and when", async ({ page }) => {

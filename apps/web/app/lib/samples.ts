@@ -104,7 +104,7 @@ const AGENT_IDS: Record<SampleAgent, string> = {
 export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: number; url?: string } = {}): BuiltSample {
   const now = opts.now ?? Date.now();
   const lid = opts.id ?? "sample";
-  const pageUrl = opts.url ?? "https://wantmcp.com/themes";
+  const pageUrl = opts.url ?? "https://sharelist.app/themes";
   const at = (ago: number) => new Date(now - ago).toISOString().replace(/\.\d{3}Z$/, "Z");
   const agent = (name: SampleAgent): ActorRef => ({ kind: "agent", agent_id: AGENT_IDS[name], name, owner_handle: "sample-owner" });
   const me: ActorRef = { kind: "user", handle: "sample-owner" };

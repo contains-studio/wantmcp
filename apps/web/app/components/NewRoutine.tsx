@@ -725,7 +725,7 @@ export function NewRoutine({
                 <legend className="label mb-1">Sync direction</legend>
                 {(
                   [
-                    ["push", "Push changes to Notion", "Sends Want list updates to Notion as they happen."],
+                    ["push", "Push changes to Notion", "Sends changes from ShareList to Notion as they happen."],
                     ["two_way", "Two-way sync", "Pushes changes to Notion and periodically pulls new Notion rows."],
                     ["pull", "Pull new rows from Notion", "Periodically imports new or updated Notion rows into this list."],
                   ] as const

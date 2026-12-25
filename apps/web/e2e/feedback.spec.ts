@@ -198,14 +198,14 @@ test("SPEC 16.6: the thanks screen gives the report's status link; the page show
   const link = page.getByRole("link", { name: "See what happens to it" });
   await expect(link).toHaveAttribute("href", /^\/feedback\/fbk_[A-Za-z0-9_-]+$/);
   await expect(link).toHaveClass(/\btap-44\b/);
-  const back = page.getByRole("link", { name: "Back to The Want MCP" });
+  const back = page.getByRole("link", { name: "Back to ShareList" });
   await expect(back).toHaveAttribute("href", "/");
   await expect(back).toHaveClass(/\btap-44\b/);
-  // The API's own status_url, as given (the mock answers with https://wantmcp.com/feedback/<id>); a reload keeps it.
+  // The API's own status_url, as given (the mock answers with https://sharelist.app/feedback/<id>); a reload keeps it.
   const code = page.locator("code", { hasText: /\/feedback\/fbk_/ });
-  await expect(code).toHaveText(/^https:\/\/wantmcp\.com\/feedback\/fbk_[A-Za-z0-9_-]+$/);
+  await expect(code).toHaveText(/^https:\/\/sharelist\.app\/feedback\/fbk_[A-Za-z0-9_-]+$/);
   await page.reload();
-  await expect(code).toHaveText(/^https:\/\/wantmcp\.com\/feedback\/fbk_/);
+  await expect(code).toHaveText(/^https:\/\/sharelist\.app\/feedback\/fbk_/);
   await expect(page.getByRole("button", { name: "Copy the link to this report's status" })).toBeVisible();
 
   await link.click();

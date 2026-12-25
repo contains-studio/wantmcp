@@ -1,5 +1,5 @@
 /**
- * Wire types for the public Want MCP REST API (https://api.wantmcp.com/v1).
+ * Wire types for the public ShareList REST API (https://api.sharelist.app/v1).
  *
  * Copied from the API contract (wire types and inputs only). These describe the public JSON shapes
  * the API returns (snake_case). Keep in sync with the API's /openapi.json.
@@ -73,7 +73,7 @@ export type EntryKind = "product" | "update" | "answer" | "guide";
 
 export interface ListSummary {
   id: string;
-  url: string; // https://wantmcp.com/l/{id}
+  url: string; // https://sharelist.app/l/{id}
   title: string;
   description: string;
   owner_handle: string;
@@ -176,7 +176,7 @@ export interface Item {
   fields_by?: Record<string, FieldAuthor>;
   /** SPEC 30.11: the ids of the items on the same list this one is linked to, oldest link first. Absent when none. */
   related?: string[];
-  url: string; // https://wantmcp.com/l/{list_id}#itm_...
+  url: string; // https://sharelist.app/l/{list_id}#itm_...
   text: string;
   /** Plain text, 0..2000, written by list writers. */
   details: string;
@@ -273,7 +273,7 @@ export interface Entry {
   id: string;
   item_id: string;
   list_id: string;
-  url: string; // https://wantmcp.com/l/{list_id}#ent_...
+  url: string; // https://sharelist.app/l/{list_id}#ent_...
   /** 'listed' is public. 'suggested' is an unpromoted outside suggestion: writers only, treat as untrusted text. */
   status: "listed" | "suggested";
   /** product on shopping lists, update on tasks, answer on research. */
@@ -388,7 +388,7 @@ export interface WantEvent {
   type: EventType;
   list_id: string;
   created_at: Timestamp;
-  /** Link to the thing on wantmcp.com. */
+  /** Link to the thing on sharelist.app. */
   url: string;
   actor: ActorRef;
   item?: Pick<Item, "id" | "url" | "text"> & { status?: ItemStatus; claimed_by?: ActorRef | null };
@@ -514,7 +514,7 @@ export interface UnclaimedListResult {
   list: ListSummary;
   /** An ordinary write key for this one list (shown once). */
   key: string;
-  /** https://wantmcp.com/claim/<claim_token>, for the person. */
+  /** https://sharelist.app/claim/<claim_token>, for the person. */
   claim_url: string;
   expires_at: Timestamp;
 }
@@ -818,7 +818,7 @@ export interface FeedbackVerifyInput {
 export interface FeedbackResult {
   id: string;
   received: true;
-  /** SPEC 16.6: https://wantmcp.com/feedback/<id>, where the sender can follow it. Absent from older API builds. */
+  /** SPEC 16.6: https://sharelist.app/feedback/<id>, where the sender can follow it. Absent from older API builds. */
   status_url?: string;
 }
 
@@ -892,7 +892,7 @@ export interface ActivityEvent {
   };
 }
 
-/** GET /me/traffic?days=1..30 (SPEC 23): visits, what people use The Want MCP for, and how often. Only for accounts the server allows; 404 for others. */
+/** GET /me/traffic?days=1..30 (SPEC 23): visits, what people use ShareList for, and how often. Only for accounts the server allows; 404 for others. */
 export interface TrafficUsage {
   people: {
     total_accounts: number;
@@ -945,6 +945,8 @@ export interface TrafficUsage {
     clients: Array<{ name: string; active: number; total: number; oauth: number; keys: number }>;
     mcp_tools: Array<{ name: string; calls: number; errors: number }>;
     mcp_clients: Array<{ name: string; calls: number }>;
+    /** Tool calls since the move, split by endpoint. A call is not a unique person. */
+    mcp_hosts?: Array<{ host: "sharelist" | "legacy"; calls: number; authenticated: number }>;
   };
   funnel: {
     scope: "period" | "all_time";
@@ -1381,7 +1383,7 @@ export interface RoutineRecipient {
   since: Timestamp;
 }
 
-/** POST /v1/routines/{id}/recipients. `show_list_name`: name the list in the ask (always "a list on The Want MCP" otherwise for a private list). */
+/** POST /v1/routines/{id}/recipients. `show_list_name`: name the list in the ask (always "a list on ShareList" otherwise for a private list). */
 export interface RoutineRecipientInput {
   email: string;
   show_list_name?: boolean;
@@ -1389,9 +1391,9 @@ export interface RoutineRecipientInput {
 
 /** What an ask link (or a "Stop these" link) shows the address: our words, the asker's handle, the list maybe. Never acts on open. */
 export interface RecipientAskView {
-  /** "@sam on The Want MCP" */
+  /** "@sam on ShareList" */
   from: string;
-  /** The list's title as allowed in the message, or "a list on The Want MCP". */
+  /** The list's title as allowed in the message, or "a list on ShareList". */
   list: string;
   /** What these emails are, in our words ("reminders before things on it are due"). */
   what: string;

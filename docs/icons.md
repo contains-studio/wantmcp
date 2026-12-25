@@ -1,6 +1,6 @@
 # Icons, Stickers & Brand Marks
 
-Quick reference for coding agents working in `contains-studio/wantmcp`.
+Quick reference for coding agents working on ShareList.
 
 **Rule #1:** Do **not** install or use third-party icon packages (Lucide, Heroicons, etc.) and do **not** invent duplicate SVG files when an existing sticker fits. Small structural UI glyphs (`×`, chevrons, copy, pencil, person silhouette) are hand-authored inline SVGs; feature/section illustrations use the Stickerbook SVGs below. Follow [design-standards.md](design-standards.md) (`aria-hidden="true"` beside visible text; never replace a label unless the icon is an unmistakable convention like share, settings cog, report flag, sun/moon, or `⋯`).
 
@@ -17,7 +17,7 @@ Quick reference for coding agents working in `contains-studio/wantmcp`.
 | Client logo / lockup (marquee, `/connect`) | `<BrandLogo brand={brand} />` | [`BrandLogo.tsx`](../apps/web/app/components/BrandLogo.tsx) | `{LIVE_BRANDS.map(...)}` |
 | Standalone AI agent mark beside an agent name | `<AgentMark name="..." />` / `agentMark(name)` | [`AccessRow.tsx`](../apps/web/app/components/AccessRow.tsx), [`brands.ts`](../apps/web/app/lib/brands.ts) | `<AgentMark name="Claude" />` |
 | Person silhouette beside a user name | `<PersonMark />` | [`AccessRow.tsx`](../apps/web/app/components/AccessRow.tsx) | Used in `AccessRow` / `ActorTag` |
-| The Want MCP app mark & wordmark | `<LogoMark />`, `<BrandName />`, `<Wordmark />` | [`Logo.tsx`](../apps/web/app/components/Logo.tsx) | Tag + heart mark (`viewBox="0 0 32 32"`) |
+| ShareList app mark & wordmark | `<LogoMark />`, `<BrandName />`, `<Wordmark />` | [`Logo.tsx`](../apps/web/app/components/Logo.tsx) | Human and robot handshake (`viewBox="0 0 128 128"`) |
 | Layout miniature swatch (`viewBox="0 0 32 22"`) | `<LookGlyph view={view} />` | [`LookGlyph.tsx`](../apps/web/app/components/LookGlyph.tsx) | Theme picker in list Settings / `/themes` |
 
 ---
@@ -158,8 +158,10 @@ Configured in [`apps/web/app/lib/brands.ts`](../apps/web/app/lib/brands.ts) and 
 
 ## App Mark, Favicons & Layout Glyphs
 
-- **Want MCP Mark & Wordmark:** [`apps/web/app/components/Logo.tsx`](../apps/web/app/components/Logo.tsx) exports `LogoMark` (2-path SVG: price tag + `LOGO_HEART_PATH`, colored with `--mark-fill` / `--mark-heart`), `BrandName`, and `Wordmark`.
+- **ShareList Mark & Wordmark:** [`apps/web/app/components/Logo.tsx`](../apps/web/app/components/Logo.tsx) exports `LogoMark` (the selected handshake, defaulting to a person and an agent on Aqua), `BrandName`, and `Wordmark`.
 - **Static app icons & OG image:**
+  - <img src="../assets/handshake.svg" width="24" height="24" alt=""> [Transparent handshake](../assets/handshake.svg) beside the ShareList name on every share card. Refresh [the fallback](../apps/web/public/og.png) from `/og/home.png` after changing the artwork.
+  - [App icon choices](../apps/web/public/icons/) pair four handshakes with Aqua, Cream, Mint and Butter. The [picker](https://sharelist.app/icon) saves a browser preference. Public cards always show the person and agent together.
   - <img src="../assets/icon.svg" width="24" height="24" alt=""> [`assets/icon.svg`](../assets/icon.svg) — repo README icon
   - <img src="../apps/web/public/favicon.svg" width="24" height="24" alt=""> [`apps/web/public/favicon.svg`](../apps/web/public/favicon.svg), [`favicon.ico`](../apps/web/public/favicon.ico), [`apple-touch-icon.png`](../apps/web/public/apple-touch-icon.png), [`og.png`](../apps/web/public/og.png)
 - **Layout Swatch Glyphs (`LookGlyph.tsx`):** [`apps/web/app/components/LookGlyph.tsx`](../apps/web/app/components/LookGlyph.tsx) draws structural `32×22` inline SVG thumbnails styled via the layout's `--tl-*` / `--td-*` CSS custom properties for all 11 templates:

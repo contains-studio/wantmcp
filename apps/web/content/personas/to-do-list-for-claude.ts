@@ -20,7 +20,7 @@ export default {
     sections: [
       {
         q: "How do I give Claude a to-do list?",
-        a: `Add The Want MCP as a [custom connector](${SRC.claudeConnectors}) in Claude and sign in. Then tell Claude what you want done.`,
+        a: `Add ShareList as a [custom connector](${SRC.claudeConnectors}) in Claude and sign in. Then tell Claude what you want done.`,
       },
       {
         q: "Does it work on Claude Free?",
@@ -43,7 +43,7 @@ export default {
         rows: [
           ["Your tasks already live there", `Todoist has [its own connector for Claude](${SRC.todoistAi}), so Claude works on the tasks you already keep.`],
           ["You need a reminder on your phone", `Todoist's [reminders](${SRC.todoistReminders}) arrive as phone notifications, by time or by place.`],
-          ["Tasks repeat or have steps", `Todoist has [recurring dates](${SRC.todoistRecurring}) and [sub-tasks](${SRC.todoistSubtasks}). The Want MCP has neither.`],
+          ["Tasks repeat or have steps", `Todoist has [recurring dates](${SRC.todoistRecurring}) and [sub-tasks](${SRC.todoistSubtasks}). ShareList has neither.`],
         ],
       },
     ],

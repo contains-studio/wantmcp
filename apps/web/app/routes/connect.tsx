@@ -37,7 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const asked = new URL(request.url).searchParams.get("list");
   const selected = mine.find((l) => l.id === asked)?.id ?? mine[0]?.id ?? null;
   const base = apiBaseUrl();
-  const forAgents = agentsText({ origin: siteOrigin(request), mcp: mcpUrl(), api: base === "mock" ? "https://api.wantmcp.com/v1" : base });
+  const forAgents = agentsText({ origin: siteOrigin(request), mcp: mcpUrl(), api: base === "mock" ? "https://api.sharelist.app/v1" : base });
   const asked_app = new URL(request.url).searchParams.get("app");
   const app = CLIENTS.some((c) => c.id === asked_app) ? asked_app : null;
   return data(
@@ -78,13 +78,13 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
-  const description = "Add The Want MCP to ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
+  const description = "Add ShareList to ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
   return [
-    { title: "Connect an agent · The Want MCP" },
+    { title: "Connect an agent · ShareList" },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/connect` },
-    { property: "og:title", content: "Connect an agent to The Want MCP" },
+    { property: "og:title", content: "Connect an agent to ShareList" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/connect` },
     ...siteShareImage(origin),
@@ -142,7 +142,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
     );
   }
   if (!ctx.signedIn) {
-    const text = fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl: ctx.mcp, listUrl: "https://wantmcp.com/l/YOUR_LIST", key: "wk_YOUR_WRITE_KEY" });
+    const text = fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl: ctx.mcp, listUrl: "https://sharelist.app/l/YOUR_LIST", key: "wk_YOUR_WRITE_KEY" });
     // Folded like the Claude Code and Codex prompts: the opening (list, server, key) and the whole text behind "Show all".
     return (
       <div className="grid gap-2">
@@ -416,12 +416,12 @@ const CLIENT_LIST: Client[] = [
             On chatgpt.com, go to <strong>Plugins</strong> › <strong>+</strong> › <strong>Add custom MCP server</strong>.
           </li>
           <li>
-            Name it The Want MCP, paste the server URL as <strong>Connection</strong>, choose <strong>OAuth</strong>, tick{" "}
+            Name it ShareList, paste the server URL as <strong>Connection</strong>, choose <strong>OAuth</strong>, tick{" "}
             <strong>I understand and want to continue</strong> and press <strong>Create as a plugin</strong>.
             <UrlCopy mcp={c.mcp} />
           </li>
           <li>
-            Install it, sign in and tick your lists. In a chat, type <kbd>@</kbd> and pick The Want MCP.
+            Install it, sign in and tick your lists. In a chat, type <kbd>@</kbd> and pick ShareList.
           </li>
         </Steps>
       </>
@@ -445,31 +445,22 @@ const CLIENT_LIST: Client[] = [
           On claude.ai or the desktop app: <strong>Customize › Connectors › + Add › Add custom connector</strong>.
         </li>
         <li>
-          Name it The Want MCP, paste the server URL and press <strong>Continue</strong>.
+          Name it ShareList, paste the server URL and press <strong>Continue</strong>.
           <UrlCopy mcp={c.mcp} />
         </li>
         <li>
           Under Authentication choose <strong>Sign in now</strong>. Claude pre-selects <strong>No sign-in</strong>, and with that it can't see your
           private lists.
-          {/* Owner's screenshot of the Claude desktop app, 25 Nov 2026 (820×1061), cropped to its Authentication block (y 232–632),
-              which leaves out the warning, Request headers and the recording's pointer. Shown at 96% width with a 2% white margin
-              so the ring drawn over "Sign in now" (y 268–382) clears the radio buttons. Percentages of the fixed 820:400 frame,
-              so the ring stays put at any width. */}
-          {/* No caption: step 3's own words say it (hourly review, 29 Nov 2026). */}
-          <figure className="mt-2 grid max-w-[26rem] gap-1.5">
-            <div className="shot-frame relative aspect-[820/400] overflow-hidden rounded-xl border border-line bg-white">
-              <img
-                src="/shots/claude-add-custom-connector.webp"
-                alt="Claude's Authentication choices: Sign in now, Sign in when needed, and No sign-in, which Claude has selected and marked Detected. Sign in now is circled."
-                width={820}
-                height={1061}
-                loading="lazy"
-                decoding="async"
-                className="shot-light block h-auto w-[96%] max-w-none"
-                style={{ margin: "calc(-232 / 820 * 96%) 0 0 2%" }}
-              />
-              <span aria-hidden="true" className="pointer-events-none absolute top-[8.4%] left-[0.6%] h-[27.6%] w-[96.8%] rounded-lg border-[3px] border-[#0a6fe0]" />
-            </div>
+          <figure className="shot-frame mt-2 max-w-[26rem] overflow-hidden rounded-xl border border-line bg-white">
+            <img
+              src="/shots/claude-add-custom-connector.svg"
+              alt="Illustration of Claude’s Authentication options with Sign in now selected above Sign in when needed and No sign-in."
+              width={760}
+              height={348}
+              loading="lazy"
+              decoding="async"
+              className="shot-light block h-auto w-full"
+            />
           </figure>
         </li>
         <li>
@@ -501,9 +492,9 @@ const CLIENT_LIST: Client[] = [
     more: (c) => (
       <>
         <p>Or add it yourself, then run <code>/mcp</code> in a session to sign in:</p>
-        <Code>{`claude mcp add --transport http --scope user wantmcp ${c.mcp}`}</Code>
+        <Code>{`claude mcp add --transport http --scope user sharelist ${c.mcp}`}</Code>
         <p>With a key from list settings instead (no sign-in):</p>
-        <Code>{`claude mcp add --transport http wantmcp ${c.mcp} \\\n  --header "Authorization: Bearer wk_your_key"`}</Code>
+        <Code>{`claude mcp add --transport http sharelist ${c.mcp} \\\n  --header "Authorization: Bearer wk_your_key"`}</Code>
         <p>
           Our skill without npx, saved to <code>{SKILL_CLAUDE_CODE_DIR}/</code>:
         </p>
@@ -529,15 +520,15 @@ const CLIENT_LIST: Client[] = [
     more: (c) => (
       <>
         <p>Or from the command line, with sign-in:</p>
-        <Code>{`codex mcp add wantmcp --url ${c.mcp}\ncodex mcp login wantmcp`}</Code>
+        <Code>{`codex mcp add sharelist --url ${c.mcp}\ncodex mcp login sharelist`}</Code>
         <p>
           With a key, in <code>~/.codex/config.toml</code>:
         </p>
-        <Code>{`[mcp_servers.wantmcp]\nurl = "${c.mcp}"\nbearer_token_env_var = "WANTMCP_TOKEN"`}</Code>
+        <Code>{`[mcp_servers.sharelist]\nurl = "${c.mcp}"\nbearer_token_env_var = "SHARELIST_TOKEN"`}</Code>
         <p>
           Runs without you there (<code>codex exec</code>, scheduled tasks) can't stop to ask before each tool call. Let this server's tools run without asking:
         </p>
-        <Code>{`[mcp_servers.wantmcp]\ndefault_tools_approval_mode = "approve"`}</Code>
+        <Code>{`[mcp_servers.sharelist]\ndefault_tools_approval_mode = "approve"`}</Code>
         <p>
           Editor extension: gear › <strong>MCP servers</strong> › <strong>Add server</strong> › <strong>Streamable HTTP</strong>. Enter the URL, save,{" "}
           <strong>Restart extension</strong>, then <strong>Authenticate</strong>.
@@ -570,9 +561,9 @@ const CLIENT_LIST: Client[] = [
     more: (c) => (
       <>
         <p>xAI's docs don't yet list plans or sign-in methods. Grok Build CLI (checked):</p>
-        <Code>{`grok mcp add --transport http wantmcp ${c.mcp}`}</Code>
+        <Code>{`grok mcp add --transport http sharelist ${c.mcp}`}</Code>
         <p>xAI API, in your request:</p>
-        <Code>{`{ "type": "mcp", "server_url": "${c.mcp}", "server_label": "wantmcp",\n  "authorization": "wk_your_key" }`}</Code>
+        <Code>{`{ "type": "mcp", "server_url": "${c.mcp}", "server_label": "sharelist",\n  "authorization": "wk_your_key" }`}</Code>
       </>
     ),
   },
@@ -588,13 +579,13 @@ const CLIENT_LIST: Client[] = [
     steps: (c) => (
       <>
         <p>Run these three commands, then sign in when OpenClaw opens the browser:</p>
-        <Code>{`openclaw mcp add wantmcp --url ${c.mcp} --transport streamable-http --auth oauth\nopenclaw mcp login wantmcp\nopenclaw mcp doctor wantmcp --probe`}</Code>
+        <Code>{`openclaw mcp add sharelist --url ${c.mcp} --transport streamable-http --auth oauth\nopenclaw mcp login sharelist\nopenclaw mcp doctor sharelist --probe`}</Code>
       </>
     ),
     more: (c) => (
       <>
         <p>Or with a key, in your OpenClaw config:</p>
-        <Code>{`{ "mcp": { "servers": { "wantmcp": {\n  "url": "${c.mcp}",\n  "transport": "streamable-http",\n  "headers": { "Authorization": "Bearer \${WANTMCP_TOKEN}" }\n} } } }`}</Code>
+        <Code>{`{ "mcp": { "servers": { "sharelist": {\n  "url": "${c.mcp}",\n  "transport": "streamable-http",\n  "headers": { "Authorization": "Bearer \${SHARELIST_TOKEN}" }\n} } } }`}</Code>
         <p>
           Set <code>transport</code> explicitly: OpenClaw defaults to SSE. With OAuth on, it ignores static headers.
         </p>
@@ -613,7 +604,7 @@ const CLIENT_LIST: Client[] = [
     steps: (c) => (
       <Steps>
         <li>
-          <a className="btn btn-sm" href={`cursor://anysphere.cursor-deeplink/mcp/install?name=wantmcp&config=${encodeURIComponent(b64(JSON.stringify({ url: c.mcp })))}`}>
+          <a className="btn btn-sm" href={`cursor://anysphere.cursor-deeplink/mcp/install?name=sharelist&config=${encodeURIComponent(b64(JSON.stringify({ url: c.mcp })))}`}>
             Add to Cursor
           </a>{" "}
           <span className="hint">opens Cursor if it's installed</span>
@@ -627,7 +618,7 @@ const CLIENT_LIST: Client[] = [
           Or add it to <code>~/.cursor/mcp.json</code> (all projects) or <code>.cursor/mcp.json</code> (one project). Leave out <code>headers</code> to sign in
           with OAuth:
         </p>
-        <Code>{`{\n  "mcpServers": {\n    "wantmcp": {\n      "url": "${c.mcp}",\n      "headers": { "Authorization": "Bearer \${env:WANTMCP_TOKEN}" }\n    }\n  }\n}`}</Code>
+        <Code>{`{\n  "mcpServers": {\n    "sharelist": {\n      "url": "${c.mcp}",\n      "headers": { "Authorization": "Bearer \${env:SHARELIST_TOKEN}" }\n    }\n  }\n}`}</Code>
       </>
     ),
   },
@@ -641,10 +632,10 @@ const CLIENT_LIST: Client[] = [
       <Steps>
         <li>
           Add this to <code>~/.gemini/settings.json</code>:
-          <Code>{`{\n  "mcpServers": {\n    "wantmcp": { "httpUrl": "${c.mcp}" }\n  }\n}`}</Code>
+          <Code>{`{\n  "mcpServers": {\n    "sharelist": { "httpUrl": "${c.mcp}" }\n  }\n}`}</Code>
         </li>
         <li>
-          In Gemini CLI, run <code>/mcp auth wantmcp</code> and sign in in the browser.
+          In Gemini CLI, run <code>/mcp auth sharelist</code> and sign in in the browser.
         </li>
       </Steps>
     ),
@@ -662,13 +653,13 @@ const CLIENT_LIST: Client[] = [
         <p>
           Add this to <code>~/.hermes/config.yaml</code>, start <code>hermes chat</code>, and sign in when Hermes shows the link:
         </p>
-        <Code>{`mcp_servers:\n  wantmcp:\n    url: "${c.mcp}"\n    auth: oauth`}</Code>
+        <Code>{`mcp_servers:\n  sharelist:\n    url: "${c.mcp}"\n    auth: oauth`}</Code>
       </>
     ),
     more: (c) => (
       <>
-        <p>Or with a key from your list's settings, kept in <code>~/.hermes/.env</code> as WANTMCP_TOKEN:</p>
-        <Code>{`mcp_servers:\n  wantmcp:\n    url: "${c.mcp}"\n    headers:\n      Authorization: "Bearer \${WANTMCP_TOKEN}"`}</Code>
+        <p>Or with a key from your list's settings, kept in <code>~/.hermes/.env</code> as SHARELIST_TOKEN:</p>
+        <Code>{`mcp_servers:\n  sharelist:\n    url: "${c.mcp}"\n    headers:\n      Authorization: "Bearer \${SHARELIST_TOKEN}"`}</Code>
         <p>These steps are from Hermes Agent's own docs. We haven't tested this in Hermes yet.</p>
       </>
     ),
@@ -723,7 +714,7 @@ const CLIENT_LIST: Client[] = [
             Choose <strong>Sign In…</strong> and pick your lists in the browser.
           </li>
         </Steps>
-        <Shot src="/shots/msgblast-signin-mac.webp" width={760} height={320} alt="msgblast's Want MCP sign-in on Mac, with a Sign In… button and a field for a write key." caption="Sign in to pick your lists, or use one list's key." />
+        <Shot src="/shots/msgblast-signin-mac.svg" width={760} height={320} alt="Illustration of ShareList sign-in options in msgblast on Mac. Choose Sign In… or Use a Write Key." caption="Sign in to pick your lists, or use one list's key." />
         <p className="text-[0.9rem] text-ink-2">
           Or connect just one list: <Link to="/connect/key?app=msgblast" className="link tap-44 inline-block">make a key for msgblast</Link>, then click <strong>Use a Write Key</strong>, paste it and click{" "}
           <strong>Add</strong>.
@@ -787,8 +778,8 @@ const CLIENT_LIST: Client[] = [
 ];
 
 /**
- * After the steps, quietly: install our skill (skills/list-want-mcp), so the agent knows in a new session to use The Want
- * MCP when the person talks about what they want. Coding agents take the installer's command; the Claude apps take the
+ * After the steps, quietly: install our skill (skills/sharelist), so the agent knows in a new session to use ShareList
+ * when the person talks about what they want. Coding agents take the installer's command; the Claude apps take the
  * ZIP; chat apps with no skills get a line for their memory instead.
  */
 function RemembersNextTime({ kind, app }: { kind: "command" | "zip" | "memory"; app: string }) {
@@ -900,9 +891,9 @@ function brandFor(c: Client): Brand {
 }
 
 const ASKS: Array<[string, string]> = [
-  ["Shopping", "Find two cheaper products for each want on my Want MCP list."],
-  ["Tasks", "Do the next open task on my Want MCP list."],
-  ["Research", "Answer the open questions on my Want MCP list, with sources."],
+  ["Shopping", "In ShareList, find two cheaper options for each item on my shopping list."],
+  ["Tasks", "Do the next open task in ShareList."],
+  ["Research", "Answer my open questions in ShareList and include sources."],
 ];
 
 export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
@@ -916,7 +907,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         <div className="grid content-start gap-4">
           <StickerHeading sticker="connect-agent" className="display text-[2.25rem] sm:text-[2.75rem]">Connect an agent</StickerHeading>
           {showSignedIn && <AgentsSwitch current="connect" />}
-          <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add The Want MCP to your AI app, sign in, and pick the lists it can work on.</p>
+          <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add ShareList to your AI app, sign in, and pick the lists it can work on.</p>
         </div>
         <div className="grid min-w-0 content-start gap-4">
           {/* The home page's words for an agent, with its copy button. */}
@@ -925,11 +916,11 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
             <span id="url-l" className="label">
               Or add the MCP directly
             </span>
-            <div className="flex items-stretch gap-2">
-              <code aria-labelledby="url-l" className="input flex min-w-0 flex-1 items-center break-all font-mono text-[0.8rem] sm:text-[0.95rem]">
+            <div className="flex flex-wrap items-stretch gap-2">
+              <code aria-labelledby="url-l" className="input flex min-w-0 flex-[1_1_16rem] items-center break-all sm:basis-[19rem] font-mono text-[0.8rem] sm:text-[0.95rem]">
                 {mcpUrl}
               </code>
-              <CopyButton text={mcpUrl} label="Copy" ariaLabel="Copy server URL" className="btn" />
+              <CopyButton text={mcpUrl} label="Copy" ariaLabel="Copy server URL" className="btn grow sm:grow-0" />
             </div>
           </div>
         </div>
@@ -965,7 +956,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
       <p className="-mt-6 text-[0.95rem] text-ink-2">
         Building an app?{" "}
         <Link to="/developers" className="link tap-44 inline-block">
-          Build with The Want MCP
+          Build with ShareList
         </Link>
         : three ways in, the endpoints and code.
       </p>

@@ -19,8 +19,8 @@ test("signed in: / redirects to /app (private, no-store) and the header logo poi
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { level: 1, name: "Your lists" })).toBeVisible();
 
-  // Signed-in header wordmark links directly to /app (no redirect hop) and keeps the "The Want MCP" prefix.
-  const logo = page.locator("header a[aria-label^='The Want MCP']").first();
+  // Signed-in header wordmark links directly to /app (no redirect hop) and keeps the "ShareList" prefix.
+  const logo = page.locator("header a[aria-label^='ShareList']").first();
   await expect(logo).toHaveAttribute("href", "/app");
 
   // Signed-in /app omits the "Working now" strip and keeps the 6+ list search field.
@@ -40,7 +40,7 @@ test("/about renders the public overview while signed in, with noindex + canonic
   await aboutLink.click();
 
   await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("heading", { level: 1, name: "The todo list for Agents & Humans." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "One list for you, your friends and AI." })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/$/);
 

@@ -10,7 +10,7 @@ test("home: one way in for people, the words for an agent, and a pointer for age
   // The "Two ways to start" section is gone (owner, 25 Nov 2026): the hero's button and the line under it say both.
   await expect(page.getByRole("heading", { name: "Two ways to start" })).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("link", { name: "Start a list" }).first()).toHaveAttribute("href", "/login?next=/app/new");
-  await expect(page.getByRole("button", { name: /set up wantmcp\.com for keeping track of the things I want/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /set up sharelist\.app for keeping track of the things I want/ })).toBeVisible();
   await expect(page.locator('link[rel="alternate"][type="text/plain"]')).toHaveAttribute("href", /\/llms\.txt$/);
 });
 
@@ -24,7 +24,7 @@ test("/connect: shows copy prompt above 'Or add the MCP directly' when signed ou
   const checkHeader = async () => {
     const cover = page.locator("header.setup-cover");
     await expect(cover.getByText("Tell your agent", { exact: true })).toBeVisible();
-    const copyPromptBtn = cover.getByRole("button", { name: /set up wantmcp\.com for keeping track of the things I want/ });
+    const copyPromptBtn = cover.getByRole("button", { name: /set up sharelist\.app for keeping track of the things I want/ });
     const mcpLabel = cover.getByText("Or add the MCP directly", { exact: true });
     const copyUrlBtn = cover.getByRole("button", { name: "Copy server URL" });
     await expect(copyPromptBtn).toBeVisible();

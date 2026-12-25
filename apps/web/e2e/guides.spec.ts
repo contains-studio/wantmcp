@@ -28,7 +28,7 @@ const PAGES = [
   {
     path: "/for/to-do-list-for-claude",
     h1: "A to-do list Claude works through",
-    title: "A to-do list for Claude: connector and skill · The Want MCP",
+    title: "A to-do list for Claude: connector and skill · ShareList",
     action: ["Connect Claude", "/connect?app=claude"],
     sample: "A sample task list",
     other: "Use Todoist when",
@@ -37,7 +37,7 @@ const PAGES = [
   {
     path: "/for/task-board-for-ai-agents",
     h1: "A task board for your AI agents",
-    title: "A task board for AI agents: kanban over MCP · The Want MCP",
+    title: "A task board for AI agents: kanban over MCP · ShareList",
     action: ["Start a list", "/login?next=/app/new"],
     sample: "A sample task list",
     other: "Use something else when",
@@ -46,7 +46,7 @@ const PAGES = [
   {
     path: "/for/track-prices-with-chatgpt-or-claude",
     h1: "Can ChatGPT or Claude track prices?",
-    title: "Can ChatGPT or Claude track prices? · The Want MCP",
+    title: "Can ChatGPT or Claude track prices? · ShareList",
     action: ["Start a list", "/login?next=/app/new"],
     sample: "A sample shopping list",
     other: "Use a price watcher when",
@@ -64,7 +64,7 @@ const PAGES = [
   {
     path: "/compare",
     h1: "Which list for which job?",
-    title: "The Want MCP vs to-do apps and project tools",
+    title: "ShareList vs to-do apps and project tools",
     action: ["Start a list", "/login?next=/app/new"],
     sample: "A sample task list",
     other: "Use a to-do app when",
@@ -86,8 +86,8 @@ const PAGES = [
   },
   {
     path: "/compare/todoist",
-    h1: "Todoist or The Want MCP?",
-    title: "The Want MCP vs Todoist: when to use which",
+    h1: "Todoist or ShareList?",
+    title: "ShareList vs Todoist: when to use which",
     action: ["Start a list", "/login?next=/app/new"],
     sample: "A sample task list",
     other: "Use Todoist when",
@@ -164,7 +164,7 @@ for (const p of PAGES) {
     // Nothing links out that is not a listed source (the sample's own links are example pages).
     const out = await main.locator('a[href^="http"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")!))].filter((h) => !/^https:\/\/example\.(com|org)\//.test(h)));
     expect(out.sort()).toEqual([...new Set(p.sources)].sort());
-    await expect(main.getByText("Facts about other products link to their own pages, checked 28 Nov 2026. The Want MCP isn't affiliated with them.")).toBeVisible();
+    await expect(main.getByText("Facts about other products link to their own pages, checked 28 Nov 2026. ShareList isn't affiliated with them.")).toBeVisible();
   });
 
   test(`${p.path}: fits a 390 wide phone, with 44px targets @phone-only`, async ({ page }) => {
@@ -210,7 +210,7 @@ test("the guides have no accessibility violations on a phone, light and dark @ph
 });
 
 test("the guides work without JavaScript: the words, the picture and its other kinds", async ({ browser }) => {
-  const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+  const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-sharelist-check": "1" } });
   const page = await ctx.newPage();
   for (const p of PAGES) {
     await page.goto(p.path);
@@ -231,7 +231,7 @@ test("old and second addresses lead to the page's one address", async ({ request
   // The task board page's first address, and a compared page asked for under /for.
   for (const [from, to] of [
     ["/for/task-list-for-multiple-coding-agents", "/for/task-board-for-ai-agents"],
-    ["/for/the-want-mcp-vs-todoist", "/compare/todoist"],
+    ["/for/sharelist-vs-todoist", "/compare/todoist"],
     ["/for/to-do-app-or-project-tool", "/compare"],
   ]) {
     const res = await request.get(from, { maxRedirects: 0 });
@@ -252,6 +252,6 @@ test("the /for index lists the five guides at their own addresses @phone", async
 test("/compare omits the stale custom-fields claim", async ({ page }) => {
   await page.goto("/compare");
   const main = page.getByRole("main");
-  await expect(main).toContainText("The Want MCP has no sprints, roles or reports.");
+  await expect(main).toContainText("ShareList has no sprints, roles or reports.");
   await expect(main).not.toContainText(/custom fields/i);
 });

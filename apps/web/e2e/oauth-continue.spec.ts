@@ -12,7 +12,7 @@ test("signing in on the OAuth pages from the website (server SPEC 37): a pass wh
   const out = await go(page, { state, next });
   expect(out.status()).toBe(302);
   const back = new URL(out.headers().location!);
-  expect(`${back.origin}${back.pathname}`).toBe("https://mcp.wantmcp.com/oauth/handoff");
+  expect(`${back.origin}${back.pathname}`).toBe("https://mcp.sharelist.app/oauth/handoff");
   expect([back.searchParams.get("next"), back.searchParams.get("code")]).toEqual([next, null]);
   expect(out.headers()["cache-control"]).toContain("no-store");
 

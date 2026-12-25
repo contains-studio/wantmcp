@@ -2,12 +2,12 @@
  * Production smoke check: no credentials, read-only. Exits 1 if anything is wrong.
  *   node .github/scripts/smoke.mjs [site] [api] [mcp]
  */
-const SITE = (process.argv[2] ?? "https://wantmcp.com").replace(/\/$/, "");
-const API = (process.argv[3] ?? "https://api.wantmcp.com/v1").replace(/\/$/, "");
-const MCP = (process.argv[4] ?? "https://mcp.wantmcp.com").replace(/\/$/, "");
+const SITE = (process.argv[2] ?? "https://sharelist.app").replace(/\/$/, "");
+const API = (process.argv[3] ?? "https://api.sharelist.app/v1").replace(/\/$/, "");
+const MCP = (process.argv[4] ?? "https://mcp.sharelist.app").replace(/\/$/, "");
 const BASE_HEADERS = {
-  "user-agent": "wantmcp-smoke-check (+https://github.com/contains-studio/wantmcp)",
-  "x-wantmcp-check": "1",
+  "user-agent": "sharelist-smoke-check (+https://github.com/contains-studio/wantmcp)",
+  "x-sharelist-check": "1",
 };
 const TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS ?? 15_000);
 
@@ -122,14 +122,14 @@ async function page(path, { status = 200, contains } = {}) {
 }
 
 // ---------- Web ----------
-const home = await page("/", { contains: "The Want MCP" });
-const connect = await page("/connect", { contains: "mcp.wantmcp.com" });
+const home = await page("/", { contains: "ShareList" });
+const connect = await page("/connect", { contains: "mcp.sharelist.app" });
 // Signed out, the sign-in page first asks the OAuth pages once whether this browser is signed in there;
 // the page itself is /login?wm_mcp=0, where that hop comes back to.
 const login = await page("/login?next=%2Fapp", { status: 302 });
-if (login) check((login.headers.get("location") ?? "").startsWith("https://mcp.wantmcp.com/web/continue?"), "/login: asks mcp.wantmcp.com/web/continue first");
+if (login) check((login.headers.get("location") ?? "").startsWith("https://mcp.sharelist.app/web/continue?"), "/login: asks mcp.sharelist.app/web/continue first");
 const loginPage = await page("/login?wm_mcp=0", { contains: "Sign in" });
-await page("/themes", { contains: "Layouts and themes · The Want MCP" });
+await page("/themes", { contains: "Layouts and themes · ShareList" });
 await page("/l/lst_smoke_check_missing", { status: 404 });
 
 if (home) checkSecurityHeaders("home", home, { requireScriptNonce: true });
@@ -162,7 +162,7 @@ if (loginPage) checkSecurityHeaders("/login?wm_mcp=0", loginPage);
 // ---------- MCP & OAuth ----------
 const MODERN = "2026-07-28";
 const LEGACY = "2025-06-18";
-const clientInfo = { name: "wantmcp-smoke-check", version: "1" };
+const clientInfo = { name: "sharelist-smoke-check", version: "1" };
 const modernMeta = {
   "io.modelcontextprotocol/protocolVersion": MODERN,
   "io.modelcontextprotocol/clientInfo": clientInfo,

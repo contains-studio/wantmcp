@@ -50,7 +50,7 @@ export async function send(req: Request): Promise<Response> {
 function callerHeaders(request: Request, token: string | null, ref?: string | null): Headers {
   const headers = new Headers();
   // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
-  if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-routines")) headers.set("x-wantmcp-routines", request.headers.get("x-wantmcp-routines")!);
+  if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-routines")) headers.set("x-sharelist-routines", request.headers.get("x-sharelist-routines")!);
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
   if (token) headers.set("authorization", `Bearer ${token}`);
   // The API trusts the forwarded client address (for rate limits) only alongside the
@@ -84,7 +84,7 @@ export async function apiFile(request: Request, path: string, upload?: { body: R
     res = await call(token);
     if (res.status === 401 && token && !upload) res = await call(null);
   } catch {
-    throw new ApiError(503, "network", "We couldn't reach the Want MCP API. Try again in a moment.");
+    throw new ApiError(503, "network", "We couldn't reach ShareList API. Try again in a moment.");
   }
   if (res.ok) return res;
   const err = ((await res.json().catch(() => null)) as ApiErrorBody | null)?.error;
@@ -117,7 +117,7 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
     );
   } catch (err) {
     console.error(errorLine({ kind: "upstream_error", ref: currentTrace()?.ref ?? "", route: url.pathname, status: 503, build: __BUILD_ID__, code: "network" }));
-    throw new ApiError(503, "network", "We couldn't reach the Want MCP API. Try again in a moment.");
+    throw new ApiError(503, "network", "We couldn't reach ShareList API. Try again in a moment.");
   }
   // A stale session cookie (expired, signed out elsewhere, account deleted) must not break
   // public pages: retry reads anonymously. The root loader clears the dead cookie.

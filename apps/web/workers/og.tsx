@@ -8,6 +8,8 @@
  * Responses are cached in the Workers Cache API. Any error falls back to the static
  * /og.png (a saved render of the home card).
  */
+import mark from "../../../assets/handshake.svg?raw";
+import { formatOf } from "../app/lib/formats";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
 import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline";
@@ -38,12 +40,6 @@ import { personaBySlug } from "../app/lib/personas.server";
 
 /** The site's light palette (app/themes/site.ts): soft neutrals, near-black ink, the one accent for the mark. */
 const C = SITE.light;
-
-const TAG_SVG =
-  "data:image/svg+xml;base64," +
-  btoa(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h9.36a2.5 2.5 0 0 1 1.77.73l10.6 10.6a2.5 2.5 0 0 1 0 3.54l-9.36 9.36a2.5 2.5 0 0 1-3.54 0L4.73 17.63A2.5 2.5 0 0 1 4 15.86Z" fill="${C.want}"/><path d="M10.4 8.2c.9 0 1.6.6 1.9 1.3.3-.7 1-1.3 1.9-1.3 1.2 0 2 .9 2 2.1 0 1.9-2.4 3.3-3.9 4.4-1.5-1.1-3.9-2.5-3.9-4.4 0-1.2.8-2.1 2-2.1Z" fill="#fff"/></svg>`,
-  );
 
 const svgUrl = (svg: string) => "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
 
@@ -131,8 +127,8 @@ function Frame({ children, colors = C, motif = null, brand = true }: { children:
       {motif && <img src={motif} width={560} height={420} style={{ position: "absolute", right: 0, top: 10 }} />}
       {brand && (
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <img src={TAG_SVG} width={48} height={48} />
-          <div style={{ display: "flex", fontSize: 32, fontWeight: 600, letterSpacing: -0.6 }}>The Want MCP</div>
+          <img src={svgUrl(mark)} width={48} height={48} />
+          <div style={{ display: "flex", fontSize: 32, fontWeight: 600, letterSpacing: -0.6 }}>ShareList</div>
         </div>
       )}
       {children}
@@ -140,15 +136,7 @@ function Frame({ children, colors = C, motif = null, brand = true }: { children:
   );
 }
 
-/**
- * The home card (owner, 25 Nov 2026). It exists to get a click, and the link preview prints the name, the tagline
- * and the address under it, so the card repeats none of them and carries no logo of ours:
- *  - the marks of the apps it works with, where our lockup used to be;
- *  - the question, "What Do You Want?", on one line;
- *  - the three kinds of list as stickers;
- *  - the one thing to do, in the owner's words.
- * Nothing sits in the bottom fifth: X lays the link's title over it, and the line there was covered.
- */
+/** Keep the lockup, tagline and stickers clear of the bottom strip covered by some previews. */
 const STICKERS = [
   // The home page's three (owner, 29 Nov 2026): To buy, To get done, To research.
   { text: "TO BUY", color: "#ffe1a1", art: svgUrl(cartSticker) },
@@ -162,9 +150,13 @@ function HomeCard() {
       {/* Everything sits in the top four fifths: X lays the link's title over the bottom edge of the image, and
           other apps crop it (owner's screenshot, 25 Nov 2026: the last line was covered). */}
       <div style={{ display: "flex", flexDirection: "column", marginTop: -8 }}>
-        <MarkRow size={68} />
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 24, fontSize: 84, fontWeight: 600, letterSpacing: -2.6, lineHeight: 1.05, whiteSpace: "nowrap" }}>
-          What Do You Want?
+        <MarkRow size={54} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24, marginTop: 32 }}>
+          <img src={svgUrl(mark)} width={96} height={96} />
+          <span style={{ fontSize: 112, fontWeight: 600, letterSpacing: -6, lineHeight: 1 }}>ShareList</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 12, fontSize: 46, fontWeight: 500, letterSpacing: -1.5, lineHeight: 1.15 }}>
+          One list for you, your friends and AI.
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 20, marginTop: 30 }}>
           {STICKERS.map((k) => (
@@ -192,12 +184,8 @@ function HomeCard() {
             </div>
           ))}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 38, alignItems: "center", gap: 4 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12, fontSize: 36, letterSpacing: -0.6 }}>
-            <span style={{ color: C.ink2, fontWeight: 400 }}>Tell your agent</span>
-            <span style={{ fontWeight: 600 }}>“set up wantmcp.com for the things I want”</span>
-          </div>
-          <div style={{ display: "flex", fontSize: 36, color: C.ink2, fontWeight: 400, letterSpacing: -0.6 }}>and it will take care of the rest.</div>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 26, fontSize: 32, color: C.ink2, fontWeight: 500, letterSpacing: -0.6 }}>
+          sharelist.app
         </div>
       </div>
     </Frame>
@@ -213,14 +201,18 @@ function ListCard({ list }: { list: ListDetail }) {
   const cheapest = sameCurrency.length
     ? sameCurrency.reduce((a, b) => (Number(b.current_price!.price) < Number(a.current_price!.price) ? b : a))
     : null;
-  const wanted = list.items.filter((i) => !i.purchase).length;
+  const format = formatOf(list);
+  const [kind, item, entry] = format === "tasks" ? ["Task list", "task", "update"]
+    : format === "research" ? ["Research list", "question", "answer"] : ["Shopping list", "item", "product"];
+  const count = list.items.length;
+  const contributions = list.items.flatMap((i) => i.entries).filter((e) => e.status === "listed" && e.kind !== "guide").length;
   const title = list.title.length > 70 ? list.title.slice(0, 69) + "…" : list.title;
   const titleSize = title.length > 40 ? 64 : 84;
 
   return (
     <Frame colors={C} motif={motif}>
       <div style={{ display: "flex", marginTop: 56, fontSize: 22, color: C.ink3, fontWeight: 500, letterSpacing: 2 }}>
-        A WANT LIST BY {ownersText(list).toUpperCase()}
+        {kind.toUpperCase()} BY {ownersText(list).toUpperCase()}
       </div>
       <div style={{ display: "flex", marginTop: 16, fontSize: titleSize, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, maxWidth: 1000 }}>
         {title}
@@ -228,14 +220,14 @@ function ListCard({ list }: { list: ListDetail }) {
       <div style={{ display: "flex", marginTop: "auto", alignItems: "flex-end", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 28, color: C.ink2, fontWeight: 400 }}>
           <span>
-            {wanted} {wanted === 1 ? "thing" : "things"} wanted
+            {count} {item}{count === 1 ? "" : "s"}
           </span>
           <span>
-            {listed.length} {listed.length === 1 ? "product" : "products"} found by agents
+            {contributions} {entry}{contributions === 1 ? "" : "s"}
           </span>
-          <span style={{ marginTop: 18, fontSize: 24, color: C.ink3, fontWeight: 500 }}>wantmcp.com</span>
+          <span style={{ marginTop: 18, fontSize: 24, color: C.ink3, fontWeight: 500 }}>sharelist.app</span>
         </div>
-        {cheapest && (
+        {format === "shopping" && cheapest && (
           <div
             style={{
               display: "flex",
@@ -281,6 +273,8 @@ export function isOgPath(pathname: string) {
 
 export async function handleOg(request: Request, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
+  // An old saved card URL can still be requested with its original version.
+  url.searchParams.set("brand", "sharelist-2");
   const cacheKey = new Request(url.toString(), { method: "GET" });
   const edge = (caches as unknown as { default: Cache }).default;
   try {
@@ -299,9 +293,9 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
     } else if (m[4]) {
       const title = EXPLORATION_CARDS[m[4]];
       if (!title) throw new Error("no such page");
-      element = <PersonaCard eyebrow="An interactive essay" title={title} foot="Explorations: how The Want MCP is made" />;
+      element = <PersonaCard eyebrow="An interactive essay" title={title} foot="Explorations: how ShareList is made" />;
     } else if (m[3]) {
-      const persona = personaBySlug(m[3]);
+      const persona = personaBySlug(m[3] === "the-want-mcp-vs-todoist" ? "sharelist-vs-todoist" : m[3]);
       if (!persona) throw new Error("no such page");
       element = <PersonaCard eyebrow={PERSONA_GROUPS[persona.group]} title={persona.h1} />;
     } else {

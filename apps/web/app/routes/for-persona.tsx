@@ -58,21 +58,26 @@ export function headers() {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
   const { persona: p, origin, path } = loaderData;
   const url = `${origin}${path}`;
   const faq = p.guide ? guideFaq(p.guide) : null;
   return [
     // A title that already names the site is not given the site's name again.
-    { title: p.title.includes("The Want MCP") ? p.title : `${p.title} · The Want MCP` },
+    { title: p.title.includes("ShareList") ? p.title : `${p.title} · ShareList` },
     { name: "description", content: p.description },
     { tagName: "link", rel: "canonical", href: url },
     ...(p.index ? [] : [{ name: "robots", content: "noindex" }]),
     { property: "og:title", content: p.title },
     { property: "og:description", content: p.description },
     { property: "og:url", content: url },
-    { property: "og:image", content: `${origin}/og/for/${p.slug}.png?v=1` },
+    { property: "og:site_name", content: "ShareList" },
+    { property: "og:image", content: `${origin}/og/for/${p.slug}.png?v=3` },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
     { property: "og:image:alt", content: p.h1 },
+    { name: "twitter:image", content: `${origin}/og/for/${p.slug}.png?v=3` },
+    { name: "twitter:image:alt", content: p.h1 },
     { name: "twitter:card", content: "summary_large_image" },
     ...(faq ? [{ "script:ld+json": faq }] : []),
   ];

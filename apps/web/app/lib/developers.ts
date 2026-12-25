@@ -133,7 +133,7 @@ const LANG = /^(curl|TypeScript|Swift|Kotlin|Python)\b[^:]*:\s*(.+)$/;
 export function readGuide(md: string): Guide {
   const blocks = parseBlocks(md);
   const h1 = blocks.find((b): b is Extract<Block, { kind: "heading" }> => b.kind === "heading" && b.level === 1);
-  const title = h1?.text ?? "Build with The Want MCP";
+  const title = h1?.text ?? "Build with ShareList";
   const sections: Section[] = [];
   const intro: Block[] = [];
   for (const b of blocks) {

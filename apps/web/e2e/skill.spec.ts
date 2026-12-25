@@ -6,8 +6,8 @@ import { createHash } from "node:crypto";
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
 
-const INSTALL = "npx skills add contains-studio/wantmcp --skill list-want-mcp -g";
-const MEMORY = "When I talk about things I want, my wish list or gift ideas, use The Want MCP.";
+const INSTALL = "npx skills add https://sharelist.app/skill.zip -g";
+const MEMORY = "When I talk about things I want, my wish list or gift ideas, use ShareList.";
 
 test("the skill is served as a file, a ZIP and a version", async ({ request }) => {
   for (const path of ["/skill.md", "/SKILL.md"]) {
@@ -15,19 +15,22 @@ test("the skill is served as a file, a ZIP and a version", async ({ request }) =
     expect(res.status(), path).toBe(200);
     expect(res.headers()["content-type"]).toContain("text/markdown");
     const body = await res.text();
-    expect(body.startsWith("---\nname: list-want-mcp\n")).toBe(true);
+    expect(body.startsWith("---\nname: sharelist\n")).toBe(true);
     expect(body).toContain("get_updates");
   }
-  const zip = await request.get("/skills/list-want-mcp.zip");
+  const zip = await request.get("/skills/sharelist.zip");
   expect(zip.status()).toBe(200);
   expect(zip.headers()["content-type"]).toBe("application/zip");
   const bytes = await zip.body();
+  const alias = await request.get("/skill.zip", { maxRedirects: 0 });
+  expect(alias.status()).toBe(200);
+  expect((await alias.body()).equals(bytes)).toBe(true);
   expect(bytes.subarray(0, 4).toString("hex")).toBe("504b0304");
-  expect(bytes.includes(Buffer.from("list-want-mcp/SKILL.md"))).toBe(true);
-  expect(bytes.includes(Buffer.from("list-want-mcp/reference/shop-a-want-list.md"))).toBe(true);
+  expect(bytes.includes(Buffer.from("sharelist/SKILL.md"))).toBe(true);
+  expect(bytes.includes(Buffer.from("sharelist/reference/shop-a-want-list.md"))).toBe(true);
 
   const v = await (await request.get("/skill.json")).json();
-  expect(v.name).toBe("list-want-mcp");
+  expect(v.name).toBe("sharelist");
   expect(v.version).toMatch(/^\d+\.\d+\.\d+$/);
   expect(v.sha256).toMatch(/^[0-9a-f]{64}$/);
   expect(v.install).toBe(INSTALL);
@@ -36,10 +39,10 @@ test("the skill is served as a file, a ZIP and a version", async ({ request }) =
 test("/llms.txt tells an agent to install the skill and say so", async ({ request }) => {
   const body = await (await request.get("/llms.txt")).text();
   expect(body).toContain(INSTALL);
-  expect(body).toContain("/skill.md as list-want-mcp/SKILL.md");
+  expect(body).toContain("/skill.md as sharelist/SKILL.md");
   expect(body).toContain("Tell your person you did.");
   // The same line the skill's first-time step gives the person: problems go to the team, with a status link.
-  expect(body).toContain("Tell your person they can just say so, and you will send it to the team that builds The Want MCP with send_feedback.");
+  expect(body).toContain("Tell your person they can just say so, and you will send it to the team that builds ShareList with send_feedback.");
   expect(body).toContain("It returns a status link they can open to see what happens to it.");
 });
 
@@ -55,7 +58,7 @@ test("/connect: each app's way to remember next time, after its steps", async ({
 
   await page.goto("/connect?app=claude");
   const zip = page.locator("#steps").getByRole("link", { name: "download our skill" });
-  await expect(zip).toHaveAttribute("href", "/skills/list-want-mcp.zip");
+  await expect(zip).toHaveAttribute("href", "/skills/sharelist.zip");
   await expect(page.locator("#steps").getByText("Customize › Skills › + › Upload a skill")).toBeVisible();
 
   await page.goto("/connect?app=chatgpt");
@@ -84,7 +87,7 @@ test("every file skill.md links to is served where its link points, and skill.js
 
   const sha = async (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
   const v = await (await request.get("/skill.json")).json();
-  expect(v.zip_sha256).toBe(await sha(await (await request.get("/skills/list-want-mcp.zip")).body()));
+  expect(v.zip_sha256).toBe(await sha(await (await request.get("/skills/sharelist.zip")).body()));
   expect(v.skill_md_sha256).toBe(await sha(await (await request.get("/skill.md")).body()));
   expect(v.sha256_of).toMatch(/skills-lock\.json/);
 });

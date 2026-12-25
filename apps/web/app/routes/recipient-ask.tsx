@@ -85,7 +85,7 @@ export default function RecipientAsk({ loaderData, params }: Route.ComponentProp
       {intro}
       <p className="text-ink-2">You need no account. Until you say yes, nothing else is sent to you.</p>
       {/* What No does, before it is pressed: the same sentence as the ask email (server 48811ac). */}
-      {offer.includes("no") && <p className="text-ink-2">If you say no, nobody on The Want MCP can ask this address again for 90 days.</p>}
+      {offer.includes("no") && <p className="text-ink-2">If you say no, nobody on ShareList can ask this address again for 90 days.</p>}
       <Form method="post" className="flex flex-wrap items-center gap-3">
         {offer.map((a, i) => (
           <button key={a} name="answer" value={a} className={`btn ${i === 0 && a === "yes" ? "btn-want" : ""} w-full sm:w-fit`} disabled={nav.state !== "idle"}>

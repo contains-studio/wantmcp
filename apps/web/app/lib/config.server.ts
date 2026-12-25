@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 
-const DEFAULT_API = "https://api.wantmcp.com/v1";
+const DEFAULT_API = "https://api.sharelist.app/v1";
 
 /** Base URL of the REST API, or the literal `mock` to use the in-process mock API. */
 export function apiBaseUrl(): string {
@@ -11,7 +11,7 @@ export function apiBaseUrl(): string {
 export function siteOrigin(request?: Request): string {
   const configured = (env as unknown as Record<string, string | undefined>).SITE_ORIGIN;
   if (configured) return configured.replace(/\/$/, "");
-  return request ? new URL(request.url).origin : "https://wantmcp.com";
+  return request ? new URL(request.url).origin : "https://sharelist.app";
 }
 
 /**
@@ -25,7 +25,7 @@ export function signinHandoffOn(): boolean {
 
 /** The MCP endpoint agents connect to. */
 export function mcpUrl(): string {
-  return (env as unknown as Record<string, string | undefined>).MCP_URL || "https://mcp.wantmcp.com/mcp";
+  return (env as unknown as Record<string, string | undefined>).MCP_URL || "https://mcp.sharelist.app/mcp";
 }
 
 /** Shared secret that lets the API trust our x-forwarded-for. Set with `wrangler secret put WEB_PROXY_SECRET`. */

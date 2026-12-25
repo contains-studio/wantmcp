@@ -338,7 +338,7 @@ interface PhotonProps {
 
 const asStr = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
-/** Normalizes Komoot Photon GeoJSON into Want MCP `PlaceSearchResult` items. */
+/** Normalizes Komoot Photon GeoJSON into ShareList `PlaceSearchResult` items. */
 export function photonFeaturesToResults(geojson: unknown): PlaceSearchResult[] {
   if (!geojson || typeof geojson !== "object") return [];
   const features = (geojson as { features?: unknown }).features;

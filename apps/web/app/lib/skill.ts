@@ -1,24 +1,23 @@
 /**
- * The Want MCP's installable skill, `list-want-mcp` (skills/list-want-mcp at the repo root): how its reference files are
+ * ShareList's installable skill, `sharelist` (skills/sharelist at the repo root): how its reference files are
  * made from the guides the MCP server serves, its version and hash, and the ZIP the Claude apps take. Pure functions, so
  * the Worker routes (routes/skill.ts), the generator (scripts/build-skill.mjs) and the tests share them.
  */
 
-export const SKILL_NAME = "list-want-mcp";
-export const SKILL_REPO = "contains-studio/wantmcp";
-/** The one command every coding agent's installer takes (vercel-labs/skills; `-g` for the whole user account). */
-export const SKILL_INSTALL = `npx skills add ${SKILL_REPO} --skill ${SKILL_NAME} -g`;
+export const SKILL_NAME = "sharelist";
+/** Install the complete bundle, including the reference files, from our own domain. */
+export const SKILL_INSTALL = `npx skills add https://sharelist.app/skill.zip -g`;
 /** Where Claude Code reads a user's own skills (code.claude.com/docs/en/skills). */
 export const SKILL_CLAUDE_CODE_DIR = `~/.claude/skills/${SKILL_NAME}`;
 /** For chat apps with no skills: one line for the app's memory or custom instructions. */
-export const SKILL_MEMORY_LINE = "When I talk about things I want, my wish list or gift ideas, use The Want MCP.";
+export const SKILL_MEMORY_LINE = "When I talk about things I want, my wish list or gift ideas, use ShareList.";
 
 /** The guides the server serves (MCP resources skill://<name>/SKILL.md, prompts, and read_skill). */
-export const GUIDES = ["shop-a-want-list", "work-a-task-list", "research-a-question-list", "wantmcp-routines"] as const;
+export const GUIDES = ["shop-a-want-list", "work-a-task-list", "research-a-question-list", "sharelist-routines"] as const;
 
 /** First line of each generated reference file; the rest is the guide as served, without its front matter. */
 export function guideHeader(name: string): string {
-  return `<!-- Generated from skill://${name}/SKILL.md on The Want MCP server by apps/web/scripts/build-skill.mjs. Do not edit by hand: run \`pnpm skill:build\` in apps/web. -->`;
+  return `<!-- Generated from skill://${name}/SKILL.md on ShareList server by apps/web/scripts/build-skill.mjs. Do not edit by hand: run \`pnpm skill:build\` in apps/web. -->`;
 }
 
 /** The served guide (front matter and all) as the checked-in reference file. */
@@ -168,6 +167,6 @@ export async function skillVersion(files: SkillFile[], origin: string) {
     install: SKILL_INSTALL,
     skill_md: `${origin}/skill.md`,
     zip: `${origin}/skills/${SKILL_NAME}.zip`,
-    source: `https://github.com/${SKILL_REPO}/tree/main/skills/${SKILL_NAME}`,
+    source: `${origin}/skill.md`,
   };
 }

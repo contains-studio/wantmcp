@@ -1,6 +1,6 @@
 import { StickerHeading } from "~/components/Sticker";
 /**
- * /app/traffic (SPEC 23): visits, what people use The Want MCP for, and how often, for the accounts the server allows
+ * /app/traffic (SPEC 23): visits, what people use ShareList for, and how often, for the accounts the server allows
  * (everyone else gets the normal not-found page). Calm, phone-first, zero PII, works without JavaScript, and falls
  * back cleanly when the API omits `usage` (prior to server deploy).
  */
@@ -12,7 +12,7 @@ import { requireUser } from "~/lib/auth.server";
 import type { TrafficReport, TrafficUsage } from "~/lib/types";
 
 export function meta() {
-  return [{ title: "Traffic · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Traffic · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 const RANGES = [7, 30] as const;
@@ -78,7 +78,7 @@ export default function Traffic({ loaderData }: Route.ComponentProps) {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <StickerHeading sticker="traffic" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Traffic</StickerHeading>
-            <p className="mt-1 text-[0.92rem] text-ink-2">Visits, what people use The Want MCP for, and how often.</p>
+            <p className="mt-1 text-[0.92rem] text-ink-2">Visits, what people use ShareList for, and how often.</p>
           </div>
           <nav aria-label="Period" className="view-switch w-fit">
             {RANGES.map((d) => (
@@ -578,6 +578,24 @@ function TopMcpTools({ agents }: { agents: TrafficUsage["agents"] }) {
             </li>
           ))}
         </ol>
+      )}
+      {agents.mcp_hosts && (
+        <section aria-label="MCP addresses" className="mt-1 border-t border-line pt-3">
+          <h3 className="font-semibold">MCP addresses</h3>
+          <p className="mt-1 text-[0.82rem] text-ink-3">
+            Each tool call counts once. One account can use both addresses. Tracking began on 25 Dec 2026.
+          </p>
+          <dl className="mt-2 grid gap-2 text-[0.88rem]">
+            {agents.mcp_hosts.map(({ host, calls, authenticated }) => (
+              <div key={host} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <dt className="font-medium">{host === "legacy" ? "mcp.wantmcp.com" : "mcp.sharelist.app"}</dt>
+                <dd className="tabular-nums">
+                  {nf.format(authenticated)} authenticated · {nf.format(calls)} total
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
     </section>
   );

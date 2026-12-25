@@ -1,6 +1,6 @@
 import { isAccountTheme, isAppearanceMode } from "../app/themes/account.ts";
 /**
- * A mock of the Want MCP REST API (https://api.wantmcp.com/v1), in memory.
+ * A mock of ShareList REST API (https://api.sharelist.app/v1), in memory.
  *
  * Same routes and JSON shapes as the real API, enough to run and develop the web app
  * without a backend. It is not a reference implementation: validation is light and
@@ -24,7 +24,7 @@ import { seedRoutines } from "./seed-routines.ts";
 import { newId, randomToken, type AgentRow, type ClaimRow, type CommentRow, type CustomTemplateRow, type FieldDefRow, type SkillRow, type EntryRow, type FileRow, type ItemRow, type ListRow, type Store, type UserRow } from "./store.ts";
 
 export const MOCK_LOGIN_CODE = "123456";
-const WEB = "https://wantmcp.com";
+const WEB = "https://sharelist.app";
 const PAGE_SIZE = 20;
 
 // Seeded on the first request, not at import: in a Worker, Date.now() is frozen at 0
@@ -497,7 +497,7 @@ function entryOut(e: EntryRow, c: Caller = null): Entry {
 }
 
 /** SPEC 36: a file as the API gives it. Its address is the real API's: the web never sends anyone there. */
-const fileOut = ({ bytes: _b, by: _by, ...f }: FileRow): Attachment => ({ ...f, url: `https://api.wantmcp.com/v1/attachments/${f.id}` });
+const fileOut = ({ bytes: _b, by: _by, ...f }: FileRow): Attachment => ({ ...f, url: `https://api.sharelist.app/v1/attachments/${f.id}` });
 
 function openQuestion(itemId: string): Question | null {
   return store.questions.find((q) => q.item_id === itemId && !q.answer) ?? null;
@@ -902,7 +902,7 @@ route("POST", "/internal/visit", ({ body }) => {
   if (!VISIT_PATHS.has(path)) throw invalid("path is not a known page");
   const host = typeof body.ref_host === "string" ? body.ref_host.toLowerCase().replace(/^www\./, "") : "direct";
   // The page counts; our own host is never a source (the server's OWN; localhost in development).
-  const own = host === "wantmcp.com" || host === "localhost";
+  const own = host === "sharelist.app" || host === "localhost";
   const tag = typeof body.tag === "string" && /^[a-z0-9_-]{1,32}$/.test(body.tag) ? body.tag : null;
   store.visits.push({ at: nowIso(), path, ref_host: own ? "" : host || "direct", tag, signed_in: body.signed_in === true });
   return new Response(null, { status: 204 });
@@ -1332,6 +1332,10 @@ route("GET", "/me/traffic", ({ caller, url }): TrafficReport => {
       clients,
       mcp_tools,
       mcp_clients,
+      mcp_hosts: [
+        { host: "sharelist", calls: scaled(391), authenticated: scaled(352) },
+        { host: "legacy", calls: scaled(26), authenticated: scaled(19) },
+      ],
     },
     funnel: {
       scope: "all_time",
@@ -3245,7 +3249,7 @@ const routineOut = (r: Parameters<typeof routineApi.out>[0]) => routineApi.out(r
 export async function handleMockRequest(req: Request): Promise<Response> {
   if (!store) seedAll();
   // Tests only: the launch switches for this request (forwarded by the web, against the mock only).
-  setMockRoutinesLaunched(req.headers.get("x-wantmcp-routines") === "launched");
+  setMockRoutinesLaunched(req.headers.get("x-sharelist-routines") === "launched");
   fieldsLaunchedForAll = req.headers.get("x-wantmcp-fields") === "launched";
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";

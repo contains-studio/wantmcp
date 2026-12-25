@@ -166,7 +166,7 @@ test("privacy, once routines are visible: email, other people's addresses, URLs 
   await page.goto("/privacy");
   const main = page.locator("main");
   await expect(page.getByRole("heading", { level: 2, name: "Routines" })).toBeVisible();
-  await expect(main).toContainText("They come from reminders@wantmcp.com");
+  await expect(main).toContainText("They come from reminders@sharelist.app");
   await expect(main).toContainText("(a hash, not the address) for 90 days");
   await expect(main).toContainText("We keep a record of each call for 30 days");
   await expect(main).toContainText("Encryption protects your key if our database is copied, not if our hosting account is taken over.");
@@ -187,7 +187,7 @@ test("privacy without routines: the same page for a signed-in reader as for a st
   await page.goto("/privacy");
   expect(await page.locator("main").innerHTML()).toBe(stranger);
   await expect(page.locator("#routines")).toHaveCount(0);
-  await expect(page.locator("main")).not.toContainText("reminders@wantmcp.com");
+  await expect(page.locator("main")).not.toContainText("reminders@sharelist.app");
 });
 
 test("paused for everyone: the page says so", async ({ page }) => {
@@ -303,13 +303,13 @@ test.describe("without JavaScript, New routine from the Routines tab", () => {
 
 test.describe("launched for everyone (the switch on, as after the flip)", () => {
   // Tests only: the mock's routine.visible for everyone (forwarded to the mock, never to the real API).
-  test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-routines": "launched" } });
+  test.use({ extraHTTPHeaders: { "x-sharelist-check": "1", "x-sharelist-routines": "launched" } });
 
   test("a signed-out reader gets /privacy's routines part, dated the day it was written", async ({ page }) => {
     await page.goto("/privacy");
     await expect(page.getByText("Effective 24 November 2026 · updated 29 November 2026")).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Routines" })).toBeVisible();
-    await expect(page.locator("main")).toContainText("They come from reminders@wantmcp.com");
+    await expect(page.locator("main")).toContainText("They come from reminders@sharelist.app");
   });
 
   test("any new account has the Routines tab, and a new list's settings offer New routine", async ({ page }) => {

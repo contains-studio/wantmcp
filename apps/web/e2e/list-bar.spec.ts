@@ -7,7 +7,7 @@ test.beforeEach(resetMock);
 
 /**
  * The list's own bar (owner, 29 Nov 2026: "scrolling a list ... the title of the list gets fixed to the top with share
- * and settings and not our wantmcp and lists accounts connect"). On a list page the site header scrolls away; once the
+ * and settings and not our sharelist and lists accounts connect"). On a list page the site header scrolls away; once the
  * list's title is above the screen a compact bar is fixed to the top: the title (a way back to the top) and the
  * actions the list's header gives that viewer. Elsewhere the site header stays as it was.
  */
@@ -193,7 +193,7 @@ test("the list bar the same in WebKit, as on an iPhone (touch, Reduce Motion): t
   if (!engine && !/Executable doesn't exist|playwright install/i.test(why)) throw new Error(`WebKit did not start: ${why}`);
   if (!engine && process.env.E2E_REQUIRE_WEBKIT) throw new Error(`WebKit is required here and did not start: ${why}`);
   test.skip(!engine, "Playwright's WebKit is not installed here");
-  const ctx = await engine!.newContext({ baseURL: info.project.use.baseURL, viewport: PHONE, isMobile: true, hasTouch: true, colorScheme: "dark", reducedMotion: "reduce", extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+  const ctx = await engine!.newContext({ baseURL: info.project.use.baseURL, viewport: PHONE, isMobile: true, hasTouch: true, colorScheme: "dark", reducedMotion: "reduce", extraHTTPHeaders: { "x-sharelist-check": "1" } });
   const page = await ctx.newPage();
   await signIn(page, DEMO);
   const id = await longList(page, info.project.use.baseURL!, "tasks", "In WebKit");

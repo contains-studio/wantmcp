@@ -32,7 +32,7 @@ test("the invitee opens the list's address: its name, who invited them, one butt
   expect(res!.headers()["cache-control"]).toBe("private, no-store");
   expect(res!.headers()["x-robots-tag"]).toContain("noindex");
   await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
-  await expect(page).toHaveTitle(`Invitation: ${TITLE} · The Want MCP`);
+  await expect(page).toHaveTitle(`Invitation: ${TITLE} · ShareList`);
   await expectInvitation(page);
   await page.getByRole("button", { name: "Accept and open the list" }).click();
   await expect(page).toHaveURL(/\/l\/lst_surprise$/);

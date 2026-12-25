@@ -66,7 +66,7 @@ export function GuideSections({ guide }: { guide: Guide }) {
         </section>
       ))}
       <p className="max-w-[40rem] text-[0.875rem] text-ink-3">
-        Facts about other products link to their own pages, checked {guide.checked}. The Want MCP isn't affiliated with them.
+        Facts about other products link to their own pages, checked {guide.checked}. ShareList isn't affiliated with them.
       </p>
     </div>
   );

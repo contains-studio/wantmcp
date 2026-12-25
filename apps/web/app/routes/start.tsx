@@ -26,7 +26,7 @@ export function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "Start a gift list · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Start a gift list · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function action({ request }: Route.ActionArgs) {

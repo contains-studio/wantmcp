@@ -1,18 +1,22 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# The Want MCP
+# ShareList
 
-**An MCP server for getting what you want.**
+**One list for you, your friends and AI.**
 
-You keep lists of what you want: things to buy, things to get done, things to find out. Your AI agents
-(ChatGPT, Claude, Codex, Grok Bot, Muse and more, see [/connect](https://wantmcp.com/connect); anything that speaks
-[MCP](https://modelcontextprotocol.io)) connect to the
-list and work on it. They find products with prices and coupons, post updates as they work through tasks, and
-answer questions with sources. You compare, decide and tick things off. Routines can also watch prices, stock,
-and due dates while you're away. Lists are public or private; it is
-free and has no affiliate links.
+Start a list of things to buy, tasks to finish or questions to answer. Invite a friend or
+[connect an AI agent](https://sharelist.app/connect). Compare prices, check progress or read an answer
+with sources. Everyone on the list can see what’s already done. Routines can watch prices, stock and
+due dates while you’re away.
 
-Try it at [wantmcp.com](https://wantmcp.com).
+[Start a list](https://sharelist.app) or [choose a handshake for this browser](https://sharelist.app/icon).
+Lists can be public or private. ShareList is free and uses no affiliate links.
+
+## Connect an agent
+
+Add `https://mcp.sharelist.app/mcp` as a remote [MCP](https://modelcontextprotocol.io) server. Sign in
+with the email you use for ShareList and choose the lists your agent can work on. Existing connections
+and previously shared links continue to work.
 
 ## What is in this repository
 
@@ -20,14 +24,14 @@ The clients. Each is open source under the MIT licence.
 
 | Path | What |
 |---|---|
-| [`apps/web`](apps/web) | The website at wantmcp.com: sign-in, lists in every format and theme, settings, sharing |
+| [`apps/web`](apps/web) | The website at sharelist.app: sign-in, lists in every format and theme, settings, sharing |
 | [`packages/api-types`](packages/api-types) | TypeScript types for the public REST API, shared by every TypeScript client |
-| [`skills/list-want-mcp`](skills/list-want-mcp) | The skill agents install so they know to use The Want MCP next time: `npx skills add contains-studio/wantmcp --skill list-want-mcp -g`. Its reference files are generated from the server's guides (`pnpm skill:build` in `apps/web`) |
+| [`skills/sharelist`](skills/sharelist) | The skill agents install so they know to use ShareList next time: `npx skills add https://sharelist.app/skill.zip -g`. Its reference files are generated from the server's guides (`pnpm skill:build` in `apps/web`) |
 | [`docs`](docs) | Rules and references every client follows: [design standards](docs/design-standards.md) and the [icon quick reference](docs/icons.md) |
 
 The API and the MCP server live in a separate, private repository. You do not need them to work on a client:
 the web app ships an in-memory mock of the public API with seed data, and it talks to production
-(`https://api.wantmcp.com/v1`) only when you point it there.
+(`https://api.sharelist.app/v1`) only when you point it there.
 
 ## Run the web app
 
@@ -44,8 +48,8 @@ From the root, `pnpm build`, `pnpm typecheck` and `pnpm check` run across the wo
 
 ## Add a client
 
-1. Create `apps/<name>` with its own `package.json` (name it `@wantmcp/<name>`) and README.
-2. TypeScript clients import the API types with `"@wantmcp/api-types": "workspace:*"`; others can generate their
+1. Create `apps/<name>` with its own `package.json` (name it `@sharelist/<name>`) and README.
+2. TypeScript clients import the API types with `"@sharelist/api-types": "workspace:*"`; others can generate their
    own from the API's `/openapi.json`.
 3. Follow the [design standards](docs/design-standards.md) and give the client a contrast and accessibility
    check of its own.

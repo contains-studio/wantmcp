@@ -98,7 +98,7 @@ function foldedItems(ns: RoutineNotice[]): string {
 /** Where a notice opens: the app's own path, from the server's full link. */
 function openPath(link: string): string {
   try {
-    const u = new URL(link, "https://wantmcp.com");
+    const u = new URL(link, "https://sharelist.app");
     return `${u.pathname}${u.search}${u.hash}`;
   } catch {
     return "/app";

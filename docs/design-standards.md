@@ -1,6 +1,6 @@
 # Design standards
 
-The rules every client of The Want MCP follows, on every screen and in every list theme. They
+The rules every client of ShareList follows, on every screen and in every list theme. They
 are based on WCAG 2.2 AA and on the conventions Apple's Human Interface Guidelines and Google's
 Material guidelines share, so they carry over to native apps: sizes are given in CSS pixels,
 which map to points on iOS and dp on Android.
@@ -294,6 +294,6 @@ words take the bar's whole width, with its status and count under them, so a lon
 squeezed into a narrow column.
 
 How the redesign was made, reviewed and decided, with every layout before and after, is at
-[/explorations/redesigning-the-looks](https://wantmcp.com/explorations/redesigning-the-looks). The
+[/explorations/redesigning-the-looks](https://sharelist.app/explorations/redesigning-the-looks). The
 old versions live on only as that essay's exhibits (`app/explorations/looks-before`,
 `public/theme-css/explorations`), never in the app.

@@ -32,5 +32,5 @@ createServer(async (req, res) => {
   });
   res.end(Buffer.from(await response.arrayBuffer()));
 }).listen(port, () => {
-  console.log(`Mock Want MCP API on http://localhost:${port}/v1  (sign in with any email, code 123456)`);
+  console.log(`Mock ShareList API on http://localhost:${port}/v1  (sign in with any email, code 123456)`);
 });

@@ -15,7 +15,7 @@ test("header: the logo and the links sit on the same line @phone", async ({ page
         range.selectNodeContents(el);
         return mid(range.getBoundingClientRect());
       };
-      const home = header.querySelector("a[aria-label^='The Want MCP']")!;
+      const home = header.querySelector("a[aria-label^='ShareList']")!;
       return {
         bar: mid(header.querySelector(".wrap")!.getBoundingClientRect()),
         mark: mid(header.querySelector(".mark-trigger svg")!.getBoundingClientRect()),
@@ -38,7 +38,7 @@ test("home, signed out: the hero offers list creation and examples, and the word
   await expect(page.getByRole("main").getByRole("link", { name: "Connect an agent" })).toHaveCount(0);
 
   // The other way in, in the owner's words, right under the button.
-  const words = "set up wantmcp.com for keeping track of the things I want";
+  const words = "set up sharelist.app for keeping track of the things I want";
   await expect(hero.getByText("Tell your agent", { exact: true })).toBeVisible();
   const copy = hero.getByRole("button", { name: new RegExp(words) });
   await expect(copy).toBeVisible();

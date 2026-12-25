@@ -5,19 +5,19 @@ import { PLANNER_LABEL_TONES } from "../themes/defs/planner.ts";
 import { accountPalette } from "../themes/account.ts";
 import { resolveThemeTokens, themeCatalogueJson, themeTokensResponse } from "../themes/tokens.server.ts";
 
-const ORIGIN = "https://wantmcp.com";
+const ORIGIN = "https://sharelist.app";
 
 test("themeCatalogueJson lists all templates, occasions, presets, and account palettes", () => {
   const cat = themeCatalogueJson(ORIGIN);
   assert.equal(cat.version, 1);
-  assert.equal(cat.token_url_template, "https://wantmcp.com/themes/{slug}.json{?format,palette,mode}");
+  assert.equal(cat.token_url_template, "https://sharelist.app/themes/{slug}.json{?format,palette,mode}");
   assert.deepEqual(cat.format_defaults, { shopping: "sheet", tasks: "today", research: "doc" });
   assert.equal(cat.templates.length, 12);
   assert.equal(cat.occasions.length, 9);
   assert.equal(cat.presets.length, 12);
   assert.equal(cat.account_palettes.length, 8);
   assert.equal(cat.occasions.find((o) => o.slug === "halloween")?.offered, false);
-  assert.equal(cat.custom_seed.example, "https://wantmcp.com/themes/sheet--c-12a594-s.json");
+  assert.equal(cat.custom_seed.example, "https://sharelist.app/themes/sheet--c-12a594-s.json");
 });
 
 test("resolveThemeTokens resolves defaults, sheet format adaptation, legacy aliases, and retired slugs", () => {
@@ -87,20 +87,20 @@ test("resolveThemeTokens respects account palette inheritance, fixed-dark lock, 
   assert.equal(plainFirefly.tokens.colors.background, fireflyDark.paper);
   assert.equal(plainFirefly.tokens.colors.accent, fireflyDark.want);
   assert.equal(plainFirefly.tokens.palettes.light.background, accountPalette("firefly").light.paper);
-  assert.equal(plainFirefly.tokens.url, "https://wantmcp.com/themes/sheet.json?format=shopping&palette=firefly&mode=dark");
+  assert.equal(plainFirefly.tokens.url, "https://sharelist.app/themes/sheet.json?format=shopping&palette=firefly&mode=dark");
 
   // Default stickerbook/system omits redundant palette/mode in canonical URL.
   const plainStickerbook = resolveThemeTokens("sheet", { origin: ORIGIN, format: "shopping", palette: "stickerbook", mode: "system" });
   assert.equal(plainStickerbook.ok, true);
   assert.equal(plainStickerbook.tokens.account_palette, null);
-  assert.equal(plainStickerbook.tokens.url, "https://wantmcp.com/themes/sheet.json?format=shopping");
+  assert.equal(plainStickerbook.tokens.url, "https://sharelist.app/themes/sheet.json?format=shopping");
 
   // Fixed-dark looks ignore requested mode=light and account palette.
   const chanukah = resolveThemeTokens("sheet--chanukah", { origin: ORIGIN, format: "shopping", palette: "firefly", mode: "light" });
   assert.equal(chanukah.ok, true);
   assert.equal(chanukah.tokens.mode, "dark");
   assert.equal(chanukah.tokens.account_palette, null);
-  assert.equal(chanukah.tokens.url, "https://wantmcp.com/themes/sheet--chanukah.json?format=shopping");
+  assert.equal(chanukah.tokens.url, "https://sharelist.app/themes/sheet--chanukah.json?format=shopping");
 
   // Agenda has ownPalette=true, ignores account palette, and carries agenda_pills.
   const agenda = resolveThemeTokens("agenda", { origin: ORIGIN, format: "tasks", palette: "firefly", mode: "dark" });
@@ -126,14 +126,14 @@ test("resolveThemeTokens and themeTokensResponse reject invalid parameters and u
   assert.equal(resolveThemeTokens("sheet", { origin: ORIGIN, palette: "nope" }).ok, false);
   assert.equal(resolveThemeTokens("sheet", { origin: ORIGIN, mode: "sepia" }).ok, false);
 
-  const okRes = themeTokensResponse("sheet--c-12a594-s", new Request("https://wantmcp.com/themes/sheet--c-12a594-s.json"));
+  const okRes = themeTokensResponse("sheet--c-12a594-s", new Request("https://sharelist.app/themes/sheet--c-12a594-s.json"));
   assert.equal(okRes.status, 200);
   assert.equal(okRes.headers.get("access-control-allow-origin"), "*");
   assert.match(okRes.headers.get("cache-control") ?? "", /\bpublic\b/);
   const body = (await okRes.json()) as { slug: string };
   assert.equal(body.slug, "sheet--c-12a594-s");
 
-  const badRes = themeTokensResponse("sheet", new Request("https://wantmcp.com/themes/sheet.json?mode=nope"));
+  const badRes = themeTokensResponse("sheet", new Request("https://sharelist.app/themes/sheet.json?mode=nope"));
   assert.equal(badRes.status, 400);
   assert.equal(badRes.headers.get("cache-control"), "no-store");
 });

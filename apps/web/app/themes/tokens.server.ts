@@ -139,7 +139,7 @@ function withAccountPalette(
 
 /**
  * Resolves any template, occasion (including out-of-season), preset, legacy alias, or dynamic custom seed
- * (`c-<rrggbb>-...`) into flat machine-readable tokens matching `wantmcp.com`.
+ * (`c-<rrggbb>-...`) into flat machine-readable tokens matching `sharelist.app`.
  */
 export function resolveThemeTokens(
   rawSlug: string,

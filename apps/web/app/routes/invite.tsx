@@ -18,7 +18,7 @@ export function headers() {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const title = loaderData?.invite ? `Join “${loaderData.invite.list.title}”` : "Accept invite";
-  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
+  return [{ title: `${title} · ShareList` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {

@@ -5,7 +5,7 @@ import { resetMock } from "./helpers";
 test.beforeAll(resetMock);
 
 /**
- * The owner verified wantmcp.com in Google Search Console and Bing Webmaster Tools with these two meta tags (28 Nov
+ * The owner verified sharelist.app in Google Search Console and Bing Webmaster Tools with these two meta tags (28 Nov
  * 2026). Removing or changing either un-verifies the site, so the served home page must keep both, exactly.
  */
 const TAGS: Array<[name: string, content: string]> = [
