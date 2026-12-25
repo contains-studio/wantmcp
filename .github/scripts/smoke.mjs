@@ -123,6 +123,17 @@ async function page(path, { status = 200, contains } = {}) {
 
 // ---------- Web ----------
 const home = await page("/", { contains: "ShareList" });
+if (SITE === "https://sharelist.app") {
+  // Check the first hop directly so a loop or a redirect that drops the shared path fails the check.
+  const path = "/connect?from=old%20link&from=share";
+  for (const host of ["wantmcp.com", "www.wantmcp.com"]) {
+    const { res, err } = await request(host, `https://${host}${path}`);
+    check(
+      res?.status === 301 && res.headers.get("location") === SITE + path,
+      `${host}: redirects to ShareList with path and query intact (${res?.status ?? err?.message})`,
+    );
+  }
+}
 const connect = await page("/connect", { contains: "mcp.sharelist.app" });
 // Signed out, the sign-in page first asks the OAuth pages once whether this browser is signed in there;
 // the page itself is /login?wm_mcp=0, where that hop comes back to.
