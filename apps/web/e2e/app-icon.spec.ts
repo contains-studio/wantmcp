@@ -7,6 +7,14 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await page.goto("/");
   const mark = page.locator(".mark-trigger image");
   await expect(mark).toHaveAttribute("href", "/icons/team.svg");
+  const vector = page.locator('link[rel="icon"][type="image/svg+xml"]');
+  const bitmap = page.locator('link[rel="icon"][type="image/png"]');
+  const touch = page.locator('link[rel="apple-touch-icon"]');
+  const fallback = page.locator('link[rel="icon"][href*="favicon.ico"]');
+  await expect(fallback).toHaveAttribute("href", /^\/favicon\.ico\?v=.+/);
+  await expect(vector).toHaveAttribute("href", /^\/icons\/team\.svg\?v=.+/);
+  await expect(bitmap).toHaveAttribute("href", /^\/icons\/team\.png\?v=.+/);
+  await expect(touch).toHaveAttribute("href", (await bitmap.getAttribute("href"))!);
   const social = await page.locator('meta[property="og:image"]').getAttribute("content");
   await page.getByRole("button", { name: "Choose a color palette" }).focus();
   await page.keyboard.press("Enter");
@@ -17,8 +25,12 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await expect(pick.getByRole("radio")).toHaveCount(4);
   await expect(pick.getByText("Background")).toHaveCount(0);
   await expect(pick.locator('[name="background"]')).toHaveCount(0);
-  for (const drawing of await pick.locator(".icon-option img").all()) {
-    const alpha = await drawing.evaluate(async (img: HTMLImageElement) => {
+  const drawings = pick.locator(".icon-option image");
+  await expect(drawings).toHaveCount(4);
+  for (const drawing of await drawings.all()) {
+    const alpha = await drawing.evaluate(async (source) => {
+      const img = new Image();
+      img.src = source.getAttribute("href")!;
       await img.decode();
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d")!;
@@ -28,13 +40,15 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
     expect(alpha).toEqual([0, 255, 0]);
   }
   await pick.getByLabel("Two agents", { exact: true }).check();
-  await expect(pick.locator("img").first()).toHaveAttribute("src", "/icons/agents.svg");
+  await expect(pick.locator("image").first()).toHaveAttribute("href", "/icons/agents.svg");
   await expect(mark).toHaveAttribute("href", "/icons/team.svg");
   await pick.getByRole("button", { name: "Save icon" }).click();
   await expect(saved).toBeVisible();
   await expect(mark).toHaveAttribute("href", "/icons/agents.svg");
-  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/icons/agents.svg");
-  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/agents.png");
+  await expect(fallback).toHaveCount(0);
+  await expect(vector).toHaveAttribute("href", /^\/icons\/agents\.svg\?v=.+/);
+  await expect(bitmap).toHaveAttribute("href", /^\/icons\/agents\.png\?v=.+/);
+  await expect(touch).toHaveAttribute("href", (await bitmap.getAttribute("href"))!);
   const res = await page.goto("/");
   expect(res!.headers()["cache-control"]).toMatch(/no-store/);
   await expect(mark).toHaveAttribute("href", "/icons/agents.svg");
@@ -48,6 +62,8 @@ test("pick a transparent handshake, reload and restore the public icon @phone", 
   await expect(pick.getByLabel("Person and agent", { exact: true })).toBeChecked();
   await page.reload();
   await expect(mark).toHaveAttribute("href", "/icons/team.svg");
+  await expect(bitmap).toHaveAttribute("href", /^\/icons\/team\.png\?v=.+/);
+  await expect(fallback).toHaveCount(1);
 });
 
 test("a saved pairing survives the switch to transparent icons and a dark palette @phone", async ({ page, context, baseURL }) => {
@@ -63,7 +79,7 @@ test("a saved pairing survives the switch to transparent icons and a dark palett
   await page.keyboard.press("Escape");
   await expect(page.locator(".mark-tray")).toBeHidden();
   await expect(page.locator(".mark-trigger image")).toHaveAttribute("href", "/icons/partner.svg");
-  await expect(pick.locator("img").first()).toHaveAttribute("src", "/icons/partner.svg");
+  await expect(pick.locator("image").first()).toHaveAttribute("href", "/icons/partner.svg");
   await pick.getByRole("button", { name: "Save icon" }).click();
   await expect(pick.getByRole("status")).toHaveText("Icon saved.");
   expect((await context.cookies()).find(c => c.name === "sl_icon")?.value).toBe("partner");

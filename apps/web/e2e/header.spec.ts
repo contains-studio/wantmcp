@@ -1,8 +1,69 @@
-import { expect, test } from "@playwright/test";
-import { resetMock } from "./helpers";
+import { expect, test, type Locator } from "@playwright/test";
+import { freshEmail, resetMock, signIn } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
+
+async function expectAlignedInk(brand: Locator) {
+  // The SVG and the type both include padding. Compare painted rows, not their element boxes.
+  const png = await brand.screenshot({ scale: "css", animations: "disabled" });
+  const [mark, name] = await brand.evaluate(async (el, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const split = el.querySelector(".mark-trigger")!.getBoundingClientRect().width;
+    const bounds = [{ top: height, bottom: -1 }, { top: height, bottom: -1 }];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (width * y + x);
+        if (Math.abs(data[i]! - data[0]!) < 32 && Math.abs(data[i + 1]! - data[1]!) < 32) continue;
+        const box = bounds[x < split ? 0 : 1]!;
+        box.top = Math.min(box.top, y);
+        box.bottom = y;
+      }
+    }
+    return bounds;
+  }, png.toString("base64"));
+  expect(mark!.bottom - mark!.top).toBeGreaterThan(22);
+  expect(Math.abs(mark!.top - name!.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mark!.bottom - name!.bottom)).toBeLessThanOrEqual(1);
+}
+
+test("the ink of ShareList lines up with the handshake and fits beside the links @phone", async ({ page, context, isMobile, baseURL }) => {
+  const brand = page.locator(".header-brand");
+  await page.goto("/icon");
+  await page.evaluate(() => document.fonts.ready);
+  await expectAlignedInk(brand);
+  // In a dark palette the three strokes at the top must remain visible.
+  await context.addCookies([
+    { name: "wm_palette", value: "cobalt", url: baseURL! },
+    { name: "wm_theme", value: "dark", url: baseURL! },
+  ]);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "cobalt");
+  await page.evaluate(() => document.fonts.ready);
+  await expectAlignedInk(brand);
+  if (isMobile) {
+    await signIn(page, freshEmail("header"));
+    for (const width of [390, 340, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const text = brand.getByText("ShareList", { exact: true });
+      await expect(text).toBeVisible();
+      const box = (await text.boundingBox())!;
+      const logo = (await brand.locator(".brand-mark").boundingBox())!;
+      expect(box.x - (logo.x + logo.width)).toBeCloseTo(7, 0);
+      const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+      expect(box.x + box.width).toBeLessThan(nav.x);
+      expect(nav.x + nav.width).toBeLessThanOrEqual(width);
+      await expect(brand.locator(".mark-trigger")).toHaveCSS("width", "44px");
+    }
+  }
+});
 
 /** The site header is one row: the mark, the name and the links share one centre line. */
 test("header: the logo and the links sit on the same line @phone", async ({ page }) => {

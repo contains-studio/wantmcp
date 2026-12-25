@@ -159,6 +159,8 @@ Configured in [`apps/web/app/lib/brands.ts`](../apps/web/app/lib/brands.ts) and 
 ## App Mark, Favicons & Layout Glyphs
 
 - [`Logo.tsx`](../apps/web/app/components/Logo.tsx) exports `LogoMark`, `BrandName`, and `Wordmark`. The default handshake shows a person and an agent on a transparent background.
+- At full size the 30px artwork and 35px Bricolage Grotesque wordmark align at their visible top and bottom edges. They scale together when the navigation needs more space. The icon button keeps its 44px tap target.
+- [`root.tsx`](../apps/web/app/root.tsx) serves versioned SVG and 180px PNG favicons for the chosen handshake. The default also includes a multi-size ICO. Bump the icon version when replacing the artwork so tabs and link previews can fetch a fresh copy.
 - **Static app icons & OG image:**
   - <img src="../assets/handshake.svg" width="24" height="24" alt=""> [Transparent handshake](../assets/handshake.svg) beside the ShareList name on every share card. Refresh [the fallback](../apps/web/public/og.png) from `/og/home.png` after changing the artwork.
   - The [picker](https://sharelist.app/icon) saves one of [four transparent handshakes](../apps/web/public/icons/) for this browser. Changing the theme changes the surface behind the icon. Older preferences keep their handshake. Public cards always show the person and agent together.

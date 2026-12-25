@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 import { DEFAULT_ICON, HANDSHAKES, type AppIcon } from "~/lib/app-icon";
 import { useRootData } from "~/lib/hooks";
+import { Handshake } from "./Logo";
 
 /** A browser preference. Personal icons never appear in a link preview or a collaborator's account. */
 export function AppIconPicker({ standalone = false }: { standalone?: boolean }) {
@@ -14,7 +15,7 @@ export function AppIconPicker({ standalone = false }: { standalone?: boolean }) 
   return (
     <section id="app-icon" aria-labelledby="icon-heading" className="card scroll-mt-24 grid gap-5 p-5 sm:p-6">
       <div className="flex items-center gap-4">
-        <img className="shrink-0" src={`/icons/${draft}.svg`} width={80} height={80} alt="" />
+        <Handshake className="shrink-0" icon={draft} size={80} />
         <div>
           {heading}
           <p className="hint mt-1">Choose a handshake for this browser. It follows your theme. Shared links keep the ShareList icon.</p>
@@ -29,7 +30,7 @@ export function AppIconPicker({ standalone = false }: { standalone?: boolean }) 
             {HANDSHAKES.map(([id, name]) => (
               <label key={id} className="icon-option">
                 <input type="radio" name="pair" value={id} checked={id === draft} onChange={() => setDraft(id)} />
-                <img src={`/icons/${id}.svg`} width={56} height={56} alt="" />
+                <Handshake icon={id} size={56} />
                 <span>{name}</span>
               </label>
             ))}
