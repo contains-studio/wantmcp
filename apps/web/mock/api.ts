@@ -3257,6 +3257,29 @@ const themeApi = registerThemeRoutes({
 /** A routine as nobody in particular sees it (for list summaries' sentences). */
 const routineOut = (r: Parameters<typeof routineApi.out>[0]) => routineApi.out(r, null);
 
+/**
+ * Tests only: `x-wantmcp-fault: GET /me empty` breaks the answers to that method and path (a prefix) for this request.
+ * empty, html: a 200 that isn't the JSON promised. drop: the connection goes away in the middle of the body. slow: the
+ * right answer, after eight seconds. 503: unavailable. crossed: a theme changed by something else at the same moment.
+ */
+async function fault(req: Request, path: string): Promise<Response | null> {
+  const [method, at, kind] = (req.headers.get("x-wantmcp-fault") ?? "").split(" ");
+  if (!kind || method !== req.method || !(path === at || path.startsWith(`${at}/`))) return null;
+  if (kind === "slow") await new Promise((r) => setTimeout(r, 8_000));
+  if (kind === "empty") return new Response("");
+  if (kind === "html") return new Response("<!doctype html><p>Bad gateway</p>", { headers: { "content-type": "text/html" } });
+  if (kind === "crossed") return json({ error: { code: "conflict", message: "This theme was being changed at the same time. Try again" } }, 409);
+  if (kind === "503") return json({ error: { code: "internal", message: "Mock fault" } }, 503);
+  if (kind === "drop")
+    return new Response(new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('{"id":'));
+        c.error(new Error("Network connection lost."));
+      },
+    }));
+  return null;
+}
+
 export async function handleMockRequest(req: Request): Promise<Response> {
   if (!store) seedAll();
   // Tests only: the launch switches for this request (forwarded by the web, against the mock only).
@@ -3265,6 +3288,8 @@ export async function handleMockRequest(req: Request): Promise<Response> {
   themeApi.switchOn(req.headers.get("x-wantmcp-themes") === "on", req.headers.get("x-wantmcp-sharing") !== "paused");
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";
+  const broken = await fault(req, path);
+  if (broken) return broken;
   try {
     let body: Record<string, unknown> = {};
     if (req.method !== "GET" && req.method !== "HEAD" && !(req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {

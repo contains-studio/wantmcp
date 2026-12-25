@@ -138,9 +138,9 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
   }
 
   const words = (field: string, v: unknown, max: number, required = false): string => {
-    // What nobody could see goes first (but not what joins an emoji), then any "word.word" is a web address.
+    // What nobody could see goes first (but not what joins an emoji), then any "word.word" is a web address ("Node.js" is not: no address ends in "js").
     const s = h.text(field, typeof v === "string" ? v.replace(/(?![\u200d\ufe0e\ufe0f\n\t])[\p{Cf}\p{Cc}]/gu, "") : v, max, required);
-    if (/:\/\/|www\.|[\p{L}\p{N}]\.\p{L}{2,}/iu.test(s.normalize("NFKC"))) throw h.invalid(`${field} can't contain a link or a web address`);
+    if (/:\/\/|www\.|[\p{L}\p{N}\p{Extended_Pictographic}]\.(?!js(?![\p{L}\p{N}-]|\.[\p{L}\p{N}]))\p{L}{2,}/iu.test(s.normalize("NFKC"))) throw h.invalid(`${field} can't contain a link or a web address. If this isn't a web address, put a space after the dot.`);
     return s.replace(/\s+/g, " ").trim();
   };
   const resolve = (v: unknown) => {
@@ -296,7 +296,7 @@ export function registerThemeRoutes({ store, route, helpers: h }: { store: () =>
     const limit = Math.min(48, Math.max(1, Number(url.searchParams.get("limit")) || 24));
     const start = Math.max(0, Number(url.searchParams.get("cursor")) || 0);
     const rows = themes
-      .filter((t) => live(t) && (!q || [t.name, t.description ?? "", user(t.owner_id)!.handle].some((x) => x.toLowerCase().includes(q))))
+      .filter((t) => live(t) && (!q || [t.name, t.description ?? "", user(t.owner_id)!.handle, of(user(t.owner_id)!).profile_public ? (of(user(t.owner_id)!).display_name ?? "") : ""].some((x) => x.toLowerCase().includes(q))))
       .sort((a, b) => (sort === "popular" ? count(b) - count(a) : 0) || b.published_at!.localeCompare(a.published_at!));
     return { themes: rows.slice(start, start + limit).map(publicOut), next_cursor: start + limit < rows.length ? String(start + limit) : null };
   });
