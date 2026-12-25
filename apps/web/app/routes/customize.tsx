@@ -417,7 +417,7 @@ function LibraryCard({ theme: t, handle, origin, result, busy }: { theme: Librar
             Edit or share<span className="sr-only"> {t.name}</span>
           </summary>
           <div className="grid gap-4 pt-3">
-            <Form method="post" preventScrollReset className="grid gap-3">
+            <Form key={`${t.name}\n${t.description ?? ""}`} method="post" preventScrollReset className="grid gap-3">
               {hidden("rename")}
               <Field label="Name">{(p) => <Input {...p} name="name" required maxLength={40} defaultValue={t.name} />}</Field>
               <Field label="Description" hint="One line">

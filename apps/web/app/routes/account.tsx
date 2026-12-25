@@ -14,7 +14,7 @@ import { meWithThemes } from "~/lib/theme-data";
 import { Time } from "~/components/Time";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { requireUser } from "~/lib/auth.server";
-import { assertSameOrigin, clearSessionCookie } from "~/lib/session.server";
+import { assertSameOrigin, clearGuestThemeCookie, clearSessionCookie, guestThemeId } from "~/lib/session.server";
 import { ExaKeySection, Notifications, RoutineAgentsSection, TimeZoneSection, UrlsSection } from "~/components/AccountRoutines";
 import { NotionSection } from "~/components/NotionSection";
 import { getNotionStatus, NOTION_ACCOUNT_INTENTS, notionAccountAction } from "~/lib/notion.server";
@@ -98,6 +98,7 @@ async function act({ request }: Route.ActionArgs) {
       if (!await saveAccountAppearance(request, changes)) {
         return data({ intent, error: "Your account couldn’t save that appearance yet. Try again." }, 503);
       }
+      if (changes.account_theme && guestThemeId(request)) return data({ ok: true, intent }, { headers: { "Set-Cookie": clearGuestThemeCookie(request) } });
       return { ok: true, intent };
     }
     if (intent === "profile") {

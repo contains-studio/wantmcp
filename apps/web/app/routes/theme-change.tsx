@@ -7,7 +7,7 @@ import type { Route } from "./+types/theme-change";
 import { StickerHeading } from "~/components/Sticker";
 import { api, ApiError, formError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
-import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, safeNext } from "~/lib/session.server";
+import { assertSameOrigin, clearGuestThemeCookie, guestThemeCookie, guestThemeId, safeNext } from "~/lib/session.server";
 import { backToStandard, installTheme, notFound, requireThemes, undoTheme } from "~/lib/themes.server";
 import { isThemeId } from "~/themes/theme-doc";
 
@@ -45,6 +45,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (err instanceof ApiError && err.status === 404) return data({ error: "This theme isn't shared any more.", back }, 404);
     return data({ error: formError(err).error, back }, 400);
   }
+  if (user && guestThemeId(request)) headers.append("set-cookie", clearGuestThemeCookie(request));
   return redirect(back, { status: 303, headers });
 }
 
