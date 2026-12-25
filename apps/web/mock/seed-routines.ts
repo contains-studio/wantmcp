@@ -829,7 +829,8 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
     item: { id: "itm_rt_fw_cedar", text: "Cedar Court garden flat" },
     what: "field_matched",
     text: 'Matched "rent <= 2800 · stage is Shortlist": "Cedar Court garden flat"',
-    link: "https://sharelist.app/l/lst_rt_fw_apts#itm_rt_fw_cedar",
+    // A saved notice from before the domain move. Opening it should still focus this item.
+    link: "https://wantmcp.com/l/lst_rt_fw_apts#itm_rt_fw_cedar",
     due_on: null,
     created_at: at(HOUR),
     seen: false,
