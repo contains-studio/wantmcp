@@ -40,7 +40,7 @@ test("SKILL.md links each reference file, and they exist", () => {
 test("SKILL.md tells a new person what happened, what's next, and that problems reach the team", () => {
   const md = readFileSync(join(DIR, "SKILL.md"), "utf8");
   const first = md.slice(md.indexOf("## 4. First time with this person"), md.indexOf("## 5."));
-  for (const s of ["claim link", "find products and prices", "send_feedback", "https://wantmcp.com/app", "https://wantmcp.com/connect", "once per person", "only when they say yes", "status_url"]) {
+  for (const s of ["claim link", "find products and prices", "send_feedback", "https://sharelist.app/app", "https://sharelist.app/connect", "once per person", "only when they say yes", "status_url"]) {
     assert.ok(first.includes(s), `first-time part names "${s}"`);
   }
 });
@@ -100,10 +100,10 @@ test("skillZip puts every file under the skill's folder, readable back", () => {
 });
 
 test("skillVersion names the version, hash and install command", async () => {
-  const v = await skillVersion(files(), "https://wantmcp.com");
+  const v = await skillVersion(files(), "https://sharelist.app");
   assert.equal(v.name, SKILL_NAME);
   assert.match(v.version, /^\d+\.\d+\.\d+$/);
   assert.match(v.sha256, /^[0-9a-f]{64}$/);
-  assert.equal(v.install, "npx skills add contains-studio/wantmcp --skill list-want-mcp -g");
-  assert.equal(v.skill_md, "https://wantmcp.com/skill.md");
+  assert.equal(v.install, "npx skills add https://sharelist.app/skill.zip -g");
+  assert.equal(v.skill_md, "https://sharelist.app/skill.md");
 });

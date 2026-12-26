@@ -175,7 +175,7 @@ test("API-key routine agents: iPhone 390x844 dark mode touch targets >= 44x44 an
 });
 
 test.describe("signed-out account hash links (routines launched)", () => {
-  test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-routines": "launched" } });
+  test.use({ extraHTTPHeaders: { "x-sharelist-check": "1", "x-sharelist-routines": "launched" } });
 
   test("signed-out /connect and /privacy preserve /app/account hash anchors across /login", async ({ page }) => {
     await page.goto("/connect");

@@ -27,7 +27,7 @@ import type { ListFormat, ListSummary, Page, RoutineChangeRecord, RoutineNotice 
 import { ViewSwitch } from "./app";
 
 export function meta() {
-  return [{ title: "Activity · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Activity · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

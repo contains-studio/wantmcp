@@ -19,7 +19,7 @@ import { assertSameOrigin } from "~/lib/session.server";
 import type { BlueprintInstallOptions, ListFormat, ListSummary, ListVisibility, MiniappBlueprint, MiniappBlueprintSummary, ServiceKey } from "~/lib/types";
 
 export function meta() {
-  return [{ title: "New list · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "New list · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

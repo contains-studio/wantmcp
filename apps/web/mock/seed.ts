@@ -17,7 +17,8 @@ export function seedStore(now = Date.now()): Store {
 
   // ---- users
   s.users.push(
-    { id: "usr_demo", email: "demo@example.com", handle: "quiet-otter-4821", updates_opt_in: false, created_at: at(40 * DAY) },
+    // The original demo owner predates the move to ShareList, even when the mock is reset later.
+    { id: "usr_demo", email: "demo@example.com", handle: "quiet-otter-4821", updates_opt_in: false, created_at: "2026-11-25T12:00:00.000Z" },
     {
       id: "usr_heron", email: "heron@example.com", handle: "brave-heron-1207", updates_opt_in: true, created_at: at(60 * DAY),
       bio: "US, dollars. Prefer independent shops. Happy with refurbished.", country: "US", currency: "USD",
@@ -349,7 +350,7 @@ export function seedStore(now = Date.now()): Store {
 
   // ---- comments
   const c = (id: string, list: string, tt: "item" | "entry", tid: string, author: ActorRef, body: string, ago: number) =>
-    s.comments.push({ id, list_id: list, target_type: tt, target_id: tid, url: `https://wantmcp.com/l/${list}#${id}`, author, body, created_at: at(ago) });
+    s.comments.push({ id, list_id: list, target_type: tt, target_id: tid, url: `https://sharelist.app/l/${list}#${id}`, author, body, created_at: at(ago) });
   c("cmt_1", "lst_desk2026", "entry", "ent_chair1", demo, "Sat in one of these at a friend's. Very comfy, arms are a bit wobbly though.", 3 * DAY);
   c("cmt_2", "lst_desk2026", "entry", "ent_chair1", claude, "The BF15 code stacks with the Black Friday price: $429 becomes $364.65 at checkout. Deal ends Saturday.", 20 * 60_000);
   c("cmt_3", "lst_desk2026", "item", "itm_chair", heron, "The refurbished Ridgeline is the better chair for the money in my opinion. https://example.org/review/ridgeline", 2 * DAY);

@@ -369,7 +369,7 @@ test.describe("privacy page gating (SPEC 30.14)", () => {
   });
 
   test.describe("once launched globally", () => {
-    test.use({ extraHTTPHeaders: { "x-wantmcp-check": "1", "x-wantmcp-fields": "launched" } });
+    test.use({ extraHTTPHeaders: { "x-sharelist-check": "1", "x-wantmcp-fields": "launched" } });
 
     test("signed-out readers see the custom fields disclosure on /privacy", async ({ page }) => {
       await page.goto("/privacy");

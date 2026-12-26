@@ -1,7 +1,7 @@
 # Third-party marks
 
 The logos in this folder are trademarks of their respective owners. They are shown, unmodified, only
-to indicate that those clients can be used with The Want MCP. The Want MCP is not affiliated with,
+to indicate that those clients can be used with ShareList. ShareList is not affiliated with,
 sponsored by or endorsed by any of them.
 
 These files are **not** covered by this repository's MIT licence. If you reuse this code, do not
@@ -29,4 +29,4 @@ delete the file.
 | `hermes-symbol-on-light.webp`, `hermes-symbol-on-dark.webp` | Standalone portraits cropped from the corresponding Hermes icon. The exterior tile background is transparent. | Nous Research | Same source images as the Hermes app icons above | See the Hermes row above |
 | `hark-on-light.svg`, `hark-on-dark.svg` | Hark mark (with its name beside it). Exception to "exactly as downloaded": the one file switches colour with the system theme, so it is saved twice with the fill fixed to black and to white. Not tested with this server: the connect page says so | Hark | https://hark.com/favicon.svg | none published |
 | `msgblast.png` | msgblast mark | Contains Studio (the owner of this repository) | the msgblast app's `BrandMark` asset | n/a |
-| `../shots/msgblast-wants-mac.webp`, `../shots/msgblast-signin-mac.webp`, `../shots/msgblast-open-wants-iphone.webp` | Screenshots of msgblast showing demo data only, on the connect page. Cropped and converted to WebP | Contains Studio (the owner of this repository); msgblast is GPL-3.0-only, Copyright (C) 2026 Michael Galpert and contributors | github.com/contains-studio/msgblast pull requests #179 (Wants window), #180 (sign-in), #191 (iPhone home) | n/a |
+| `../shots/msgblast-wants-mac.webp`, `../shots/msgblast-open-wants-iphone.webp` | Screenshots of msgblast showing demo data only, on the connect page. Cropped and converted to WebP | Contains Studio (the owner of this repository); msgblast is GPL-3.0-only, Copyright (C) 2026 Michael Galpert and contributors | github.com/contains-studio/msgblast pull requests #179 (Wants window), #180 (sign-in), #191 (iPhone home) | n/a |

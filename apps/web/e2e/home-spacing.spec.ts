@@ -107,7 +107,7 @@ test("the copy prompt stays at the current site's mobile hero height with the ag
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
-    const prompt = page.getByRole("button", { name: /Copy:.*set up wantmcp/ });
+    const prompt = page.getByRole("button", { name: /Copy:.*set up sharelist/ });
     const box = (await prompt.boundingBox())!;
     // The deployed design starts the prompt at 357 CSS px on each of these phones.
     expect(Math.abs(box.y - 357), `prompt position at ${width}px`).toBeLessThanOrEqual(16);

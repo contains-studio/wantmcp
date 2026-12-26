@@ -1,15 +1,15 @@
 {
-  "name": "wantmcp",
+  "name": "sharelist",
   "private": true,
-  "description": "Clients for The Want MCP, an MCP server for getting what you want.",
+  "description": "ShareList clients for shared shopping, tasks and research with people and AI.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @wantmcp/web dev",
-    "build": "pnpm --filter @wantmcp/web build",
+    "dev": "pnpm --filter @sharelist/web dev",
+    "build": "pnpm --filter @sharelist/web build",
     "typecheck": "pnpm -r --if-present typecheck",
     "check": "pnpm -r --if-present check",
-    "mock": "pnpm --filter @wantmcp/web mock"
+    "mock": "pnpm --filter @sharelist/web mock"
   },
   "engines": {
     "node": ">=22.18"

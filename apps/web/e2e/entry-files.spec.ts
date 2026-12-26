@@ -110,7 +110,7 @@ test("a private list's file opens only for the people on it, and always as a dow
   const post = (p: Page, headers = {}) => p.request.post(`/l/lst_tasks/entries/${id}/files`, { headers, multipart: { file: text("x.txt") } });
 
   for (const [email, status] of [["heron@example.com", 200], ["lynx@example.com", 404], [null, 404]] as const) {
-    const context = await browser.newContext({ extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+    const context = await browser.newContext({ extraHTTPHeaders: { "x-sharelist-check": "1" } });
     const other = await context.newPage();
     if (email) await signIn(other, email);
     const res = await other.request.get(href);
@@ -136,7 +136,7 @@ test("a public list's visitor can open its files and change nothing", async ({ p
   await card.locator('input[type="file"][multiple]').setInputFiles(PDF);
   await expect(card.locator(".file-row a")).toHaveCount(1);
 
-  const context = await browser.newContext({ extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+  const context = await browser.newContext({ extraHTTPHeaders: { "x-sharelist-check": "1" } });
   const visitor = await context.newPage();
   await visitor.goto("/l/lst_desk2026");
   const files = visitor.locator(".entry-files");
@@ -150,7 +150,7 @@ test("a public list's visitor can open its files and change nothing", async ({ p
 });
 
 test("without JavaScript a file is added by a plain form, and a refusal has a way back", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+  const context = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: { "x-sharelist-check": "1" } });
   const page = await context.newPage();
   await signIn(page, DEMO);
   await page.goto("/l/lst_tasks");

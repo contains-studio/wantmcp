@@ -1,5 +1,6 @@
 import { data, Link, redirect, useActionData } from "react-router";
 import type { Route } from "./+types/theme";
+import { DEFAULT_ICON, ICON_COOKIE, isAppIcon } from "~/lib/app-icon";
 import { saveAccountAppearance } from "~/lib/appearance.server";
 import { getUser } from "~/lib/auth.server";
 import { formError } from "~/lib/api.server";
@@ -11,6 +12,19 @@ import { isAppearanceMode, markPalette } from "~/themes/account";
 export async function action({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
   const form = await request.formData();
+  const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
+  if (form.get("intent") === "app-icon") {
+    const icon = form.get("reset") === "yes" ? DEFAULT_ICON : form.get("pair");
+    if (!isAppIcon(icon)) return data({ error: "Choose a handshake." }, 400);
+    const cookie = icon === DEFAULT_ICON
+      ? `${ICON_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+      : `${ICON_COOKIE}=${icon}${flags}`;
+    const headers = { "Set-Cookie": cookie, "Cache-Control": "private, no-store" };
+    if (isDocumentPost(request)) {
+      return redirect(form.get("return") === "account" ? "/app/account#app-icon" : "/icon", { status: 303, headers });
+    }
+    return data({ ok: true }, { headers });
+  }
   const preset = markPalette(form.get("preset"));
   if (form.has("preset") && !preset) return data({ error: "Choose a palette from the fan." }, 400);
   const headers = new Headers();
@@ -25,7 +39,6 @@ export async function action({ request }: Route.ActionArgs) {
   // Cookies too when signed in, so the choice survives signing out. Older theme forms submit only the display mode.
   const mode = form.get("theme");
   const appearance = preset?.mode ?? (isAppearanceMode(mode) ? mode : "system");
-  const flags = `; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
   headers.append("Set-Cookie", `wm_theme=${appearance}${flags}`);
   if (preset) headers.append("Set-Cookie", `wm_palette=${preset.theme}${flags}`);
   // A palette takes the place of a theme this browser was using.

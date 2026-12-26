@@ -25,7 +25,7 @@ test("the policy is unchanged for every other page", () => {
 });
 
 test("an appearance is forced for exhibit frames only", () => {
-  const at = (u: string) => frameAppearance(new URL(u, "https://wantmcp.com"));
+  const at = (u: string) => frameAppearance(new URL(u, "https://sharelist.app"));
   assert.equal(at(`${FRAME}/after/sheet?mode=dark`), "dark");
   assert.equal(at(`${FRAME}/before/sheet?mode=light`), "light");
   assert.equal(at(`${FRAME}/before/sheet`), null);
@@ -43,7 +43,7 @@ test("frame addresses", () => {
 });
 
 test("a tick in an exhibit lives in the frame's address and nowhere else", () => {
-  const u = (s: string) => new URL(`https://wantmcp.com${FRAME}/after/today${s}`);
+  const u = (s: string) => new URL(`https://sharelist.app${FRAME}/after/today${s}`);
   assert.equal(withFlip(u("?format=tasks"), "itm_sample_2"), `${FRAME}/after/today?format=tasks&flip=itm_sample_2`);
   assert.equal(withFlip(u("?format=tasks&flip=itm_sample_2"), "itm_sample_3"), `${FRAME}/after/today?format=tasks&flip=itm_sample_2%2Citm_sample_3`);
   assert.equal(withFlip(u("?format=tasks&flip=itm_sample_2"), "itm_sample_2"), `${FRAME}/after/today?format=tasks`);

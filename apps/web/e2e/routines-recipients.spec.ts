@@ -51,10 +51,10 @@ test.describe.serial("other addresses", () => {
     await page.goto(`/recipient-asks/${ASKED}?answer=no`);
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Say no to these emails?");
-    await expect(page.locator("main")).toContainText('@bright-wren-2207 on The Want MCP would like to send you reminders before things on it are due for "Garden jobs".');
+    await expect(page.locator("main")).toContainText('@bright-wren-2207 on ShareList would like to send you reminders before things on it are due for "Garden jobs".');
     await expect(page.locator("main")).not.toContainText("routines@example.com");
     // What No does, said before the button, in the email's words; the button as the email's link.
-    await expect(page.locator("main")).toContainText("If you say no, nobody on The Want MCP can ask this address again for 90 days.");
+    await expect(page.locator("main")).toContainText("If you say no, nobody on ShareList can ask this address again for 90 days.");
     await expect(page.locator("main").getByRole("button")).toHaveText(["No thanks"]);
     await page.getByRole("button", { name: "No thanks" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("You said no");
@@ -65,7 +65,7 @@ test.describe.serial("other addresses", () => {
     await page.goto(`/recipient-stops/${YES}`);
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stop these emails?");
-    await expect(page.locator("main")).toContainText("for a list on The Want MCP, from @bright-wren-2207 on The Want MCP.");
+    await expect(page.locator("main")).toContainText("for a list on ShareList, from @bright-wren-2207 on ShareList.");
     await page.getByRole("button", { name: "Stop these" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stopped");
   });

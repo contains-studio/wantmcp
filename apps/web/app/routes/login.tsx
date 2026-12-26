@@ -17,7 +17,7 @@ import { OCCASIONS } from "~/themes/catalogue.server";
 
 export function meta() {
   return [
-    { title: "Sign in · The Want MCP" },
+    { title: "Sign in · ShareList" },
     { name: "description", content: "Sign in with a code sent to your email." },
     { name: "robots", content: "noindex" },
   ];

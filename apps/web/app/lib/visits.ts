@@ -84,9 +84,9 @@ export function visitTag(url: URL): string | null {
 
 const BOT = /bot|crawler|spider|preview|curl|python|node-fetch|go-http|HeadlessChrome|Playwright/i;
 
-/** Our own checks (x-wantmcp-check: 1), headless browsers and obvious bots are never counted. */
+/** Our own checks (x-sharelist-check: 1), headless browsers and obvious bots are never counted. */
 export function skipVisit(headers: Headers): boolean {
-  if (headers.get("x-wantmcp-check") === "1") return true;
+  if (headers.get("x-sharelist-check") === "1" || headers.get("x-wantmcp-check") === "1") return true;
   const ua = headers.get("user-agent") ?? "";
   return !ua || BOT.test(ua);
 }
@@ -97,5 +97,5 @@ export function sourceOf(url: URL, headers: Headers): string | null {
   if (tag) return tag;
   const host = refHost(headers.get("referer"), url.hostname);
   const own = url.hostname.toLowerCase().replace(/^www\./, "");
-  return host !== "direct" && host !== own ? host.slice(0, 64) : null;
+  return host !== "direct" && host !== own && !/(^|\.)(?:sharelist\.app|wantmcp\.com)$/.test(host) ? host.slice(0, 64) : null;
 }

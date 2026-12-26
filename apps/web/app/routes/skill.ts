@@ -3,14 +3,14 @@ import { SKILL_NAME, type SkillFile, skillVersion, skillZip } from "~/lib/skill"
 import { siteOrigin } from "~/lib/config.server";
 
 /**
- * The installable skill, served from the files checked in at skills/list-want-mcp (bundled at build time, so the site and
- * the repo the installer reads can't differ):
+ * The installable skill, served from the files checked in at skills/sharelist (bundled at build time, so the installer and the download
+ * use the same archive):
  *   /skill.md and /SKILL.md            SKILL.md alone, for agents that fetch one file
  *   /reference/<name>.md               the files SKILL.md links to, where its relative links point
- *   /skills/list-want-mcp.zip          the folder, for upload in the Claude apps (Customize › Skills)
+ *   /skill.zip and /skills/sharelist.zip  the complete folder for the CLI and the Claude apps
  *   /skill.json                        version, hash and the install command, to tell whether a copy is current
  */
-const RAW = import.meta.glob<string>("../../../../skills/list-want-mcp/**/*", { query: "?raw", import: "default", eager: true });
+const RAW = import.meta.glob<string>("../../../../skills/sharelist/**/*", { query: "?raw", import: "default", eager: true });
 const PREFIX = `/skills/${SKILL_NAME}/`;
 export const SKILL_FILES: SkillFile[] = Object.entries(RAW)
   .map(([path, text]) => ({ path: path.slice(path.indexOf(PREFIX) + PREFIX.length), text }))

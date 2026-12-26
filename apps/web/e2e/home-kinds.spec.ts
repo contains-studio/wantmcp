@@ -6,7 +6,7 @@ import { freshEmail, resetMock, signIn } from "./helpers";
 test.beforeAll(resetMock);
 
 /**
- * The home page's "Lists for any type of want." (owner, 29 Nov 2026, with a mockup: "more weight to the section titles
+ * The home page's "What can you do together?." (owner, 29 Nov 2026, with a mockup: "more weight to the section titles
  * than the fact that there are 3 lists"): three columns at once, no tabs. Each: its name (the biggest words in the
  * section), one line, the kind's real list as the picture, and a full-width button.
  */
@@ -19,7 +19,7 @@ test("three at once: a name, one line, the picture and a button and the real lis
   const page = await ctx.newPage();
   await page.goto("/");
   const s = section(page);
-  await expect(s.getByRole("heading", { level: 2 })).toHaveText("Lists for any type of want");
+  await expect(s.getByRole("heading", { level: 2 })).toHaveText("What can you do together?");
   await expect(s.getByRole("heading", { level: 3 })).toHaveText(["To buy", "To get done", "To research"]);
   await expect(s.locator(".kind-line")).toHaveText(["Agents find the best price.", "Agents do it and report back.", "Agents answer with sources."]);
   // No tabs, and nothing to press but the three actions: the pictures are not controls.

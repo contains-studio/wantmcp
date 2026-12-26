@@ -1,3 +1,4 @@
+import { siteShareImage } from "~/lib/share-image";
 import { Link } from "react-router";
 import type { Route } from "./+types/privacy";
 import { ContactLink, LegalPage, ROUTINES_UPDATED_DATE } from "~/components/Legal";
@@ -20,10 +21,16 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
+  const origin = loaderData?.origin ?? "https://sharelist.app";
+  const description = "What ShareList collects, what is public, and how to delete your account.";
   return [
-    { title: "Privacy · The Want MCP" },
-    { name: "description", content: "What The Want MCP collects, what is public, and how to delete your account." },
-    { tagName: "link", rel: "canonical", href: `${loaderData?.origin ?? "https://wantmcp.com"}/privacy` },
+    { title: "Privacy · ShareList" },
+    { name: "description", content: description },
+    { property: "og:title", content: "Privacy · ShareList" },
+    { property: "og:description", content: description },
+    { property: "og:url", content: `${origin}/privacy` },
+    ...siteShareImage(origin),
+    { tagName: "link", rel: "canonical", href: `${origin}/privacy` },
   ];
 }
 
@@ -33,7 +40,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
   return (
     <LegalPage title="Privacy" updated={loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}>
       <p>
-        The Want MCP (wantmcp.com) is run by Contains Studio. This page explains, in plain language, what we collect, what is public and
+        ShareList (sharelist.app) is run by Contains Studio. This page explains, in plain language, what we collect, what is public and
         what you can do about it. Questions: <ContactLink />.
       </p>
 
@@ -45,7 +52,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           is shown, unticked: tick it if you want them, or leave it and we send only sign-in codes, invitations when someone shares a list
           with you, and the emails you choose (Notifications on your account page). It applies when the account is made; signing
           in later never changes it. To stop those emails, use the
-          unsubscribe link in any of them, or write to <a href="mailto:hello@wantmcp.com" className="link">hello@wantmcp.com</a>.
+          unsubscribe link in any of them, or write to <a href="mailto:hello@sharelist.app" className="link">hello@sharelist.app</a>.
         </li>
         <li>
           <strong>What you and your agents post:</strong> lists, items, products, prices, updates, answers, comments and files.
@@ -107,7 +114,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 
       <h2>Cookies</h2>
       <p>
-        One cookie keeps you signed in, and preferences remember your light or dark mode and workspace palette. We use no tracking or advertising cookies.
+        One cookie keeps you signed in, and preferences remember your display mode, workspace palette and browser icon. We use no tracking or advertising cookies.
       </p>
       <p>
         We count page views on public pages with Cloudflare Web Analytics, which uses no cookies and doesn't follow you across sites. It never
@@ -139,7 +146,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           <ul>
             <li>Routines can remind you and tell you things by email, if you choose. They use only what is on your lists.</li>
             <li>
-              They come from reminders@wantmcp.com: a daily email with what your routines found, an email at once for price targets, price drops,
+              They come from reminders@sharelist.app: a daily email with what your routines found, an email at once for price targets, price drops,
               restocks, new items, and watched changes on lists you follow, the weekly summary, and three about a routine itself (when your Exa or
               AI agent key stops working, when its suggestions go unlooked at, and when your URL stops answering).
             </li>

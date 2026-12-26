@@ -38,7 +38,7 @@ test("a /for task page opens on its task list", async ({ page }) => {
 
 test("layout preview pages carry share tags", async ({ page }) => {
   await page.goto("/themes/sheet");
-  await expect(page).toHaveTitle("Sheet · The Want MCP");
+  await expect(page).toHaveTitle("Sheet · ShareList");
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Sheet");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/og\/home\.png/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");

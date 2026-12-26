@@ -5,7 +5,8 @@
 import type { ThemeColors, ThemeDoc } from "~/lib/types";
 import { nameSeed, scopeStyle, tileStyle, THEME_KEYS, THEME_LABELS, type Scheme } from "~/themes/theme-doc";
 import type { ReactNode } from "react";
-import { LogoMark } from "./Logo";
+import { useRootData } from "~/lib/hooks";
+import { Handshake } from "./Logo";
 
 /** Something drawn in one mode. `mode` null: in both, of which the device's own setting shows one, without a script. */
 export function ByDevice({ mode, children }: { mode: Scheme | null; children: (mode: Scheme) => ReactNode }) {
@@ -19,11 +20,12 @@ export function ByDevice({ mode, children }: { mode: Scheme | null; children: (m
 }
 
 export function ThemePreview({ doc, mode, name, large = false }: { doc: ThemeDoc; mode: Scheme; name: string; large?: boolean }) {
+  const { icon } = useRootData();
   return (
     <div role="img" aria-label={`${name}, ${mode} mode: a page with a list, buttons and a field`} className={`theme-scope theme-preview ${large ? "is-large" : ""}`} style={scopeStyle(doc, mode)} data-preview={mode}>
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-        <LogoMark size={20} />
-        <span className="font-display mr-auto font-extrabold tracking-[-0.03em]">Want</span>
+        <Handshake icon={icon} size={22} />
+        <span className="font-display mr-auto text-[1.1rem] leading-none font-extrabold tracking-[-0.055em]">Want</span>
         <span className="text-[0.8rem] font-medium underline decoration-1 underline-offset-4">Lists</span>
         <span className="text-[0.8rem] font-medium text-ink-2">Agents</span>
       </div>

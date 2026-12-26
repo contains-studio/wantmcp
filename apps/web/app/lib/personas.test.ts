@@ -121,7 +121,7 @@ test("five guides, each at its own address, with a browser title of at most 60 c
   );
   assert.equal(new Set(personas.map(personaPath)).size, personas.length, "two pages share an address");
   for (const p of guides) {
-    const title = p.title.includes("The Want MCP") ? p.title : `${p.title} · The Want MCP`;
+    const title = p.title.includes("ShareList") ? p.title : `${p.title} · ShareList`;
     assert.ok(title.length <= 60, `${p.slug}: browser title is ${title.length} characters`);
     assert.ok(p.description.length <= 155, `${p.slug}: description is ${p.description.length} characters`);
     assert.ok(p.intro.length <= 100, `${p.slug}: intro is ${p.intro.length} characters`);
@@ -150,7 +150,7 @@ test("a guide is short: answers of two or three lines, rows of a few words and o
 
 test("a guide says when the other tool is the better choice, and never the words we must not use", () => {
   // "Use Todoist when", "Use something else when", "When is a price tracker the better choice?"
-  for (const p of guides) assert.ok(p.guide!.sections.some((s) => /^Use (?!The Want MCP).+ when$|the better choice\?$/.test(s.q)), `${p.slug}: no "use the other tool when" part`);
+  for (const p of guides) assert.ok(p.guide!.sections.some((s) => /^Use (?!ShareList).+ when$|the better choice\?$/.test(s.q)), `${p.slug}: no "use the other tool when" part`);
   const BAD = [/\bthe only\b/i, /\bwe (watch|track|alert|notify)\b/i, /\bprice drop alerts?\b/i, /\bcoming soon\b/i, /\bbetter than\b/i, /\bunlike\b/i];
   for (const p of guides) for (const t of [p.title, p.description, p.h1, p.intro, ...p.guide!.sections.map((s) => s.q), ...guideTexts(p).map(guidePlain)]) for (const re of BAD) assert.doesNotMatch(t, re, `${p.slug}: "${t}"`);
 });

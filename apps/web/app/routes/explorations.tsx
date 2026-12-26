@@ -14,18 +14,24 @@ export function headers() {
   return { "Cache-Control": "public, max-age=300, s-maxage=3600" };
 }
 
-const DESCRIPTION = "Interactive essays about how The Want MCP is made: one part taken apart, another way tried, and what we kept.";
+const DESCRIPTION = "Interactive essays about how ShareList is made: one part taken apart, another way tried, and what we kept.";
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
   return [
-    { title: "Explorations · The Want MCP" },
+    { title: "Explorations · ShareList" },
     { name: "description", content: DESCRIPTION },
     { tagName: "link", rel: "canonical", href: `${origin}/explorations` },
     { property: "og:title", content: "Explorations" },
     { property: "og:description", content: DESCRIPTION },
     { property: "og:url", content: `${origin}/explorations` },
-    { property: "og:image", content: `${origin}/og/explorations/redesigning-the-looks.png?v=1` },
+    { property: "og:site_name", content: "ShareList" },
+    { property: "og:image", content: `${origin}/og/explorations/redesigning-the-looks.png?v=3` },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { property: "og:image:alt", content: "ShareList Explorations. Redesigning the looks." },
+    { name: "twitter:image", content: `${origin}/og/explorations/redesigning-the-looks.png?v=3` },
+    { name: "twitter:image:alt", content: "ShareList Explorations. Redesigning the looks." },
     { name: "twitter:card", content: "summary_large_image" },
   ];
 }
@@ -40,7 +46,7 @@ export default function Explorations() {
     <div className="wrap expl">
       <StickerHeading sticker="example-lists" className="expl-h1">Explorations</StickerHeading>
       <p className="expl-lede">
-        Now and then we take one part of The Want MCP apart, try another way of making it, and write down what happened, including what we kept as it was. Each is an
+        Now and then we take one part of ShareList apart, try another way of making it, and write down what happened, including what we kept as it was. Each is an
         interactive essay: the examples in it are the real thing, and you can use them as you read.
       </p>
       <ul className="expl-list">

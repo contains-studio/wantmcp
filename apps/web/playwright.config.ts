@@ -22,7 +22,7 @@ export default defineConfig({
     channel: process.env.CI ? undefined : "chrome",
     trace: "retain-on-failure",
     // SPEC 23: never counted as a visit, wherever the suite points.
-    extraHTTPHeaders: { "x-wantmcp-check": "1" },
+    extraHTTPHeaders: { "x-sharelist-check": "1" },
   },
   projects: [
     // @phone-only: tests that set a phone's width themselves run on the phone project alone (no second run at the

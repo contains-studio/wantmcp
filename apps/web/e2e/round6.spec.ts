@@ -37,5 +37,5 @@ test("settings: who can see it is two plain choices, the current one marked", as
 test("/connect: what to say next follows the list's format", async ({ page }) => {
   await signIn(page, DEMO);
   await page.goto("/connect?app=claude&list=lst_tasks");
-  await expect(page.getByText("“Do the next open task on my Want MCP list.”")).toBeVisible();
+  await expect(page.getByText("“Do the next open task in ShareList.”")).toBeVisible();
 });

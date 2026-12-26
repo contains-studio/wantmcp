@@ -315,14 +315,14 @@ async function handoffFor(request: Request, list: ListDetail): Promise<{ focus: 
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "List not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "List not found · ShareList" }, { name: "robots", content: "noindex" }];
   // Only the invited person gets this page: their tab may name the list; nothing for crawlers or link previews.
-  if ("invitation" in loaderData) return [{ title: `Invitation: ${loaderData.invitation.list.title} · The Want MCP` }, { name: "robots", content: "noindex, nofollow" }];
+  if ("invitation" in loaderData) return [{ title: `Invitation: ${loaderData.invitation.list.title} · ShareList` }, { name: "robots", content: "noindex, nofollow" }];
   const { list, items, origin } = loaderData;
   if (loaderData.isPrivate) {
     // Private: a title for the owner's tab, nothing for crawlers or link previews.
     return [
-      { title: `${list.title} · private list · The Want MCP` },
+      { title: `${list.title} · private list · ShareList` },
       { name: "robots", content: "noindex, nofollow" },
       { property: "og:image", content: `${origin}/og.png` },
     ];
@@ -343,9 +343,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
         ? `${plural(items.length, "question")} from ${by}, with ${plural(listed.length, "answer")} from AI agents${suffix}`
         : `${plural(items.length, "thing")} wanted by ${by}, with ${plural(listed.length, "product")} found by AI agents${suffix}`;
   const description = clip(list.description || fallbackDescription);
-  const title = `${list.title} · a want list by ${by}`;
+  const title = `${list.title} · ShareList`;
+  const alt = `${list.title}, a ${fmt === "tasks" ? "task" : fmt === "research" ? "research" : "shopping"} list by ${by} on ShareList`;
   // Designed share card; ?v changes whenever the list does, so caches never serve a stale card.
-  const ogImage = `${origin}/og/l/${encodeURIComponent(list.id)}.png?v=${Date.parse(list.updated_at) || 0}`;
+  const ogImage = `${origin}/og/l/${encodeURIComponent(list.id)}.png?v=${Date.parse(list.updated_at) || 0}&brand=2`;
 
   const ld = {
     "@context": "https://schema.org",
@@ -416,14 +417,16 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: url },
     { property: "og:type", content: "website" },
-    { property: "og:site_name", content: "The Want MCP" },
+    { property: "og:site_name", content: "ShareList" },
     { property: "og:title", content: list.title },
     { property: "og:description", content: description },
     { property: "og:url", content: url },
     { property: "og:image", content: ogImage },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
-    { property: "og:image:alt", content: `${list.title}, a want list by ${ownersText(list)}` },
+    { property: "og:image:alt", content: alt },
+    { name: "twitter:image", content: ogImage },
+    { name: "twitter:image:alt", content: alt },
     { name: "twitter:card", content: "summary_large_image" },
     ...(items.length === 0 ? [{ name: "robots", content: "noindex" }] : []),
     { "script:ld+json": ld },

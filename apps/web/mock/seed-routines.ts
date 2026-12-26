@@ -158,7 +158,7 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
       item: { id: "itm_rt_pan", text: "A cast-iron pan, 10 inch" },
       what: "at_price",
       text: "At your price: $39.99 at Target for “A cast-iron pan, 10 inch”, seen 2 h ago by Claude, not checked on the store's page",
-      link: "https://wantmcp.com/l/lst_rt_kitchen#itm_rt_pan",
+      link: "https://sharelist.app/l/lst_rt_kitchen#itm_rt_pan",
       due_on: null,
       created_at: at(2 * HOUR),
       seen: false,
@@ -171,7 +171,7 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
       item: null,
       what: "countdown",
       text: "28 days to Christmas on “Ana's birthday”: 1 want has nothing yet",
-      link: "https://wantmcp.com/l/lst_rt_ana",
+      link: "https://sharelist.app/l/lst_rt_ana",
       due_on: null,
       created_at: at(5 * HOUR),
       seen: false,
@@ -286,8 +286,8 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
   kept("ent_rt_p2", "Cosori gooseneck electric kettle", "https://www.amazon.com/dp/B07T1CH2HH", false, claude, 4 * DAY);
   kept("ent_rt_g1", "The 8 Best Electric Kettles of 2026", "https://www.seriouseats.com/best-electric-kettles-2026", true, sam, 3 * DAY);
   s.comments.push(
-    { id: "cmt_rt_1", list_id: "lst_rt_kitchen", target_type: "item", target_id: "itm_rt_kettle", url: "https://wantmcp.com/l/lst_rt_kitchen#cmt_rt_1", author: sam, body: "The Corvo is lovely but loud.", created_at: at(2 * DAY) },
-    { id: "cmt_rt_2", list_id: "lst_rt_kitchen", target_type: "item", target_id: "itm_rt_kettle", url: "https://wantmcp.com/l/lst_rt_kitchen#cmt_rt_2", author: me, body: "Under $100 please.", created_at: at(DAY) },
+    { id: "cmt_rt_1", list_id: "lst_rt_kitchen", target_type: "item", target_id: "itm_rt_kettle", url: "https://sharelist.app/l/lst_rt_kitchen#cmt_rt_1", author: sam, body: "The Corvo is lovely but loud.", created_at: at(2 * DAY) },
+    { id: "cmt_rt_2", list_id: "lst_rt_kitchen", target_type: "item", target_id: "itm_rt_kettle", url: "https://sharelist.app/l/lst_rt_kitchen#cmt_rt_2", author: me, body: "Under $100 please.", created_at: at(DAY) },
   );
   // A public list for guides as notes, seen by a writer and by a visitor (SPEC 20.14 item 13): one want with two
   // products, one held guide, one kept guide and two comments.
@@ -322,8 +322,8 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
   coffee("ent_cf_g1", "The 6 Best Coffee Grinders of 2026", "https://www.seriouseats.com/best-coffee-grinders", true, "listed", 3 * DAY);
   coffee("ent_cf_g2", "How to choose a burr grinder", "https://www.homegrounds.co/burr-grinder-guide", true, "suggested", DAY);
   s.comments.push(
-    { id: "cmt_cf_1", list_id: "lst_rt_coffee", target_type: "item", target_id: "itm_rt_grinder", url: "https://wantmcp.com/l/lst_rt_coffee#cmt_cf_1", author: me, body: "Something quiet for mornings.", created_at: at(2 * DAY) },
-    { id: "cmt_cf_2", list_id: "lst_rt_coffee", target_type: "item", target_id: "itm_rt_grinder", url: "https://wantmcp.com/l/lst_rt_coffee#cmt_cf_2", author: claude, body: "Both grind fine enough for espresso.", created_at: at(DAY) },
+    { id: "cmt_cf_1", list_id: "lst_rt_coffee", target_type: "item", target_id: "itm_rt_grinder", url: "https://sharelist.app/l/lst_rt_coffee#cmt_cf_1", author: me, body: "Something quiet for mornings.", created_at: at(2 * DAY) },
+    { id: "cmt_cf_2", list_id: "lst_rt_coffee", target_type: "item", target_id: "itm_rt_grinder", url: "https://sharelist.app/l/lst_rt_coffee#cmt_cf_2", author: claude, body: "Both grind fine enough for espresso.", created_at: at(DAY) },
   );
   // A stranger's suggestion on the same list, for the two treatments side by side: text only, link not clickable.
   s.entries.push({
@@ -452,13 +452,13 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
   s.questions.push({ id: "qst_rt_fy", item_id: "itm_rt_fy4", text: "Gooseneck or a regular spout?", options: ["Gooseneck", "Regular"], asked_by: claude, asked_at: at(2 * HOUR), answer: null });
   const fyRoutine = { id: "rtn_rt_fy", name: "Countdown to Christmas", name_by: "server" as const, kind: "countdown" as const };
   const fyNotice = (id: string, what: "order_by" | "due_soon" | "countdown" | "at_price", item: number | null, text: string, due: string | null, ago: number) =>
-    rs.notices.push({ id, user_id: "usr_rt_fy", routine: fyRoutine, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: item === null ? null : { id: `itm_rt_fy${item}`, text: fyItems[item] }, what, text, link: `https://wantmcp.com/l/lst_rt_fy${item === null ? "" : `#itm_rt_fy${item}`}`, due_on: due, created_at: at(ago), seen: false });
+    rs.notices.push({ id, user_id: "usr_rt_fy", routine: fyRoutine, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: item === null ? null : { id: `itm_rt_fy${item}`, text: fyItems[item] }, what, text, link: `https://sharelist.app/l/lst_rt_fy${item === null ? "" : `#itm_rt_fy${item}`}`, due_on: due, created_at: at(ago), seen: false });
   for (const n of [0, 1, 2, 3]) fyNotice(`ntc_fy_order${n}`, "order_by", n, `Order by Mon 30 Nov so it arrives in time: "${fyItems[n]}"`, "2026-11-30", HOUR + n * 60_000);
   fyNotice("ntc_fy_kettle", "due_soon", 4, `Due tomorrow: "${fyItems[4]}"`, "2026-11-30", 30 * 60_000);
   fyNotice("ntc_fy_count", "countdown", null, '26 days to Christmas on "Christmas presents": 5 wants have nothing yet', null, 3 * HOUR);
   fyNotice("ntc_fy_price", "at_price", 0, `At your price: $18 at Example Store for "${fyItems[0]}"`, null, 4 * HOUR);
   rs.notices.at(-1)!.routine = { id: "rtn_rt_fy_price", name: 'Tell me when "Wool socks for Dad" is at my price', name_by: "server", kind: "target_price" };
-  rs.notices.push({ id: "ntc_fy_added", user_id: "usr_rt_fy", routine: { id: "rtn_rt_fy_added", name: 'Tell me when something is added to "Christmas presents"', name_by: "server", kind: "new_items" }, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: { id: "itm_rt_fy3", text: fyItems[3] }, what: "new_items", text: `Added to "Christmas presents": "${fyItems[3]}" by Claude for @kind-finch-5150`, link: "https://wantmcp.com/l/lst_rt_fy#itm_rt_fy3", due_on: null, created_at: at(5 * HOUR), seen: false });
+  rs.notices.push({ id: "ntc_fy_added", user_id: "usr_rt_fy", routine: { id: "rtn_rt_fy_added", name: 'Tell me when something is added to "Christmas presents"', name_by: "server", kind: "new_items" }, list: { id: "lst_rt_fy", title: "Christmas presents" }, item: { id: "itm_rt_fy3", text: fyItems[3] }, what: "new_items", text: `Added to "Christmas presents": "${fyItems[3]}" by Claude for @kind-finch-5150`, link: "https://sharelist.app/l/lst_rt_fy#itm_rt_fy3", due_on: null, created_at: at(5 * HOUR), seen: false });
 
   // Stateful routines preview persona (routines-stateful@example.com): stateful switch on, rich agent_check state,
   // 12 structured agent runs (for pagination), personal skills, and an exa_search with system_state.
@@ -829,6 +829,7 @@ export function seedRoutines(s: Store, rs: RoutineStore, now = Date.now()) {
     item: { id: "itm_rt_fw_cedar", text: "Cedar Court garden flat" },
     what: "field_matched",
     text: 'Matched "rent <= 2800 · stage is Shortlist": "Cedar Court garden flat"',
+    // A saved notice from before the domain move. Opening it should still focus this item.
     link: "https://wantmcp.com/l/lst_rt_fw_apts#itm_rt_fw_cedar",
     due_on: null,
     created_at: at(HOUR),

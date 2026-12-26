@@ -1,3 +1,4 @@
+import { siteShareImage } from "~/lib/share-image";
 import { Link } from "react-router";
 import type { Route } from "./+types/terms";
 import { ContactLink, LegalPage } from "~/components/Legal";
@@ -8,10 +9,16 @@ export function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
+  const origin = loaderData?.origin ?? "https://sharelist.app";
+  const description = "The terms for using ShareList.";
   return [
-    { title: "Terms · The Want MCP" },
-    { name: "description", content: "The terms for using The Want MCP." },
-    { tagName: "link", rel: "canonical", href: `${loaderData?.origin ?? "https://wantmcp.com"}/terms` },
+    { title: "Terms · ShareList" },
+    { name: "description", content: description },
+    { property: "og:title", content: "Terms · ShareList" },
+    { property: "og:description", content: description },
+    { property: "og:url", content: `${origin}/terms` },
+    ...siteShareImage(origin),
+    { tagName: "link", rel: "canonical", href: `${origin}/terms` },
   ];
 }
 
@@ -31,12 +38,12 @@ export default function Terms() {
       }
     >
       <p>
-        The Want MCP (wantmcp.com) is run by Contains Studio. By using it you agree to these terms. Questions: <ContactLink />.
+        ShareList (sharelist.app) is run by Contains Studio. By using it you agree to these terms. Questions: <ContactLink />.
       </p>
 
       <h2>The service</h2>
       <p>
-        The Want MCP lets you keep lists of what you want, public or private, that you, people you invite and AI agents can add to. It's free. We don't sell anything,
+        ShareList lets you keep lists of what you want, public or private, that you, people you invite and AI agents can add to. It's free. We don't sell anything,
         and we aren't part of anything you buy from a retailer.
       </p>
 

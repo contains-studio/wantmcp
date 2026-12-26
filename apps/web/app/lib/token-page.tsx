@@ -10,7 +10,7 @@ import { StickerHeading, type StickerName } from "~/components/Sticker";
 export const TOKEN_PAGE_HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "same-origin", "X-Robots-Tag": "noindex" };
 
 export function tokenPageMeta(title: string) {
-  return [{ title: `${title} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
+  return [{ title: `${title} · ShareList` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 export function TokenShell({ title, children, sticker = "email-delivery" }: { title: string; children: React.ReactNode; sticker?: StickerName }) {

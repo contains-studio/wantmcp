@@ -43,7 +43,7 @@ export default {
         rows: [
           ["Every agent is a Claude Code session", `Claude Code's [agent teams](${SRC.claudeCodeTeams}) share a task list kept on your own machine. They are experimental and off by default.`],
           ["The tracker should live with the code", `[Beads](${SRC.beads}) keeps issues in a database inside the project folder and syncs through your git remote.`],
-          ["People plan the work there too", `[Linear](${SRC.linearMcp}) and [Jira](${SRC.atlassianMcp}) each have an official MCP server. The Want MCP has no sprints, roles or reports.`],
+          ["People plan the work there too", `[Linear](${SRC.linearMcp}) and [Jira](${SRC.atlassianMcp}) each have an official MCP server. ShareList has no sprints, roles or reports.`],
         ],
       },
     ],

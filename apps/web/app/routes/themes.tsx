@@ -62,10 +62,10 @@ export function headers() {
 
 export function meta({ loaderData, location, matches }: Route.MetaArgs) {
   const title = looksTitle(matches[0]?.loaderData?.themes);
-  const origin = loaderData?.origin ?? "https://wantmcp.com";
+  const origin = loaderData?.origin ?? "https://sharelist.app";
   const description = "Layouts from Planner, Agenda and Board to Sheet, plus color presets and occasion themes.";
   return [
-    { title: `${title} · The Want MCP` },
+    { title: `${title} · ShareList` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/themes` },
     ...(location.search ? [{ name: "robots", content: "noindex, follow" }] : []),

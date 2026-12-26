@@ -1,18 +1,23 @@
 /** The plugin renders the web app in a cross-site frame with a separate human sign-in. */
-export const WORKSPACE_ORIGIN = "https://workspace.wantmcp.com";
+export const WORKSPACE_ORIGIN = "https://workspace.sharelist.app";
 
-// ChatGPT's generated sandbox uses the first 32 hex digits of SHA-256("https://mcp.wantmcp.com/mcp").
+// ChatGPT's generated sandbox uses the first 32 hex digits of SHA-256("https://mcp.sharelist.app/mcp").
 // The domain-derived sandbox remains in use during the host's widget-origin migration.
+const LEGACY_WORKSPACE = "https://workspace.wantmcp.com";
 const ANCESTORS = [
   "'self'",
   "https://chatgpt.com",
+  "https://sharelist-app.web-sandbox.oaiusercontent.com",
+  "https://workspace-sharelist-app.web-sandbox.oaiusercontent.com",
+  "https://mcp-endpoint-48dc937359720d1207fe611e373d30e9.web-sandbox.oaiusercontent.com",
+  // Cached cards and installations on the original MCP endpoint use these exact sandbox origins.
   "https://wantmcp-com.web-sandbox.oaiusercontent.com",
   "https://workspace-wantmcp-com.web-sandbox.oaiusercontent.com",
   "https://mcp-endpoint-5d78971a03c5c79bb60b5e5d924dd45e.web-sandbox.oaiusercontent.com",
 ].join(" ");
 
 export function isPluginWorkspace(url: URL): boolean {
-  return url.origin === WORKSPACE_ORIGIN;
+  return url.origin === WORKSPACE_ORIGIN || url.origin === LEGACY_WORKSPACE;
 }
 
 /** Handoff is only used by the standalone website. Gate in the loader for every matched spelling of its route. */
@@ -24,14 +29,14 @@ export function requireStandaloneHandoff(url: URL): void {
 export function workspaceRequestAllowed(request: Request, url: URL): boolean {
   if (!isPluginWorkspace(url)) return true;
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-    return request.headers.get("origin") === WORKSPACE_ORIGIN;
+    return request.headers.get("origin") === url.origin;
   }
   const site = request.headers.get("sec-fetch-site");
   if (!request.headers.has("cookie")) return site !== "cross-site" || request.headers.get("sec-fetch-mode") === "navigate";
   if (site !== null) return site === "same-origin";
   // Older clients can omit Fetch Metadata. Use an exact same-origin referrer in that case.
   const referrer = request.headers.get("referer");
-  return referrer !== null && URL.canParse(referrer) && new URL(referrer).origin === WORKSPACE_ORIGIN;
+  return referrer !== null && URL.canParse(referrer) && new URL(referrer).origin === url.origin;
 }
 
 /**

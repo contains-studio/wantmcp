@@ -3,7 +3,7 @@
  * own docs confirm scheduled runs that can use MCP tools (checked 26 Nov 2026). Shared by /connect and by an
  * "Ask my agent to check" routine's card, so the two always say the same.
  */
-export const AWAY_PROMPT = "Every morning, call get_updates on my Want MCP lists, re-check the prices you posted, and answer what is new.";
+export const AWAY_PROMPT = "Every morning, call get_updates on my lists on ShareList, re-check the prices you posted, and answer what is new.";
 
 export const SCHEDULERS: Array<[name: string, feature: string, href: string]> = [
   ["ChatGPT", "Scheduled tasks", "https://learn.chatgpt.com/docs/automations"],

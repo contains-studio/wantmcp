@@ -1,6 +1,6 @@
 import { createRequestHandler } from "react-router";
 import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
-import { canonicalRedirect } from "../app/lib/canonical";
+import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
 import { iosAppIds, themesOn } from "../app/lib/config.server";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
@@ -19,7 +19,7 @@ const SECURITY_HEADERS: Record<string, string> = {
 /** Pages that are always personal: never stored by any cache. */
 const ALWAYS_PRIVATE = /^\/(app|login|logout|invite|claim|unsubscribe)(\/|\.data|$)/;
 // White space is allowed wherever readCookie (app/lib/session.server.ts) allows it, or a page drawn for one person is shared.
-const PERSONAL_COOKIE = /(?:^|;)\s*wm_(?:session|theme|palette|theme_id)\s*=/;
+const PERSONAL_COOKIE = /(?:^|;)\s*(?:wm_(?:session|theme|palette|theme_id)|sl_icon)\s*=/;
 
 /**
  * Caching rule for every page response: anything answered to a request that carries a session
@@ -52,11 +52,24 @@ function applyCachePolicy(request: Request, url: URL, res: Response) {
 const NOINDEX = /^\/(app|login|logout|invite|claim|unsubscribe|report|theme)(\/|\.data|$)/;
 
 export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    // One canonical address: always https://wantmcp.com, never www. or plain HTTP (local development excepted).
-    const canonical = canonicalRedirect(request.url);
-    if (canonical) return new Response(null, { status: 301, headers: { location: canonical, "cache-control": "public, max-age=86400" } });
+  async fetch(incoming, env, ctx) {
+    // Loaders, canonical links and sign-in return URLs must agree with the address restored before hydration.
+    const address = new URL(incoming.url);
+    const clean = incoming.method === "GET" && cleanMoveUrl(address);
+    const request = clean ? new Request(clean, incoming) : incoming;
+    const url = clean ? new URL(clean) : address;
+    const oldSite = isOldSite(url);
+    const movingPage = oldSite && isPageNavigation(request);
+    // One canonical address: always https://sharelist.app, never www. or plain HTTP (local development excepted).
+    const canonical = canonicalRedirect(request.url, movingPage);
+    if (canonical) {
+      // Keep tokens and sign-in state out of caches and referrers. Never turn a one-click unsubscribe POST into a GET.
+      const privateRedirect = oldSite || ALWAYS_PRIVATE.test(url.pathname) || url.search || !["GET", "HEAD"].includes(request.method);
+      return new Response(null, {
+        status: movingPage ? 302 : request.method === "GET" || request.method === "HEAD" ? 301 : 308,
+        headers: { location: canonical, "cache-control": privateRedirect ? "private, no-store" : "public, max-age=300", "referrer-policy": "no-referrer" },
+      });
+    }
     if (request.method === "GET" && isPluginWorkspace(url) && url.pathname === "/plugin/open") return workspaceEntryDocument();
     if (!workspaceRequestAllowed(request, url)) {
       // Previously cached widgets opened /login directly. Send them through the same inert entry.
@@ -73,10 +86,10 @@ export default {
     // RFC 9116 security contact.
     if (url.pathname === "/.well-known/security.txt") {
       const body = [
-        "Contact: mailto:hello@wantmcp.com",
+        "Contact: mailto:hello@sharelist.app",
         "Expires: 2027-11-26T00:00:00.000Z",
         "Preferred-Languages: en",
-        "Canonical: https://wantmcp.com/.well-known/security.txt",
+        "Canonical: https://sharelist.app/.well-known/security.txt",
         "",
       ].join("\n");
       return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } });
@@ -87,7 +100,7 @@ export default {
     }
     // Domain discovery for AI clients lives on the MCP host.
     if (url.pathname === "/.well-known/ai-catalog.json") {
-      const mcpOrigin = new URL(env.MCP_URL || "https://mcp.wantmcp.com/mcp").origin;
+      const mcpOrigin = new URL(env.MCP_URL || "https://mcp.sharelist.app/mcp").origin;
       return Response.redirect(`${mcpOrigin}/.well-known/ai-catalog.json`, 302);
     }
     // Client-side errors report here with their reference; the line is built from an allowlist.

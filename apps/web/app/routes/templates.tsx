@@ -31,7 +31,7 @@ export function headers() {
 
 export function meta() {
   return [
-    { title: "Templates · The Want MCP" },
+    { title: "Templates · ShareList" },
     { name: "robots", content: "noindex" },
   ];
 }

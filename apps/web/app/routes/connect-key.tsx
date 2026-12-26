@@ -30,7 +30,7 @@ export function headers() {
 
 export function meta({ loaderData: d }: Route.MetaArgs) {
   const app = d && "app" in d ? d.app : null;
-  return [{ title: `Connect ${app ?? "an app"} · The Want MCP` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
+  return [{ title: `Connect ${app ?? "an app"} · ShareList` }, { name: "robots", content: "noindex" }, { name: "referrer", content: "same-origin" }];
 }
 
 type Row = Pick<ListSummary, "id" | "title" | "url">;

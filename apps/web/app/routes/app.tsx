@@ -1,3 +1,4 @@
+import { requestNow } from "~/lib/clock.server";
 import { Sticker, StickerHeading, formatSticker } from "~/components/Sticker";
 /**
  * /app, home for signed-in people (docs/design-standards.md, "Home for signed-in people"): what
@@ -30,7 +31,7 @@ import type { AgentInfo, ListSummary, NeedsYouCounts, PendingInvite } from "~/li
 import { waitingQuestions, type WaitingQuestion } from "~/lib/waiting.server";
 
 export function meta() {
-  return [{ title: "Your lists · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Your lists · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 /** Questions shown before "Show all". */
@@ -73,6 +74,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       needsTotal: needs?.total ?? null,
       showAllQuestions: url.searchParams.get("questions") === "all",
       hasAgent: agents.length > 0,
+      // For existing accounts, including people who opted out of email updates.
+      showMoveNotice: Date.parse(user.created_at) < Date.parse("2026-12-25T17:00:00Z") &&
+        requestNow(request) < Date.parse("2027-03-25T00:00:00Z") && !/(?:^|;\s*)sl_move_seen=1(?:;|$)/.test(request.headers.get("cookie") ?? ""),
       // Per list: whether one of the person's own agents on it has ever connected (review A3).
       agentUse: Object.fromEntries(
         cards.map((c) => {
@@ -116,6 +120,7 @@ async function act({ request }: Route.ActionArgs) {
 export default function AppHome({ loaderData }: Route.ComponentProps) {
   const { cards, listCount, q, invites, waiting, waitingTotal, showAllQuestions, hasAgent, bio, needsTotal } = loaderData;
   const firstRun = listCount === 0 || !hasAgent;
+  const [dismissed, setDismissed] = useState(false);
   // Answers are confirmed here: the answered card itself leaves the page once the question is gone.
   const [announce, setAnnounce] = useState(loaderData.flash ?? "");
   // The page can revalidate in the same render that brings an answer's result, taking its card away before the card
@@ -150,6 +155,17 @@ export default function AppHome({ loaderData }: Route.ComponentProps) {
           <ViewSwitch current="lists" needsCount={needsTotal ?? undefined} />
         </header>
 
+        {loaderData.showMoveNotice && !dismissed && (
+          <aside aria-label="New name and address" className="card flex flex-wrap items-center justify-between gap-x-4 px-5 py-3">
+            <p className="min-w-0 flex-1 basis-64">
+              <strong>WantMCP is now ShareList.</strong> Your lists, shared links and connected apps still work.
+            </p>
+            <button type="button" className="link tap-44" onClick={() => {
+              document.cookie = "sl_move_seen=1; Max-Age=7776000; Path=/; SameSite=Lax; Secure";
+              setDismissed(true);
+            }}>Dismiss</button>
+          </aside>
+        )}
         <LiveUpdates query="scope=me" />
         <p role="status" className={announce ? "card px-5 py-3 text-[0.95rem] text-deal" : "sr-only"}>
           {announce}

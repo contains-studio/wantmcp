@@ -82,7 +82,7 @@ test("navigating away via SPA link within the 5s Undo window flushes the held an
   await expect(card(page).locator(".ny-top")).toContainText("1 of 3");
 });
 
-test("clicking Open on a routine notice card routes through /app/notices/:id/open on-origin and marks it seen", async ({ page }) => {
+test("Open follows a pre-move notice to the same item on this site and marks it seen @phone", async ({ page }) => {
   await signIn(page, "routines-fieldwatch@example.com");
   await page.goto(NEEDS);
   await expect(card(page).locator(".ny-top")).toContainText("1 of 2");

@@ -291,7 +291,7 @@ test("published: indexable, in the sitemap, linked from /themes and the footer, 
     expect(res.headers()["x-frame-options"]).toBe("DENY");
   }
   const essay = await (await request.get(ESSAY)).text();
-  expect(essay).toContain("<title>Redesigning the looks: an interactive essay · The Want MCP</title>");
+  expect(essay).toContain("<title>Redesigning the looks: an interactive essay · ShareList</title>");
   expect(essay).toMatch(/name="description" content="An interactive essay: /);
   // A view a reader has set is the same essay: not indexed separately.
   expect(await (await request.get(`${ESSAY}?mode=dark`)).text()).toContain('<meta name="robots" content="noindex, follow"/>');
@@ -420,7 +420,7 @@ test("the same in WebKit, as on an iPhone (dark, touch, Reduce Motion)", async (
   // CI's webkit job installs it and sets E2E_REQUIRE_WEBKIT: there a missing WebKit fails instead of skipping.
   if (!engine && process.env.E2E_REQUIRE_WEBKIT) throw new Error(`WebKit is required here and did not start: ${why}`);
   test.skip(!engine, "Playwright's WebKit is not installed here");
-  const ctx = await engine!.newContext({ ...PHONE, extraHTTPHeaders: { "x-wantmcp-check": "1" } });
+  const ctx = await engine!.newContext({ ...PHONE, extraHTTPHeaders: { "x-sharelist-check": "1" } });
   await expectTitlesWide(await ctx.newPage(), info.project.use.baseURL);
   await engine!.close();
 });

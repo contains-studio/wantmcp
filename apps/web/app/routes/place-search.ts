@@ -63,7 +63,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   try {
     const res = await fetch(photonUrl.toString(), {
       headers: {
-        "User-Agent": "TheWantMCP/1.0 (+https://wantmcp.com)",
+        "User-Agent": "ShareList/1.0 (+https://sharelist.app)",
         Accept: "application/json",
       },
       signal: AbortSignal.timeout(6000),

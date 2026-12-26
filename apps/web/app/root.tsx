@@ -32,19 +32,12 @@ import { mcpUrl, siteOrigin, sourceUrl, themesOn, webAnalyticsToken } from "./li
 import { BUILD_ID, forgetTarget, installBuildGuard, isHydrated, markHydrated, rememberTarget, takeLastErrorRef } from "./lib/build";
 import { newRef } from "./lib/telemetry";
 import { currentTrace } from "./lib/trace.server";
+import { DEFAULT_ICON, ICON_COOKIE, iconFor } from "./lib/app-icon";
 import { useRootData, type RootThemes } from "./lib/hooks";
 import { clearGuestThemeCookie, clearNotKeptCookie, clearSessionCookie, getSessionToken, readCookie, readNotKept } from "./lib/session.server";
 import { isBuiltin } from "./lib/theme-data";
 import { guestTheme } from "./lib/themes.server";
 import { paintTheme } from "./themes/theme-doc";
-
-export const links: Route.LinksFunction = () => [
-  // The .ico first for browsers that ask for it; the SVG (with its dark-mode colours) for those that take it.
-  { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
-  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-  // The home-screen icon (iOS): opaque, 180px.
-  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getUser(request);
@@ -56,7 +49,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // The cookie names a session the API no longer knows: drop it.
   const headers = !user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
   // ref: this request's reference, shown if the page turns out to be an error page.
-  const root = { user, now: Date.now(), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() };
+  const root = { user, now: Date.now(), icon: iconFor(readCookie(request, ICON_COOKIE)), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() };
   // Nothing about account themes is in the page at all while they are off.
   if (!themesOn(request)) return data(root as typeof root & { themes?: RootThemes }, { headers });
   const guest = user ? null : await guestTheme(request);
@@ -69,8 +62,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   return data({ ...root, themes }, { headers: all });
 }
 
+// Give browsers and link previews fresh URLs after the change from the tag to the handshake.
+const ICON_VERSION = "sharelist-1";
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const root = useRouteLoaderData<typeof loader>("root");
+  const icon = root?.icon ?? DEFAULT_ICON;
+  const tabIcon = `/icons/${icon}.png?v=${ICON_VERSION}`;
   const pending = useFetchers().find((f) => f.key === "account-appearance" && f.state !== "idle")?.formData;
   const preset = markPalette(pending?.get("preset"));
   const mode = preset?.mode ?? pending?.get("appearance");
@@ -94,9 +92,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <meta name="theme-color" content={bars.dark} media="(prefers-color-scheme: dark)" />
           </>
         ) : <meta name="theme-color" content={bars[theme]} />}
-        {/* Search engine ownership checks (Google Search Console, Bing Webmaster Tools). Public by design. The owner verified
-            wantmcp.com with these two on 28 Nov 2026: do not remove or change them, or the site is un-verified
-            (e2e/search-verification.spec.ts fails if either goes). */}
+        {/* Keep the existing Google and Bing verification tokens through the domain move.
+            Ownership of the new property is verified separately in each webmaster console. */}
         <meta name="google-site-verification" content="UZ6RZPdhDFKDkPEAbnZqH5eClhRsC5hRH0LeuctUOD4" />
         <meta name="msvalidate.01" content="528C82300A827236857D5DECBAC7EB00" />
         {/* Before the stylesheets (an inline script after a pending stylesheet would run only once it had failed): reload
@@ -105,6 +102,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: STYLESHEET_GUARD }} />
         <Meta />
         <Links />
+        {icon === DEFAULT_ICON && <link rel="icon" href={`/favicon.ico?v=${ICON_VERSION}`} sizes="16x16 32x32 48x48 64x64" />}
+        <link rel="icon" type="image/png" href={tabIcon} sizes="180x180" />
+        <link key={icon} rel="icon" href={`/icons/${icon}.svg?v=${ICON_VERSION}`} type="image/svg+xml" sizes="any" />
+        <link rel="apple-touch-icon" href={tabIcon} sizes="180x180" />
       </head>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="skip-link">
@@ -149,11 +150,10 @@ function Header({ minimal = false }: { minimal?: boolean }) {
         className={`absolute inset-x-0 top-0 h-0.5 origin-left bg-want transition-transform duration-500 ${nav.state === "idle" ? "scale-x-0" : "scale-x-75"}`}
       />
       <div className="wrap flex h-16 items-center gap-1 sm:gap-2">
-        <div className="header-brand mr-auto flex flex-none items-center">
+        <div className="header-brand flex min-w-0 flex-1 items-center">
           <MarkPalettePicker />
-          <Link to={user ? "/app" : "/"} className="brand-home flex min-h-11 items-center rounded-md" aria-label={user ? "The Want MCP, your lists" : "The Want MCP, home"}>
-            <BrandName className={user ? "max-[339px]:hidden" : ""} />
-            {user && <span className="font-display font-extrabold min-[340px]:hidden">Want</span>}
+          <Link to={user ? "/app" : "/"} className="brand-home flex min-h-11 items-center rounded-md" aria-label={user ? "ShareList, your lists" : "ShareList, home"}>
+            <BrandName />
           </Link>
         </div>
         {!minimal && (
@@ -237,16 +237,16 @@ function Footer() {
             (MIT).{" "}
           </>
         )}
-        {/* SPEC 24.3: for people building on The Want MCP, with the source link rather than among the five. */}
+        {/* SPEC 24.3: for people building on ShareList, with the source link rather than among the five. */}
         <Link to="/developers" className="link">
-          Build with The Want MCP
+          Build with ShareList
         </Link>
         .{" "}
         <Link to="/explorations" className="link">
           Explorations
         </Link>
         .{" "}
-        Logos are their owners' trademarks; The Want MCP isn't affiliated with them.
+        Logos are their owners' trademarks; ShareList isn't affiliated with them.
       </p>
     </footer>
   );
@@ -337,7 +337,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const otherAccount = status === 404 && signedIn && listAddress;
   return (
     <>
-      <title>{`${title} · The Want MCP`}</title>
+      <title>{`${title} · ShareList`}</title>
       <meta name="robots" content="noindex" />
       <Header />
       <main id="main" className="wrap py-24">

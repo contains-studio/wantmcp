@@ -3,11 +3,11 @@
  * app reads, compares each response's top-level keys with what the mock returns. Paged routes must be
  * { data, next_cursor }. Skips (exit 0) when the API can't be reached, so it never blocks an offline run.
  *
- *   node scripts/check-contract.mjs [https://api.wantmcp.com/v1/openapi.json]
+ *   node scripts/check-contract.mjs [https://api.sharelist.app/v1/openapi.json]
  */
 import { handleMockRequest, resetMockStore } from "../mock/api.ts";
 
-const SPEC = process.argv[2] ?? "https://api.wantmcp.com/v1/openapi.json";
+const SPEC = process.argv[2] ?? "https://api.sharelist.app/v1/openapi.json";
 
 let spec;
 try {

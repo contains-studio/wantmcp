@@ -66,7 +66,7 @@ import { PrivateBadge } from "~/components/ListView";
 import { externalLayoutTitle, FORMATS, formatInfo, formatOf, visibilityOf, type FormatInfo } from "~/lib/formats";
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: `Settings${loaderData ? ` · ${loaderData.list.title}` : ""} · The Want MCP` }, { name: "robots", content: "noindex" }];
+  return [{ title: `Settings${loaderData ? ` · ${loaderData.list.title}` : ""} · ShareList` }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {

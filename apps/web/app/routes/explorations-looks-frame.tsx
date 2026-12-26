@@ -60,7 +60,7 @@ const LABEL: Record<FrameVersion, string> = { before: "before", after: "after", 
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const name = loaderData ? `${loaderData.theme.name}, ${LABEL[loaderData.version]}` : "Exhibit not found";
-  return [{ title: `${name} · The Want MCP` }, { name: "robots", content: "noindex" }];
+  return [{ title: `${name} · ShareList` }, { name: "robots", content: "noindex" }];
 }
 
 export const links: Route.LinksFunction = () => [{ rel: "stylesheet", href: "/theme-css/explorations/essay.css" }];

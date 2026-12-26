@@ -1,11 +1,11 @@
 ---
 name: experience-review
-description: Review a Want MCP screen, flow, email or agent-facing text through the owner's seven questions, with real screenshots on a phone in dark mode. Use after building or changing any UI, before reporting a UI round or deploying it, and whenever asked to review, critique or audit the experience.
+description: Review a ShareList screen, flow, email or agent-facing text through the owner's seven questions, with real screenshots on a phone in dark mode. Use after building or changing any UI, before reporting a UI round or deploying it, and whenever asked to review, critique or audit the experience.
 ---
 
 # Experience review: the owner's seven questions
 
-The owner of The Want MCP judges every screen the same way. Builders used to check that pages load, tests pass
+The owner of ShareList judges every screen the same way. Builders used to check that pages load, tests pass
 and contrast is fine, which left the judging to the owner. This skill is how to do that judging first.
 
 Use it on anything a person or an agent meets: web pages, sign-in and consent pages, emails, the Claude widget,
@@ -85,7 +85,7 @@ from a checkout of the web app's `apps/web` folder with dependencies installed; 
 
 ```
 cd <web repo>/apps/web
-node <this skill>/scripts/shots.mjs --base https://wantmcp.com --out <folder> \
+node <this skill>/scripts/shots.mjs --base https://sharelist.app --out <folder> \
   [--session <json file with a "token" field for the test account>] \
   /  /login  /connect  /app  /l/<id>  /app/lists/<id>/settings
 ```

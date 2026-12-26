@@ -1,25 +1,25 @@
-# Build with The Want MCP
+# Build with ShareList
 
-The Want MCP keeps lists of what people want: things to buy, tasks to get done, questions to answer. People's AI
-agents and apps work on those lists. This page is for developers putting The Want MCP into an app, a website or a
+ShareList keeps lists of what people want: things to buy, tasks to get done, questions to answer. People's AI
+agents and apps work on those lists. This page is for developers putting ShareList into an app, a website or a
 tool. Everything here is checked against the live server.
 
-- MCP endpoint: `https://mcp.wantmcp.com/mcp`
-- REST API: `https://api.wantmcp.com/v1` (OpenAPI: `https://api.wantmcp.com/openapi.json`)
-- Sign-in (OAuth): `https://mcp.wantmcp.com`
+- MCP endpoint: `https://mcp.sharelist.app/mcp`
+- REST API: `https://api.sharelist.app/v1` (OpenAPI: `https://api.sharelist.app/openapi.json`)
+- Sign-in (OAuth): `https://mcp.sharelist.app`
 
 ## Three ways in, in this order
 
 1. **No account first.** Your app starts a private list for its person with one call and no sign-in, keeps the key
    it gets back, and shows a "Keep this list" link when the person wants to keep it. The key keeps working after
    they do. Use this for the first run of any app, and for automated tests.
-2. **Sign in ("Connect with The Want MCP").** OAuth 2.1 authorization code with PKCE, as a public client. The
+2. **Sign in ("Connect with ShareList").** OAuth 2.1 authorization code with PKCE, as a public client. The
    person signs in with their email and a code, picks which lists your app may work on (or "All my lists,
    including new ones"), and your app gets tokens. No key is ever shown. Use this when the person already has
    lists, or wants your app on more than one.
 3. **A key, as the last resort.** For command-line tools and config files that cannot open a browser: the person
    creates a key for one list on the website and pastes it in. Link them straight to that step with
-   `https://wantmcp.com/connect/key?app=<your app's name>` (add `&list=<list id>` if you know the list). The page
+   `https://sharelist.app/connect/key?app=<your app's name>` (add `&list=<list id>` if you know the list). The page
    never sends the key anywhere; the person copies it. If your app can open a browser, use sign-in instead. One list can have many keys: one per agent, each named and removable by itself.
 
 ## 1. No account first
@@ -27,7 +27,7 @@ tool. Everything here is checked against the live server.
 Start a list. No credential; `agent_name` is your app's name, shown on everything the key does.
 
 ```
-POST https://api.wantmcp.com/v1/lists/unclaimed
+POST https://api.sharelist.app/v1/lists/unclaimed
 Content-Type: application/json
 
 { "title": "Weekend shop", "agent_name": "MyApp", "format": "shopping", "wants": [{ "text": "Oat milk, 2 litres" }] }
@@ -41,7 +41,7 @@ The answer is `201`:
   "list": { "id": "k3v9q2x7mp", "title": "Weekend shop", "format": "shopping", "visibility": "private",
             "claim": { "state": "unclaimed", "expires_at": "2026-11-28T17:49:49.291Z" }, "...": "..." },
   "key": "wk_…",
-  "claim_url": "https://wantmcp.com/claim/…",
+  "claim_url": "https://sharelist.app/claim/…",
   "expires_at": "2026-11-28T17:49:49.291Z"
 }
 ```
@@ -66,13 +66,13 @@ With the key, use the REST calls below or the MCP endpoint.
 
 | What | URL |
 |---|---|
-| Protected resource metadata (RFC 9728) | `https://mcp.wantmcp.com/.well-known/oauth-protected-resource/mcp` |
-| Authorization server metadata (RFC 8414) | `https://mcp.wantmcp.com/.well-known/oauth-authorization-server` |
-| Authorize | `https://mcp.wantmcp.com/authorize` |
-| Token (and refresh, and revocation) | `https://mcp.wantmcp.com/oauth/token` |
-| Dynamic client registration (RFC 7591) | `https://mcp.wantmcp.com/oauth/register` |
+| Protected resource metadata (RFC 9728) | `https://mcp.sharelist.app/.well-known/oauth-protected-resource/mcp` |
+| Authorization server metadata (RFC 8414) | `https://mcp.sharelist.app/.well-known/oauth-authorization-server` |
+| Authorize | `https://mcp.sharelist.app/authorize` |
+| Token (and refresh, and revocation) | `https://mcp.sharelist.app/oauth/token` |
+| Dynamic client registration (RFC 7591) | `https://mcp.sharelist.app/oauth/register` |
 
-The resource your tokens are for is `https://mcp.wantmcp.com/mcp`: send it as `resource` on the authorize and token
+The resource your tokens are for is `https://mcp.sharelist.app/mcp`: send it as `resource` on the authorize and token
 calls. A call to the MCP endpoint without a credential answers `401` with a `WWW-Authenticate` header naming the
 resource metadata, as MCP clients expect.
 
@@ -83,7 +83,7 @@ Either register once per install, or publish a client metadata document.
 **Dynamic registration:**
 
 ```
-POST https://mcp.wantmcp.com/oauth/register
+POST https://mcp.sharelist.app/oauth/register
 Content-Type: application/json
 
 { "client_name": "MyApp", "redirect_uris": ["com.example.myapp:/oauth"],
@@ -104,12 +104,12 @@ Register the exact address your app will receive the code at:
 | App | Return address | Example |
 |---|---|---|
 | Desktop (Mac, Windows, Linux, command line) | a loopback address your app listens on | `http://127.0.0.1:47321/callback` |
-| Web | an https address on your site | `https://myapp.example.com/wantmcp/callback` |
+| Web | an https address on your site | `https://myapp.example.com/sharelist/callback` |
 | iPhone, iPad, Android, Mac app | your app's own scheme, or an https app link | `com.example.myapp:/oauth`, `https://myapp.example.com/app/oauth` |
 
 On a phone, open the sign-in in the system's sign-in sheet (`ASWebAuthenticationSession` on Apple platforms,
 Custom Tabs on Android), never a web view inside your app. After "Allow" the browser goes to your return address
-with `code`, `state` and `iss=https://mcp.wantmcp.com`. The consent page tells the person where access goes: your
+with `code`, `state` and `iss=https://mcp.sharelist.app`. The consent page tells the person where access goes: your
 site's host, or "an app on this device" for an app scheme.
 
 ### Authorize (PKCE)
@@ -118,9 +118,9 @@ PKCE with `S256` is required. Make a random `code_verifier` (43 to 128 character
 `code_challenge`, and a random `state`. Open:
 
 ```
-https://mcp.wantmcp.com/authorize?response_type=code&client_id=<client_id>
+https://mcp.sharelist.app/authorize?response_type=code&client_id=<client_id>
   &redirect_uri=<your return address>&scope=lists:write offline_access&state=<state>
-  &code_challenge=<challenge>&code_challenge_method=S256&resource=https://mcp.wantmcp.com/mcp
+  &code_challenge=<challenge>&code_challenge_method=S256&resource=https://mcp.sharelist.app/mcp
 ```
 
 - **Scopes:** `lists:write` (which lists, the person chooses on the consent page) and `offline_access` (to get a
@@ -129,9 +129,9 @@ https://mcp.wantmcp.com/authorize?response_type=code&client_id=<client_id>
   lists to tick, "Start a new list too", and **"All my lists, including new ones"** (off by default). With it on,
   your app can work on every list they have, private ones too, and lists they make later. In an ephemeral browser
   session (`prefersEphemeralWebBrowserSession`) they type their email and code every time; in a shared one, a
-  person already signed in to The Want MCP in that browser goes straight to consent.
+  person already signed in to ShareList in that browser goes straight to consent.
 - **Your app never types the person's email or code for them.**
-- **Check `state`** when the browser comes back, and that `iss` is `https://mcp.wantmcp.com`. "Deny" comes back as
+- **Check `state`** when the browser comes back, and that `iss` is `https://mcp.sharelist.app`. "Deny" comes back as
   `error=access_denied`.
 
 ### Tokens
@@ -139,11 +139,11 @@ https://mcp.wantmcp.com/authorize?response_type=code&client_id=<client_id>
 Exchange the code (form-encoded, no secret):
 
 ```
-POST https://mcp.wantmcp.com/oauth/token
+POST https://mcp.sharelist.app/oauth/token
 Content-Type: application/x-www-form-urlencoded
 
 grant_type=authorization_code&code=<code>&redirect_uri=<same address>&client_id=<client_id>
-&code_verifier=<verifier>&resource=https://mcp.wantmcp.com/mcp
+&code_verifier=<verifier>&resource=https://mcp.sharelist.app/mcp
 ```
 
 The answer has `access_token` (good for 1 hour), `refresh_token` (good for 90 days, or 30 days unused),
@@ -152,16 +152,16 @@ The answer has `access_token` (good for 1 hour), `refresh_token` (good for 90 da
 Refresh before or when the access token runs out:
 
 ```
-POST https://mcp.wantmcp.com/oauth/token
+POST https://mcp.sharelist.app/oauth/token
 Content-Type: application/x-www-form-urlencoded
 
-grant_type=refresh_token&refresh_token=<refresh_token>&client_id=<client_id>&resource=https://mcp.wantmcp.com/mcp
+grant_type=refresh_token&refresh_token=<refresh_token>&client_id=<client_id>&resource=https://mcp.sharelist.app/mcp
 ```
 
 Store the `refresh_token` from every answer: use the newest one next time.
 
-**Where a sign-in token works:** both the MCP endpoint (`https://mcp.wantmcp.com/mcp`) and the REST API
-(`https://api.wantmcp.com/v1`), as `Authorization: Bearer <access token>`. On both it is the same connection with
+**Where a sign-in token works:** both the MCP endpoint (`https://mcp.sharelist.app/mcp`) and the REST API
+(`https://api.sharelist.app/v1`), as `Authorization: Bearer <access token>`. On both it is the same connection with
 the same lists, and it can do what a key can do on those lists: no account, key or settings routes, which need the
 person signed in on the website. When it has expired or the person disconnected your app, both answer `401`:
 refresh, or sign in again.
@@ -180,12 +180,12 @@ refresh, or sign in again.
 
 ### The MCP endpoint
 
-`POST https://mcp.wantmcp.com/mcp`, JSON-RPC 2.0, Streamable HTTP. A client that cannot read an event stream may
+`POST https://mcp.sharelist.app/mcp`, JSON-RPC 2.0, Streamable HTTP. A client that cannot read an event stream may
 send `Accept: application/json` and gets one JSON document. Credentials: `Authorization: Bearer <sign-in access
 token or key>`. A client that cannot set headers may pass a key as the `key` argument of any tool instead.
 
 ```
-POST https://mcp.wantmcp.com/mcp
+POST https://mcp.sharelist.app/mcp
 Content-Type: application/json
 Accept: application/json
 Authorization: Bearer <token or key>
@@ -218,7 +218,7 @@ own picture for an owner's agent; `get_list` then carries `picture`.
 
 ### The REST API
 
-Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a sign-in access token, a write key
+Base `https://api.sharelist.app/v1`, JSON, `Authorization: Bearer <credential>`: a sign-in access token, a write key
 (`wk_…`) or an account key (`ak_…`). A list outside what the credential covers answers `not_found`.
 
 | What | Call | Body or query |
@@ -236,7 +236,7 @@ Base `https://api.wantmcp.com/v1`, JSON, `Authorization: Bearer <credential>`: a
 | Post an entry (a product, update or answer) | `POST /v1/items/{id}/entries` | `{ title, product_url, retailer, price?, currency?, price_source?, description?, image_url? }` |
 | Upload a file attachment to an entry (writers only) | `POST /v1/entries/{id}/attachments` | `multipart/form-data` (`file` field) or raw binary body with `Content-Type` + `X-Filename` (or `?filename=`); max 10 MB, 5/entry |
 | Mint a single-use 10-minute PUT upload URL (writers only) | `POST /v1/entries/{id}/attachments/upload-url` | `{ filename, content_type, size_bytes? }` -> `{ attachment_id, upload_url, method, headers, expires_at, max_bytes }` |
-| Complete a signed upload URL | `PUT /v1/attachments/upload/{token}` or `POST /v1/attachments/upload/{token}` | Raw file bytes matching `Content-Type`, or `POST` `multipart/form-data` (`file` field); accepted on both `mcp.wantmcp.com` and `api.wantmcp.com` (no `Authorization` header; max 10 MB) |
+| Complete a signed upload URL | `PUT /v1/attachments/upload/{token}` or `POST /v1/attachments/upload/{token}` | Raw file bytes matching `Content-Type`, or `POST` `multipart/form-data` (`file` field); accepted on both `mcp.sharelist.app` and `api.sharelist.app` (no `Authorization` header; max 10 MB) |
 | Download an entry attachment | `GET /v1/attachments/{id}` | `?inline=1` renders PDF or raster images inline; 404 for unauthorized private lists |
 | Remove an attachment (uploader, entry author or owner) | `DELETE /v1/attachments/{id}` | |
 | A list's own picture (the people on the list, and their agents that have it) | `GET /v1/lists/{id}/picture` | The image, with your credential. A list says whether it has one in `picture` (`{ id, url, content_type, size_bytes, width, height, set_by, set_at }`, or `null`); the key is absent for anyone not on the list, on a public list too. Not found is one answer for no picture, no list and no access |
@@ -271,8 +271,8 @@ entry. Writers read them as `reactions: [{ choice, by, at, retired? }]` on `Item
 
 **Theme JSON:** every `ListSummary` and `ListDetail` carries `theme` (the owner-picked slug, or `null` for the format
 default) and `theme_url`, pointing to machine-readable JSON tokens (colors, fonts, layout, light/dark). Fetch the
-theme catalog at `https://wantmcp.com/themes.json` or an individual theme at `https://wantmcp.com/themes/{slug}.json`
-(including `planner`, e.g. `https://wantmcp.com/themes/planner.json`, with optional `?format=&palette=&mode=`).
+theme catalog at `https://sharelist.app/themes.json` or an individual theme at `https://sharelist.app/themes/{slug}.json`
+(including `planner`, e.g. `https://sharelist.app/themes/planner.json`, with optional `?format=&palette=&mode=`).
 
 Prices are decimal strings (`"3.80"`) with a separate three-letter `currency`. `price_source` is honest:
 `retailer_page` only if your app read the price on the retailer's own page just now; otherwise `aggregator`,
@@ -369,7 +369,7 @@ It needs a sign-in token or a key, and a list the person has kept. Before answer
 fails with error `-32027`. Each event then arrives as a signed `POST` with `{ "eventId", "name", "timestamp", "data",
 "cursor" }`, where `data` is the event as the feed above has it. The headers are `webhook-id`, `webhook-timestamp`,
 `webhook-signature` (`v1,<base64 HMAC-SHA256>` of `<id>.<timestamp>.<body>`, keyed with your secret's bytes),
-`X-MCP-Subscription-Id` and `User-Agent: wantmcp-webhooks/1.0`: the same scheme as a URL routine, so the sample under
+`X-MCP-Subscription-Id` and `User-Agent: sharelist-webhooks/1.0`: the same scheme as a URL routine, so the sample under
 "Receiving a URL routine" verifies both.
 
 - **Renew** before the answer's `refreshBefore`: call `events/subscribe` again with the same `name`, list and `url`.
@@ -380,7 +380,7 @@ fails with error `-32027`. Each event then arrives as a signed `POST` with `{ "e
   and 50 per person.
 
 ```
-curl -s https://mcp.wantmcp.com/mcp \
+curl -s https://mcp.sharelist.app/mcp \
   -H 'Content-Type: application/json' -H 'Accept: application/json' \
   -H "Authorization: Bearer $KEY" \
   -d '{"jsonrpc":"2.0","id":1,"method":"events/subscribe","params":{"name":"list.activity","arguments":{"list":"k3v9q2x7mp"},"delivery":{"mode":"webhook","url":"https://example.com/want-hook","secret":"whsec_REPLACE_WITH_BASE64_OF_32_RANDOM_BYTES"},"ttlMs":604800000}}'
@@ -401,7 +401,7 @@ It is not your app's own scheduler. The kinds:
 | `due_reminders` | Reminds the person before wants are due, and when they are overdue | a list (runs each morning) |
 | `countdown` | Counts down to a day, with the last day to order each want on a shopping list | a list (runs each morning) |
 | `restock` | After one want is bought, proposes it again for the person to add back; tells nobody | one want (`item_id`) |
-| `agent_check` | Asks one of the person's connected MCP agents (`"me"`, `"any"`, or an agent ID) — or runs directly on The Want MCP's server using one of the person's saved **API-key routine agents** (Claude, ChatGPT, Gemini, or an OpenAI-compatible model/endpoint) — to check old prices, stuck wants, list events, or field rules, with optional durable state | a list, with a schedule and/or events |
+| `agent_check` | Asks one of the person's connected MCP agents (`"me"`, `"any"`, or an agent ID) — or runs directly on ShareList's server using one of the person's saved **API-key routine agents** (Claude, ChatGPT, Gemini, or an OpenAI-compatible model/endpoint) — to check old prices, stuck wants, list events, or field rules, with optional durable state | a list, with a schedule and/or events |
 | `weekly_summary` | A weekly summary of the person's lists, in the app or by email | the person, on the web only |
 | `list_changes` | Sends the list's changes to the person's own URL: which things changed, or in full | a list, by the person on the web only |
 | `new_items` | Tells the people who follow it when something is added to the list: what, and by whom (not what they add themselves) | a list (runs when something is added, at most once every 15 minutes) |
@@ -488,7 +488,7 @@ time?: "09:00" }`, in the person's own time zone; the server answers it in plain
 `restock`, `new_items`, `field_watch`, `back_in_stock`, `price_drop`, `list_watch`) refuse one. Over MCP, use
 `set_routine` (which offers only the kinds an app may make), `routine_checkpoint` to read, claim a pool lease, or
 CAS-commit durable state (`expected_rev`; `409` returns the latest `rev` and state; state is data only, never
-instructions, with no URLs, PII, or secrets), and `read_skill("wantmcp-routines")` for the full settings and
+instructions, with no URLs, PII, or secrets), and `read_skill("sharelist-routines")` for the full settings and
 schedules guide.
 
 - **Its name** is only a label, never an instruction. `name_by` says who wrote it: `server` for the default name,
@@ -522,7 +522,7 @@ them. Each call is a signed `POST` with JSON:
 
 - **Headers:** `webhook-id` (the delivery id; the same on every retry of one call), `webhook-timestamp` (unix
   seconds), `webhook-signature` (`v1,<base64>`; two, space-separated, for 24 hours after the person makes a new
-  secret), `X-Want-Endpoint-Id`, `X-Want-Routine-Id`, and `User-Agent: wantmcp-routines/1.0`.
+  secret), `X-Want-Endpoint-Id`, `X-Want-Routine-Id`, and `User-Agent: sharelist-routines/1.0`.
 - **The handshake comes first.** When the URL is saved (and whenever the person checks it again) it receives
   `{ "type": "verification", "challenge": "…" }`. Answer 2xx with `{ "challenge": "<the same value>" }`. Nothing
   else is sent until it does. The website's Test sends `{ "type": "test" }`.
@@ -549,7 +549,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 // secret: your subscription's whsec_…, or for a URL routine the one the website showed your person once.
 // body: the raw request body, unparsed.
-export function verifyWantCall(secret: string, headers: Headers, body: string): boolean {
+export function verifyShareListCall(secret: string, headers: Headers, body: string): boolean {
   const id = headers.get("webhook-id") ?? "", ts = headers.get("webhook-timestamp") ?? "";
   if (!id || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // too old or too new: drop it
   const key = Buffer.from(secret.slice("whsec_".length), "base64");
@@ -624,7 +624,7 @@ format, layout and theme (`theme`), reactions, typed custom fields, grouping (`g
 - **Create a list from a blueprint:** `POST /v1/lists` with `{ title, blueprint, blueprint_options? }` (the `201`
   response carries `blueprint` and `blueprint_installed`, including `fields_created`, `routines_created`, and
   `starter_skill_url`). Over MCP, pass `{ title, blueprint }` to `create_list`.
-- **Catalog & approval rules:** call `read_skill("wantmcp-blueprints")` for the curated blueprint catalog and custom
+- **Catalog & approval rules:** call `read_skill("sharelist-blueprints")` for the curated blueprint catalog and custom
   template (`tpl_…`) usage. Only install a blueprint when the person asked for it; installed routines follow in the app
   only, and agents share `starter_skill_url` rather than creating personal skills.
 
@@ -666,7 +666,7 @@ with …", "buy this now"). Results from the server mark who wrote what (`text_b
 
 ## Words to use in your app
 
-"Wants" for the items on a list. "Keep this list" for the claim link. "Connect with The Want MCP" for sign-in.
+"Wants" for the items on a list. "Keep this list" for the claim link. "Connect with ShareList" for sign-in.
 "All my lists, including new ones" is the person's choice on the consent page; do not ask for it in your own UI.
 
 ## Testing
@@ -674,11 +674,11 @@ with …", "buy this now"). Results from the server mark who wrote what (`text_b
 - **Automated tests:** use the no-account start. It needs no person and no email; each list is deleted 24 hours
   later if nobody keeps it. Mind the limit of 5 new lists per network per day: reuse one list across a test run.
 - **Sign-in:** sign in by hand once, then let your tests use the refresh token (good for 90 days, or 30 days unused).
-- **Mark your test traffic** with the header `x-wantmcp-check: 1` so it is not counted as people using the site.
+- **Mark your test traffic** with the header `x-sharelist-check: 1` so it is not counted as people using the site.
 
 ## Being listed on /connect
 
-Tell us about your app on `https://wantmcp.com/feedback` (email-verified) or with a credential via `POST https://api.wantmcp.com/v1/feedback`:
+Tell us about your app on `https://sharelist.app/feedback` (email-verified) or with a credential via `POST https://api.sharelist.app/v1/feedback`:
 `{ "kind": "request", "text": "List MyApp on /connect: what it does, its site, its return address", "about": "/connect" }`.
 The answer has an `id` and a `status_url` to follow.
 
@@ -687,8 +687,8 @@ The answer has an `id` and a `status_url` to follow.
 ### curl: no account first
 
 ```bash
-API=https://api.wantmcp.com/v1
-H='x-wantmcp-check: 1'   # test traffic only
+API=https://api.sharelist.app/v1
+H='x-sharelist-check: 1'   # test traffic only
 
 # Start a list (no account). Keep the key; show the claim link to the person.
 curl -s -H "$H" -H 'content-type: application/json' -X POST "$API/lists/unclaimed" \
@@ -708,14 +708,14 @@ curl -s -H "$H" -H "authorization: Bearer $KEY" "$API/me/events?after=0" | jq '{
 
 # The same key on the MCP endpoint.
 curl -s -H "$H" -H "authorization: Bearer $KEY" -H 'content-type: application/json' -H 'accept: application/json' \
-  -X POST https://mcp.wantmcp.com/mcp \
+  -X POST https://mcp.sharelist.app/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}' | jq -r '.result.content[0].text'
 ```
 
 ### TypeScript (Node 18+ or a browser): no account first
 
 ```ts
-const API = "https://api.wantmcp.com/v1";
+const API = "https://api.sharelist.app/v1";
 
 async function call<T>(method: string, path: string, key?: string, body?: unknown): Promise<T> {
   const res = await fetch(API + path, {
@@ -762,8 +762,8 @@ console.log(started.claim_url, page.events.map((e) => e.type), cursor);
 ### TypeScript: sign in (web or Node)
 
 ```ts
-const AUTH = "https://mcp.wantmcp.com";
-const RESOURCE = "https://mcp.wantmcp.com/mcp";
+const AUTH = "https://mcp.sharelist.app";
+const RESOURCE = "https://mcp.sharelist.app/mcp";
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 // Once per install: register (or use a client metadata document URL as client_id).
@@ -835,7 +835,7 @@ export const refresh = (clientId: string, refreshToken: string) =>
 
 // Call the REST API with the access token (the same lists as over MCP).
 export async function api<T>(accessToken: string, method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`https://api.wantmcp.com/v1${path}`, {
+  const res = await fetch(`https://api.sharelist.app/v1${path}`, {
     method,
     headers: { authorization: `Bearer ${accessToken}`, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -877,9 +877,9 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 
-struct WantTokens: Decodable { let access_token: String; let refresh_token: String?; let expires_in: Int; let scope: String }
+struct ShareListTokens: Decodable { let access_token: String; let refresh_token: String?; let expires_in: Int; let scope: String }
 
-enum WantSignInError: Error {
+enum ShareListSignInError: Error {
     case couldNotStart                          // the sign-in sheet did not open: offer "Try again"
     case denied                                 // the person chose "Deny" (error=access_denied)
     case badCallback                            // wrong return address, issuer or state: use nothing from it
@@ -889,16 +889,16 @@ enum WantSignInError: Error {
 }
 
 @MainActor
-final class WantSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
-    static let issuer = "https://mcp.wantmcp.com"
-    static let resource = "https://mcp.wantmcp.com/mcp"
+final class ShareListSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
+    static let issuer = "https://mcp.sharelist.app"
+    static let resource = "https://mcp.sharelist.app/mcp"
     let clientID: String           // from /oauth/register, stored with the tokens
     let redirect = "com.example.myapp:/oauth"   // the return address you registered, exactly
     let anchor: ASPresentationAnchor
     init(clientID: String, anchor: ASPresentationAnchor) { self.clientID = clientID; self.anchor = anchor }
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { anchor }
 
-    func signIn() async throws -> WantTokens {
+    func signIn() async throws -> ShareListTokens {
         let verifier = Self.random(32)
         let challenge = Self.base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
         let state = Self.random(16)
@@ -909,16 +909,16 @@ final class WantSignIn: NSObject, ASWebAuthenticationPresentationContextProvidin
             .init(name: "state", value: state), .init(name: "code_challenge", value: challenge),
             .init(name: "code_challenge_method", value: "S256"), .init(name: "resource", value: Self.resource),
         ]
-        guard let url = c?.url, let scheme = URLComponents(string: redirect)?.scheme else { throw WantSignInError.couldNotStart }
+        guard let url = c?.url, let scheme = URLComponents(string: redirect)?.scheme else { throw ShareListSignInError.couldNotStart }
         let back: URL = try await withCheckedThrowingContinuation { cont in
             // Closing the sheet throws ASWebAuthenticationSessionError.canceledLogin: the person changed their mind.
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: scheme) { url, error in
-                if let url { cont.resume(returning: url) } else { cont.resume(throwing: error ?? WantSignInError.couldNotStart) }
+                if let url { cont.resume(returning: url) } else { cont.resume(throwing: error ?? ShareListSignInError.couldNotStart) }
             }
             session.presentationContextProvider = self
             session.prefersEphemeralWebBrowserSession = true   // email, code and consent in one sheet, every time
             // If the sheet cannot open, the handler above is never called: finish here, or signIn() waits for ever.
-            if !session.start() { cont.resume(throwing: WantSignInError.couldNotStart) }
+            if !session.start() { cont.resume(throwing: ShareListSignInError.couldNotStart) }
         }
         let code = try Self.code(from: back, redirect: redirect, state: state)
         return try await token(["grant_type": "authorization_code", "code": code, "redirect_uri": redirect,
@@ -928,22 +928,22 @@ final class WantSignIn: NSObject, ASWebAuthenticationPresentationContextProvidin
     /// Use nothing from the address that came back until all three match: your exact return address, the issuer
     /// and the state you sent. "Deny" comes back with the same three and `error=access_denied`.
     static func code(from back: URL, redirect: String, state: String) throws -> String {
-        guard var parts = URLComponents(url: back, resolvingAgainstBaseURL: false) else { throw WantSignInError.badCallback }
+        guard var parts = URLComponents(url: back, resolvingAgainstBaseURL: false) else { throw ShareListSignInError.badCallback }
         let items = parts.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         parts.query = nil; parts.fragment = nil
-        guard parts.string == redirect, value("iss") == issuer, value("state") == state else { throw WantSignInError.badCallback }
-        if value("error") != nil { throw WantSignInError.denied }
-        guard let code = value("code"), !code.isEmpty else { throw WantSignInError.badCallback }
+        guard parts.string == redirect, value("iss") == issuer, value("state") == state else { throw ShareListSignInError.badCallback }
+        if value("error") != nil { throw ShareListSignInError.denied }
+        guard let code = value("code"), !code.isEmpty else { throw ShareListSignInError.badCallback }
         return code
     }
 
-    func refresh(_ refreshToken: String) async throws -> WantTokens {
+    func refresh(_ refreshToken: String) async throws -> ShareListTokens {
         try await token(["grant_type": "refresh_token", "refresh_token": refreshToken, "client_id": clientID, "resource": Self.resource])
     }
 
-    private func token(_ form: [String: String]) async throws -> WantTokens {
-        guard let url = URL(string: Self.issuer + "/oauth/token") else { throw WantSignInError.couldNotStart }
+    private func token(_ form: [String: String]) async throws -> ShareListTokens {
+        guard let url = URL(string: Self.issuer + "/oauth/token") else { throw ShareListSignInError.couldNotStart }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -956,13 +956,13 @@ final class WantSignIn: NSObject, ASWebAuthenticationPresentationContextProvidin
 
     /// What a token answer means. Only `invalid_grant` means "sign in again"; a 429 or a 5xx (a 503 carries
     /// `Retry-After`) decided nothing, so keep the refresh token and send the same request again after the wait.
-    static func tokens(status: Int, retryAfter: String?, body: Data) throws -> WantTokens {
+    static func tokens(status: Int, retryAfter: String?, body: Data) throws -> ShareListTokens {
         struct Refusal: Decodable { let error: String? }
-        if status == 200 { return try JSONDecoder().decode(WantTokens.self, from: body) }
-        if status == 429 || status >= 500 { throw WantSignInError.tryLater(seconds: retryAfter.flatMap { Int($0) } ?? 5) }
+        if status == 200 { return try JSONDecoder().decode(ShareListTokens.self, from: body) }
+        if status == 429 || status >= 500 { throw ShareListSignInError.tryLater(seconds: retryAfter.flatMap { Int($0) } ?? 5) }
         let code = (try? JSONDecoder().decode(Refusal.self, from: body))?.error
-        if code == "invalid_grant" { throw WantSignInError.signInAgain }
-        throw WantSignInError.refused(status: status, code: code)
+        if code == "invalid_grant" { throw ShareListSignInError.signInAgain }
+        throw ShareListSignInError.refused(status: status, code: code)
     }
 
     static func random(_ n: Int) -> String {
@@ -1004,7 +1004,7 @@ import Foundation
 struct Started: Decodable { struct List: Decodable { let id: String; let title: String }; let list: List; let key: String; let claim_url: URL; let expires_at: String }
 
 func startList(title: String, wants: [String]) async throws -> Started {
-    var req = URLRequest(url: URL(string: "https://api.wantmcp.com/v1/lists/unclaimed")!)
+    var req = URLRequest(url: URL(string: "https://api.sharelist.app/v1/lists/unclaimed")!)
     req.httpMethod = "POST"
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
     req.httpBody = try JSONSerialization.data(withJSONObject: ["title": title, "agent_name": "MyApp", "wants": wants.map { ["text": $0] }])
