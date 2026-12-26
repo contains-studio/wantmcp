@@ -210,6 +210,8 @@ export function paintTheme(doc: ThemeDoc, mode: AppearanceMode): Painted {
   const style: Record<string, string> = {};
   for (const k of Object.keys(a)) style[k] = pick(a[k]!, b[k]!);
   Object.assign(style, themeShape(doc));
+  // The widest face: on the narrowest phones the menu gives up a little room, or it runs into the name beside it.
+  if (doc.type.body === "mono") Object.assign(style, { "--menu-size": ".8125rem", "--menu-pad": ".25rem" });
   style["--shadow"] = doc.shape.card === "raised" ? `0 3px 0 ${pick(shade(light), shade(dark))}` : "none";
   return { scheme: same ? lightScheme : undefined, style: style as CSSProperties, bars: { light: light.paper, dark: dark.paper } };
 }

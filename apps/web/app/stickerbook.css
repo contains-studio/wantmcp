@@ -159,7 +159,11 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 }
 .brand-name, .brand-mark { font-size: var(--brand-size, 2.1875rem); }
 .brand-mark { width: calc(6em / 7); height: auto; }
-.brand-name { position: relative; top: 1px; }
+/* Its size and spacing are worked out for this one face, so a theme's type never reaches it. */
+.brand-name { position: relative; top: 1px; font-family: var(--font-brand); }
+@media (max-width: 359.98px) {
+  :root[data-account-theme="custom"] body > header nav a { font-size: var(--menu-size, .92rem); padding-inline: var(--menu-pad, .375rem); }
+}
 .mark-picker { position: relative; }
 .mark-trigger { display: grid; place-items: center end; padding-inline-end: 7px; width: 44px; height: 44px; border-radius: .6rem; list-style: none; cursor: pointer; }
 .mark-trigger:focus-visible { outline-offset: -3px; } /* Keep the ring clear of the adjacent wordmark. */

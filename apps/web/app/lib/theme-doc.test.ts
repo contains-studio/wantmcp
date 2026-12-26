@@ -70,6 +70,7 @@ test("what is painted is only colors, light-dark(), the two switches, known font
           assert.match(k, /^--[a-z0-9-]+$/);
           assert.doesNotMatch(String(v), /[;{}<>]|url|@|\/\*/, `${k}: ${v}`);
           if (k === "--display-tracking") assert.match(String(v), /^-?\.\d{1,3}em$/);
+          else if (k === "--menu-size" || k === "--menu-pad") assert.match(String(v), /^\.\d{1,4}rem$/);
           else if (!/^--font-|^--r-card$|^--card-border-w$|^--shadow$/.test(k)) assert.match(String(v), /^(#[0-9a-f]{6}|light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\)|var\(--dev-light, #[0-9a-f]{6}\) var\(--dev-dark, #[0-9a-f]{6}\))$/, k);
         }
       }

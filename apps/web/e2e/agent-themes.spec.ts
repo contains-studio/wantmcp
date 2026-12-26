@@ -714,6 +714,7 @@ test("the gallery sorts, searches and leads to a theme; the theme says where it 
   await page.goto("/themes");
   await page.getByRole("link", { name: "themes for your ShareList" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes for your ShareList");
+  await expect(page).toHaveTitle("Themes for your ShareList");
   await page.getByRole("link", { name: "New", exact: true }).click();
   await expect(page).toHaveURL(/sort=new/);
   // Newest first: Garden at Noon (yesterday) before Quiet Ink (a month ago), which leads it on installs.
@@ -1087,6 +1088,55 @@ test("every new page passes axe, light and dark, on the standard look and on a t
   await audit(all);
   await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON, publish: true });
   await audit([...all, "/", "/connect"]);
+});
+
+test("the name in the header keeps its own typeface and clears the menu, whatever type a theme sets @phone-only", async ({ page, browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const email = freshEmail("wordmark");
+  await signIn(page, email);
+  const visitor = await browser.newContext({ extraHTTPHeaders: ON, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  const out = await visitor.newPage();
+  const wrong: string[] = [];
+  const look = async (p: Page, path: string, type: string) => {
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.goto(path);
+    await expect(p.locator("html")).toHaveAttribute("data-account-theme", "custom");
+    await p.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390, 430]) {
+      await p.setViewportSize({ width, height: 844 });
+      const seen = await p.evaluate(() => {
+        const words = (el: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getBoundingClientRect();
+        };
+        const menu = document.querySelector("header nav");
+        // Every place the name is lettered as the brand: the header, the footer, and the pictures of themes.
+        const names = [...document.querySelectorAll("header a, footer span, .theme-preview span")].filter((el) => el.textContent === "ShareList");
+        return {
+          mark: words(document.querySelector("header .brand-home")!).left - document.querySelector("header .brand-mark")!.getBoundingClientRect().right,
+          gap: menu ? menu.getBoundingClientRect().left - words(document.querySelector("header .brand-home")!).right : null,
+          faces: names.map((el) => getComputedStyle(el.querySelector("span") ?? el).fontFamily.split(",")[0]!.replace(/"/g, "")),
+          loaded: document.fonts.check('800 20px "Bricolage Grotesque Variable"'),
+        };
+      });
+      const at = `${type} ${path} ${width}`;
+      if (seen.gap !== null && seen.gap < 0) wrong.push(`${at}: the name runs ${(-seen.gap).toFixed(1)}px into the menu`);
+      if (seen.mark < 0) wrong.push(`${at}: the name runs ${(-seen.mark).toFixed(1)}px into the handshake`);
+      if (!seen.faces.length || !seen.loaded || seen.faces.some((face) => face !== "Bricolage Grotesque Variable")) wrong.push(`${at}: set in ${[...new Set(seen.faces)].join(", ")}`);
+      const over = await sideways(p);
+      if (over > 0) wrong.push(`${at}: the page is ${over}px too wide`);
+    }
+  };
+  for (const type of ["default", "serif", "rounded", "mono"]) {
+    const { id } = await agentDoes(page, email, { agent: "Claude Code", name: `All ${type}`, theme: { ...LISBON, type: { display: type, body: type } }, publish: true });
+    for (const path of ["/app", "/app/customize"]) await look(page, path, type);
+    // The same theme on someone signed out.
+    await visitor.addCookies([{ name: "sl_theme_id", value: id, url: baseURL! }]);
+    for (const path of ["/", "/login", `/t/${id}`, "/u/brave-heron-1207", "/themes/community"]) await look(out, path, type);
+  }
+  await visitor.close();
+  expect(wrong).toEqual([]);
 });
 
 test("on a phone every control on the new pages is at least 44px tall, and keyboard focus shows @phone-only", async ({ page }) => {
