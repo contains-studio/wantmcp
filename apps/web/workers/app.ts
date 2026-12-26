@@ -1,6 +1,7 @@
 import { createRequestHandler } from "react-router";
 import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
 import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
+import { appAssociation } from "../app/lib/app-association";
 import { iosAppIds, themesOn } from "../app/lib/config.server";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
@@ -94,10 +95,9 @@ export default {
       ].join("\n");
       return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } });
     }
-    // The iOS app opens this site's theme links, and nothing else of the site. Unset ids or themes off: 404.
-    if (url.pathname === "/.well-known/apple-app-site-association" && themesOn(request) && iosAppIds().length) {
-      return Response.json({ applinks: { details: [{ appIDs: iosAppIds(), components: [{ "/": "/t/*" }] }] } }, { headers: { "cache-control": "public, max-age=3600" } });
-    }
+    // The iOS app opens this site's theme links. Themes off, or none to answer with: a 404 like any other address.
+    const association = themesOn(request) ? appAssociation(url, iosAppIds()) : null;
+    if (association) return association;
     // Domain discovery for AI clients lives on the MCP host.
     if (url.pathname === "/.well-known/ai-catalog.json") {
       const mcpOrigin = new URL(env.MCP_URL || "https://mcp.sharelist.app/mcp").origin;

@@ -138,8 +138,8 @@ words for type and shape. People can share those (`/u/{username}/{slug}`, `/them
   over a sweep of generated themes.
 - `/app/customize` asks `/app/customize/state` every two seconds while it is open, so an agent's change shows as it
   happens.
-- `IOS_APP_IDS` (`<team id>.<bundle id>`, comma-separated) serves `/.well-known/apple-app-site-association` for `/t/*`.
-  Unset, there is none.
+- `IOS_APP_IDS` (`<team id>.<bundle id>`, comma-separated) serves `/.well-known/apple-app-site-association` for `/t/*`,
+  on `sharelist.app` and no other host. Unset, there is none.
 
 ## List themes
 
