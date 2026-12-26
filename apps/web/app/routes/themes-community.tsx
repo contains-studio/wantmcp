@@ -37,7 +37,8 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   const { origin } = loaderData;
   const description = "Colors, type and corners for your whole ShareList, made by people and their agents. Use one in a click.";
   return [
-    { title: "Themes for your ShareList · ShareList" },
+    // It already names the site.
+    { title: "Themes for your ShareList" },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/themes/community` },
     ...(location.search ? [{ name: "robots", content: "noindex, follow" }] : []),
