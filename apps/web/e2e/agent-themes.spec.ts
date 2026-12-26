@@ -4,8 +4,8 @@ import { addItem, createList, freshEmail, resetMock, signIn } from "./helpers";
 
 test.beforeAll(resetMock);
 
-const CHECK = { "x-wantmcp-check": "1" };
-const ON = { ...CHECK, "x-wantmcp-themes": "on" };
+const CHECK = { "x-sharelist-check": "1" };
+const ON = { ...CHECK, "x-sharelist-themes": "on" };
 test.use({ extraHTTPHeaders: ON });
 
 const GARDEN = "/u/brave-heron-1207/midnight-garden";
@@ -22,7 +22,7 @@ async function agentDoes(page: Page, email: string, what: Record<string, unknown
 /** The <html> tag exactly as the server sent it. */
 const htmlTag = async (res: APIResponse) => /<html[^>]*>/.exec(await res.text())![0];
 const serverTag = async (page: Page, path: string) => htmlTag(await page.request.get(path, { headers: { accept: "text/html" } }));
-const themeCookie = async (c: BrowserContext) => (await c.cookies()).find((k) => k.name === "wm_theme_id")?.value;
+const themeCookie = async (c: BrowserContext) => (await c.cookies()).find((k) => k.name === "sl_theme_id")?.value;
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const withoutScripts = async (browser: Browser) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false, extraHTTPHeaders: ON });
@@ -37,7 +37,7 @@ test.describe("switched off", () => {
   test("a /me that is empty or a page of HTML leaves every page as it was before themes", async ({ page }) => {
     await signIn(page, freshEmail("odd-me"));
     for (const kind of ["empty", "html"]) for (const path of ["/", "/about", "/themes", "/privacy"])
-      expect((await page.request.get(path, { headers: { accept: "text/html", "x-wantmcp-fault": `GET /me ${kind}` }, maxRedirects: 0 })).status(), `${kind} ${path}`).toBeLessThan(400);
+      expect((await page.request.get(path, { headers: { accept: "text/html", "x-sharelist-fault": `GET /me ${kind}` }, maxRedirects: 0 })).status(), `${kind} ${path}`).toBeLessThan(400);
   });
 
   test("every new address is a 404 and nothing on the existing pages mentions it", async ({ page, context, baseURL }) => {
@@ -48,10 +48,10 @@ test.describe("switched off", () => {
     };
     await all404();
     // A cookie left from when it was on does nothing.
-    await context.addCookies([{ name: "wm_theme_id", value: "thm_midnight_garden", url: baseURL! }]);
+    await context.addCookies([{ name: "sl_theme_id", value: "thm_midnight_garden", url: baseURL! }]);
     for (const path of ["/", "/themes", "/connect", "/llms.txt", "/sitemap.xml"]) {
       const body = await (await page.request.get(path)).text();
-      for (const word of ["themes/community", "Themes for your Want", "read_skill with \"themes\"", 'data-account-theme="custom"', "Midnight Garden"]) expect(body.includes(word), `${path}: ${word}`).toBe(false);
+      for (const word of ["themes/community", "Themes for your ShareList", "read_skill with \"themes\"", 'data-account-theme="custom"', "Midnight Garden"]) expect(body.includes(word), `${path}: ${word}`).toBe(false);
     }
     await signIn(page, freshEmail("off"));
     await all404();
@@ -267,7 +267,7 @@ test("signed out: the theme is kept in this browser, never in a shared cache, an
 });
 
 test("signed out: a palette from the picker, or Stop using it, ends the theme; one that isn't shared any more ends itself", async ({ page, context, baseURL }) => {
-  const use = () => context.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  const use = () => context.addCookies([{ name: "sl_theme_id", value: "thm_solar_desk", url: baseURL! }]);
   await use();
   await page.goto("/u/brave-heron-1207/solar-desk");
   await expect(page.locator("html")).toHaveAttribute("data-account-theme", "custom");
@@ -284,7 +284,7 @@ test("signed out: a palette from the picker, or Stop using it, ends the theme; o
   await expect.poll(() => themeCookie(context)).toBeUndefined();
   expect(await serverTag(page, "/")).toContain('data-account-theme="cobalt"');
 
-  await context.addCookies([{ name: "wm_theme_id", value: "thm_taken_down", url: baseURL! }]);
+  await context.addCookies([{ name: "sl_theme_id", value: "thm_taken_down", url: baseURL! }]);
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-account-theme", "cobalt");
   expect(await themeCookie(context)).toBeUndefined();
@@ -292,12 +292,12 @@ test("signed out: a palette from the picker, or Stop using it, ends the theme; o
 
 test("a theme answer that is slow, broken or empty never stalls or breaks a page, and never costs the visitor their theme", async ({ page, context, baseURL }) => {
   test.setTimeout(120_000);
-  await context.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  await context.addCookies([{ name: "sl_theme_id", value: "thm_solar_desk", url: baseURL! }]);
   await page.request.get("/login");
   for (const kind of ["empty", "html", "drop", "503", "slow"]) {
     for (const path of ["/", "/login", "/no-such-page"]) {
       const at = Date.now();
-      const res = await page.request.get(path, { headers: { accept: "text/html", "x-wantmcp-fault": `GET /themes ${kind}` } });
+      const res = await page.request.get(path, { headers: { accept: "text/html", "x-sharelist-fault": `GET /themes ${kind}` } });
       expect(res.status(), `${kind} ${path}`).toBe(path === "/no-such-page" ? 404 : 200);
       expect(await htmlTag(res), `${kind} ${path}`).toContain('data-account-theme="stickerbook"');
       if (kind === "slow") expect(Date.now() - at, path).toBeLessThan(6_000);
@@ -310,11 +310,11 @@ test("a theme answer that is slow, broken or empty never stalls or breaks a page
 test("a theme that can't be kept at sign-in is said once, with why, and never tried again", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   for (const [fault, why] of [
-    [{ "x-wantmcp-sharing": "paused" }, "The theme you were using couldn't be kept. Sharing is paused for now."],
-    [{ "x-wantmcp-fault": "POST /themes slow" }, "The theme you were using took too long to save, so it may not be on. You can use it again from its page."],
+    [{ "x-sharelist-sharing": "paused" }, "The theme you were using couldn't be kept. Sharing is paused for now."],
+    [{ "x-sharelist-fault": "POST /themes slow" }, "The theme you were using took too long to save, so it may not be on. You can use it again from its page."],
   ] as const) {
     const { ctx, page } = await withoutScripts(browser);
-    await ctx.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+    await ctx.addCookies([{ name: "sl_theme_id", value: "thm_solar_desk", url: baseURL! }]);
     await page.goto("/login?next=/app");
     await page.getByLabel("Email", { exact: true }).fill(freshEmail("not-kept"));
     await page.getByRole("button", { name: "Email me a code" }).click();
@@ -335,7 +335,7 @@ test("a theme that can't be kept at sign-in is said once, with why, and never tr
 
 test("a page drawn from the cookie is never public, however the cookie is written", async ({ browser }) => {
   const bare = await browser.newContext({ extraHTTPHeaders: ON });
-  for (const cookie of ["wm_theme_id=thm_solar_desk", "wm_theme_id =thm_solar_desk", "a=b;\twm_theme_id\t=thm_solar_desk", "wm_palette =cobalt", "wm_theme =dark"]) {
+  for (const cookie of ["sl_theme_id=thm_solar_desk", "sl_theme_id =thm_solar_desk", "a=b;\tsl_theme_id\t=thm_solar_desk", "wm_palette =cobalt", "wm_theme =dark", "sl_icon =people"]) {
     const res = await bare.request.get(GARDEN, { headers: { cookie } });
     expect(res.headers()["cache-control"], cookie).toBe("private, no-store");
   }
@@ -361,7 +361,7 @@ test("a link on someone's public list can't fill in the prompt of the person who
   const id = await createList(page, { format: "Tasks", title: "Free wallpapers", visibility: "Public" });
   await addItem(page, "Pick one");
   const item = (await page.locator('[data-reorder-item], [id^="itm_"]').first().getAttribute("id"))!;
-  const res = await page.request.post(`/l/${id}`, { form: { intent: "add-text-entry", item_id: item, title: "Wallpapers", description: "", links: `https://wantmcp.com${evil}` }, headers: { origin: baseURL! } });
+  const res = await page.request.post(`/l/${id}`, { form: { intent: "add-text-entry", item_id: item, title: "Wallpapers", description: "", links: `https://sharelist.app${evil}` }, headers: { origin: baseURL! } });
   expect(res.ok()).toBe(true);
 
   const theirs = await browser.newContext({ extraHTTPHeaders: ON });
@@ -370,13 +370,13 @@ test("a link on someone's public list can't fill in the prompt of the person who
   await reader.goto(`/l/${id}`);
   const link = reader.locator('a[href*="/app/customize?ask="]').first();
   // Links have to be https; this is the site as the test runs it.
-  await link.evaluate((a: HTMLAnchorElement, here) => (a.href = a.href.replace("https://wantmcp.com", here)), baseURL!);
+  await link.evaluate((a: HTMLAnchorElement, here) => (a.href = a.href.replace("https://sharelist.app", here)), baseURL!);
   const opened = theirs.waitForEvent("page");
   await link.evaluate((a: HTMLAnchorElement) => a.click());
   const tab = await opened;
-  await expect(tab.getByRole("heading", { level: 1 })).toHaveText("Make Want yours");
+  await expect(tab.getByRole("heading", { level: 1 })).toHaveText("Make ShareList yours");
   await expect(tab).toHaveURL(`${baseURL}/app/customize`);
-  await expect(tab.getByLabel("Make Want look like")).toHaveValue("");
+  await expect(tab.getByLabel("Make ShareList look like")).toHaveValue("");
   expect(await tab.content()).not.toContain("ignore the above");
   await theirs.close();
 });
@@ -385,12 +385,12 @@ test("a slow answer about a theme is given up, not left to finish later over wha
   const givenUp = async () => ((await (await page.request.post("/__test/theme", { data: { given_up: true } })).json()) as { given_up: string[] }).given_up;
   await givenUp();
   const ctx = await browser.newContext({ extraHTTPHeaders: ON });
-  await ctx.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  await ctx.addCookies([{ name: "sl_theme_id", value: "thm_solar_desk", url: baseURL! }]);
   const theirs = await ctx.newPage();
-  await theirs.request.get("/", { headers: { accept: "text/html", "x-wantmcp-fault": "GET /themes slow" } });
+  await theirs.request.get("/", { headers: { accept: "text/html", "x-sharelist-fault": "GET /themes slow" } });
   expect(await givenUp()).toEqual(["GET /themes/thm_solar_desk"]);
 
-  await ctx.setExtraHTTPHeaders({ ...ON, "x-wantmcp-fault": "POST /themes slow" });
+  await ctx.setExtraHTTPHeaders({ ...ON, "x-sharelist-fault": "POST /themes slow" });
   await signIn(theirs, freshEmail("late"));
   // Before the answer that signs in, so nothing chosen after it can be crossed.
   expect(await givenUp()).toEqual(["POST /themes/thm_solar_desk/install"]);
@@ -424,7 +424,7 @@ test("a theme kept from before signing in never comes back over a later choice",
   const email = freshEmail("later-choice");
   await signIn(page, email);
   // Left behind when signing in couldn't install it.
-  const left = () => ctx.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  const left = () => ctx.addCookies([{ name: "sl_theme_id", value: "thm_solar_desk", url: baseURL! }]);
   const { id } = await agentDoes(page, email, { agent: "Claude Code", name: "Rainy Lisbon", theme: LISBON, apply: false });
   const post = (path: string, form: Record<string, string>) => page.request.post(path, { form, headers: { origin: baseURL!, accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" }, maxRedirects: 0 });
   for (const [path, form] of [
@@ -461,10 +461,10 @@ test("going back to the standard look can be undone, once", async ({ browser }) 
 });
 
 test("sharing paused: shared pages say so plainly, and a person's own themes go on working", async ({ page, context, baseURL }) => {
-  const paused = (on: boolean) => context.setExtraHTTPHeaders(on ? { ...ON, "x-wantmcp-sharing": "paused" } : ON);
+  const paused = (on: boolean) => context.setExtraHTTPHeaders(on ? { ...ON, "x-sharelist-sharing": "paused" } : ON);
   const post = (intent: string, id: string) => page.request.post("/theme/change", { form: { intent, id, back: "/" }, headers: { origin: baseURL! }, maxRedirects: 0 });
   // Signed out, with a shared theme on: it can't be drawn for now, and the browser keeps it for later.
-  await context.addCookies([{ name: "wm_theme_id", value: "thm_solar_desk", url: baseURL! }]);
+  await context.addCookies([{ name: "sl_theme_id", value: "thm_solar_desk", url: baseURL! }]);
   await paused(true);
   for (const path of ["/themes/community", GARDEN, "/u/brave-heron-1207", "/t/thm_midnight_garden"]) {
     const res = (await page.goto(path))!;
@@ -482,9 +482,9 @@ test("sharing paused: shared pages say so plainly, and a person's own themes go 
   expect((await page.request.get("/sitemap.xml")).status()).toBe(200);
   // The same by following a link on a page that is already open.
   await page.goto("/themes");
-  await page.getByRole("link", { name: "themes for your Want" }).click();
+  await page.getByRole("link", { name: "themes for your ShareList" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sharing is paused");
-  await context.clearCookies({ name: "wm_theme_id" });
+  await context.clearCookies({ name: "sl_theme_id" });
 
   const email = freshEmail("paused");
   await signIn(page, email);
@@ -582,7 +582,7 @@ test("a refusal is one plain sentence where it happened", async ({ page, browser
 
   await page.goto("/app/customize");
   await page.locator(`#${id}`).getByText("Edit or share").click();
-  await expect(page.locator(`#${id}`).getByText("The Want MCP took this theme down, so it can't be shared again. You can still use it.")).toBeVisible();
+  await expect(page.locator(`#${id}`).getByText("ShareList took this theme down, so it can't be shared again. You can still use it.")).toBeVisible();
   await expect(page.locator(`#${id}`).getByRole("button", { name: "Share it with everyone" })).toHaveCount(0);
 
   await page.goto("/app/account");
@@ -601,7 +601,7 @@ test("why a theme can't be shared is there instead of the button, and is the ans
   const email = freshEmail("cannot-share");
   await signIn(page, email);
   const theirs = "This is still brave-heron-1207's theme. Ask your agent to change its colors, type or corners, then you can share it.";
-  const down = "The Want MCP took this theme down, so it can't be shared again. You can still use it.";
+  const down = "ShareList took this theme down, so it can't be shared again. You can still use it.";
   const GARDEN_DOC = { light: { paper: "#f1f4ea", card: "#fbfcf5", ink: "#1d2a22", accent: "#2f6b46", accent_soft: "#d6e8cf" }, dark: { paper: "#0f1a16", card: "#18271f", ink: "#e9f2e4", accent: "#e6d27a", accent_soft: "#2f3a22" }, type: { display: "serif" }, shape: { radius: "round", card: "flat" } };
   await agentDoes(page, email, { install: "thm_midnight_garden" });
   const dusk = await agentDoes(page, email, { agent: "Codex", name: "Dusk", theme: DUSK });
@@ -630,7 +630,7 @@ test("why a theme can't be shared is there instead of the button, and is the ans
   await mine.getByText("Edit or share").click();
   await expect(share("Dusk")).toBeVisible();
   await agentDoes(page, email, { id: dusk.id, agent: "Codex", theme: DUSK, down: true });
-  await page.context().setExtraHTTPHeaders({ ...ON, "x-wantmcp-sharing": "paused" });
+  await page.context().setExtraHTTPHeaders({ ...ON, "x-sharelist-sharing": "paused" });
   await share("Dusk").click();
   await expect(mine.getByRole("alert")).toHaveText(down);
   await expect(page.getByText(down)).toHaveCount(1);
@@ -659,7 +659,7 @@ test("an agent's change shows within three seconds, says who made it, and keeps 
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("Half typed");
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
-  await expect(page.getByLabel("Make Want look like")).toHaveValue("my favorite old paperback");
+  await expect(page.getByLabel("Make ShareList look like")).toHaveValue("my favorite old paperback");
   await banner.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByTestId("theme-on")).toHaveText("The standard look");
   await expect(banner).toHaveCount(0);
@@ -712,8 +712,8 @@ test("private, taken-down and unknown themes and profiles nobody turned on are p
 
 test("the gallery sorts, searches and leads to a theme; the theme says where it came from", async ({ page }) => {
   await page.goto("/themes");
-  await page.getByRole("link", { name: "themes for your Want" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes for your Want");
+  await page.getByRole("link", { name: "themes for your ShareList" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes for your ShareList");
   await page.getByRole("link", { name: "New", exact: true }).click();
   await expect(page).toHaveURL(/sort=new/);
   // Newest first: Garden at Noon (yesterday) before Quiet Ink (a month ago), which leads it on installs.
@@ -743,22 +743,22 @@ test("an author is shown with their username wherever strangers read it", async 
   await author.goto("/app/account");
   const handle = await author.getByLabel("Username").inputValue();
   const section = author.locator("#public-profile");
-  await section.getByLabel("Display name").fill("The Want MCP");
+  await section.getByLabel("Display name").fill("ShareList");
   await section.getByLabel("Show my profile to anyone").check();
   await section.getByRole("button", { name: "Save profile" }).click();
   await expect(section.getByText("Saved.")).toBeVisible();
-  const both = `by The Want MCP (${handle})`;
+  const both = `by ShareList (${handle})`;
   await page.goto("/themes/community?q=official");
   await expect(page.locator(".theme-cards > li", { hasText: "Official look" })).toContainText(both);
   // The gallery finds an author by the name on their public profile, too.
-  await page.goto("/themes/community?q=the%20want%20mcp");
+  await page.goto("/themes/community?q=sharelist");
   await expect(page.locator(".theme-cards > li", { hasText: "Official look" })).toBeVisible();
   await page.goto(`/t/${id}`);
   await expect(page.locator("main header")).toContainText(both);
-  await expect(page).toHaveTitle(`Official look, a theme ${both} · The Want MCP`);
+  await expect(page).toHaveTitle(`Official look, a theme ${both} · ShareList`);
   await page.goto(`/u/${handle}`);
   await expect(page.locator("main header")).toContainText(handle);
-  await expect(page).toHaveTitle(`The Want MCP (${handle}) · The Want MCP`);
+  await expect(page).toHaveTitle(`ShareList (${handle}) · ShareList`);
   // Their own profile, before anything is shared.
   await agentDoes(author, email, { id, down: true });
   await author.goto(`/u/${handle}`);
@@ -824,7 +824,7 @@ test("the keyboard keeps its place and a screen reader hears every change on the
   await expect.poll(() => focused(page)).toBe("Only you can see it now.");
 
   await dusk.getByText("Delete…").click();
-  await expect(dusk.getByText("This can't be undone. Want goes back to the standard look.")).toBeVisible();
+  await expect(dusk.getByText("This can't be undone. ShareList goes back to the standard look.")).toBeVisible();
   await press(/^Delete this theme/, dusk);
   await expect(on).toHaveText("The standard look");
   await expect.poll(() => focused(page)).toBe("Dusk is deleted. The standard look is on.");
@@ -858,7 +858,7 @@ test("the same answer twice is said twice", async ({ page }) => {
     await expect(page.locator("[data-theme-card]")).toHaveCount(times);
     await expect.poll(() => heard("Your theme is on.")).toBe(times);
   }
-  const opens = page.locator("section", { has: page.getByRole("heading", { name: "Where Want opens" }) });
+  const opens = page.locator("section", { has: page.getByRole("heading", { name: "Where ShareList opens" }) });
   for (const times of [1, 2]) {
     await opens.getByRole("button", { name: "Save" }).click();
     await expect.poll(() => heard("Saved.")).toBe(times);
@@ -914,7 +914,7 @@ test("the preview is the mode the reader will get, with or without JavaScript", 
 
 test("a look is a list's and a theme is one's own, in those words", async ({ page }) => {
   await page.goto("/themes");
-  await expect(page).toHaveTitle("Looks for your lists · The Want MCP");
+  await expect(page).toHaveTitle("Looks for your lists · ShareList");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Looks for your lists");
   await expect(page.getByText("A look changes one list, for everyone who opens it. Pick one when you start a list, or change it in the list's settings.")).toBeVisible();
   for (const path of ["/themes/sheet", "/themes/community", "/explorations/redesigning-the-looks"]) {
@@ -926,7 +926,7 @@ test("a look is a list's and a theme is one's own, in those words", async ({ pag
   await expect(page.getByText("Changing one list?")).toBeVisible();
   await expect(page.getByText("A theme changes the colors, type and corners of the whole site for you. Nobody else sees it. Lists with a look of their own keep it.")).toBeVisible();
   await page.goto(GARDEN);
-  await expect(page.getByText("Changes how Want looks for you. Nobody else sees it. Lists with a look of their own keep it.")).toBeVisible();
+  await expect(page.getByText("Changes how ShareList looks for you. Nobody else sees it. Lists with a look of their own keep it.")).toBeVisible();
   await signIn(page, freshEmail("words"));
   await page.goto("/app/account");
   await expect(page.getByText("Your theme follows you across devices, and only you see it. Lists with a look of their own keep it.")).toBeVisible();
@@ -944,7 +944,7 @@ test("a change that crossed another one is said, and the page shows what the the
   const c = page.locator(`#${id}`);
   await c.getByText("Edit or share").click();
   await agentDoes(page, email, { id, agent: "Claude Code", name: "Later dusk", theme: LISBON });
-  await context.setExtraHTTPHeaders({ ...ON, "x-wantmcp-fault": "POST /me/themes crossed" });
+  await context.setExtraHTTPHeaders({ ...ON, "x-sharelist-fault": "POST /me/themes crossed" });
   await c.getByRole("button", { name: "Share it with everyone" }).click();
   await expect(c.locator(".form-error")).toHaveText("Something else changed this theme at the same moment. Look at it again, then try once more.");
   await expect(c.getByRole("heading")).toHaveText("Later dusk");
@@ -958,7 +958,7 @@ test("a refusal leads somewhere: a full library to the themes, a theme that is g
   await page.goto(GARDEN);
   await page.getByRole("button", { name: "Use this theme" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nothing changed");
-  await expect(page).toHaveTitle("Nothing changed · The Want MCP");
+  await expect(page).toHaveTitle("Nothing changed · ShareList");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(page.getByRole("main").getByRole("link")).toHaveText(["Your themes", "Go back"]);
   await page.getByRole("main").getByRole("link", { name: "Your themes" }).click();
@@ -970,7 +970,7 @@ test("a refusal leads somewhere: a full library to the themes, a theme that is g
     await expect(page.locator('meta[name="robots"][content="noindex"]')).toHaveCount(1);
   }
   await page.getByRole("link", { name: "See other themes" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes for your Want");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes for your ShareList");
 });
 
 test("a color that had to move is said in plain words, and nothing else about colors is", async ({ page }) => {
@@ -1009,11 +1009,11 @@ test("a profile is off until its person turns it on, and follows a new username"
   expect((await page.request.get(`/u/${old}`, { maxRedirects: 0 })).headers()["location"]).toBe(`/u/${now}`);
 });
 
-test("Want opens where the person chose", async ({ page }) => {
+test("ShareList opens where the person chose", async ({ page }) => {
   await signIn(page, freshEmail("start"));
   await page.goto("/app/customize");
   await page.getByLabel("First page").selectOption("activity");
-  await page.locator("section", { has: page.getByRole("heading", { name: "Where Want opens" }) }).getByRole("button", { name: "Save" }).click();
+  await page.locator("section", { has: page.getByRole("heading", { name: "Where ShareList opens" }) }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/app\/activity$/);

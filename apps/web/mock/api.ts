@@ -3264,13 +3264,13 @@ const routineOut = (r: Parameters<typeof routineApi.out>[0]) => routineApi.out(r
 /** The slow answers below that callers didn't wait for. */
 const givenUp: string[] = [];
 /**
- * Tests only: `x-wantmcp-fault: GET /me empty` breaks the answers to that method and path (a prefix) for this request.
+ * Tests only: `x-sharelist-fault: GET /me empty` breaks the answers to that method and path (a prefix) for this request.
  * empty, html: a 200 that isn't the JSON promised. drop: the connection goes away in the middle of the body. slow: the
  * right answer, after eight seconds, unless the caller gives up first. 503: unavailable.
  * crossed: a theme changed by something else at the same moment.
  */
 async function fault(req: Request, path: string): Promise<Response | null> {
-  const [method, at, kind] = (req.headers.get("x-wantmcp-fault") ?? "").split(" ");
+  const [method, at, kind] = (req.headers.get("x-sharelist-fault") ?? "").split(" ");
   if (!kind || method !== req.method || !(path === at || path.startsWith(`${at}/`))) return null;
   if (kind === "slow")
     await new Promise((done, fail) => {
@@ -3300,7 +3300,7 @@ export async function handleMockRequest(req: Request): Promise<Response> {
   // Tests only: the launch switches for this request (forwarded by the web, against the mock only).
   setMockRoutinesLaunched(req.headers.get("x-sharelist-routines") === "launched");
   fieldsLaunchedForAll = req.headers.get("x-wantmcp-fields") === "launched";
-  themeApi.switchOn(req.headers.get("x-wantmcp-themes") === "on", req.headers.get("x-wantmcp-sharing") !== "paused");
+  themeApi.switchOn(req.headers.get("x-sharelist-themes") === "on", req.headers.get("x-sharelist-sharing") !== "paused");
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/v1/, "").replace(/\/$/, "") || "/";
   const broken = await fault(req, path);

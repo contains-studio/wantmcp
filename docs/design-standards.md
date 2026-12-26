@@ -255,7 +255,7 @@ off. Live updates announce themselves in a polite live region, not with animatio
 An account theme dresses the whole site for one person: eleven colors in light and dark, a type choice, corners and card
 style. It never changes a list that has its own look, and it never reaches control heights, control corners, spacing or
 the focus ring. Everything it doesn't name (covers, the notebook, status colors) is worked out from it and must pass the
-same contrast check as the built-in palettes. In copy, a theme dresses "your Want"; a look dresses a list. After an
+same contrast check as the built-in palettes. In copy, a theme dresses "your ShareList"; a look dresses a list. After an
 agent changes one, the page says which agent did and offers Undo beside it.
 
 ## Themes

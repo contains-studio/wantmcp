@@ -1,4 +1,4 @@
-/** /themes/community: themes people have shared. These dress the reader's whole Want; /themes dresses one list. */
+/** /themes/community: themes people have shared. These dress the reader's whole ShareList; /themes dresses one list. */
 import { data, Form, Link } from "react-router";
 import type { Route } from "./+types/themes-community";
 import { PAUSED_META, SharingPaused } from "~/components/SharingPaused";
@@ -32,16 +32,16 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
   if (loaderData.paused) return PAUSED_META;
   const { origin } = loaderData;
-  const description = "Colors, type and corners for your whole Want, made by people and their agents. Use one in a click.";
+  const description = "Colors, type and corners for your whole ShareList, made by people and their agents. Use one in a click.";
   return [
-    { title: "Themes for your Want · The Want MCP" },
+    { title: "Themes for your ShareList · ShareList" },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/themes/community` },
     ...(location.search ? [{ name: "robots", content: "noindex, follow" }] : []),
-    { property: "og:title", content: "Themes for your Want" },
+    { property: "og:title", content: "Themes for your ShareList" },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/themes/community` },
     ...siteShareImage(origin),
@@ -63,7 +63,7 @@ function Gallery({ loaderData }: { loaderData: Extract<Route.ComponentProps["loa
     <div className="theme-page wrap grid gap-7 py-8 sm:py-10">
       <header className="book-panel book-lilac grid gap-3">
         <StickerHeading sticker="layouts-themes" className="serif text-[2.1rem] leading-tight sm:text-[2.6rem]">
-          Themes for your Want
+          Themes for your ShareList
         </StickerHeading>
         <p className="max-w-[60ch] text-ink-2">A theme changes the colors, type and corners of the whole site for you. Nobody else sees it. Lists with a look of their own keep it.</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

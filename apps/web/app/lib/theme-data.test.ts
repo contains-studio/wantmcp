@@ -89,6 +89,6 @@ test("a /me that isn't an object (an empty or HTML 200) is passed on as it came,
 
 test("an author is always named by username, whatever they call themselves", () => {
   assert.equal(authorName({ handle: "brave-heron-1207", display_name: "Heron" }), "Heron (brave-heron-1207)");
-  assert.equal(authorName({ handle: "sly-fox-1", display_name: "The Want MCP" }), "The Want MCP (sly-fox-1)");
+  assert.equal(authorName({ handle: "sly-fox-1", display_name: "ShareList" }), "ShareList (sly-fox-1)");
   for (const none of [null, "", "sly-fox-1"]) assert.equal(authorName({ handle: "sly-fox-1", display_name: none }), "sly-fox-1");
 });

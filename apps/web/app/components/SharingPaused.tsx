@@ -3,7 +3,7 @@ import { useRootData } from "~/lib/hooks";
 import { StickerHeading } from "./Sticker";
 
 /** The head of such a page. */
-export const PAUSED_META = [{ title: "Sharing is paused · The Want MCP" }, { name: "robots", content: "noindex" }];
+export const PAUSED_META = [{ title: "Sharing is paused · ShareList" }, { name: "robots", content: "noindex" }];
 
 /** In place of any page of shared themes or profiles while sharing is paused on the server. */
 export function SharingPaused() {

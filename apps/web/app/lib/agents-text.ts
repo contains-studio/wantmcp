@@ -76,9 +76,9 @@ A person's own skills (their standing instructions) are listed by whoami and ski
 
 ${
   themes
-    ? `## How Want looks
+    ? `## How ShareList looks
 
-If your person asks, you can change how Want looks for them (colors, type, corners) with the customize tool. Call read_skill with "themes" first: that guide has everything you can set.
+If your person asks, you can change how ShareList looks for them (colors, type, corners) with the customize tool. Call read_skill with "themes" first: that guide has everything you can set.
 
 `
     : ""

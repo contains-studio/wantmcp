@@ -118,7 +118,7 @@ export function getFeedbackAttemptId(request: Request): string | null {
  * A theme someone signed out is using (its public id), for this browser. Set and cleared only by a post; signing in
  * installs it to the account and clears it. In PERSONAL_COOKIE (workers/app.ts), so no page drawn with it is cached.
  */
-const GUEST_THEME_COOKIE = "wm_theme_id";
+const GUEST_THEME_COOKIE = "sl_theme_id";
 
 export function guestThemeCookie(request: Request, id: string): string {
   return `${GUEST_THEME_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secureFlag(request)}`;
@@ -132,7 +132,7 @@ export function guestThemeId(request: Request): string | null {
 }
 
 /** Why the theme from before signing in isn't on: said once, on the first page after (app/root.tsx), then cleared. */
-const NOT_KEPT_COOKIE = "wm_theme_not_kept";
+const NOT_KEPT_COOKIE = "sl_theme_not_kept";
 
 export function notKeptCookie(request: Request, message: string): string {
   return `${NOT_KEPT_COOKIE}=${encodeURIComponent(message.slice(0, 200))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60${secureFlag(request)}`;

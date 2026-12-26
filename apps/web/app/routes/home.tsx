@@ -32,7 +32,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // /about renders this public overview even while signed in (noindex, canonical /).
   const user = isAbout ? null : await getUser(request);
   if (user) {
-    // Where the person chose Want to open (/app/customize); Lists unless they chose.
+    // Where the person chose ShareList to open (/app/customize); Lists unless they chose.
     const start = { lists: "/app", needs_you: "/app/needs-you", activity: "/app/activity" }[user.prefs?.start_page ?? "lists"] ?? "/app";
     throw redirect(start, { headers: { "Cache-Control": "private, no-store" } });
   }

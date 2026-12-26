@@ -1,5 +1,5 @@
 /**
- * /app/customize: how Want looks for the person signed in. They tell their agent what they'd like and watch it happen
+ * /app/customize: how ShareList looks for the person signed in. They tell their agent what they'd like and watch it happen
  * here; every theme they have is below. Every control is a plain form, so all of it works without JavaScript; with it,
  * the page asks for a stamp of the theme every two seconds (ThemeWatch) and redraws in place when an agent changes it.
  */
@@ -33,7 +33,7 @@ import { isThemeId, paletteDoc, themeDoc, themeFromColor } from "~/themes/theme-
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
 export function meta() {
-  return [{ title: "Customize · The Want MCP" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Customize · ShareList" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -222,7 +222,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
     <div className="theme-page wrap grid gap-8 py-8 sm:gap-10 sm:py-10">
       <header className="grid gap-4">
         <StickerHeading sticker="layouts-themes" className="serif text-[2.1rem] leading-tight sm:text-[2.6rem]">
-          Make Want yours
+          Make ShareList yours
         </StickerHeading>
         {/* Always here, so a screen reader hears what is put into it. Keyed by the state it speaks of: the same words
             about a second change are new words. */}
@@ -306,7 +306,7 @@ export default function Customize({ loaderData }: Route.ComponentProps) {
 
       <section aria-labelledby="opens-h" className="card grid gap-3 p-5 sm:max-w-xl sm:p-6">
         <h2 id="opens-h" className="text-xl font-semibold">
-          Where Want opens
+          Where ShareList opens
         </h2>
         <Form method="post" preventScrollReset className="flex flex-wrap items-end gap-2" onSubmit={once.onSubmit}>
           <input type="hidden" name="intent" value="prefs" />
@@ -367,7 +367,7 @@ function TellYourAgent({ ask, noAgent }: { ask: string; noAgent: boolean }) {
         <p className="text-ink-2">Say how you want it to look, then paste this to your agent. It changes here while you watch.</p>
       </div>
       <Form method="get" preventScrollReset className="flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
-        <Field label="Make Want look like" className="min-w-[12rem] flex-1">
+        <Field label="Make ShareList look like" className="min-w-[12rem] flex-1">
           {(p) => <Input {...p} name="ask" value={words} onChange={(e) => setWords(e.target.value)} maxLength={300} autoComplete="off" placeholder={EXAMPLE_ASKS[0]} />}
         </Field>
         <noscript>
@@ -519,7 +519,7 @@ function LibraryCard({ theme: t, handle, origin, under, result, switched, once: 
                 {hidden("delete")}
                 {/* For the words that say it is gone. */}
                 <input type="hidden" name="was" value={t.name} />
-                <p className="text-[0.88rem] text-ink-2">This can't be undone.{t.active && ` Want goes back to ${under ?? "the standard look"}.`}{isPublic && " People already using it keep their copy."}</p>
+                <p className="text-[0.88rem] text-ink-2">This can't be undone.{t.active && ` ShareList goes back to ${under ?? "the standard look"}.`}{isPublic && " People already using it keep their copy."}</p>
                 <Send busy={busy} className="btn btn-danger w-fit">
                   Delete this theme<span className="sr-only">: {t.name}</span>
                 </Send>

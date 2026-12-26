@@ -130,8 +130,8 @@ words for type and shape. People can share those (`/u/{username}/{slug}`, `/them
 
 - **Off unless the Worker variable `ACCOUNT_THEMES` is `on`.** Off, every page is as it was and the new addresses are
   404s. The API has its own switch, which goes on first. Tests switch it on per request against the mock, with
-  `x-wantmcp-themes: on`. `x-wantmcp-sharing: paused` beside it is the API's pause on sharing, and
-  `x-wantmcp-fault: GET /themes/ slow` makes one of the mock's answers go wrong (`mock/api.ts` lists the ways).
+  `x-sharelist-themes: on`. `x-sharelist-sharing: paused` beside it is the API's pause on sharing, and
+  `x-sharelist-fault: GET /themes/ slow` makes one of the mock's answers go wrong (`mock/api.ts` lists the ways).
 - **A document is never trusted.** `themeDoc()` (`app/themes/theme-doc.ts`) rebuilds it from values that match a strict
   hex pattern or a known word, and answers null for anything else; only its result reaches a style attribute. The same
   file works out everything a theme doesn't say (covers, the notebook, status colors), and `check:contrast` checks that

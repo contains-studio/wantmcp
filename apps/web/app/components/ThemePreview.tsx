@@ -25,7 +25,7 @@ export function ThemePreview({ doc, mode, name, large = false }: { doc: ThemeDoc
     <div role="img" aria-label={`${name}, ${mode} mode: a page with a list, buttons and a field`} className={`theme-scope theme-preview ${large ? "is-large" : ""}`} style={scopeStyle(doc, mode)} data-preview={mode}>
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <Handshake icon={icon} size={22} />
-        <span className="font-display mr-auto text-[1.1rem] leading-none font-extrabold tracking-[-0.055em]">Want</span>
+        <span className="font-display mr-auto text-[1.1rem] leading-none font-extrabold tracking-[-0.055em]">ShareList</span>
         <span className="text-[0.8rem] font-medium underline decoration-1 underline-offset-4">Lists</span>
         <span className="text-[0.8rem] font-medium text-ink-2">Agents</span>
       </div>

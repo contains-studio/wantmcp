@@ -14,5 +14,5 @@ export async function loader() {
 
 export async function action({ request }: Route.ActionArgs) {
   if (apiBaseUrl() !== "mock") return notFound();
-  return send(new Request("http://mock/v1/__themes", { method: "POST", headers: { "content-type": "application/json", "x-wantmcp-themes": "on" }, body: await request.text() }));
+  return send(new Request("http://mock/v1/__themes", { method: "POST", headers: { "content-type": "application/json", "x-sharelist-themes": "on" }, body: await request.text() }));
 }

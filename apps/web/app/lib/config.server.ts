@@ -26,11 +26,11 @@ export function signinHandoffOn(): boolean {
 /**
  * Account themes made by agents, their sharing, and public profiles. Off unless the Worker variable ACCOUNT_THEMES is
  * "on": every page is then exactly as it was without them, and their routes are 404s. Against the mock API a request
- * may switch them on for itself with `x-wantmcp-themes: on` (tests).
+ * may switch them on for itself with `x-sharelist-themes: on` (tests).
  */
 export function themesOn(request: Request): boolean {
   if ((env as unknown as Record<string, string | undefined>).ACCOUNT_THEMES === "on") return true;
-  return apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-themes") === "on";
+  return apiBaseUrl() === "mock" && request.headers.get("x-sharelist-themes") === "on";
 }
 
 /**

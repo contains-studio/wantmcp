@@ -76,7 +76,7 @@ export default function ThemeChange({ actionData }: Route.ComponentProps) {
   }, [actionData]);
   return (
     <div className="wrap grid justify-items-start gap-4 py-16">
-      <title>{`${headingOf(actionData)} · The Want MCP`}</title>
+      <title>{`${headingOf(actionData)} · ShareList`}</title>
       <StickerHeading sticker="layouts-themes" className="serif text-[2.25rem] leading-tight" id="answer-h" tabIndex={-1}>
         {headingOf(actionData)}
       </StickerHeading>

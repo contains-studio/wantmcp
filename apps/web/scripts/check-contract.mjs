@@ -328,7 +328,7 @@ for (const [specPath, mockPath, paged] of ROUTES) {
   const req = async (method, path, body, auth) => {
     const res = await handleMockRequest(new Request(`http://mock/v1${path}`, {
       method,
-      headers: { "x-wantmcp-themes": "on", ...(body ? { "content-type": "application/json" } : {}), ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
+      headers: { "x-sharelist-themes": "on", ...(body ? { "content-type": "application/json" } : {}), ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     }));
     return { status: res.status, body: res.status === 204 ? null : await res.json() };

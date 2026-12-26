@@ -20,6 +20,9 @@ test("anything that could leave the site falls back to /app", () => {
     "/\t/evil.example",
     "/app\r\nSet-Cookie: x=1",
     "https://evil.example/",
+    // Only a path passes, so neither address of this site does, now or before the move.
+    "https://sharelist.app/app",
+    "https://wantmcp.com/app",
     "javascript:alert(1)",
     "evil.example",
     "",

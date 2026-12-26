@@ -135,7 +135,7 @@ function Header({ minimal = false }: { minimal?: boolean }) {
     pathname.startsWith("/app/routines") ||
     pathname === "/connect" ||
     pathname.startsWith("/connect/");
-  // How Want looks is part of Account.
+  // How ShareList looks is part of Account.
   const accountToo = pathname.startsWith("/app/customize");
   const listsOn =
     ((pathname.startsWith("/app") && !pathname.startsWith("/app/account") && !accountToo && !agentsOn) || pathname.startsWith("/l/"));

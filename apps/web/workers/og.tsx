@@ -281,7 +281,7 @@ function MiniPage({ c, radius }: { c: ThemeColors; radius: number }) {
         <div style={{ display: "flex", width: 110, height: 12, borderRadius: 6, background: c.ink_2 }} />
         <div style={{ display: "flex", width: 130, height: 12, borderRadius: 6, background: c.ink_3 }} />
       </div>
-      <div style={{ display: "flex", width: 110, height: 46, borderRadius: 12, background: c.accent, alignItems: "center", justifyContent: "center", color: c.on_accent, fontSize: 22, fontWeight: 600 }}>Want</div>
+      <div style={{ display: "flex", width: 110, height: 46, borderRadius: 12, background: c.accent, alignItems: "center", justifyContent: "center", color: c.on_accent, fontSize: 22, fontWeight: 600 }}>Add it</div>
       <div style={{ display: "flex", marginTop: "auto", gap: 8 }}>
         {[c.accent, c.accent_soft, c.sunk, c.line_strong].map((x, i) => (
           <div key={i} style={{ display: "flex", width: 34, height: 34, borderRadius: 17, background: x, border: `2px solid ${c.line_strong}` }} />
@@ -301,14 +301,15 @@ function ThemeCard({ theme }: { theme: PublicTheme }) {
   const display = display_name === handle ? null : display_name;
   const line = { display: "block", width: 480, fontSize: 28, fontWeight: 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
   return (
-    <Frame colors={C} brand={false}>
+    <Frame colors={C}>
       <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", flexDirection: "column", width: 480 }}>
-          <div style={{ display: "flex", fontSize: 26, color: C.ink3, fontWeight: 500 }}>A theme for your Want</div>
+          <div style={{ display: "flex", fontSize: 26, color: C.ink3, fontWeight: 500 }}>A theme for your ShareList</div>
           <div style={{ display: "flex", marginTop: 14, fontSize: theme.name.length > 18 ? 60 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, wordBreak: "break-word" }}>{theme.name}</div>
           {/* The username has a line to itself, and ends in "…" where the column does instead of running under the previews. */}
           {display && <div style={{ ...line, marginTop: 22, color: C.ink2 }}>{`by ${display}`}</div>}
           <div style={{ ...line, marginTop: display ? 4 : 22, color: display ? C.ink3 : C.ink2 }}>{display ? handle : `by ${handle}`}</div>
+          <div style={{ display: "flex", marginTop: 18, fontSize: 24, color: C.ink3, fontWeight: 500 }}>sharelist.app</div>
         </div>
         <div style={{ display: "flex", gap: 24 }}>
           <MiniPage c={theme.doc.colors.light} radius={radius} />
@@ -329,7 +330,10 @@ function ProfileCard({ profile }: { profile: PublicProfile }) {
       <div style={{ display: "flex", marginTop: 56, fontSize: 28, color: C.ink3, fontWeight: 500 }}>{profile.handle}</div>
       <div style={{ display: "flex", marginTop: 10, fontSize: name.length > 20 ? 64 : 88, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, maxWidth: 1040, wordBreak: "break-word" }}>{name}</div>
       {profile.about && <div style={{ display: "flex", marginTop: 20, fontSize: 30, lineHeight: 1.35, color: C.ink2, fontWeight: 400, maxWidth: 980 }}>{cut(profile.about, 130)}</div>}
-      <div style={{ display: "flex", marginTop: "auto", fontSize: 26, color: C.want, fontWeight: 600 }}>{facts}</div>
+      <div style={{ display: "flex", marginTop: "auto", alignItems: "baseline", justifyContent: "space-between", fontSize: 26, color: C.want, fontWeight: 600 }}>
+        <span>{facts}</span>
+        <span style={{ fontSize: 24, color: C.ink3, fontWeight: 500 }}>sharelist.app</span>
+      </div>
     </Frame>
   );
 }

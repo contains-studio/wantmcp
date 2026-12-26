@@ -67,7 +67,7 @@ export interface UserSelf {
    */
   theme?: ActiveTheme | null;
   /**
-   * The last change to how Want looks: whether POST /me/theme/undo has a step to go back to, and who made it when. The
+   * The last change to how ShareList looks: whether POST /me/theme/undo has a step to go back to, and who made it when. The
    * same as inside `theme`, and here as well because that is null on the standard look. All three null: never changed.
    */
   theme_can_undo?: boolean;
@@ -144,7 +144,7 @@ export interface Theme {
   install_count: number;
   active: boolean;
   /**
-   * Why publishing it now would be refused: it is someone else's theme, unchanged, or The Want MCP took it, or one of this
+   * Why publishing it now would be refused: it is someone else's theme, unchanged, or ShareList took it, or one of this
    * name and document, down. Null when neither holds, and while it is public.
    */
   cannot_share: "unchanged_copy" | "taken_down" | null;
@@ -185,7 +185,7 @@ export interface ActiveTheme {
   can_undo: boolean;
 }
 
-/** How Want works for one person. Never part of a shared theme. */
+/** How ShareList works for one person. Never part of a shared theme. */
 export interface Prefs {
   start_page: "lists" | "needs_you" | "activity";
   new_list_looks: Partial<Record<ListFormat, string>>;

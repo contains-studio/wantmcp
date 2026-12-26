@@ -35,21 +35,21 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
   if (loaderData.paused) return PAUSED_META;
   const { profile, origin } = loaderData;
   const name = authorName(profile);
-  const description = profile.about ?? `Themes and lists ${name} shares on The Want MCP.`;
+  const description = profile.about ?? `Themes and lists ${name} shares on ShareList.`;
   const url = `${origin}/u/${profile.handle}`;
   return [
-    { title: `${name} · The Want MCP` },
+    { title: `${name} · ShareList` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: url },
     { property: "og:type", content: "profile" },
     { property: "og:title", content: name },
     { property: "og:description", content: description },
     { property: "og:url", content: url },
-    ...shareImage(`${origin}/og/u/${profile.handle}.png`, `${name} on The Want MCP`),
+    ...shareImage(`${origin}/og/u/${profile.handle}.png`, `${name} on ShareList`),
   ];
 }
 

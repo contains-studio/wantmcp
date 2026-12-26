@@ -21,7 +21,7 @@ export const refusedShare = (err: Failure): CannotShare | null =>
 /** Said in place of the button to share it. `author`: the username it is credited to, when that is still public. */
 export const cannotShare = (why: CannotShare, author: string | null): string =>
   why === "taken_down"
-    ? "The Want MCP took this theme down, so it can't be shared again. You can still use it."
+    ? "ShareList took this theme down, so it can't be shared again. You can still use it."
     : `This is still ${author ? `${author}'s` : "someone else's"} theme. Ask your agent to change its colors, type or corners, then you can share it.`;
 
 /** Why the theme a browser was using before signing in isn't on now. Anything but an API's own refusal took too long or broke. */

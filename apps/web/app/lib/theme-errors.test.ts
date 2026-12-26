@@ -11,7 +11,7 @@ test("each refusal is a sentence a person can act on, with no field or setting n
     say(404, "not_found", "Theme not found", "rename"),
     say(409, "conflict", "There is nothing to undo: only the last change can be put back, once", "undo"),
     say(409, "conflict", "That handle is taken", "profile"),
-    say(403, "forbidden", "The Want MCP took this theme down, so it can't be published again. You can still use it", "publish"),
+    say(403, "forbidden", "ShareList took this theme down, so it can't be published again. You can still use it", "publish"),
     say(429, "rate_limited", "You have 50 themes, which is as many as an account can keep. Delete one to add another (themes.max_per_account)", "color"),
     say(429, "rate_limited", "Too many themes published today; try again tomorrow (themes.publishes_per_day)", "publish", { retry_after: 40_000 }),
     say(429, "rate_limited", "Too many themes added this hour; try again later (themes.installs_per_hour)", "use", { retry_after: 600 }),
@@ -48,10 +48,10 @@ test("sharing refused: a copy that is still someone else's says what to do, a th
   assert.equal(refusedShare(unchanged), "unchanged_copy");
   assert.equal(cannotShare("unchanged_copy", "brave-heron-1207"), "This is still brave-heron-1207's theme. Ask your agent to change its colors, type or corners, then you can share it.");
   assert.equal(themeError(unchanged, "publish"), cannotShare("unchanged_copy", null));
-  const down = { status: 403, code: "forbidden", message: "The Want MCP took this theme down, so it can't be published again. You can still use it" };
+  const down = { status: 403, code: "forbidden", message: "ShareList took this theme down, so it can't be published again. You can still use it" };
   assert.equal(refusedShare(down), "taken_down");
   assert.equal(refusedShare({ status: 403, code: "forbidden", message: "Not yours" }), null);
-  assert.equal(themeError(down, "publish"), "The Want MCP took this theme down, so it can't be shared again. You can still use it.");
+  assert.equal(themeError(down, "publish"), "ShareList took this theme down, so it can't be shared again. You can still use it.");
 });
 
 test("words that look like a web address are refused in the server's own sentences, with the field as the page calls it", () => {

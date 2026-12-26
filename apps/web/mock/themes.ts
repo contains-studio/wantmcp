@@ -1,6 +1,6 @@
 /**
  * Mock account themes, sharing and profiles. Dark (every route "not found", nothing on /me) unless the request
- * carries `x-wantmcp-themes: on`, as the server is with its launch switch off. `x-wantmcp-sharing: paused` beside it is
+ * carries `x-sharelist-themes: on`, as the server is with its launch switch off. `x-sharelist-sharing: paused` beside it is
  * the server's second switch: nothing shared can be read, used or published.
  */
 import type { ActiveTheme, ListFormat, ListSummary, Prefs, Profile, PublicTheme, Theme, ThemeDoc, ThemeInput, UserSelf } from "../app/lib/types.ts";
@@ -68,7 +68,7 @@ type Route = (method: string, path: string, handler: (ctx: Ctx) => unknown) => v
 
 const MAX = 50;
 
-const TAKEN_DOWN = "The Want MCP took this theme down, so it can't be published again. You can still use it";
+const TAKEN_DOWN = "ShareList took this theme down, so it can't be published again. You can still use it";
 const PAUSED = "Sharing themes is paused for now. Nothing was changed; try again later";
 
 export function registerThemeRoutes({ store, route, helpers: h }: { store: () => Store; route: Route; helpers: Helpers }) {

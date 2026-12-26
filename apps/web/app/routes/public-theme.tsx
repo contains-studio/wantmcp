@@ -49,21 +49,21 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Not found · The Want MCP" }, { name: "robots", content: "noindex" }];
+  if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
   if (loaderData.paused) return PAUSED_META;
   if (loaderData.gone) return GONE_META;
   const { theme, origin } = loaderData;
   const title = `${theme.name}, a theme by ${authorName(theme.author)}`;
-  const description = theme.description ?? "Colors, type and corners for your Want. Use it in one click.";
+  const description = theme.description ?? "Colors, type and corners for your ShareList. Use it in one click.";
   const url = `${origin}${themePath(theme)}`;
   return [
-    { title: `${title} · The Want MCP` },
+    { title: `${title} · ShareList` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: url },
     { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: url },
-    ...shareImage(`${origin}/og/t/${theme.id}.png?v=${theme.version}`, `${theme.name}: the theme's colors on a page of The Want MCP`),
+    ...shareImage(`${origin}/og/t/${theme.id}.png?v=${theme.version}`, `${theme.name}: the theme's colors on a page of ShareList`),
   ];
 }
 
@@ -172,7 +172,7 @@ function Shared({ loaderData }: { loaderData: Extract<Route.ComponentProps["load
                   Use this theme
                 </ThemeChange>
               </div>
-              <p className="text-[0.92rem] text-ink-2">Changes how Want looks for you. Nobody else sees it. Lists with a look of their own keep it.</p>
+              <p className="text-[0.92rem] text-ink-2">Changes how ShareList looks for you. Nobody else sees it. Lists with a look of their own keep it.</p>
               {themes?.on && (
                 <p className="text-[0.85rem] break-words text-ink-3">
                   It takes the place of {themes.on.name}

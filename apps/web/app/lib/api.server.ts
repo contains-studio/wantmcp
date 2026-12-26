@@ -54,9 +54,9 @@ function callerHeaders(request: Request, token: string | null, ref?: string | nu
   // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
   if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-routines")) headers.set("x-sharelist-routines", request.headers.get("x-sharelist-routines")!);
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
-  if (apiBaseUrl() === "mock" && themesOn(request)) headers.set("x-wantmcp-themes", "on");
-  if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-sharing")) headers.set("x-wantmcp-sharing", request.headers.get("x-wantmcp-sharing")!);
-  if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fault")) headers.set("x-wantmcp-fault", request.headers.get("x-wantmcp-fault")!);
+  if (apiBaseUrl() === "mock" && themesOn(request)) headers.set("x-sharelist-themes", "on");
+  if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-sharing")) headers.set("x-sharelist-sharing", request.headers.get("x-sharelist-sharing")!);
+  if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-fault")) headers.set("x-sharelist-fault", request.headers.get("x-sharelist-fault")!);
   if (token) headers.set("authorization", `Bearer ${token}`);
   // The API trusts the forwarded client address (for rate limits) only alongside the
   // proxy secret, which is a Worker secret and never reaches the browser.

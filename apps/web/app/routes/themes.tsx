@@ -119,9 +119,9 @@ export default function Themes({ loaderData }: Route.ComponentProps) {
         </p>
         {themes && (
           <p className="mt-2 text-ink-2">
-            To change your whole Want, see{" "}
+            To change your whole ShareList, see{" "}
             <Link to="/themes/community" className="link tap-44 inline-block font-medium text-ink">
-              themes for your Want
+              themes for your ShareList
             </Link>
             .
           </p>

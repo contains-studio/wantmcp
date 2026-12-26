@@ -9,8 +9,8 @@ import { resolveTheme } from "./theme-resolver.ts";
 const call = async (method: string, path: string, opts: { body?: unknown; token?: string; on?: boolean; paused?: boolean } = {}) => {
   const headers = new Headers({ "content-type": "application/json" });
   if (opts.token) headers.set("authorization", `Bearer ${opts.token}`);
-  if (opts.on !== false) headers.set("x-wantmcp-themes", "on");
-  if (opts.paused) headers.set("x-wantmcp-sharing", "paused");
+  if (opts.on !== false) headers.set("x-sharelist-themes", "on");
+  if (opts.paused) headers.set("x-sharelist-sharing", "paused");
   const res = await handleMockRequest(new Request(`http://mock/v1${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) }));
   return { status: res.status, body: res.status === 204 ? null : ((await res.json()) as any) };
 };

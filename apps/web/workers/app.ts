@@ -19,7 +19,7 @@ const SECURITY_HEADERS: Record<string, string> = {
 /** Pages that are always personal: never stored by any cache. */
 const ALWAYS_PRIVATE = /^\/(app|login|logout|invite|claim|unsubscribe)(\/|\.data|$)/;
 // White space is allowed wherever readCookie (app/lib/session.server.ts) allows it, or a page drawn for one person is shared.
-const PERSONAL_COOKIE = /(?:^|;)\s*(?:wm_(?:session|theme|palette|theme_id)|sl_icon)\s*=/;
+const PERSONAL_COOKIE = /(?:^|;)\s*(?:wm_(?:session|theme|palette)|sl_(?:icon|theme_id))\s*=/;
 
 /**
  * Caching rule for every page response: anything answered to a request that carries a session
