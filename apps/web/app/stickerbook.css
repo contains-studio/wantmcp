@@ -12,7 +12,7 @@
   --book-edge: light-dark(#614b62, #535256);
 }
 .sticker { display: inline-block; object-fit: contain; flex: none; vertical-align: middle; }
-h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: var(--font-display); font-weight: 760; letter-spacing: -.047em; }
+h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: var(--font-display); font-weight: 760; letter-spacing: var(--display-tracking, -.047em); }
 .sticker-title > .sticker { width: clamp(2.25rem, 1.5em, 3.5rem); height: auto; }
 .sticker-title > span { min-width: 0; overflow-wrap: anywhere; }
 .book-panel { border: 1px solid var(--book-edge); border-radius: 18px; padding: clamp(1rem, 3vw, 2rem); box-shadow: var(--shadow); }
@@ -41,7 +41,7 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 .book-intro { padding-top: 1.35rem; padding-bottom: 1rem; }
 .book-cover { display: grid; grid-template-columns: 1.06fr 1fr; isolation: isolate; overflow: hidden; border: 1.5px solid var(--book-edge); border-radius: 24px; background: var(--book-lilac); color: var(--ink); }
 .book-pitch { align-self: center; padding: clamp(1.3rem, 2.2vw, 2rem); padding-inline-end: 0; }
-.book-pitch h1 { font: 800 clamp(2.25rem, 4.9vw, 4.3rem)/.92 var(--font-display); letter-spacing: -.07em; text-wrap: balance; }
+.book-pitch h1 { font: 800 clamp(2.25rem, 4.9vw, 4.3rem)/.92 var(--font-display); letter-spacing: var(--display-tracking, -.07em); text-wrap: balance; }
 .book-connect { padding-top: .9rem; }
 .notebook-scene { position: relative; min-width: 0; min-height: 250px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--book-edge) 26%, transparent) 1px, transparent 1.3px) 0 0/15px 15px; }
 .weekend-paper { position: relative; width: min(calc(100% - 3rem), 21rem); padding: 16px 16px 16px 34px; transform: rotate(-3deg); background: var(--notebook-paper); color: var(--notebook-ink); border: 2px solid var(--notebook-edge); border-radius: 7px 14px 14px 7px; box-shadow: 3px 4px var(--notebook-spine), 5px 6px var(--notebook-edge); }
@@ -146,7 +146,7 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 :root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"]) .weekend-paper {
   --notebook-mark-filter: brightness(.8);
 }
-:root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"]) .weekend-paper::after {
+:root:is([data-account-theme="aqua-splash"], [data-account-theme="grape-soda"], [data-account-theme="cobalt"], [data-account-theme="firefly"], [data-account-theme="custom"]) .weekend-paper::after {
   background: repeating-linear-gradient(-45deg, var(--notebook-spine) 0 4px, var(--notebook-paper) 4px 8px);
 }
 
@@ -159,7 +159,11 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 }
 .brand-name, .brand-mark { font-size: var(--brand-size, 2.1875rem); }
 .brand-mark { width: calc(6em / 7); height: auto; }
-.brand-name { position: relative; top: 1px; }
+/* Its size and spacing are worked out for this one face, so a theme's type never reaches it. */
+.brand-name { position: relative; top: 1px; font-family: var(--font-brand); }
+@media (max-width: 359.98px) {
+  :root[data-account-theme="custom"] body > header nav a { font-size: var(--menu-size, .92rem); padding-inline: var(--menu-pad, .375rem); }
+}
 .mark-picker { position: relative; }
 .mark-trigger { display: grid; place-items: center end; padding-inline-end: 7px; width: 44px; height: 44px; border-radius: .6rem; list-style: none; cursor: pointer; }
 .mark-trigger:focus-visible { outline-offset: -3px; } /* Keep the ring clear of the adjacent wordmark. */
@@ -274,8 +278,8 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
   .mark-picker[open] .mark-trigger svg { transform: none; }
 }
 
-/* A list with a plain layout picks up the reader's palette; occasion art, own-palette templates (Agenda), and gallery samples have their own colors. */
-:root:not([data-account-theme="stickerbook"]) [data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda) {
+/* A list with a plain layout picks up the reader's palette; occasion art, own-palette templates (Agenda, Planner), and gallery samples have their own colors. */
+:root:not([data-account-theme="stickerbook"]) [data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda, .tpl-planner) {
   --paper: inherit; --card: inherit; --sunk: inherit;
   --ink: inherit; --ink-2: inherit; --ink-3: inherit;
   --line: inherit; --line-strong: inherit; --want: inherit; --want-ink: inherit; --want-soft: inherit;
@@ -300,3 +304,65 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 @media (max-width: 34rem) {
   .icon-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+/* ---- A theme of one's own (app/themes/theme-doc.ts sets its tokens on <html>, all of them checked values). ---- */
+/* One color for each device setting while the page keeps one scheme ("always dark", with two dark sets): exactly one of
+   the pair is empty, and the other falls back to its color. */
+:root[data-account-theme="custom"] { --dev-light: initial; --dev-dark: ; }
+@media (prefers-color-scheme: dark) { :root[data-account-theme="custom"] { --dev-light: ; --dev-dark: initial; } }
+:root[data-account-theme="custom"] .weekend-paper::before { border-left-color: var(--notebook-spine); }
+:root[data-account-theme="custom"] .notebook-binding i { background: var(--notebook-rule); }
+/* Its corners reach every card-like panel, never a button or a field. */
+:root[data-account-theme="custom"] :is(.book-panel, .idea-group, .share-tile, .routine-tile, .skill-preview, .kind-tile) { border-radius: var(--r-card); }
+:root[data-account-theme="custom"] .kind-start { border-radius: 0 0 var(--r-card) var(--r-card); }
+/* A list with a plain layout takes the reader's status colors and shadow with the rest of the palette (the rule above). */
+:root[data-account-theme="custom"] [data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda, .tpl-planner) {
+  --danger: inherit; --deal: inherit; --deal-soft: inherit; --warn: inherit; --warn-soft: inherit; --shadow: inherit;
+}
+/* Every other look is its owner's: the reader's type, corners and card edges stop at its door. No specificity, so
+   whatever the look sets for itself still wins. */
+:where(:root[data-account-theme="custom"] .themed:not([data-list-page].no-occ:not(.scheme-dark, .scheme-light, .tpl-agenda, .tpl-planner))) {
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  --display-tracking: initial;
+  --r-card: 18px; --card-border-w: 1px;
+}
+
+/* A theme shown inside a page dressed in another: its own tokens, in one mode (scopeStyle). */
+.theme-scope {
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  --display-tracking: initial;
+  --action: var(--want); --action-ink: var(--want-ink); --focus: var(--want);
+  --color-paper: var(--paper); --color-card: var(--card); --color-sunk: var(--sunk);
+  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-want: var(--want); --color-want-ink: var(--want-ink); --color-want-soft: var(--want-soft);
+  background: var(--paper); color: var(--ink); font-family: var(--font-sans);
+}
+
+/* ---- Pictures of themes (ThemePreview, ThemeTile) and the grids they sit in. ---- */
+.theme-preview { overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-card); }
+.theme-preview .card { border-width: var(--card-border-w); box-shadow: var(--shadow); }
+.theme-preview.is-large { font-size: 1.05rem; }
+@media (min-width: 640px) { .theme-preview.is-large > div { padding-inline: 1.75rem; } .theme-preview.is-large > div:last-child { gap: 1.1rem; padding-block: 1.75rem; } }
+.theme-pair { display: grid; grid-template-columns: 1fr 1fr; }
+.theme-mini { display: grid; align-content: center; gap: .45rem; padding: .75rem .9rem; min-width: 0; }
+.theme-mini-card { display: grid; gap: .3rem; padding: .5rem .55rem; background: var(--card); border: var(--card-border-w) solid var(--line); border-radius: calc(var(--r-card) / 2.6); box-shadow: var(--shadow); }
+.theme-cards { display: grid; align-items: start; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+/* Both modes are in the page; the device's own setting shows one, so no script has to choose. */
+.when-dark { display: none; }
+@media (prefers-color-scheme: dark) { .when-dark { display: revert; } .when-light { display: none; } }
+/* The pages of account themes. What gets the keyboard's focus stops below the header, which stays at the top. */
+html:has(.theme-page) { scroll-padding-top: 5rem; }
+/* On a card, the quiet buttons are a shade of the card: a shade of the page behind it can be the card's own color. */
+.theme-page .card .btn:not(.btn-want, .btn-danger) { background: color-mix(in srgb, var(--ink) 11%, var(--card)); }
+.theme-page .card .btn:not(.btn-want, .btn-danger):hover { background: color-mix(in srgb, var(--ink) 17%, var(--card)); }
+.theme-page .btn-quiet[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.theme-page [data-answer]:focus { outline: none; }
+.theme-page [data-answer]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* The ring follows the card's own corners, which cut off anything outside them. */
+.theme-cards .stretched-link::after { border-radius: calc(var(--r-card, 18px) - var(--card-border-w, 0px)); }
+.theme-more > summary::after { content: ""; width: .42rem; height: .42rem; margin: -.2rem .1rem 0 .15rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.theme-more[open] > summary::after { margin-top: .15rem; transform: rotate(225deg); }
+.color-field { padding: .3rem; cursor: pointer; }

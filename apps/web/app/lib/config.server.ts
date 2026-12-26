@@ -23,6 +23,25 @@ export function signinHandoffOn(): boolean {
   return (env as unknown as Record<string, string | undefined>).SIGNIN_HANDOFF === "on" && apiBaseUrl() !== "mock";
 }
 
+/**
+ * Account themes made by agents, their sharing, and public profiles. Off unless the Worker variable ACCOUNT_THEMES is
+ * "on": every page is then exactly as it was without them, and their routes are 404s. Against the mock API a request
+ * may switch them on for itself with `x-sharelist-themes: on` (tests).
+ */
+export function themesOn(request: Request): boolean {
+  if ((env as unknown as Record<string, string | undefined>).ACCOUNT_THEMES === "on") return true;
+  return apiBaseUrl() === "mock" && request.headers.get("x-sharelist-themes") === "on";
+}
+
+/**
+ * The iOS app that opens this site's theme links, as Apple names it: "<team id>.<bundle id>", more than one separated by
+ * commas. Unset: no association is served.
+ */
+export function iosAppIds(): string[] {
+  const v = (env as unknown as Record<string, string | undefined>).IOS_APP_IDS ?? "";
+  return v.split(",").map((s) => s.trim()).filter((s) => /^[A-Z0-9]{10}\.[A-Za-z0-9.-]{1,155}$/.test(s));
+}
+
 /** The MCP endpoint agents connect to. */
 export function mcpUrl(): string {
   return (env as unknown as Record<string, string | undefined>).MCP_URL || "https://mcp.sharelist.app/mcp";

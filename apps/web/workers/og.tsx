@@ -4,6 +4,8 @@
  *
  *   /og/home.png       the home page card
  *   /og/l/{id}.png     a list card: title, owner, item count, cheapest current price
+ *   /og/t/{id}.png     a shared theme, in its own colors (only while account themes are on)
+ *   /og/u/{name}.png   a public profile (same)
  *
  * Responses are cached in the Workers Cache API. Any error falls back to the static
  * /og.png (a saved render of the home card).
@@ -31,7 +33,8 @@ import hermesPng from "./og-art/hermes-agent.png?inline";
 import instinctPng from "./og-art/instinct.png?inline";
 import { api } from "../app/lib/api.server";
 import { formatMoney } from "../app/lib/format";
-import type { ListDetail } from "../app/lib/types";
+import type { ListDetail, PublicTheme, ThemeColors, ThemeDoc } from "../app/lib/types";
+import { publicProfile, publicTheme, type PublicProfile } from "../app/lib/theme-data";
 import { resolveLook } from "../app/themes/catalogue.server";
 import { lookColors } from "../app/themes/view";
 import { SITE } from "../app/themes/site";
@@ -262,13 +265,88 @@ function PersonaCard({ eyebrow, title, foot = "Sample lists to buy, to get done 
   );
 }
 
+/** What a theme's own card needs of it: Colors keeps the site's names. */
+const colorsOf = (doc: ThemeDoc | undefined): Colors => {
+  const c = doc?.colors.light;
+  return c ? { ...C, paper: c.paper, card: c.card, sunk: c.sunk, ink: c.ink, ink2: c.ink_2, ink3: c.ink_3, line: c.line, want: c.accent, wantInk: c.on_accent, wantSoft: c.accent_soft } : C;
+};
+
+/** One mode of a theme as a small page: a heading, a row and a button. */
+function MiniPage({ c, radius }: { c: ThemeColors; radius: number }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", width: 250, height: 400, padding: 26, gap: 18, background: c.paper, color: c.ink, border: `2px solid ${c.line_strong}`, borderRadius: radius }}>
+      <div style={{ display: "flex", fontSize: 48, fontWeight: 600, letterSpacing: -1.5, lineHeight: 1 }}>Aa</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: 18, background: c.card, border: `2px solid ${c.line}`, borderRadius: Math.round(radius / 2) }}>
+        <div style={{ display: "flex", width: 150, height: 12, borderRadius: 6, background: c.ink }} />
+        <div style={{ display: "flex", width: 110, height: 12, borderRadius: 6, background: c.ink_2 }} />
+        <div style={{ display: "flex", width: 130, height: 12, borderRadius: 6, background: c.ink_3 }} />
+      </div>
+      <div style={{ display: "flex", width: 110, height: 46, borderRadius: 12, background: c.accent, alignItems: "center", justifyContent: "center", color: c.on_accent, fontSize: 22, fontWeight: 600 }}>Add it</div>
+      <div style={{ display: "flex", marginTop: "auto", gap: 8 }}>
+        {[c.accent, c.accent_soft, c.sunk, c.line_strong].map((x, i) => (
+          <div key={i} style={{ display: "flex", width: 34, height: 34, borderRadius: 17, background: x, border: `2px solid ${c.line_strong}` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** A shared theme: its name and who made it, on its own paper, with both of its modes. */
+function ThemeCard({ theme }: { theme: PublicTheme }) {
+  const C = colorsOf(theme.doc);
+  const radius = { sharp: 6, soft: 24, round: 40 }[theme.doc.shape.radius];
+  const { handle, display_name } = theme.author;
+  const display = display_name === handle ? null : display_name;
+  const line = { display: "block", width: 480, fontSize: 28, fontWeight: 400, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
+  return (
+    <Frame colors={C}>
+      <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexDirection: "column", width: 480 }}>
+          <div style={{ display: "flex", fontSize: 26, color: C.ink3, fontWeight: 500 }}>A theme for your ShareList</div>
+          <div style={{ display: "flex", marginTop: 14, fontSize: theme.name.length > 18 ? 60 : 80, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, wordBreak: "break-word" }}>{theme.name}</div>
+          {/* The username has a line to itself, and ends in "…" where the column does instead of running under the previews. */}
+          {display && <div style={{ ...line, marginTop: 22, color: C.ink2 }}>{`by ${display}`}</div>}
+          <div style={{ ...line, marginTop: display ? 4 : 22, color: display ? C.ink3 : C.ink2 }}>{display ? handle : `by ${handle}`}</div>
+          <div style={{ display: "flex", marginTop: 18, fontSize: 24, color: C.ink3, fontWeight: 500 }}>sharelist.app</div>
+        </div>
+        <div style={{ display: "flex", gap: 24 }}>
+          <MiniPage c={theme.doc.colors.light} radius={radius} />
+          <MiniPage c={theme.doc.colors.dark} radius={radius} />
+        </div>
+      </div>
+    </Frame>
+  );
+}
+
+/** A public profile, in the colors of its newest theme. */
+function ProfileCard({ profile }: { profile: PublicProfile }) {
+  const C = colorsOf(profile.themes[0]?.doc);
+  const name = profile.display_name ?? profile.handle;
+  const facts = [profile.themes.length ? `${profile.themes.length} ${profile.themes.length === 1 ? "theme" : "themes"}` : "", profile.lists.length ? `${profile.lists.length} ${profile.lists.length === 1 ? "list" : "lists"}` : ""].filter(Boolean).join(" · ");
+  return (
+    <Frame colors={C}>
+      <div style={{ display: "flex", marginTop: 56, fontSize: 28, color: C.ink3, fontWeight: 500 }}>{profile.handle}</div>
+      <div style={{ display: "flex", marginTop: 10, fontSize: name.length > 20 ? 64 : 88, fontWeight: 600, lineHeight: 1.06, letterSpacing: -2.2, maxWidth: 1040, wordBreak: "break-word" }}>{name}</div>
+      {profile.about && <div style={{ display: "flex", marginTop: 20, fontSize: 30, lineHeight: 1.35, color: C.ink2, fontWeight: 400, maxWidth: 980 }}>{cut(profile.about, 130)}</div>}
+      <div style={{ display: "flex", marginTop: "auto", alignItems: "baseline", justifyContent: "space-between", fontSize: 26, color: C.want, fontWeight: 600 }}>
+        <span>{facts}</span>
+        <span style={{ fontSize: 24, color: C.ink3, fontWeight: 500 }}>sharelist.app</span>
+      </div>
+    </Frame>
+  );
+}
+
+const THEME_PATH = /^\/og\/(?:t\/(thm_[A-Za-z0-9_-]{1,64})|u\/([a-z0-9][a-z0-9-]{2,39}))\.png$/;
 const PATH = /^\/og\/(home|l\/([A-Za-z0-9_-]{1,64})|for\/([a-z0-9-]{1,64})|explorations\/([a-z0-9-]{1,64}))\.png$/;
 
 /** Explorations (interactive essays): the card says what it is and its title. */
 const EXPLORATION_CARDS: Record<string, string> = { "redesigning-the-looks": "Redesigning the looks" };
 
-export function isOgPath(pathname: string) {
-  return PATH.test(pathname);
+/** `themes`: account themes and profiles are switched on. Off, their cards are 404s like their pages. */
+export function isOgPath(pathname: string, themes = false) {
+  return PATH.test(pathname) || (themes && THEME_PATH.test(pathname));
 }
 
 export async function handleOg(request: Request, ctx: ExecutionContext): Promise<Response> {
@@ -286,9 +364,17 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
 
   try {
     cache.setExecutionContext(ctx);
-    const m = PATH.exec(url.pathname)!;
+    const shared = THEME_PATH.exec(url.pathname);
+    const m = PATH.exec(url.pathname) ?? [];
     let element: React.ReactElement;
-    if (m[1] === "home") {
+    if (shared) {
+      // Always anonymous, and only values themeDoc() has checked are drawn.
+      const theme = shared[1] ? publicTheme(await api<unknown>(request, `/themes/${shared[1]}`, { anonymous: true })) : null;
+      const profile = shared[2] ? publicProfile(await api<unknown>(request, `/users/${shared[2]}`, { anonymous: true })) : null;
+      if (theme) element = <ThemeCard theme={theme} />;
+      else if (profile) element = <ProfileCard profile={profile} />;
+      else throw new Error("nothing to draw");
+    } else if (m[1] === "home") {
       element = <HomeCard />;
     } else if (m[4]) {
       const title = EXPLORATION_CARDS[m[4]];

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "./canonical.ts";
 
+/** Themes and profiles, with the queries their pages use. */
+const THEME_PATHS = ["/t/thm_solar_desk", "/u/brave-heron-1207", "/u/brave-heron-1207/solar-desk?mode=dark", "/themes/community", "/themes/community?q=dusk&sort=new"];
+
 test("www always goes to the HTTPS apex, keeping path and query", () => {
   assert.equal(canonicalRedirect("http://www.sharelist.app/"), "https://sharelist.app/");
   assert.equal(canonicalRedirect("https://www.sharelist.app/l/lst_x?view=sheet"), "https://sharelist.app/l/lst_x?view=sheet");
@@ -19,7 +22,7 @@ test("canonical addresses and local development are left alone", () => {
 
 test("saved links, invitations and old skill downloads survive the move in one hop", () => {
   for (const origin of ["http://www.wantmcp.com", "https://wantmcp.com"]) {
-    for (const path of ["/", "/l/lst_a?look=sheet#itm_b", "/invite/abc?next=%2Fapp", "/unsubscribe?token=abc%2Bdef"]) {
+    for (const path of ["/", "/l/lst_a?look=sheet#itm_b", "/invite/abc?next=%2Fapp", "/unsubscribe?token=abc%2Bdef", ...THEME_PATHS]) {
       assert.equal(canonicalRedirect(origin + path), "https://sharelist.app" + path);
     }
     assert.equal(canonicalRedirect(origin + "/skills/list-want-mcp.zip"), "https://sharelist.app/skills/sharelist.zip");
@@ -32,7 +35,7 @@ test("saved links, invitations and old skill downloads survive the move in one h
 test("returning visitors bypass the cached reverse redirect without changing links or form values", () => {
   for (const origin of ["https://wantmcp.com", "http://www.wantmcp.com"]) {
     assert.ok(isOldSite(new URL(origin)));
-    for (const path of ["/", "/connect", "/l/demo?from=email#itm_x", "/invite/code?next=%2Fapp&n=a+b&n=a%20b&token=%2B%2F%3D"]) {
+    for (const path of ["/", "/connect", "/l/demo?from=email#itm_x", "/invite/code?next=%2Fapp&n=a+b&n=a%20b&token=%2B%2F%3D", ...THEME_PATHS]) {
       const moved = new URL(canonicalRedirect(origin + path, true)!);
       const expected = "https://sharelist.app" + path;
       assert.notEqual(moved.href, expected);

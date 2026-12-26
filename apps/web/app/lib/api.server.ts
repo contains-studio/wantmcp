@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { apiBaseUrl, proxySecret } from "./config.server";
+import { apiBaseUrl, proxySecret, themesOn } from "./config.server";
 import { getSessionToken } from "./session.server";
 import type { ApiError as ApiErrorBody, ErrorCode } from "./types";
 import { errorLine } from "./telemetry";
@@ -32,6 +32,8 @@ interface ApiInit {
   onHeaders?: (headers: Headers) => void;
   /** A source tag (`?ref=`), sent as X-Want-Ref; the API trusts it only beside the proxy secret. */
   ref?: string | null;
+  /** Gives the request up, upstream too, when it aborts; the call then throws the signal's own reason, not an ApiError. */
+  signal?: AbortSignal;
 }
 
 let mockModule: Promise<typeof import("../../mock/api")> | null = null;
@@ -52,6 +54,9 @@ function callerHeaders(request: Request, token: string | null, ref?: string | nu
   // Tests only: the mock's launch switches (mock/routines.ts, mock/api.ts). Never sent to the real API.
   if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-routines")) headers.set("x-sharelist-routines", request.headers.get("x-sharelist-routines")!);
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
+  if (apiBaseUrl() === "mock" && themesOn(request)) headers.set("x-sharelist-themes", "on");
+  if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-sharing")) headers.set("x-sharelist-sharing", request.headers.get("x-sharelist-sharing")!);
+  if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-fault")) headers.set("x-sharelist-fault", request.headers.get("x-sharelist-fault")!);
   if (token) headers.set("authorization", `Bearer ${token}`);
   // The API trusts the forwarded client address (for rate limits) only alongside the
   // proxy secret, which is a Worker secret and never reaches the browser.
@@ -113,10 +118,13 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
         method: init.method ?? "GET",
         headers,
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+        ...(init.signal ? { signal: init.signal } : {}),
       }),
     );
   } catch (err) {
-    console.error(errorLine({ kind: "upstream_error", ref: currentTrace()?.ref ?? "", route: url.pathname, status: 503, build: __BUILD_ID__, code: "network" }));
+    const gaveUp = init.signal?.aborted === true;
+    console.error(errorLine({ kind: "upstream_error", ref: currentTrace()?.ref ?? "", route: url.pathname, status: 503, build: __BUILD_ID__, code: gaveUp ? "timeout" : "network" }));
+    if (gaveUp) throw init.signal!.reason;
     throw new ApiError(503, "network", "We couldn't reach ShareList API. Try again in a moment.");
   }
   // A stale session cookie (expired, signed out elsewhere, account deleted) must not break

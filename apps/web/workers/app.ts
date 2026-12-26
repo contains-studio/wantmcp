@@ -1,6 +1,8 @@
 import { createRequestHandler } from "react-router";
 import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
 import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
+import { appAssociation } from "../app/lib/app-association";
+import { iosAppIds, themesOn } from "../app/lib/config.server";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
 import { recordVisit, sourceCookie, visitFor } from "../app/lib/visits.server";
@@ -17,7 +19,8 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 /** Pages that are always personal: never stored by any cache. */
 const ALWAYS_PRIVATE = /^\/(app|login|logout|invite|claim|unsubscribe)(\/|\.data|$)/;
-const PERSONAL_COOKIE = /(?:^|;\s*)(?:wm_(?:session|theme|palette)|sl_icon)=/;
+// White space is allowed wherever readCookie (app/lib/session.server.ts) allows it, or a page drawn for one person is shared.
+const PERSONAL_COOKIE = /(?:^|;)\s*(?:wm_(?:session|theme|palette)|sl_(?:icon|theme_id))\s*=/;
 
 /**
  * Caching rule for every page response: anything answered to a request that carries a session
@@ -79,7 +82,7 @@ export default {
     // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {
       const og = await import("./og");
-      if (og.isOgPath(url.pathname)) return og.handleOg(request, ctx);
+      if (og.isOgPath(url.pathname, themesOn(request))) return og.handleOg(request, ctx);
     }
     // RFC 9116 security contact.
     if (url.pathname === "/.well-known/security.txt") {
@@ -92,6 +95,9 @@ export default {
       ].join("\n");
       return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } });
     }
+    // The iOS app opens this site's theme links. Themes off, or none to answer with: a 404 like any other address.
+    const association = themesOn(request) ? appAssociation(url, iosAppIds()) : null;
+    if (association) return association;
     // Domain discovery for AI clients lives on the MCP host.
     if (url.pathname === "/.well-known/ai-catalog.json") {
       const mcpOrigin = new URL(env.MCP_URL || "https://mcp.sharelist.app/mcp").origin;

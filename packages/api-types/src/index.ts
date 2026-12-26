@@ -59,6 +59,158 @@ export interface UserSelf {
   /** ISO 4217, e.g. "GBP". */
   currency: string | null;
   created_at: Timestamp;
+
+  /**
+   * Account themes. All of these are absent until themes are launched on the server. `theme` is the one switched on, or
+   * null when the person never chose anything (draw your own default); a built-in palette other than the default
+   * comes as `builtin:{account_theme}`.
+   */
+  theme?: ActiveTheme | null;
+  /**
+   * The last change to how ShareList looks: whether POST /me/theme/undo has a step to go back to, and who made it when. The
+   * same as inside `theme`, and here as well because that is null on the standard look. All three null: never changed.
+   */
+  theme_can_undo?: boolean;
+  theme_changed_by?: "person" | "agent" | null;
+  theme_changed_with?: string | null;
+  theme_changed_at?: Timestamp | null;
+  prefs?: Prefs;
+  /** Public, up to 40 characters. */
+  display_name?: string | null;
+  /** Public, up to 200 characters. Not `bio`, which stays private. */
+  about?: string | null;
+  /** Whether /u/{handle} exists. */
+  profile_public?: boolean;
+  /** Whether the profile lists the person's public lists. */
+  profile_lists?: boolean;
+}
+
+/** An account theme's colors for one mode: each a lowercase `#rrggbb`, nothing else. */
+export interface ThemeColors {
+  paper: string;
+  card: string;
+  sunk: string;
+  ink: string;
+  ink_2: string;
+  ink_3: string;
+  line: string;
+  line_strong: string;
+  accent: string;
+  on_accent: string;
+  accent_soft: string;
+}
+export type ThemeFace = "default" | "serif" | "rounded" | "mono";
+export type ThemeRadius = "sharp" | "soft" | "round";
+export type ThemeCard = "raised" | "flat" | "outlined";
+
+/** An account theme, fully resolved: every key present. Values are hex colors and enums; never CSS. */
+export interface ThemeDoc {
+  v: 1;
+  colors: { light: ThemeColors; dark: ThemeColors };
+  type: { display: ThemeFace; body: ThemeFace };
+  shape: { radius: ThemeRadius; card: ThemeCard };
+}
+
+/** What a person or an agent sends: the server derives what is missing and corrects contrast. */
+export interface ThemeInput {
+  light?: Partial<ThemeColors> & Pick<ThemeColors, "paper" | "ink" | "accent">;
+  dark?: Partial<ThemeColors> & Pick<ThemeColors, "paper" | "ink" | "accent">;
+  type?: Partial<ThemeDoc["type"]>;
+  shape?: Partial<ThemeDoc["shape"]>;
+}
+
+/** The credit on an installed copy or a remix. `available` is false once the source is private, deleted or taken down; then `author_handle` is null. */
+export interface ThemeSource {
+  id: string;
+  name: string;
+  author_handle: string | null;
+  available: boolean;
+}
+
+/** A theme in the person's own library. */
+export interface Theme {
+  id: string;
+  name: string;
+  description: string | null;
+  doc: ThemeDoc;
+  version: number;
+  visibility: "private" | "public";
+  slug: string | null;
+  url: string | null;
+  short_url: string | null;
+  made_by: "person" | "agent";
+  made_with: string | null;
+  source: ThemeSource | null;
+  install_count: number;
+  active: boolean;
+  /**
+   * Why publishing it now would be refused: it is someone else's theme, unchanged, or ShareList took it, or one of this
+   * name and document, down. Null when neither holds, and while it is public.
+   */
+  cannot_share: "unchanged_copy" | "taken_down" | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+  /** Null while private. */
+  published_at: Timestamp | null;
+}
+
+/** A published theme, as anyone may see it. */
+export interface PublicTheme {
+  id: string;
+  name: string;
+  description: string | null;
+  doc: ThemeDoc;
+  version: number;
+  slug: string;
+  url: string;
+  short_url: string;
+  /** `display_name` only when the author's profile is public. */
+  author: { handle: string; display_name: string | null; has_profile: boolean };
+  made_with: string | null;
+  source: ThemeSource | null;
+  install_count: number;
+  published_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** The theme switched on for the account. */
+export interface ActiveTheme {
+  /** `thm_…`, or `builtin:{account_theme}`. */
+  id: string;
+  name: string;
+  doc: ThemeDoc;
+  changed_by: "person" | "agent";
+  changed_with: string | null;
+  changed_at: Timestamp;
+  can_undo: boolean;
+}
+
+/** How ShareList works for one person. Never part of a shared theme. */
+export interface Prefs {
+  start_page: "lists" | "needs_you" | "activity";
+  new_list_looks: Partial<Record<ListFormat, string>>;
+}
+
+/** What PATCH /me takes as `prefs`: a key left out stays as it is, and null puts it (or one kind of list) back to its default. */
+export interface PrefsInput {
+  start_page?: Prefs["start_page"] | null;
+  new_list_looks?: Partial<Record<ListFormat, string | null>> | null;
+}
+
+/** GET /users/{handle}: only while the person has turned their profile on. A username given up answers `{ moved_to }`. */
+export interface Profile {
+  handle: string;
+  display_name: string | null;
+  about: string | null;
+  /** YYYY-MM */
+  joined: string;
+  themes: PublicTheme[];
+  lists: ListSummary[];
+}
+
+export interface PublicThemesPage {
+  themes: PublicTheme[];
+  next_cursor: string | null;
 }
 
 export type ListFormat = "shopping" | "tasks" | "research";
@@ -412,7 +564,8 @@ export type ErrorCode =
   | "conflict"
   | "rate_limited"
   | "not_implemented"
-  | "email_unavailable"; // sending email failed (e.g. daily quota): HTTP 503, retry shortly
+  | "email_unavailable" // sending email failed (e.g. daily quota): HTTP 503, retry shortly
+  | "unavailable"; // this part is paused or not set up, e.g. sharing themes: HTTP 503
 
 /** GET /lists/{id}/prices: price history for every entry the caller can see on the list, oldest first. */
 export interface ListPrices {
@@ -770,7 +923,7 @@ export interface PurchaseInput {
 }
 
 /** Targets of POST /reports. */
-export type ReportTargetType = "list" | "item" | "entry" | "comment";
+export type ReportTargetType = "list" | "item" | "entry" | "comment" | "theme" | "profile";
 
 /** GET /v1/me/questions: open questions across every list the caller can write, newest first. */
 export interface OpenQuestionsPage {

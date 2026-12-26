@@ -33,5 +33,7 @@ export async function afterChange<T>(request: Request, result: T, anchor?: strin
   const url = new URL(request.url);
   url.searchParams.delete("index");
   const at = anchor ?? (typeof ok.itemId === "string" ? ok.itemId : null);
-  throw redirect(`${url.pathname}${url.search}${at ? `#${at}` : ""}`, 303);
+  // A cookie the change set or cleared goes with the redirect.
+  const cookie = new Headers((result as { init?: { headers?: HeadersInit } }).init?.headers).get("set-cookie");
+  throw redirect(`${url.pathname}${url.search}${at ? `#${at}` : ""}`, { status: 303, headers: cookie ? { "Set-Cookie": cookie } : {} });
 }

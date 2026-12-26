@@ -322,6 +322,49 @@ for (const [specPath, mockPath, paged] of ROUTES) {
   }
 }
 
+// Account themes, sharing and profiles: checked once the live document has them (notes until the server is deployed and
+// switched on). Each answer the web reads must carry every required key.
+{
+  const req = async (method, path, body, auth) => {
+    const res = await handleMockRequest(new Request(`http://mock/v1${path}`, {
+      method,
+      headers: { "x-sharelist-themes": "on", ...(body ? { "content-type": "application/json" } : {}), ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }));
+    return { status: res.status, body: res.status === 204 ? null : await res.json() };
+  };
+  const input = { light: { paper: "#fdf6e3", ink: "#073642", accent: "#268bd2" } };
+  const made = (await req("POST", "/me/themes", { name: "Contract check", theme: input }, token)).body.theme.id;
+  const steps = [
+    ["GET", "/me/themes", "/me/themes"],
+    ["POST", "/me/themes", "/me/themes", { name: "Contract check two", theme: input, apply: false }],
+    ["PATCH", "/me/themes/{id}", `/me/themes/${made}`, { name: "Contract check, renamed" }],
+    ["POST", "/me/themes/{id}/publish", `/me/themes/${made}/publish`, {}],
+    ["GET", "/themes", "/themes"],
+    ["GET", "/themes/{id}", "/themes/thm_solar_desk"],
+    ["GET", "/users/{handle}/themes/{slug}", "/users/brave-heron-1207/themes/solar-desk"],
+    ["GET", "/users/{handle}", "/users/brave-heron-1207"],
+    ["POST", "/themes/{id}/install", "/themes/thm_solar_desk/install", {}],
+    ["POST", "/me/theme/undo", "/me/theme/undo", {}],
+    ["POST", "/me/themes/{id}/unpublish", `/me/themes/${made}/unpublish`, {}],
+    ["DELETE", "/me/themes/{id}", `/me/themes/${made}`],
+  ];
+  for (const [method, specPath, path, body] of steps) {
+    const got = await req(method, path, body, token);
+    const op = spec.paths[specPath]?.[method.toLowerCase()];
+    if (!op) {
+      console.log(`note ${method} ${specPath}: not in the API's document yet`);
+      continue;
+    }
+    const schema = op.responses?.[String(got.status)]?.content?.["application/json"]?.schema;
+    // GET /users/{handle} may answer a profile or { moved_to }: the mock's answer must fit one of them.
+    const fits = shapes(schema).map((o) => (o.required ?? []).filter((k) => !(k in (got.body ?? {})))).sort((a, b) => a.length - b.length)[0] ?? [];
+    const ok = !!op.responses?.[String(got.status)] && !fits.length;
+    console.log(`${ok ? "ok  " : "FAIL"} ${method} ${specPath}${fits.length ? `: mock lacks ${fits.join(", ")}` : ""}${op.responses?.[String(got.status)] ? "" : ` (mock answers ${got.status}, not in the document)`}`);
+    if (!ok) failures++;
+  }
+}
+
 // Notion connection, import, export & sync: checked once the live document has them (notes until deployed).
 {
   const statusOp = spec.paths["/me/integrations/notion"]?.get;

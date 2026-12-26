@@ -6,7 +6,7 @@ import { SKILL_INSTALL, SKILL_NAME } from "./skill";
  * share, and the one rule about people's email. The start_list result is quoted in meaning from the MCP tool (bf-mcp
  * startListText): the work comes first, then the claim link.
  */
-export function agentsText({ origin, mcp, api }: { origin: string; mcp: string; api: string }): string {
+export function agentsText({ origin, mcp, api, themes = false }: { origin: string; mcp: string; api: string; themes?: boolean }): string {
   const ttl = `${UNCLAIMED_TTL_HOURS} hours`;
   return `# ShareList
 
@@ -74,7 +74,15 @@ Never type a person's email address into sign_up, and never ask a person for a s
 
 A person's own skills (their standing instructions) are listed by whoami and skills/list; read each with read_skill before you start, and follow them on matters of preference.
 
-## When something doesn't work
+${
+  themes
+    ? `## How ShareList looks
+
+If your person asks, you can change how ShareList looks for them (colors, type, corners) with the customize tool. Call read_skill with "themes" first: that guide has everything you can set.
+
+`
+    : ""
+}## When something doesn't work
 
 Tell your person they can just say so, and you will send it to the team that builds ShareList with send_feedback. It returns a status link they can open to see what happens to it. Ask before including anything from their lists or your conversation.
 

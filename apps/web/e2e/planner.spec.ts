@@ -212,3 +212,20 @@ test("Planner phone 390x844 (dark & light): drawer, inspector sheet, >=44px touc
     await ctx.close();
   }
 });
+
+test("Planner keeps its own colors under every account palette, as Agenda does", async ({ page }) => {
+  await signIn(page, freshEmail("planner-palette"));
+  await createPlannerList(page, "Own palette");
+  const paper = () => page.locator(".themed.tpl-planner").evaluate((el) => getComputedStyle(el).getPropertyValue("--paper").trim());
+  const own = await paper();
+  const saved = await page.request.post("/theme", { form: { preset: "grape-soda" }, maxRedirects: 0 });
+  expect(saved.status()).toBeLessThan(400);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "grape-soda");
+  // grape-soda is a dark preset: the look's own dark paper, never the palette's.
+  expect(await paper()).toBe("#161614");
+  await page.request.post("/theme", { form: { preset: "aqua-splash" }, maxRedirects: 0 });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-account-theme", "aqua-splash");
+  expect(await paper()).toBe(own);
+});

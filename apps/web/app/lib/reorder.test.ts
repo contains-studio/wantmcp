@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyOptimisticOrder, compareAgendaPriority, moveItemInList } from "./reorder.ts";
+import { answersOrder, applyOptimisticOrder, compareAgendaPriority, moveItemInList } from "./reorder.ts";
 
 test("moveItemInList moves items cleanly and handles no-ops and out-of-range indices", () => {
   const ids = ["a", "b", "c", "d"];
@@ -86,4 +86,14 @@ test("compareAgendaPriority orders positioned before unpositioned and falls back
     sorted.map((r) => r.id),
     ["pos_late", "pos_mid", "unpos_early", "unpos_later"],
   );
+});
+
+test("answersOrder: only a move's own answer ends it, never the one before", () => {
+  const up = ["a", "c", "b"];
+  const down = ["a", "b", "c"];
+  assert.equal(answersOrder({ ok: true, item_ids: up, asked: up }, down), false);
+  assert.equal(answersOrder({ ok: true, item_ids: down, asked: down }, down), true);
+  // A refusal, or a server that doesn't echo the order, ends whatever is being saved.
+  assert.equal(answersOrder({ error: "Pick a list first" }, down), true);
+  assert.equal(answersOrder(undefined, down), true);
 });

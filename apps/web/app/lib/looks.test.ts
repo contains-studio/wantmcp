@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { externalLayoutOf, getThemeView, lookSlug, occasionViews, OFFERED_OCCASIONS, preserveLookSlug, resolveLook, TEMPLATES } from "../themes/catalogue.server.ts";
+import { externalLayoutOf, getThemeView, lookSlug, OCCASIONS, occasionViews, OFFERED_OCCASIONS, parseLook, preserveLookSlug, RESERVED_LOOK_SLUGS, resolveLook, TEMPLATES } from "../themes/catalogue.server.ts";
 
 test("Cards is no longer offered", () => {
   assert.deepEqual(
@@ -79,4 +80,13 @@ test("externalLayoutOf and preserveLookSlug keep iOS/unrecognized layout slugs a
   assert.equal(preserveLookSlug("calendar", "tasks", "groceries"), "calendar");
   assert.equal(preserveLookSlug("map", "tasks", "groceries"), "map");
   assert.equal(preserveLookSlug("board--ocean", "tasks", "groceries"), "board--ocean");
+});
+
+test("/themes/community is a page of its own: no look can take its address", () => {
+  for (const slug of RESERVED_LOOK_SLUGS) {
+    assert.equal(parseLook(slug), null);
+    assert.equal([...TEMPLATES, ...OCCASIONS].some((x) => x.slug === slug), false);
+  }
+  const routes = readFileSync(new URL("../routes.ts", import.meta.url), "utf8");
+  assert.ok(routes.indexOf('"themes/community"') > 0 && routes.indexOf('"themes/community"') < routes.indexOf('"themes/:slug"'));
 });
