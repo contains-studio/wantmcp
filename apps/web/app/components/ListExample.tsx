@@ -5,6 +5,7 @@ import { PERSONA_GROUPS, type Persona } from "~/lib/personas";
 import type { ListFormat } from "~/lib/types";
 import { CopyButton } from "./CopyButton";
 import { GuideText } from "./Guide";
+import { SampleLinksAsText } from "./preview";
 import { formatSticker, Sticker, StickerHeading } from "./Sticker";
 
 const PAPER = { shopping: "book-amber", tasks: "book-mint", research: "book-lilac" };
@@ -53,7 +54,7 @@ export function ListExample({
       <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-10">
         <div className="grid min-w-0 gap-4">
           {switcher}
-          {children}
+          <SampleLinksAsText.Provider value={true}>{children}</SampleLinksAsText.Provider>
         </div>
         <div id="questions" className="grid min-w-0 scroll-mt-24 gap-6">
           {howTo.questions.map(({ q, a }, i) => (

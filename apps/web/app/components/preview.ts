@@ -3,6 +3,9 @@ import { createContext } from "react";
 /** True inside theme previews (gallery, settings): no report links, menus or writes on sample content. */
 export const PreviewContext = createContext(false);
 
+/** The how-to pages show fictional source addresses as text. Theme previews still demonstrate the links themselves. */
+export const SampleLinksAsText = createContext(false);
+
 /** The heading level a list's title takes (1 on a list page; deeper when a page shows several lists). */
 export const HeadingBase = createContext(1);
 
