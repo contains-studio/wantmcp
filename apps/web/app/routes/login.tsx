@@ -100,7 +100,7 @@ export async function action({ request }: Route.ActionArgs) {
     }
     try {
       const account = await api<VerifyResult>(request, "/auth/complete", {
-        method: "POST", anonymous: true, body: { signup_token: pending.token, age_range: range },
+        method: "POST", anonymous: true, body: { signup_token: pending.token, age_range: range }, ref: cleanRef(form.get("ref")),
       });
       if (range !== "under_13") return signedIn(request, next, account);
     } catch (err) {
@@ -201,6 +201,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
           ) : (
             <Form method="post" className="mt-5 grid gap-5">
               <input type="hidden" name="intent" value="complete" />
+              <RefField />
               <input type="hidden" name="signup_id" value={loaderData.signupId ?? ""} />
               <input type="hidden" name="next" value={next} />
               <p id="age-help" className="text-ink-2">
