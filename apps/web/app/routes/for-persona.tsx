@@ -7,7 +7,7 @@ import { actionHref, guideFaq, GuideSections } from "~/components/Guide";
 import { ListExample } from "~/components/ListExample";
 import { ListView } from "~/components/ListView";
 import { HeadingBase } from "~/components/preview";
-import { api } from "~/lib/api.server";
+import { api, rethrowStarterRedirect } from "~/lib/api.server";
 import { siteOrigin } from "~/lib/config.server";
 import { PERSONA_GROUPS, personaPath, relatedPersonas } from "~/lib/personas";
 import { planForExample } from "~/lib/sharing.server";
@@ -105,20 +105,28 @@ export async function action({ request, params }: Route.ActionArgs) {
   const form = await request.formData();
   const format = String(form.get("format")) as ListFormat;
   if (!ORDER.includes(format)) return data({ error: "Pick a list" }, 400);
-  if (!getSessionToken(request)) throw redirect(`/login?next=${encodeURIComponent(`${personaPath(persona)}?list=${format}#start-${format}`)}`);
+  const next = `${personaPath(persona)}?list=${format}#start-${format}`;
+  if (!getSessionToken(request)) throw redirect(`/login?next=${encodeURIComponent(next)}`);
   const spec = persona.lists[format];
+  let existing: string | undefined;
   try {
     const list = await api<ListSummary>(request, "/lists", { method: "POST", body: { title: spec.title, format, visibility: "private" }, ref: cleanRef(form.get("ref")) });
+    existing = `/l/${encodeURIComponent(list.id)}`;
     const look = resolveLook(spec.look ?? DEFAULT_LOOK[format], format).slug;
-    if (look !== resolveLook(DEFAULT_LOOK[format], format).slug) await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: look } }).catch(() => null);
+    if (look !== resolveLook(DEFAULT_LOOK[format], format).slug) {
+      await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: look } }).catch((error) => {
+        if (error instanceof Response) throw error;
+      });
+    }
     for (const item of spec.items) {
       await api(request, `/lists/${encodeURIComponent(list.id)}/items`, {
         method: "POST",
         body: { text: item.want, details: item.details, place: item.place },
       });
     }
-    return redirect(`/l/${list.id}?new=1`);
-  } catch {
+    return redirect(existing + "?new=1");
+  } catch (error) {
+    rethrowStarterRedirect(error, request, existing ?? next);
     return data({ error: "That didn't work. Try again in a moment." }, 502);
   }
 }

@@ -44,6 +44,57 @@ async function watch(page: Page) {
 test.beforeAll(resetMock);
 test.use({ extraHTTPHeaders: { "x-sharelist-check": "1", "x-guide-fixture": "1" } });
 
+test("a failed storage write explains the problem and keeps the tag off @phone", async ({ page }) => {
+  const { frames, thirdParty, issues } = await watch(page);
+  await page.addInitScript((key) => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) throw new DOMException("Storage full", "QuotaExceededError");
+      original.call(this, name, value);
+    };
+  }, pref);
+  await page.goto(pair);
+  await page.getByRole("button", { name: "Allow analytics" }).click();
+  const message = page.locator("#guide-analytics [role=status]");
+  await expect(message).toContainText("Google Analytics is off");
+  // Quota failures must not silently preserve an earlier opt-in on withdrawal.
+  await page.evaluate((key) => { localStorage[key] = "allow"; }, pref);
+  await page.goto("/privacy#guide-analytics");
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect(message).toContainText("couldn’t save");
+  expect(await page.evaluate((key) => localStorage.getItem(key), pref)).toBeNull();
+  await page.goto(pair);
+  await expect(page.getByRole("button", { name: "No thanks" })).toBeVisible();
+  expect(frames).toEqual([]);
+  expect(thirdParty).toEqual([]);
+  expect(issues).toEqual([]);
+});
+
+test("expired sessions preserve the selected example without counting a creation", async ({ page, context }) => {
+  const { hits, issues } = await watch(page);
+  await signIn(page, freshEmail("guide-expired"));
+  const next = pair + "?swap=1#friends";
+  await page.goto(next);
+  await page.getByRole("button", { name: "Allow analytics" }).click();
+  await expect.poll(() => hits.length).toBe(1);
+  const expired = { name: "wm_session", value: "expired-token", domain: new URL(page.url()).hostname, path: "/" };
+  await context.addCookies([expired]);
+  await page.locator("#friends form[data-guide-start] button").click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(next);
+  expect((await context.cookies()).some((cookie) => cookie.name === "wm_session")).toBe(false);
+  const sample = "/for/shared-grocery-list?list=tasks#start-tasks";
+  await signIn(page, freshEmail("sample-expired"));
+  await page.goto(sample);
+  await expect.poll(() => hits.length).toBe(3);
+  await context.addCookies([expired]);
+  await page.getByRole("button", { name: "Start with this list" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(sample);
+  expect(hits.map((h) => h.name)).toEqual(["page_view", "guide_list_start", "page_view", "guide_list_start"]);
+  expect(issues).toEqual([]);
+});
+
 test("no analytics before consent, after declining or when the browser opts out @phone", async ({ page }) => {
   const result = await watch(page);
   await page.goto(pair);

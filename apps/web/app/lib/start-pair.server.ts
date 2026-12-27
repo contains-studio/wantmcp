@@ -1,5 +1,5 @@
 import { data, redirect } from "react-router";
-import { api } from "./api.server";
+import { api, rethrowStarterRedirect } from "./api.server";
 import { contentFor, pairFromSlug, pairPath } from "./pair-pages.server";
 import { cleanRef } from "./ref";
 import { assertSameOrigin, getSessionToken } from "./session.server";
@@ -22,8 +22,8 @@ export async function startPairExample(request: Request, slug?: string) {
   const mode = form.get("mode");
   if (mode !== "mine" && mode !== "friends") throw new Response("Pick an example", { status: 400 });
   if (query.get("view") === "friend" && mode === "friends") return redirect("/app");
-  const path = pairPath(pair, query.get("swap") === "1");
-  if (!getSessionToken(request)) return redirect(`/login?next=${encodeURIComponent(path + "#" + mode)}`);
+  const next = pairPath(pair, query.get("swap") === "1") + "#" + mode;
+  if (!getSessionToken(request)) return redirect(`/login?next=${encodeURIComponent(next)}`);
 
   const example = contentFor(pair)[mode];
   let existing: string | undefined;
@@ -40,8 +40,8 @@ export async function startPairExample(request: Request, slug?: string) {
       });
     }
     return redirect(existing + "?new=1", 303);
-  } catch (err) {
-    if (err instanceof Response) throw err;
+  } catch (error) {
+    rethrowStarterRedirect(error, request, existing ?? next);
     const message = existing ? "Your list was created, but an item couldn’t be added. Open the list and add the missing item." :
       "We couldn’t start your list. Please try again.";
     return data<PairStartError>({ mode, message, existing }, { status: 502, headers: { "Cache-Control": "private, no-store" } });

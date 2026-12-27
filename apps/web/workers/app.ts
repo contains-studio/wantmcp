@@ -79,8 +79,8 @@ export default {
       }
       return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
     }
-    // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname === GUIDE_FRAME) return guideFrame(request, guideTagFor(request));
+    // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {
       const og = await import("./og");
       if (og.isOgPath(url.pathname)) return og.handleOg(request, ctx);

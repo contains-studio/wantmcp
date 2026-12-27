@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Link, useMatches, useRouteLoaderData } from "react-router";
 import { GUIDE_FRAME, GUIDE_PREF, assistantSource, guideView, isGuideAction, measurement, publicReferrer, type GuideAction, type GuideMode, type GuideView } from "~/lib/guide-analytics";
 import { useNonce } from "~/lib/nonce";
 
-type Permission = "allow" | "decline" | "ask" | "blocked";
+type Permission = "allow" | "decline" | "ask" | "blocked" | "failed";
 const changed = "sl-guide-choice";
+// A write failure must also stop a previously enabled tag across client-side navigations.
+let failedWrite = false;
 function subscribe(update: () => void) {
   window.addEventListener(changed, update);
   window.addEventListener("storage", update);
@@ -16,6 +18,7 @@ function subscribe(update: () => void) {
   };
 }
 function choice(): Permission {
+  if (failedWrite) return "failed";
   if (navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return "blocked";
   try {
     const value = localStorage.getItem(GUIDE_PREF);
@@ -31,30 +34,34 @@ const showQuestion = `try{if(navigator.doNotTrack!=="1"&&!navigator.globalPrivac
 
 function Consent({ id, permission, settings }: { id: string; permission: Permission | null; settings: boolean }) {
   const nonce = useNonce();
-  const [unavailable, setUnavailable] = useState(false);
   function decide(next: "allow" | "decline") {
-    if (next === "decline") {
-      // Delete only our own host-only analytics cookies at the frame's path.
-      for (const key of ["slguide_ga", "slguide_ga_" + id.slice(2)]) {
-        document.cookie = `${key}=; Max-Age=0; Path=${GUIDE_FRAME}; SameSite=Strict; Secure`;
-      }
-    }
     try {
       localStorage.setItem(GUIDE_PREF, next);
-      window.dispatchEvent(new Event(changed));
     } catch {
-      setUnavailable(true);
+      failedWrite = true;
+      // Removing an old opt-in can still succeed if storage is full.
+      try { localStorage.removeItem(GUIDE_PREF); } catch { /* The tab stays opted out. */ }
     }
+    if (next === "decline" || failedWrite) {
+      // Delete only our own host-only analytics cookies at the frame's path.
+      try {
+        for (const key of ["slguide_ga", "slguide_ga_" + id.slice(2)]) {
+          document.cookie = `${key}=; Max-Age=0; Path=${GUIDE_FRAME}; SameSite=Strict; Secure`;
+        }
+      } catch { /* Browsers may disallow cookie access. Still notify the page. */ }
+    }
+    window.dispatchEvent(new Event(changed));
   }
-  if (!settings && permission && permission !== "ask" && !unavailable) return null;
-  const disabled = permission === "blocked" || unavailable;
+  if (!settings && permission && permission !== "ask" && permission !== "failed") return null;
+  const disabled = permission === "blocked" || permission === "failed";
   return (
     <aside className={settings ? "my-4 scroll-mt-24" : "wrap py-3"} aria-label="Optional analytics" id="guide-analytics"
       data-nosnippet="" hidden={permission === null} suppressHydrationWarning>
       {!settings && permission === null && <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: showQuestion }} />}
       <div className="card grid items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="max-w-[78ch] text-sm leading-relaxed">
-          {disabled ? "Your browser’s privacy settings keep Google Analytics off." : settings ?
+          {permission === "failed" ? <div role="status">We couldn’t save your choice. Google Analytics is off on this page. Check your browser’s storage settings before trying again.</div> :
+            permission === "blocked" ? "Your browser’s privacy settings keep Google Analytics off." : settings ?
             <div role="status" className="font-semibold">Google Analytics is {permission === "allow" ? "on" : "off"} in this browser.</div> : <>
             Allow Google Analytics to use session cookies to count guide visits, setup clicks and list starts?{" "}
             <Link to="/privacy#guide-analytics" className="link">Privacy choices</Link>
