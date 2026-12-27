@@ -6,11 +6,11 @@ import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { getUser } from "~/lib/auth.server";
-import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, sessionCookie } from "~/lib/session.server";
+import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, clearSignupCookie, getAttemptId, pendingSignup, sessionCookie, signupCookie } from "~/lib/session.server";
 import { mcpUrl, signinHandoffOn } from "~/lib/config.server";
 import { cleanRef, RefField } from "~/lib/ref";
 import { safeNext } from "~/lib/url";
-import type { VerifyResult } from "~/lib/types";
+import type { PendingSignup, SignupAgeRange, VerifyResult } from "~/lib/types";
 import { SEASON } from "~/lib/season";
 import { OCCASIONS } from "~/themes/catalogue.server";
 
@@ -26,6 +26,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const next = safeNext(url.searchParams.get("next"));
   if (await getUser(request)) throw redirect(next);
+  const finish = url.searchParams.get("finish") === "1";
+  if (finish) {
+    return data({ signupId: pendingSignup(request)?.formId ?? null, optInDefault: false, occasion: null }, { headers: { "cache-control": "no-store" } });
+  }
   // Server SPEC 37.2: signed in through an app or the Chrome extension? The OAuth pages hand that over once, no code.
   if (!isPluginWorkspace(url) && signinHandoffOn() && url.searchParams.get("wm_mcp") !== "0") {
     const state = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -34,7 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
   }
   // "Email me about new features" starts unticked everywhere (owner, 29 Nov 2026): the person ticks it if they want it.
-  return { optInDefault: false, occasion: occasionName(next) };
+  return { optInDefault: false, occasion: occasionName(next), signupId: undefined };
 }
 
 /** Starting an occasion's list (/start?occasion=black-friday): the occasion's own name, so the title can say it. */
@@ -53,7 +57,28 @@ function loginError(err: ApiError): string {
   return friendlyError(err);
 }
 
-type ActionResult = { step: "code"; email: string; optIn: boolean; error?: string; devCode?: string } | { step: "email"; email?: string; optIn: boolean; error: string };
+const AGE_RANGES = [
+  ["under_13", "Under 13"],
+  ["13_15", "13 to 15"],
+  ["16_17", "16 to 17"],
+  ["18_plus", "18 or older"],
+] as const satisfies readonly (readonly [SignupAgeRange, string])[];
+
+type ActionResult =
+  | { step: "code"; email: string; optIn: boolean; error?: string; devCode?: string }
+  | { step: "email"; email?: string; optIn: boolean; error: string }
+  | { step: "age" | "expired" | "ineligible"; error?: string };
+
+function signedIn(request: Request, next: string, result: VerifyResult) {
+  if (typeof result?.token !== "string" || !/^[\x21-\x7e]{8,512}$/.test(result.token)) {
+    throw new Response("Sign-in was interrupted.", { status: 502, headers: { "cache-control": "no-store" } });
+  }
+  const headers = new Headers({ "cache-control": "no-store" });
+  headers.append("set-cookie", sessionCookie(request, result.token));
+  headers.append("set-cookie", clearAttemptCookie(request));
+  headers.append("set-cookie", clearSignupCookie(request));
+  return redirect(next, { status: 303, headers });
+}
 
 export async function action({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
@@ -62,6 +87,33 @@ export async function action({ request }: Route.ActionArgs) {
   const optIn = form.get("updates_opt_in") === "on";
   const next = safeNext(String(form.get("next") ?? ""));
 
+  if (form.get("intent") === "complete") {
+    const pending = pendingSignup(request);
+    const headers = new Headers({ "cache-control": "no-store" });
+    if (!pending || form.getAll("signup_id").length !== 1 || pending.formId !== form.get("signup_id")
+      || form.getAll("next").length !== 1 || safeNext(new URL(request.url).searchParams.get("next")) !== next) {
+      return data<ActionResult>({ step: "expired" }, { status: 400, headers });
+    }
+    const range = form.get("age_range");
+    if (form.getAll("age_range").length !== 1 || !AGE_RANGES.some(([key]) => key === range)) {
+      return data<ActionResult>({ step: "age", error: "Choose your age range." }, { status: 400, headers });
+    }
+    try {
+      const account = await api<VerifyResult>(request, "/auth/complete", {
+        method: "POST", anonymous: true, body: { signup_token: pending.token, age_range: range },
+      });
+      if (range !== "under_13") return signedIn(request, next, account);
+    } catch (err) {
+      if (!(err instanceof ApiError || err instanceof TypeError)) throw err;
+      const retryable = err instanceof ApiError ? err.status >= 500 || err.status === 429 : true;
+      if (range !== "under_13" && retryable) {
+        return data<ActionResult>({ step: "age", error: "We couldn’t finish creating your account. Try again in a moment." }, { status: 503, headers });
+      }
+    }
+    headers.append("set-cookie", clearSignupCookie(request));
+    return data<ActionResult>({ step: range === "under_13" ? "ineligible" : "expired" }, { status: range === "under_13" ? 403 : 400, headers });
+  }
+
   if (form.get("intent") === "verify") {
     const code = String(form.get("code") ?? "").replace(/\s+/g, "");
     if (!/^\d{6}$/.test(code)) return data<ActionResult>({ step: "code", email, optIn, error: "Enter the 6-digit code." }, 400);
@@ -69,17 +121,20 @@ export async function action({ request }: Route.ActionArgs) {
     try {
       // The API applies the choice only when this call creates the account; an existing account's stored choice is
       // never changed by signing in, whatever the box says.
-      const res = await api<VerifyResult>(request, "/auth/verify", {
+      const res = await api<VerifyResult | PendingSignup>(request, "/auth/verify", {
         method: "POST",
         anonymous: true,
         // SPEC 23: where this person first came from (wm_src), counted only when this call creates the account.
-        body: { email, code, updates_opt_in: optIn, ...(attempt ? { attempt_id: attempt } : {}), ...(signupSource(request) ? { src: signupSource(request) } : {}) },
+        body: { email, code, request_age_range: true, updates_opt_in: optIn, ...(attempt ? { attempt_id: attempt } : {}), ...(signupSource(request) ? { src: signupSource(request) } : {}) },
         ref: cleanRef(form.get("ref")),
       });
-      const headers = new Headers();
-      headers.append("set-cookie", sessionCookie(request, res.token));
-      headers.append("set-cookie", clearAttemptCookie(request));
-      return redirect(next, { headers });
+      if ("age_required" in res) {
+        const headers = new Headers({ "cache-control": "no-store" });
+        headers.append("set-cookie", signupCookie(request, res.signup_token));
+        headers.append("set-cookie", clearAttemptCookie(request));
+        return redirect("/login?finish=1&next=" + encodeURIComponent(next), { status: 303, headers });
+      }
+      return signedIn(request, next, res);
     } catch (err) {
       if (err instanceof ApiError) return data<ActionResult>({ step: "code", email, optIn, error: loginError(err) }, err.status);
       if (err instanceof TypeError) return data<ActionResult>({ step: "code", email, optIn, error: "Can't reach the server. Check your connection and try again." }, 503);
@@ -108,13 +163,16 @@ export async function action({ request }: Route.ActionArgs) {
     throw err;
   }
   const result: ActionResult = { step: "code", email, optIn, devCode };
-  return attemptId ? data(result, { headers: { "set-cookie": attemptCookie(request, attemptId) } }) : result;
+  const headers = new Headers({ "cache-control": "no-store" });
+  if (attemptId) headers.append("set-cookie", attemptCookie(request, attemptId));
+  if (pendingSignup(request)) headers.append("set-cookie", clearSignupCookie(request));
+  return data(result, { headers });
 }
 
 export default function Login({ loaderData }: Route.ComponentProps) {
   const result = useActionData<typeof action>() as ActionResult | undefined;
   // Re-shown after an error: the person's own choice; first time: the default for where they are.
-  const optInChecked = result ? result.optIn : (loaderData?.optInDefault ?? false);
+  const optInChecked = result && "optIn" in result ? result.optIn : (loaderData?.optInDefault ?? false);
   const nav = useNavigation();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -127,6 +185,47 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   // An explicit action: left implicit, the server and the browser encode ?next= differently and hydration complains.
   const action = `/login?next=${encodeURIComponent(next)}`;
   const onCode = result?.step === "code";
+  if (params.get("finish") === "1" || result?.step === "expired" || result?.step === "ineligible") {
+    const blocked = result?.step === "ineligible";
+    const expired = result?.step === "expired" || !loaderData.signupId;
+    return (
+      <div className="wrap grid place-items-center py-12">
+        <div className="card note-form w-full max-w-md p-6 sm:p-8">
+          <StickerHeading sticker="private-list" className="serif text-[2rem]">
+            {blocked ? "Account unavailable" : expired ? "Sign-up expired" : "Your age range"}
+          </StickerHeading>
+          {blocked ? (
+            <p className="mt-5 text-ink-2" role="status">You need to be 13 or older to create a ShareList account. We didn’t create an account or save your age.</p>
+          ) : expired ? (
+            <p className="mt-5 text-ink-2" role="alert">This sign-up has ended. <Link className="link" reloadDocument to={action}>Sign in again</Link> to continue.</p>
+          ) : (
+            <Form method="post" className="mt-5 grid gap-5">
+              <input type="hidden" name="intent" value="complete" />
+              <input type="hidden" name="signup_id" value={loaderData.signupId ?? ""} />
+              <input type="hidden" name="next" value={next} />
+              <p id="age-help" className="text-ink-2">
+                We use your age range to check if you can create an account. We save the range privately and don’t ask for your birthday.
+              </p>
+              <fieldset aria-describedby={result?.error ? "age-help age-error" : "age-help"}>
+                <legend className="sr-only">Choose your age range</legend>
+                <div className="grid gap-2">
+                  {AGE_RANGES.map(([value, label]) => (
+                    <label className="check cursor-pointer rounded-xl border border-line px-4 py-2.5 has-checked:border-want has-checked:bg-want/5" key={value}>
+                      <input type="radio" name="age_range" value={value} required />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {result?.error && <p id="age-error" role="alert" className="form-error">{result.error}</p>}
+              <button className="btn btn-want" disabled={submitting}>{submitting ? "Saving…" : "Continue"}</button>
+              <p className="text-[0.85rem] text-ink-3"><Link to="/privacy#age" className="link">How ShareList uses your age range</Link></p>
+            </Form>
+          )}
+        </div>
+      </div>
+    );
+  }
   // From a claim link: the list waits on the other side of sign-in. From a start action: a new list does.
   const claiming = next === "/claim";
   const starting = next.startsWith("/app/new") || next.startsWith("/start") || /^\/for\/[^/?#]+(\?list=\w+)?#start-/.test(next);
@@ -181,7 +280,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
                 required
                 autoFocus
                 autoComplete="email"
-                defaultValue={result?.email}
+                defaultValue={result?.step === "email" ? result.email : undefined}
                 aria-invalid={result?.error ? true : undefined}
                 aria-describedby={result?.error ? "email-error" : undefined}
                 className="input"

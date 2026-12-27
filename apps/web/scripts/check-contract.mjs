@@ -208,8 +208,13 @@ for (const [specPath, mockPath, paged] of ROUTES) {
 
 // POST /auth/verify: { token, user, created } (the choice applies only when the call creates the account).
 {
-  const schema = ref(spec.paths["/auth/verify"]?.post?.responses?.["200"]?.content?.["application/json"]?.schema);
-  if (!schema?.properties) console.log("note POST /auth/verify: no response schema in the document");
+  const verify = spec.paths["/auth/verify"]?.post;
+  const responses = shapes(verify?.responses?.["200"]?.content?.["application/json"]?.schema);
+  const schema = responses.find(s => s.properties?.token);
+  if (!schema) {
+    console.log("FAIL POST /auth/verify: missing sign-in response");
+    failures++;
+  }
   else {
     await handleMockRequest(new Request("http://mock/v1/auth/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "contract-verify@example.com" }) }));
     const res = await handleMockRequest(new Request("http://mock/v1/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "contract-verify@example.com", code: "123456" }) }));
@@ -218,6 +223,33 @@ for (const [specPath, mockPath, paged] of ROUTES) {
     const lacksCreated = schema.properties.created && !("created" in body);
     const ok = !missing.length && !lacksCreated;
     console.log(`${ok ? "ok  " : "FAIL"} POST /auth/verify: token, user, created${missing.length || lacksCreated ? `: mock lacks ${[...missing, ...(lacksCreated ? ["created"] : [])].join(", ")}` : ""}`);
+    if (!ok) failures++;
+  }
+
+  // The public API keeps the direct sign-in response for existing users and legacy clients.
+  // When it advertises signup tickets, check both stages against the same mock the UI uses.
+  const requestBody = op => ref(op?.requestBody?.content?.["application/json"]?.schema);
+  const complete = spec.paths["/auth/complete"]?.post;
+  const pending = responses.find(s => s.properties?.age_required);
+  const optedIn = requestBody(verify)?.properties?.request_age_range;
+  if (!optedIn && !pending && !complete) console.log("note POST /auth/complete: age ranges are not deployed yet");
+  else {
+    const post = async (path, body) => (await handleMockRequest(new Request("http://mock/v1/auth/" + path, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    }))).json();
+    const email = "contract-age@example.com";
+    const { attempt_id } = await post("code", { email });
+    const next = await post("verify", { email, code: "123456", attempt_id, request_age_range: true });
+    const result = await post("complete", { signup_token: next.signup_token, age_range: "16_17" });
+    const signedIn = ref(complete?.responses?.["200"]?.content?.["application/json"]?.schema);
+    const input = requestBody(complete);
+    const matches = (sch, value, keys) => sch && keys.every(k => sch.properties?.[k] && k in value)
+      && (sch.required ?? []).every(k => k in value);
+    const ok = optedIn && matches(pending, next, ["age_required", "signup_token"]) &&
+      next.age_required === true && !("token" in next) && input?.properties?.signup_token &&
+      ["under_13", "13_15", "16_17", "18_plus"].every(v => ref(input.properties.age_range)?.enum?.includes(v)) &&
+      matches(signedIn, result, ["token", "user", "created"]) && result.created === true && !("age_range" in result.user);
+    console.log((ok ? "ok  " : "FAIL") + " POST /auth/verify and /auth/complete: private age range and one-time signup");
     if (!ok) failures++;
   }
 }

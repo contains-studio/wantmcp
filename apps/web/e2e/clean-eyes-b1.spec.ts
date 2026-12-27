@@ -14,7 +14,8 @@ test("Privacy and Terms say what is true", async ({ page }) => {
   await expect(main).not.toContainText("unticked unless you tick it");
   await expect(main).not.toContainText("Shopping lists start public");
   await expect(main).not.toContainText("public feed");
-  await expect(main).toContainText("updated 29 November 2026");
+  await expect(main).toContainText("updated 27 December 2026");
+  await expect(main.locator("#age")).toContainText("People on your lists and connected agents can’t see your age range.");
   await page.goto("/terms");
   await expect(page.locator("main")).toContainText("lists of what you want, public or private");
   await expect(page.locator("main")).not.toContainText("public want lists");

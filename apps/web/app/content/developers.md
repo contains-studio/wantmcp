@@ -125,12 +125,12 @@ https://mcp.sharelist.app/authorize?response_type=code&client_id=<client_id>
 
 - **Scopes:** `lists:write` (which lists, the person chooses on the consent page) and `offline_access` (to get a
   refresh token; ask for it).
-- **What the person sees, in one sheet:** their email, a 6-digit code from their inbox, then the consent page: their
+- **What the person sees, in one sheet:** their email, a 6-digit code from their inbox, and an age range question for new accounts. The consent page shows their
   lists to tick, "Start a new list too", and **"All my lists, including new ones"** (off by default). With it on,
   your app can work on every list they have, private ones too, and lists they make later. In an ephemeral browser
   session (`prefersEphemeralWebBrowserSession`) they type their email and code every time; in a shared one, a
   person already signed in to ShareList in that browser goes straight to consent.
-- **Your app never types the person's email or code for them.**
+- **Your app never types the person’s email or code on their behalf or collects an age range.** ShareList handles these steps and keeps the age range private.
 - **Check `state`** when the browser comes back, and that `iss` is `https://mcp.sharelist.app`. "Deny" comes back as
   `error=access_denied`.
 
