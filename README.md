@@ -1,20 +1,24 @@
 # ShareList guides and analytics
 
-These captures show the local production build of [bc280fb](https://github.com/contains-studio/wantmcp/commit/bc280fb91147b02b61c88d3c026143566beaac60) using Chrome, the mock ShareList API and a test-only web stream. All account and list details are synthetic. No email was sent and no provider was connected.
+These captures show the local production build of [795e9b9](https://github.com/contains-studio/wantmcp/commit/795e9b9317856d5c038c9eac04382571a80794cb) using Chrome, the mock ShareList API and a test-only web stream. All account and list details are synthetic. No email was sent and no provider was connected.
 
 ## Video
 
-[Watch the 28-second walkthrough](guide-walkthrough.mp4)
+[Watch the 23-second walkthrough](guide-walkthrough.mp4)
 
 A signed-in test user allows analytics, picks Cursor and Codex, copies instructions for a friend, copies a personal prompt, creates a private example and turns analytics off. The browser recording uses real-time playback. Google requests were intercepted locally. The recording shows the website. It excludes Google’s reporting UI.
 
+[Watch the list sort](sorting.mp4)
+
+The second capture delays the local JavaScript file to show how the sort control stays in place while the page loads. The seeded list then switches from the cheapest to the highest price. Both recordings play in real time.
+
 ## Screenshots
 
-The paired views are 1380 by 940 and 390 by 844 CSS pixels. The single workflow captures are 1280 by 850.
+The paired views are 1380 by 940 and 390 by 844 CSS pixels. Sorting uses a 1280 by 900 desktop viewport. The single guide workflow captures are 1280 by 850.
 
 | Surface | Desktop | Phone |
 | --- | --- | --- |
-| Optional analytics | [Desktop](shots/desktop-choice.png) | [Phone](shots/phone-choice.png) |
+| Bottom cookie overlay | [Desktop](shots/desktop-choice.png) | [Phone](shots/phone-choice.png) |
 | All 325 pairs | [Desktop](shots/desktop-directory.png) | [Phone](shots/phone-directory.png) |
 | Three-person planner | [Desktop](shots/desktop-planner.png) | [Phone](shots/phone-planner.png) |
 | Claude Code setup | [Desktop](shots/desktop-app.png) | [Phone](shots/phone-app.png) |
@@ -29,6 +33,9 @@ The paired views are 1380 by 940 and 390 by 844 CSS pixels. The single workflow 
 | Storage error | [Desktop](shots/desktop-storage.png) | [Phone](shots/phone-storage.png) |
 | Starting with an expired session | [Desktop](shots/desktop-expired-start.png) | [Phone](shots/phone-expired-start.png) |
 | Return to sign-in | [Desktop](shots/desktop-expired-recovery.png) | [Phone](shots/phone-expired-recovery.png) |
+| Cookie overlay in dark mode | [Desktop](shots/desktop-dark-choice.png) | [Phone](shots/phone-dark-choice.png) |
+| Sort while scripts load | [Desktop](shots/desktop-loading.png) | [Phone](shots/phone-loading.png) |
+| Sort by highest price | [Desktop](shots/desktop-sorted.png) | [Phone](shots/phone-sorted.png) |
 
 The storage and session captures simulate a full storage quota and an expired login on the local mock API. The sign-in form keeps the selected pair, order and friend example in its return address.
 
