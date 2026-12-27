@@ -184,6 +184,8 @@ test("an owner who isn't the only one can leave; the only owner can't", async ({
   const heron = await (await browser.newContext()).newPage();
   await signIn(heron, HERON);
   await heron.goto("/app/lists/lst_react_tasks/settings");
+  // Expanding the desktop sections during startup moves the leave button.
+  await expect(heron.locator('details[data-section="sharing-h"]')).toHaveJSProperty("open", true);
   const leave = heron.locator("section[aria-labelledby=leave-h]");
   await leave.getByText("Leave this list…").click();
   await leave.getByRole("button", { name: "Leave the list" }).click();
