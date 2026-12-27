@@ -836,10 +836,12 @@ function ItemSection({
   const outsider = item.text_by === "outsider";
   const [sheetSort, setSheetSort] = useState<SheetSort>({ key: "price", dir: "asc" });
   const sortable = layout === "sheet" && shopping && entries.length >= SORT_FROM;
+  // Reserve the space, but don't accept a selection that hydration would silently reset.
   const sortControl = (cls: string) =>
     sortable ? (
       <SheetSortSelect
         value={sheetSort}
+        disabled={!live}
         onChange={setSheetSort}
         saving={entries.some((e) => discountPercent(e.current_price) !== null)}
         label={`Sort products for ${item.text.slice(0, 60)}`}

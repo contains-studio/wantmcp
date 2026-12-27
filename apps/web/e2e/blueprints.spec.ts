@@ -237,7 +237,10 @@ test.describe("SPEC 34 Phase 3: Miniapp Blueprints & Templates Web UI @phone", (
     await page.goto(`/app/lists/${listId}/settings`);
     const saveSec = page.locator('[data-section="save-template-h"]');
     await expect(saveSec).toBeVisible();
+    // The desktop sections expand as the page becomes interactive. Let the layout settle before tapping the summary.
+    await expect(page.locator('.look-picker input[type="hidden"][name="theme"]')).toHaveCount(1);
     await saveSec.locator("summary").click();
+    await expect(saveSec).toHaveJSProperty("open", true);
     await saveSec.locator('input[name="name"]').fill("My Rental Tracker");
     await saveSec.locator('input[name="tagline"]').fill("Personal rental comparison board.");
     await saveSec.locator('input[name="include_seed_items"]').check();

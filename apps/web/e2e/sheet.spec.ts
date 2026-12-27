@@ -69,6 +69,20 @@ test.describe("Sheet", () => {
     expect(sideways).toBeLessThanOrEqual(1);
   });
 
+  test.describe("before the sort handler is available", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("the menu keeps its place without offering a choice it cannot apply @phone", async ({ page }) => {
+      await page.goto("/l/lst_tesla");
+      const mats = page.locator("section#itm_ty_mats");
+      const sort = mats.getByRole("combobox", { name: /^Sort products/ });
+      await expect(sort).toBeVisible();
+      await expect(sort).toBeDisabled();
+      await expect(sort).toHaveValue("price-asc");
+      await expect(mats.locator(".sheet-group").first()).toHaveAttribute("id", "ent_ty_m6");
+    });
+  });
+
   test("from four products a want can be sorted, with one compact control; with fewer there is none", async ({ page }) => {
     await page.goto("/l/lst_tesla");
     await expect(page.locator("section#itm_ty_chains").getByRole("combobox")).toHaveCount(0);
@@ -80,6 +94,7 @@ test.describe("Sheet", () => {
     await expect(sort).toHaveCount(1);
     const metaTop = (await mats.locator(".item-meta").boundingBox())!.y;
     expect(Math.abs((await sort.boundingBox())!.y - metaTop)).toBeLessThan(20);
+    await expect(sort).toBeEnabled();
     await sort.selectOption({ label: "Price, high to low" });
     await expect(first()).toHaveAttribute("id", "ent_ty_m1");
   });
