@@ -59,6 +59,24 @@ test("existing members go straight to the requested page", async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/new$/);
 });
 
+test("the channel is set at verification and never sent again with an age answer @phone", async ({ page }) => {
+  await page.goto("/login?ref=team-guide&next=/app/new");
+  await page.getByLabel("Email", { exact: true }).fill(freshEmail("channel"));
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.locator('input[name="ref"]')).toHaveValue("team-guide");
+  await page.getByLabel("Code", { exact: true }).fill(MOCK_CODE);
+  await expect(page.getByRole("heading", { name: "Your age range" })).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("wm_ref", "different-channel"));
+  await page.reload();
+  await expect(page.locator('input[name="ref"]')).toHaveCount(0);
+  const request = page.waitForRequest(r => r.method() === "POST" && new URL(r.url()).pathname.startsWith("/login"));
+  await choose(page, "16 to 17");
+  const form = new URLSearchParams((await request).postData() || "");
+  expect(form.get("age_range")).toBe("16_17");
+  expect(form.has("ref")).toBe(false);
+  await expect(page).toHaveURL(/\/app\/new$/);
+});
+
 test("under 13 ends the signup without an account, a session or a retry prompt @phone", async ({ page, context }) => {
   await beginSignup(page);
   await choose(page, "Under 13");

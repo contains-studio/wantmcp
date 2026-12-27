@@ -226,7 +226,7 @@ for (const [specPath, mockPath, paged] of ROUTES) {
     if (!ok) failures++;
   }
 
-  // The public API keeps the direct sign-in response for existing users and legacy clients.
+  // The public API keeps the direct sign-in response for existing users, including on older clients.
   // When it advertises signup tickets, check both stages against the same mock the UI uses.
   const requestBody = op => ref(op?.requestBody?.content?.["application/json"]?.schema);
   const complete = spec.paths["/auth/complete"]?.post;

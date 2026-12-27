@@ -683,6 +683,8 @@ route("POST", "/auth/verify", ({ body }) => {
   if (body.attempt_id !== undefined && body.attempt_id !== rec.attempt_id) throw invalid("That code is for another sign-in. Ask for a new one.");
   store.codes.delete(email);
   const src = typeof body.src === "string" && /^[a-z0-9_.-]{1,64}$/.test(body.src) ? body.src : null;
+  // As in the local Worker, test fixtures can seed an account without an age step. The
+  // production API disallows new registrations from clients that omit this step.
   if (body.request_age_range === true && !store.users.some(u => u.email === email)) {
     for (const [key, signup] of pendingSignups) {
       if (signup.email === email || signup.expires <= Date.now()) pendingSignups.delete(key);
