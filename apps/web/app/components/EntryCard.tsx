@@ -108,10 +108,12 @@ export function EntryCard({ entry, prices, comments, isLowest, lowestText = "Low
         </div>
 
         <H3 id={titleId} className="font-sans text-[0.98rem] font-semibold leading-snug tracking-normal">
-          <ExtLink href={entry.product_url ?? ""} className="link tap-44 inline-block">
-            {entry.title}
-            <span className="sr-only"> (opens retailer site in a new tab)</span>
-          </ExtLink>
+          {entry.product_url ? (
+            <ExtLink href={entry.product_url} className="link tap-44 inline-block">
+              {entry.title}
+              <span className="sr-only"> (opens retailer site in a new tab)</span>
+            </ExtLink>
+          ) : entry.title}
         </H3>
 
         <PriceBlock price={cur} />

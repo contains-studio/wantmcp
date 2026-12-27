@@ -297,7 +297,7 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
     } else if (m[3]) {
       const persona = personaBySlug(m[3] === "the-want-mcp-vs-todoist" ? "sharelist-vs-todoist" : m[3]);
       if (!persona) throw new Error("no such page");
-      element = <PersonaCard eyebrow={PERSONA_GROUPS[persona.group]} title={persona.h1} />;
+      element = <PersonaCard eyebrow={PERSONA_GROUPS[persona.group]} title={persona.h1} foot={persona.howTo ? persona.card : undefined} />;
     } else {
       // Always anonymous: a private list is not_found here, so it falls back to the generic image.
       const list = await api<ListDetail>(request, `/lists/${encodeURIComponent(m[2])}`, { anonymous: true });

@@ -31,6 +31,8 @@ export interface SampleProduct {
   image?: SampleImage;
   /** Hours since the price was checked (default 3). */
   checkedHoursAgo?: number;
+  /** Availability at the latest check. */
+  inStock?: boolean;
 }
 
 export interface SampleUpdate {
@@ -146,7 +148,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
           source: last ? "retailer_page" : "search",
           source_url: null,
           checked_at: at(ago),
-          in_stock: true,
+          in_stock: last ? (p.inStock ?? true) : true,
           verified: last,
         } as PriceObservation;
       });

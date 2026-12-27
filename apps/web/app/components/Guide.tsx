@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Link } from "react-router";
-import { guideParts, guidePlain, type Guide, type GuideAction } from "~/lib/personas";
+import { guideParts, guidePlain, type Guide, type GuideAction, type GuideSection } from "~/lib/personas";
 
 /** Where a guide's button goes: starting a list goes through sign-in for someone signed out. */
 export function actionHref(a: GuideAction, signedIn: boolean): string {
@@ -73,8 +73,8 @@ export function GuideSections({ guide }: { guide: Guide }) {
 }
 
 /** Structured data: only the questions the page itself asks and answers, in the page's own words. */
-export function guideFaq(guide: Guide): Record<string, unknown> | null {
-  const asked = guide.sections.filter((s) => s.q.endsWith("?"));
+export function guideFaq(sections: GuideSection[]): Record<string, unknown> | null {
+  const asked = sections.filter((s) => s.q.endsWith("?"));
   if (asked.length === 0) return null;
   return {
     "@context": "https://schema.org",

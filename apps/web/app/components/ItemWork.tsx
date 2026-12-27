@@ -296,16 +296,20 @@ export function StatusOptions({
 }
 
 function Links({ links }: { links: string[] | undefined }) {
+  const preview = useContext(PreviewContext);
   if (!links?.length) return null;
   return (
     <ul className="tap-44-list grid gap-1 text-[0.85rem]">
       {links.map((u) => (
         <li key={u} className="flex min-w-0 items-start gap-1.5">
-          {/* Keep adjacent 44px touch targets clear of each other. */}
-          <ExtLink href={u} className="link tap-44 inline-block min-w-0 break-all py-0.5">
-            {u.replace(/^https:\/\/(www\.)?/, "")}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </ExtLink>
+          {preview && /^https:\/\/example\.(com|org)\//.test(u) ? (
+            <span className="break-all text-ink-3">{u.slice("https://".length)}</span>
+          ) : (
+            <ExtLink href={u} className="link tap-44 inline-block min-w-0 break-all py-0.5">
+              {u.replace(/^https:\/\/(www\.)?/, "")}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </ExtLink>
+          )}
         </li>
       ))}
     </ul>

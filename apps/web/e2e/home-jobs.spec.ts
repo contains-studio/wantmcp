@@ -10,6 +10,7 @@ const section = (page: import("@playwright/test").Page) => page.locator("section
 // The pages in the /for index, from their own files.
 const DIR = new URL("../content/personas/", import.meta.url);
 const INDEXED = readdirSync(DIR)
+  .filter((file) => /^[a-z0-9]+(-[a-z0-9]+)*\.ts$/.test(file))
   .map((f) => readFileSync(new URL(f, DIR), "utf8"))
   .filter((s) => /index: true/.test(s))
   .map((s) => ({ label: /label: "([^"]+)"/.exec(s)![1]!, card: /card: "([^"]+)"/.exec(s)![1]! }));

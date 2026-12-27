@@ -1,18 +1,17 @@
 /**
- * The /for pages: 71 personas, each with three sample lists in US terms. Static data in
- * content/personas; this checks what can be checked mechanically. Five of them are guides: pages
- * that answer a question people search for and name other products.
+ * The /for pages each have three sample lists. Some add first-party instructions or a guide
+ * comparing products with links to the sources.
  */
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { UK_SPELLINGS } from "./spelling.ts";
-import { guideParts, guidePlain, guideSources, personaPath, type Persona } from "./personas.ts";
+import { guideParts, guidePlain, guideSources, isPersonaFile, personaPath, relatedPersonas, type Persona } from "./personas.ts";
 import { CHECKED, SRC } from "./sources.ts";
-import type { SampleListSpec } from "./samples.ts";
+import { buildSample, type SampleListSpec } from "./samples.ts";
 
 const DIR = new URL("../../content/personas/", import.meta.url);
-const files = readdirSync(DIR).filter((f) => f.endsWith(".ts"));
+const files = readdirSync(DIR).filter(isPersonaFile);
 const personas: Persona[] = await Promise.all(files.map(async (f) => (await import(new URL(f, DIR).href)).default as Persona));
 
 /** Real retailers, brands and marketplaces: never paired with an invented price (matched as whole words). */
@@ -36,12 +35,15 @@ const texts = (l: SampleListSpec): string[] => [
   l.description ?? "",
   ...l.items.flatMap((i) => [i.want, i.details ?? "", i.doneNote ?? "", ...(i.products ?? []).flatMap((p) => [p.title, p.store, p.note ?? "", p.coupon ?? ""]), ...(i.updates ?? []).flatMap((u) => [u.title, u.body, ...(u.links ?? [])])]),
 ];
-const pageTexts = (p: Persona) => [p.title, p.description, p.h1, p.intro, p.label, ...texts(p.lists.shopping), ...texts(p.lists.tasks), ...texts(p.lists.research)];
+const pageTexts = (p: Persona) => [
+  p.title, p.description, p.h1, p.intro, p.label, ...texts(p.lists.shopping), ...texts(p.lists.tasks), ...texts(p.lists.research),
+  ...(p.howTo ? [p.howTo.prompt, ...p.howTo.questions.flatMap(({ q, a }) => [q, a])] : []),
+];
 
-test("71 personas, each file named after its slug", () => {
-  assert.equal(personas.length, 71);
+test("each page has one slug filename and a distinct position", () => {
+  assert.equal(isPersonaFile("my-list 2.ts"), false);
   for (const [i, p] of personas.entries()) assert.equal(`${p.slug}.ts`, files[i]);
-  assert.deepEqual([...personas.map((p) => p.order)].sort((a, b) => a - b), Array.from({ length: 71 }, (_, i) => i + 1));
+  assert.deepEqual(personas.map((p) => p.order).sort((a, b) => a - b), personas.map((_, i) => i + 1));
 });
 
 test("slugs, titles, headings and descriptions are unique", () => {
@@ -106,9 +108,54 @@ test("every list names a current layout (no retired Cards, no occasion without a
     }
 });
 
-test("53 pages are indexed; the 18 not yet served stay out", () => {
-  assert.equal(personas.filter((p) => p.index).length, 53);
+test("61 pages are indexed and the 18 held pages stay out", () => {
+  assert.equal(personas.filter((p) => p.index).length, 61);
   assert.equal(personas.filter((p) => !p.index).length, 18);
+});
+
+test("first-party examples have short, distinct answers, usable prompts and three editorial links", () => {
+  const pages = personas.filter((p) => p.howTo);
+  assert.equal(pages.length, 8);
+  const seen = new Set<string>();
+  for (const p of pages) {
+    const { questions, prompt, related } = p.howTo!;
+    assert.ok(p.index && !p.guide, p.slug);
+    assert.ok(`${p.title} · ShareList`.length <= 60 && p.description.length <= 155 && p.intro.length <= 170, p.slug);
+    assert.ok(prompt.trim() && prompt.length <= 250 && questions.length === 4, p.slug);
+    for (const { q, a } of questions) {
+      const answer = guidePlain(a);
+      assert.ok(q.endsWith("?") && q.length <= 70 && answer.trim() && answer.length <= 220, `${p.slug}: ${q}`);
+      for (const part of guideParts(a)) {
+        if (part.href) assert.match(part.href, /^\/(?!\/)/, `${p.slug}: instructions must link to a page on this site`);
+      }
+      for (const line of [q, answer]) {
+        assert.ok(!seen.has(line), `repeated: ${line}`);
+        seen.add(line);
+      }
+    }
+    assert.equal(new Set(related).size, 3);
+    assert.deepEqual(relatedPersonas(p, personas).map((r) => r.slug), related, p.slug);
+  }
+});
+
+test("related links reach every indexed page and never surface held pages", () => {
+  const pages = personas.filter((p) => p.index).sort((a, b) => a.order - b.order);
+  const reached = new Set<string>();
+  for (const p of pages) {
+    const links = relatedPersonas(p, personas);
+    assert.equal(new Set(links).size, p.guide ? 4 : 3, p.slug);
+    for (const link of links) {
+      assert.ok(link.index && link.slug !== p.slug, p.slug);
+      reached.add(link.slug);
+    }
+  }
+  assert.deepEqual(reached, new Set(pages.map((p) => p.slug)));
+});
+
+test("the stock comparison shows different availability for the same size at two stores", () => {
+  const p = personas.find((p) => p.slug === "back-in-stock-alerts")!;
+  const { items } = buildSample(p.lists.shopping);
+  assert.deepEqual(items[0].entries.map((e) => e.current_price?.in_stock), [true, false]);
 });
 
 const guides = personas.filter((p) => p.guide);

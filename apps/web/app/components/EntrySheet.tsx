@@ -137,10 +137,12 @@ export function EntrySheet({
                   {/* Two title lines at most, the tag inline after it: about four products per phone screen. */}
                   {/* The whole name, wrapping (clean-eyes review T1: names cut mid-word on a phone). */}
                   <span className="sheet-title">
-                    <ExtLink href={e.product_url ?? ""} className="link">
-                      {e.title}
-                      <span className="sr-only"> (opens retailer site in a new tab)</span>
-                    </ExtLink>
+                    {e.product_url ? (
+                      <ExtLink href={e.product_url} className="link">
+                        {e.title}
+                        <span className="sr-only"> (opens retailer site in a new tab)</span>
+                      </ExtLink>
+                    ) : e.title}
                     {e.id === boughtId && <span className="stamp ml-1.5 align-middle text-[0.6rem]">Bought</span>}
                     {e.id === lowestId && e.id !== boughtId && (
                       <span className="lowest ml-1.5 align-middle text-[0.6rem]" title={lowestText === "Lowest verified" ? LOWEST_VERIFIED_NOTE : undefined}>
