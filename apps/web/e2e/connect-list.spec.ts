@@ -80,7 +80,7 @@ test("a key app: signed out says sign in to fill it; signed in makes the key rig
 
 test("/connect says what each app's check covers: ChatGPT's plans up front, what partly means, and not yet checked", async ({ page }) => {
   await page.goto("/connect?app=chatgpt");
-  await expect(page.locator("#steps").getByText(/full MCP support on ChatGPT web for Business, Enterprise and Edu/)).toBeVisible();
+  await expect(page.locator("#steps").getByText(/full MCP support on the web for Business, Enterprise and Edu/)).toBeVisible();
   await page.goto("/connect?app=openclaw");
   await expect(page.getByText("Partly checked 24 Nov 2026")).toBeVisible();
   await expect(page.getByText("Sign-in and posting not tested yet.")).toBeVisible();
