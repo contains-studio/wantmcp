@@ -44,6 +44,8 @@ export function resetMockStore() {
   seedAll();
   // State the store doesn't hold.
   unsubscribed.clear();
+  pendingSignups.clear();
+  privateAgeRanges.clear();
 }
 
 // ---------- helpers
@@ -666,6 +668,9 @@ route("POST", "/auth/code", ({ body }) => {
   return new Response(JSON.stringify({ attempt_id: attemptId }), { status: 200, headers: { "content-type": "application/json", "x-dev-login-code": MOCK_LOGIN_CODE } });
 });
 
+const pendingSignups = new Map<string, { email: string; optIn: boolean; src: string | null; expires: number }>();
+const privateAgeRanges = new Map<string, string>();
+
 route("POST", "/auth/verify", ({ body }) => {
   const email = text("email", body.email, 254, true).toLowerCase();
   const code = text("code", body.code, 12, true);
@@ -677,18 +682,45 @@ route("POST", "/auth/verify", ({ body }) => {
   // The attempt from POST /auth/code; a verify without it is still accepted during the transition.
   if (body.attempt_id !== undefined && body.attempt_id !== rec.attempt_id) throw invalid("That code is for another sign-in. Ask for a new one.");
   store.codes.delete(email);
+  const src = typeof body.src === "string" && /^[a-z0-9_.-]{1,64}$/.test(body.src) ? body.src : null;
+  // As in the local Worker, test fixtures can seed an account without an age step. The
+  // production API disallows new registrations from clients that omit this step.
+  if (body.request_age_range === true && !store.users.some(u => u.email === email)) {
+    for (const [key, signup] of pendingSignups) {
+      if (signup.email === email || signup.expires <= Date.now()) pendingSignups.delete(key);
+    }
+    const signup_token = randomToken(120);
+    pendingSignups.set(signup_token, { email, optIn: body.updates_opt_in === true, src, expires: Date.now() + 600_000 });
+    return { age_required: true, signup_token };
+  }
+  return finishLogin(email, body.updates_opt_in === true, src);
+});
+
+route("POST", "/auth/complete", ({ body }) => {
+  const token = String(body.signup_token ?? "");
+  const pending = pendingSignups.get(token);
+  const age = body.age_range;
+  pendingSignups.delete(token);
+  if (!pending || pending.expires <= Date.now()) throw invalid("Sign-up expired.");
+  if (typeof age !== "string" || !["under_13", "13_15", "16_17", "18_plus"].includes(age)) throw invalid("Choose your age range.");
+  if (age === "under_13") throw new HttpError(403, "forbidden", "Account unavailable.");
+  if (store.users.some(u => u.email === pending.email)) throw invalid("Sign in again.");
+  return finishLogin(pending.email, pending.optIn, pending.src, age);
+});
+
+function finishLogin(email: string, optIn: boolean, src: string | null, age?: string) {
   // As the API: the choice applies only to the account this call creates; an existing account's is never changed here.
   let user = store.users.find((u) => u.email === email);
   const created = !user;
   if (!user) {
-    const src = typeof body.src === "string" && /^[a-z0-9_.-]{1,64}$/.test(body.src) ? body.src : null;
-    user = { id: newId("usr"), email, handle: newHandle(), updates_opt_in: body.updates_opt_in === true, created_at: nowIso(), signup_src: src };
+    user = { id: newId("usr"), email, handle: newHandle(), updates_opt_in: optIn, created_at: nowIso(), signup_src: src };
     store.users.push(user);
+    if (age) privateAgeRanges.set(user.id, age);
   }
   const token = "mock_sess_" + randomToken(32);
   store.sessions.set(token, user.id);
   return { token, user: userSelf(user), created };
-});
+}
 
 // Server SPEC 37: a one-time pass from this session to the OAuth sign-in pages, and (37.2) a pass redeemed for a session.
 const handoffs = new Map<string, { userId: string; state: string; expires: number }>();
@@ -760,6 +792,7 @@ route("DELETE", "/me", ({ caller }) => {
   const { user } = requireSession(caller);
   store.users = store.users.filter((u) => u.id !== user.id);
   for (const [t, uid] of store.sessions) if (uid === user.id) store.sessions.delete(t);
+  privateAgeRanges.delete(user.id);
   return userSelf(user);
 });
 

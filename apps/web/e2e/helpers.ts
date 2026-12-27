@@ -8,14 +8,19 @@ let n = 0;
 export const freshEmail = (tag: string) => `e2e-${tag}-${Date.now().toString(36)}-${n++}@example.com`;
 
 /**
- * Sign in for a test that is about something else: the login page's own two posts, made as requests (they share the
+ * Sign in for a test that is about something else: the login page's own posts, made as requests (they share the
  * page's cookies), then /app. Signing in through the page itself is tested where it is the subject (auth-and-lists,
  * login-code, optin, signin, claim, no-js-prg); see signInThroughPage.
  */
 export async function signIn(page: Page, email: string) {
   const ask = await page.request.post("/login?next=%2Fapp", { form: { email, next: "/app", updates_opt_in: "on" } });
   expect(ask.ok(), `sign-in code for ${email}: ${ask.status()}`).toBe(true);
-  const done = await page.request.post("/login?next=%2Fapp", { form: { intent: "verify", email, code: MOCK_CODE, next: "/app", updates_opt_in: "on" }, maxRedirects: 0 });
+  let done = await page.request.post("/login?next=%2Fapp", { form: { intent: "verify", email, code: MOCK_CODE, next: "/app", updates_opt_in: "on" }, maxRedirects: 0 });
+  if (done.headers().location?.startsWith("/login?finish=1")) {
+    const signup = (await page.context().cookies()).find(c => c.name === "wm_signup");
+    expect(signup?.httpOnly).toBe(true);
+    done = await page.request.post(done.headers().location, { form: { intent: "complete", signup_id: signup!.value.split(":")[0], age_range: "18_plus", next: "/app" }, maxRedirects: 0 });
+  }
   expect(done.status(), `sign-in for ${email}`).toBeGreaterThanOrEqual(300);
   expect(done.status(), `sign-in for ${email}`).toBeLessThan(400);
   await page.goto("/app");
@@ -39,10 +44,18 @@ export async function enterCode(page: Page, code: string) {
   const field = page.getByLabel("Code");
   // The code page first: evaluating while "Email me a code" is still navigating throws (execution context destroyed).
   await field.waitFor();
+  const login = new URL(page.url()).pathname === "/login";
   const js = await page.evaluate(() => "__reactRouterContext" in window);
   if (js) await expect.poll(() => field.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
   await field.fill(code);
   if (!js) await page.getByRole("button", { name: "Sign in" }).click();
+  if (login && code === MOCK_CODE) {
+    await page.waitForURL(url => url.pathname !== "/login" || url.searchParams.has("finish"));
+    if (new URL(page.url()).searchParams.get("finish") === "1") {
+      await page.getByRole("radio", { name: "18 or older" }).check();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+    }
+  }
 }
 
 /** Confirm every confirm() dialog (removing, revoking, making public). */

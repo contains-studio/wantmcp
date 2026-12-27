@@ -1,7 +1,7 @@
 import { siteShareImage } from "~/lib/share-image";
 import { Link } from "react-router";
 import type { Route } from "./+types/privacy";
-import { ContactLink, LegalPage, ROUTINES_UPDATED_DATE } from "~/components/Legal";
+import { ContactLink, LegalPage } from "~/components/Legal";
 import { siteOrigin } from "~/lib/config.server";
 import { getUser } from "~/lib/auth.server";
 import { fieldsOn } from "~/lib/fields";
@@ -12,7 +12,7 @@ import { routinesLaunched } from "~/lib/routines.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
   // SPEC 20.10 & 30.14: gated paragraphs appear only once launched for this reader: a signed-in reader from GET /me,
-  // anyone else from whether they are launched for everyone. The page's "updated" date follows routines.
+  // anyone else from whether they are launched for everyone.
   const user = await getUser(request).catch(() => null);
   const [routines, fields] = user
     ? [!!routinesOn(user), fieldsOn(user)]
@@ -38,7 +38,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
   const { user } = useRootData();
   const accountHref = (hash = "") => (user ? `/app/account${hash}` : `/login?next=${encodeURIComponent(`/app/account${hash}`)}`);
   return (
-    <LegalPage title="Privacy" updated={loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}>
+    <LegalPage title="Privacy" notice={<>We’ve added details about <a className="link" href="#age">age ranges</a>, Apple sign-in, notifications and service logs.</>}>
       <p>
         ShareList (sharelist.app) is run by Contains Studio. This page explains, in plain language, what we collect, what is public and
         what you can do about it. Questions: <ContactLink />.
@@ -55,7 +55,20 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           unsubscribe link in any of them, or write to <a href="mailto:hello@sharelist.app" className="link">hello@sharelist.app</a>.
         </li>
         <li>
-          <strong>What you and your agents post:</strong> lists, items, products, prices, updates, answers, comments and files.
+          <strong>Sign in with Apple.</strong> On iPhone and iPad, you can use Apple to sign in. Apple gives us an account identifier and, when you first
+          connect, your email address or an Apple relay address. We use these to recognize you and keep your account secure. We store the identifier in
+          hashed form and encrypt the credential used to disconnect your account from Apple.
+        </li>
+        <li id="age">
+          <strong>Your age range.</strong> Where the law requires it, the app asks your device for your age range when it opens.
+          If we don’t have a range when you create an account, we ask which group you’re in. The groups are under 13, 13 to 15, 16 to 17, and 18 or older.
+          We use the range to check account eligibility and apply age rules. We store it privately with your account, along with its source and the date we received it.
+          We don’t ask for your birthday or exact age. People on your lists and connected agents can’t see your age range.
+          To ask about your information, contact <ContactLink />.
+        </li>
+        <li>
+          <strong>What you and your agents post:</strong> lists, items, products, prices, updates, answers, comments and files, including photos, saved places,
+          purchase records and receipts you add.
         </li>
         {loaderData.fields && (
           <li>
@@ -77,6 +90,15 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         </li>
         <li>
           <strong>Technical data</strong> such as IP addresses, used to limit abuse (for example, how many sign-in codes can be requested).
+        </li>
+        <li>
+          <strong>Optional iPhone and iPad alerts.</strong> When you enable Inbox alerts, we link an installation identifier and an Apple notification token
+          to your session. Apple delivers a generic notification without your list content. You can turn off alerts in the app. Removing the session also
+          removes its registration.
+        </li>
+        <li>
+          <strong>Service logs.</strong> Cloudflare processes API request details, including URLs that can contain public list searches, network information,
+          request times and errors. We use these to run the service, troubleshoot problems and measure performance. These logs are separate from page view counts.
         </li>
       </ul>
 
@@ -126,7 +148,10 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 
       <h2>How long we keep things</h2>
       <ul>
-        <li>Your account and your lists are kept until you delete them.</li>
+        <li>
+          We keep your account, its age range and your lists until you delete them. When you delete your account, we remove its age range and
+          disconnect Apple sign-in. If Apple is unavailable, we retry for up to seven days and clear the encrypted credential during hourly cleanup.
+        </li>
         <li>
           Deleting your account removes the account, its email address, the lists only you own and its connected agents and write keys. A
           list you own with someone else stays with them.

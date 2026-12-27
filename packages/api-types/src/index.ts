@@ -22,13 +22,17 @@ export type ActorRef =
   // anonymous outside agent, name is self-reported and unverified; or (SPEC 20.10) a routine, named by its name
   | { kind: "outside"; name: string | null; routine?: { id: string; kind: RoutineKind; key_holder: string; name_by?: RoutineNameBy } };
 
-/** POST /auth/verify. updates_opt_in applies only when this call creates the account (`created`). */
+/** POST /auth/verify or /auth/complete. updates_opt_in applies only when the account is created. */
 export interface VerifyResult {
   token: string;
   user: UserSelf;
   /** True only for the sign-in that made the account. Absent from older API builds. */
   created?: boolean;
 }
+
+/** With request_age_range enabled only new accounts without a range need a second step. */
+export type PendingSignup = { age_required: true; signup_token: string };
+export type SignupAgeRange = "under_13" | "13_15" | "16_17" | "18_plus";
 
 export type AccountTheme = "stickerbook" | "market-pad" | "project-tabs" | "field-journal" | "aqua-splash" | "grape-soda" | "cobalt" | "firefly";
 export type AppearanceMode = "system" | "light" | "dark";

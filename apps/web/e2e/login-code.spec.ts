@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshEmail, MOCK_CODE, resetMock } from "./helpers";
+import { DEMO, MOCK_CODE, resetMock } from "./helpers";
 
 // Every file starts from the mock's seed, whatever ran before it (and a retry starts clean too).
 test.beforeAll(resetMock);
@@ -8,7 +8,8 @@ test.beforeAll(resetMock);
 
 async function toCodeStep(page: Page) {
   await page.goto("/login?next=/app");
-  await page.getByLabel("Email", { exact: true }).fill(freshEmail("code"));
+  // Code submission for an existing account. New-account completion is tested in signup-age.
+  await page.getByLabel("Email", { exact: true }).fill(DEMO);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect(page.getByText("It works for 10 minutes. It's sent when you've typed all six digits.")).toBeVisible();

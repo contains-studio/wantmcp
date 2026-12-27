@@ -54,7 +54,7 @@ export function clearSessionCookie(request: Request): string {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
 }
 
-export { safeNext } from "./url";
+export { safeNext } from "./url.ts";
 
 /**
  * Reject cross-site form posts. SameSite=Lax already keeps the cookie off them;
@@ -173,6 +173,28 @@ export function clearAttemptCookie(request: Request): string {
 export function getAttemptId(request: Request): string | null {
   const t = readCookie(request, ATTEMPT_COOKIE);
   return t && /^[A-Za-z0-9_-]{1,200}$/.test(t) ? t : null;
+}
+
+// A verified address can finish signup for ten minutes. Only an unrelated form id
+// reaches HTML, so an older tab cannot finish a newer tab's registration.
+const SIGNUP = "wm_signup";
+// The longest verified email, including multi-byte characters, can make a 2440-byte
+// ticket. Leave room for its UUID and cookie attributes below the browser limit.
+const validSignupToken = (token: string) => /^[A-Za-z0-9_.-]{100,3000}$/.test(token);
+
+export function signupCookie(request: Request, token: string): string {
+  if (typeof token !== "string" || !validSignupToken(token)) throw new Response("Sign-up was interrupted.", { status: 502 });
+  return SIGNUP + "=" + crypto.randomUUID() + ":" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=600" + secureFlag(request);
+}
+
+export function pendingSignup(request: Request) {
+  const [formId, token, ...extra] = (readCookie(request, SIGNUP) ?? "").split(":");
+  if (extra.length || !/^[a-f0-9-]{36}$/.test(formId) || !token || !validSignupToken(token)) return null;
+  return { formId, token };
+}
+
+export function clearSignupCookie(request: Request): string {
+  return SIGNUP + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" + secureFlag(request);
 }
 
 /**
