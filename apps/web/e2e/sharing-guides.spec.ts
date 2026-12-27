@@ -20,10 +20,13 @@ test.describe("public sharing guides with JavaScript off", () => {
     const paths = apps.map((a) => a.path);
     expect(new Set(paths).size).toBe(25);
     await expect(page.locator('#apps ul a[target="_blank"]')).toHaveCount(25);
-    expect(urls.filter((url) => /^\/share(?:$|\/)/.test(url))).toEqual(["/share", ...paths]);
+    const sharingUrls = urls.filter((url) => /^\/share(?:$|\/)/.test(url));
+    expect(sharingUrls.slice(0, 27)).toEqual(["/share", ...paths, "/share/pairs"]);
+    expect(new Set(sharingUrls).size).toBe(27 + 325);
     expect(xml).not.toContain("/share?");
     const agents = await (await request.get("/llms.txt")).text();
     expect(agents).toContain("/share#apps");
+    expect(agents).toContain("/share/pairs");
     expect(agents).toContain("A member’s agent cannot");
     expect(agents).not.toContain("Both need your own account key");
     const directory = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text)).find((item) => item["@type"] === "CollectionPage");
@@ -34,6 +37,7 @@ test.describe("public sharing guides with JavaScript off", () => {
       chatgpt: "https://chatgpt.com/plugins",
       mistral: "https://chat.mistral.ai/connections",
       perplexity: "https://www.perplexity.ai/plugins",
+      instinct: "https://app.instinct.com/workspace",
       "copilot-studio": "https://copilotstudio.microsoft.com/",
     };
     for (const { path, name } of apps) {

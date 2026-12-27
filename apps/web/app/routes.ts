@@ -39,6 +39,7 @@ export default [
   route("claim", "routes/claim-resume.tsx"),
   route("claim/:token", "routes/claim.tsx"),
   route("unsubscribe/:token", "routes/unsubscribe.tsx"),
+  route("share/pairs", "routes/share-pairs.tsx"),
   route("share/:app?", "routes/share.tsx"),
   route("connect", "routes/connect.tsx"),
   route("connect/key", "routes/connect-key.tsx"),

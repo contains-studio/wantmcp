@@ -410,7 +410,7 @@ const CLIENT_STEPS = {
     steps: (c) => (
       <Steps>
         <li>
-          In Claude, open <strong>Customize › Connectors</strong> and select <strong>Add custom connector</strong>.
+          In Claude, open <strong>Customize › Connectors</strong>, choose <strong>+ Add</strong> and select <strong>Add custom connector</strong>.
         </li>
         <li>
           Enter the server URL and press <strong>Continue</strong>.

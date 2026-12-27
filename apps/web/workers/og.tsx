@@ -11,6 +11,7 @@
 import mark from "../../../assets/handshake.svg?raw";
 import { formatOf } from "../app/lib/formats";
 import { DIRECTORY } from "../app/lib/sharing.server";
+import { pairFromSlug, PAIRS } from "../app/lib/pair-pages.server";
 import { GUIDES, HUB } from "../app/lib/sharing-guides.server";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
@@ -292,6 +293,11 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
     let element: React.ReactElement;
     if (m[1] === "home") {
       element = <HomeCard />;
+    } else if (m[5] === "pairs") {
+      element = <PersonaCard eyebrow="Sharing guides" title="Share lists between AI agents" foot={`${PAIRS.length} agent pairs for you and your friends`} />;
+    } else if (m[5] && pairFromSlug(m[5])) {
+      const pair = pairFromSlug(m[5])!;
+      element = <PersonaCard eyebrow="Agent pairs" title={pair.title} foot={`Try it with a friend · ${pair.example}`} />;
     } else if (m[1] === "share" || m[5]) {
       const app = DIRECTORY.find((a) => a.id === m[5]);
       if (m[5] && !app) throw new Error("no such guide");

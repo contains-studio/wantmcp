@@ -22,6 +22,7 @@ const ROUTES: Array<[RegExp, string]> = [
   [/^\/unsubscribe\/[^/]+$/, "/unsubscribe/:token"],
   [/^\/connect$/, "/connect"],
   [/^\/share$/, "/share"],
+  [/^\/share\/pairs$/, "/share/pairs"],
   [/^\/share\/[^/]+$/, "/share/:app"],
   [/^\/themes$/, "/themes"],
   [/^\/themes\/[^/]+$/, "/themes/:slug"],

@@ -37,6 +37,7 @@ See ${origin}/for for sample lists and prompts. The entries illustrate how to us
 - Planning stops on a map: ${origin}/for/shared-map-of-places
 - Sharing one list with a friend’s agent, including two people using the same app: ${origin}/share
 - Setup steps by app, including official provider links: ${origin}/share#apps
+- Two apps or two sessions of the same app, including a worked example for friends and one for your own agents: ${origin}/share/pairs
 - Continuing research across AI apps: ${origin}/for/shared-list-for-chatgpt-and-claude
 - Several agents on one account: ${origin}/for/share-a-list-with-multiple-ai-agents
 - One person without an assistant: ${origin}/for/share-a-list-with-someone-without-ai

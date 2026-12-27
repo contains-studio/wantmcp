@@ -1,11 +1,12 @@
-import { Form, Link, useLocation, useNavigation } from "react-router";
+import { Form, Link, redirect, useLocation, useNavigation } from "react-router";
 import type { Route } from "./+types/share";
-import { BrandArt } from "~/components/BrandLogo";
-import { ConnectionLinks, InstallLink } from "~/components/ConnectionLinks";
+import { AppName, Setup } from "~/components/ShareSetup";
+import { PairGuide, pairMeta } from "~/components/PairGuide";
+import { findPair, pairFromSlug, pairPage, pairingLinks, pairPath } from "~/lib/pair-pages.server";
+import { startPairExample } from "~/lib/start-pair.server";
 import { CopyButton } from "~/components/CopyButton";
 import { guideFaq } from "~/components/Guide";
 import { formatSticker, Sticker, StickerHeading } from "~/components/Sticker";
-import { agentMark } from "~/lib/brands";
 import { mcpUrl, siteOrigin } from "~/lib/config.server";
 import { useHydrated } from "~/lib/hooks";
 import { personaBySlug } from "~/lib/personas.server";
@@ -17,11 +18,16 @@ import { buildRoles, connectionCard, DIRECTORY, examplePlan, handoffQuestion, pl
 
 export function loader({ request, params }: Route.LoaderArgs) {
   const app = params.app;
-  if (app !== undefined && !isNamedApp(app)) throw new Response("Not found", { status: 404 });
   const origin = siteOrigin(request);
   const mcp = mcpUrl();
-  const page = app ? GUIDES[app] : HUB;
   const query = new URL(request.url).searchParams;
+  if (app !== undefined && !isNamedApp(app)) {
+    const pair = pairFromSlug(app);
+    if (!pair) throw new Response("Not found", { status: 404 });
+    if (app !== pair.slug) throw redirect(pairPath(pair, true, query.get("view") === "friend"), 301);
+    return pairPage(pair, query, origin, mcp);
+  }
+  const page = app ? GUIDES[app] : HUB;
   const plan = readPlan(query, app);
   const joining = plan.mode === "friends" && query.get("view") === "friend";
   const examples = EXAMPLE_IDS.map((id) => {
@@ -31,6 +37,7 @@ export function loader({ request, params }: Route.LoaderArgs) {
   });
   const sample = examples.find((s) => s.id === plan.list)!;
   const roles = buildRoles(plan, sample.title, sample.format, mcp);
+  const selected = plan.third === "skip" ? findPair(plan.you, plan.with) : undefined;
   const presets = [
     { label: "Same app", to: planPath(examplePlan("seats")) },
     { label: "One friend without AI", to: planPath(examplePlan("sale")) },
@@ -38,7 +45,9 @@ export function loader({ request, params }: Route.LoaderArgs) {
     { label: "My three agents", to: planPath(examplePlan("movie")) },
   ];
   return {
-    origin, mcp, directory: DIRECTORY, examples, sample, roles, plan, presets,
+    kind: "planner" as const, origin, mcp, directory: DIRECTORY, examples, sample, roles, plan, presets,
+    pairLinks: app ? pairingLinks(app) : [],
+    selectedPair: selected && { name: selected.name, to: pairPath(selected, selected.a !== plan.you, joining) + "#" + plan.mode },
     path: app ? `/share/${app}` : "/share",
     primary: app ? connectionCard(app, mcp) : null,
     title: page.title, answer: page.answer,
@@ -51,12 +60,17 @@ export function loader({ request, params }: Route.LoaderArgs) {
   };
 }
 
-export function headers() {
-  return { "Cache-Control": "public, max-age=300, s-maxage=3600" };
+export function action({ request, params }: Route.ActionArgs) {
+  return startPairExample(request, params.app);
+}
+
+export function headers({ actionHeaders }: Route.HeadersArgs) {
+  return { "Cache-Control": actionHeaders.get("Cache-Control") ?? "public, max-age=300, s-maxage=3600" };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Not found · ShareList" }, { name: "robots", content: "noindex" }];
+  if (loaderData.kind === "pair") return pairMeta(loaderData);
   const { title, answer, questions, path, origin, directory, primary } = loaderData;
   const url = origin + path;
   const image = `${origin}/og${path}.png?v=1`;
@@ -93,38 +107,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-type Data = Route.ComponentProps["loaderData"];
-type App = NonNullable<Data["primary"]>;
-
-function AppName({ name }: { name: string }) {
-  const mark = agentMark(name);
-  return (
-    <span className="inline-flex min-w-0 items-center gap-2">
-      {mark && <span className="inline-flex shrink-0 text-[1.25em]" aria-hidden="true"><BrandArt art={mark} /></span>}
-      {name}
-    </span>
-  );
-}
-
-function Setup({ app, mcp, compact = false }: { app: App; mcp: string; compact?: boolean }) {
-  const hydrated = useHydrated();
-  return (
-    <div className="grid min-w-0 gap-3">
-      <p>{app.setup}</p>
-      {!app.manual && (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 select-all break-all font-mono text-[0.84rem]">{mcp}</code>
-          {hydrated && <CopyButton text={mcp} label="Copy URL" ariaLabel={`Copy URL for ${app.name}`} className="btn btn-sm" />}
-        </div>
-      )}
-      <InstallLink link={app.install} />
-      <ConnectionLinks connection={app} skipFirst={compact} />
-      {!app.manual && <Link to={app.steps} className="link flex min-h-11 w-fit items-center text-sm">
-        {app.id === "other" ? "ShareList setup for other MCP apps" : `ShareList setup for ${app.name}`}
-      </Link>}
-    </div>
-  );
-}
+type Data = Extract<Route.ComponentProps["loaderData"], { kind: "planner" }>;
 
 function Picker({ data }: { data: Data }) {
   const { plan, examples, directory } = data;
@@ -274,6 +257,11 @@ function Plan({ data }: { data: Data }) {
       </div>
       {roles.some((r) => r.prompt) && <p className="text-ink-2">Using an existing list? Replace “{sample.title}” in each prompt with its title. If an app can’t post, add the result yourself.</p>}
       <Roles data={data} />
+      {data.selectedPair && (
+        <Link to={data.selectedPair.to} className="link flex min-h-11 w-fit items-center">
+          More examples for {data.selectedPair.name}
+        </Link>
+      )}
       <div className="grid items-center gap-4 border-y border-line py-5 sm:grid-cols-[1fr_auto] sm:gap-8">
         <div className="grid max-w-[65ch] gap-1">
           <h3 className="font-semibold">{friends ? "Finish together" : "Make your decision"}</h3>
@@ -289,7 +277,11 @@ function Plan({ data }: { data: Data }) {
   );
 }
 
-export default function Share({ loaderData: data }: Route.ComponentProps) {
+export default function Share({ loaderData, actionData }: Route.ComponentProps) {
+  return loaderData.kind === "pair" ? <PairGuide page={loaderData} error={actionData} /> : <Planner data={loaderData} />;
+}
+
+function Planner({ data }: { data: Data }) {
   const { primary, title, answer, questions, directory, examples, presets } = data;
   const { search } = useLocation();
   return (
@@ -306,6 +298,9 @@ export default function Share({ loaderData: data }: Route.ComponentProps) {
             {primary && <Link to={data.pickerPath} className="btn btn-want">Choose a friend’s app</Link>}
             {primary && <Link to={{ search, hash: "#plan" }} className="link flex min-h-11 items-center">See an example</Link>}
             <Link to={primary ? "/share#apps" : { search, hash: "#apps" }} className="link flex min-h-11 items-center">Browse all {directory.length} apps</Link>
+            <Link to={primary ? { search, hash: "#pairs" } : "/share/pairs"} className="link flex min-h-11 items-center">
+              {primary ? `Pair ${primary.name} with another app` : "Browse agent pairs"}
+            </Link>
             <Link to={{ search, hash: "#questions" }} className="link flex min-h-11 items-center">How sharing works</Link>
           </div>
         </div>
@@ -349,6 +344,23 @@ export default function Share({ loaderData: data }: Route.ComponentProps) {
           </ul>
           <Link to="/connect?app=other#steps" className="link flex min-h-11 w-fit items-center">Other remote MCP apps</Link>
         </section>
+      )}
+      {primary && (
+        <nav id="pairs" aria-labelledby="pairs-h" className="grid scroll-mt-24 gap-4 border-t border-line pt-6">
+          <h2 id="pairs-h" className="serif text-2xl">Share a list with {primary.name} and another agent</h2>
+          <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+            {data.pairLinks.map((p) => (
+              <li key={p.path}>
+                <Link to={p.path} className="grid min-h-14 content-center gap-1 border-b border-line py-3 hover:underline">
+                  <span className="font-semibold">{p.name}</span>
+                  <span className="text-sm text-ink-2">With a friend · {p.example}</span>
+                  <span className="text-sm text-ink-2">On my own · {p.personal}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link to="/share/pairs" className="link flex min-h-11 w-fit items-center">All agent pairs</Link>
+        </nav>
       )}
       <nav aria-label="More examples" className="grid gap-4 border-t border-line pt-6">
         <h2 className="serif text-2xl">More ways to share a list</h2>

@@ -36,7 +36,7 @@ const records = {
   },
   claude: {
     name: "Claude", status: "confirmed",
-    setup: "Open Connectors, choose Add custom connector and enter the server URL. Continue, check that the sign-in method is OAuth and add ShareList.",
+    setup: "Open Connectors, choose + Add, then Add custom connector. Enter the server URL. Continue, check that the sign-in method is OAuth and add ShareList.",
     links: [
       ["Open Claude Connectors", "https://claude.ai/customize/connectors"],
       ["Add a custom connector", "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp#h_3d1a65aded"],
@@ -64,7 +64,7 @@ const records = {
   },
   muse: {
     name: "Muse", status: "unchecked", manual: true,
-    setup: "Meta describes custom connectors under Settings and Connectors. We couldn’t verify a ShareList server field. Give Muse a public question and add the answer to the list yourself.",
+    setup: "In Settings, open Connectors to see available services. Meta says you can ask Muse to create a custom connector. We couldn’t verify a ShareList server field, so use public details and enter the result yourself.",
     links: [["Meta’s Muse connector instructions", "https://www.meta.com/help/superintelligence/1687253048996149/"]],
   },
   openclaw: {
@@ -120,8 +120,11 @@ const records = {
   },
   instinct: {
     name: "Instinct", status: "unchecked", manual: true,
-    setup: "We couldn’t verify an MCP setup page for Instinct. Text a nonprivate question to Instinct, check its response and update ShareList yourself.",
-    links: [["Instinct service overview", "https://instinct.com/"]],
+    setup: "Open the Instinct workspace or go to Settings and Connectors on mobile. We couldn’t verify an MCP server field. Ask a public question, check the reply and update ShareList yourself.",
+    links: [
+      ["Open Instinct workspace", "https://app.instinct.com/workspace"],
+      ["Instinct’s connected services", "https://instinct.com/privacy-policy#information-from-third-party-platforms-and-services"],
+    ],
   },
   wabi: {
     name: "Wabi", status: "confirmed", checked: "30 Nov 2026",
@@ -163,7 +166,7 @@ export function cursorInstallUrl(mcp: string): string {
 const additional = {
   perplexity: {
     name: "Perplexity", status: "unchecked",
-    setup: "Open Plugins. Choose Add custom, Add MCP connector and Remote. Enter the name and URL. In Advanced, choose OAuth and Streamable HTTP, then review and add the plugin.",
+    setup: "Open Plugins. Choose Add custom, Add MCP connector and Remote. Enter the name and URL. In Advanced, choose OAuth and Streamable HTTP. Review the warning, choose Add as plugin, then Connect if shown.",
     links: [
       ["Open Perplexity Plugins", "https://www.perplexity.ai/plugins"],
       ["Add a remote connector on the web", "https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors"],
@@ -248,9 +251,11 @@ const additional = {
   },
   jetbrains: {
     name: "JetBrains AI Assistant", status: "unchecked", manual: true,
-    setup: "JetBrains shows how to add HTTP servers under Settings, Tools, AI Assistant and Model Context Protocol. We couldn’t verify OAuth sign-in for private lists here. Post reviewed findings by hand.",
+    setup: "In Settings, choose Tools, AI Assistant and Model Context Protocol. We couldn’t verify private ShareList access in this panel. Post findings by hand. If you use Junie inside AI Assistant, its separate setup supports browser sign-in with /mcp authorize sharelist.",
     links: [
       ["JetBrains HTTP setup with screenshots", "https://www.jetbrains.com/help/ai-assistant/mcp.html#connect-to-an-mcp-server"],
+      ["Add a server to Junie", "https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html#add-an-mcp-server-from-json-configuration"],
+      ["Junie sign-in inside AI Assistant", "https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html#oauth-authorization"],
       ["JetBrains OAuth support request", "https://youtrack.jetbrains.com/issue/LLM-25012"],
     ],
   },
