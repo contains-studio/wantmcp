@@ -40,13 +40,14 @@ const SORTS: Array<[string, SheetSort, string]> = [
  * The Sheet's sort, as one compact control (owner review: three pills on their own row read as a third heading). The
  * want puts it on its "Added by" line from 640px and on one short line above the products on a phone.
  */
-export function SheetSortSelect({ value, onChange, saving, label, className = "" }: { value: SheetSort; onChange: (s: SheetSort) => void; saving: boolean; label: string; className?: string }) {
+export function SheetSortSelect({ value, onChange, disabled, saving, label, className = "" }: { value: SheetSort; onChange: (s: SheetSort) => void; disabled: boolean; saving: boolean; label: string; className?: string }) {
   const id = `${value.key}-${value.dir}`;
   return (
     <label className={`sheet-sort ${className}`}>
       <span className="text-ink-3">Sort</span>
       <select
         aria-label={label}
+        disabled={disabled}
         value={id}
         onChange={(e) => onChange(SORTS.find(([k]) => k === e.target.value)![1])}
         className="sheet-sort-select"
@@ -137,10 +138,12 @@ export function EntrySheet({
                   {/* Two title lines at most, the tag inline after it: about four products per phone screen. */}
                   {/* The whole name, wrapping (clean-eyes review T1: names cut mid-word on a phone). */}
                   <span className="sheet-title">
-                    <ExtLink href={e.product_url ?? ""} className="link">
-                      {e.title}
-                      <span className="sr-only"> (opens retailer site in a new tab)</span>
-                    </ExtLink>
+                    {e.product_url ? (
+                      <ExtLink href={e.product_url} className="link">
+                        {e.title}
+                        <span className="sr-only"> (opens retailer site in a new tab)</span>
+                      </ExtLink>
+                    ) : e.title}
                     {e.id === boughtId && <span className="stamp ml-1.5 align-middle text-[0.6rem]">Bought</span>}
                     {e.id === lowestId && e.id !== boughtId && (
                       <span className="lowest ml-1.5 align-middle text-[0.6rem]" title={lowestText === "Lowest verified" ? LOWEST_VERIFIED_NOTE : undefined}>

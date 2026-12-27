@@ -36,7 +36,7 @@ test("/agents redirects to /connect with Wabi right after Instinct, and picking 
   await expect(steps.getByRole("heading", { level: 2, name: "Wabi", exact: true })).toBeVisible();
   await expect(steps.locator("ol > li")).toHaveCount(3);
   await expect(steps).toContainText("Checked 30 Nov 2026");
-  await expect(steps).toContainText("Links checked 30 Nov 2026");
+  await expect(steps).toContainText("Links checked 27 Dec 2026");
   await expect(steps).toContainText("Profile › Connectors › Custom MCP");
   await expect(steps.locator("code.input").first()).toContainText("/mcp");
   await expect(steps.getByRole("link", { name: "Sign in to create a Wabi key" })).toHaveAttribute(

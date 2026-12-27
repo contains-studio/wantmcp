@@ -5,7 +5,7 @@
 import { Sticker } from "./Sticker";
 import { ReactionRow } from "./Reactions";
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { HeadingBase, headingTag } from "./preview";
+import { HeadingBase, headingTag, ListExampleContext } from "./preview";
 import { useFetcher } from "react-router";
 import { formatDateTime, formatDue, hasDueTime } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
@@ -296,16 +296,20 @@ export function StatusOptions({
 }
 
 function Links({ links }: { links: string[] | undefined }) {
+  const sampleLinksAsText = useContext(ListExampleContext);
   if (!links?.length) return null;
   return (
     <ul className="tap-44-list grid gap-1 text-[0.85rem]">
       {links.map((u) => (
         <li key={u} className="flex min-w-0 items-start gap-1.5">
-          {/* Keep adjacent 44px touch targets clear of each other. */}
-          <ExtLink href={u} className="link tap-44 inline-block min-w-0 break-all py-0.5">
-            {u.replace(/^https:\/\/(www\.)?/, "")}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </ExtLink>
+          {sampleLinksAsText && /^https:\/\/example\.(com|org)(\/|$)/.test(u) ? (
+            <span className="break-all text-ink-3">{u.slice("https://".length)}</span>
+          ) : (
+            <ExtLink href={u} className="link tap-44 inline-block min-w-0 break-all py-0.5">
+              {u.replace(/^https:\/\/(www\.)?/, "")}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </ExtLink>
+          )}
         </li>
       ))}
     </ul>

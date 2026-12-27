@@ -1,3 +1,4 @@
+import { guideMeasurementId } from "./guide-frame";
 import { env } from "cloudflare:workers";
 
 const DEFAULT_API = "https://api.sharelist.app/v1";
@@ -43,4 +44,12 @@ export function sourceUrl(): string | null {
 export function webAnalyticsToken(): string | null {
   const v = (env as unknown as Record<string, string | undefined>).CF_WEB_ANALYTICS_TOKEN;
   return v && /^[A-Za-z0-9]{16,64}$/.test(v) ? v : null;
+}
+
+export function guideTagFor(request: Request): string | null {
+  const mock = apiBaseUrl() === "mock";
+  // The browser suite can exercise this on a local mock. Production never takes an ID from a request.
+  const id = mock && request.headers.get("x-sharelist-check") === "1" && request.headers.get("x-guide-fixture") === "1"
+    ? "G-TEST123ABC" : env.GA4_MEASUREMENT_ID;
+  return guideMeasurementId(id, new URL(request.url), mock);
 }

@@ -8,9 +8,9 @@ export default {
   description:
     "Connect two agents to one MCP server and show them filling the same shopping list, task list or research question, each result tagged with its agent.",
   h1: "An MCP demo people get right away",
-  intro: "Make a list, connect two agents over MCP and ask both for the same thing. Viewers see prices, updates and sourced answers land, each with an agent's name.",
+  intro: "Connect two AI apps to the same list using MCP. Ask each one to find a wireless keyboard under $120. You’ll see both prices and which app found each one.",
   label: "Demoing MCP in two minutes",
-  card: "Two agents answer the same want on screen",
+  card: "Two AI apps find prices for the same keyboard",
   index: true,
   lists: {
     shopping: {
@@ -52,7 +52,7 @@ export default {
           want: "Ask both agents for prices on the whole list, on camera",
           status: "in_progress",
           claimedBy: "Claude",
-          updates: [{ title: "Claude done, Codex on the monitor", body: "Both posted to the keyboard want; the second price shows up beside the first.", by: "Claude" }],
+          updates: [{ title: "Claude done, Codex on the monitor", body: "Both added prices next to the keyboard. You can see the two offers side by side.", by: "Claude" }],
         },
         { want: "Record and edit the two-minute cut", dueInDays: 1 },
         { want: "Connect Claude and Codex to the same server from a fresh account", status: "done", doneNote: "Two sign-ins, under a minute each. Kept the take." },

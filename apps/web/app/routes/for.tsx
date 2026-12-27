@@ -43,15 +43,30 @@ export function headers() {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://sharelist.app";
-  const description = "Sample lists for real jobs: big purchases, research, coding agents and more. See what your AI agent can do with each, then start your own.";
+  const title = "Shared list examples for home, work and travel";
+  const description = "Find a grocery list, a group packing checklist or a map to share with friends. Explore shopping, tasks and research with people and AI assistants.";
+  const pages = loaderData?.groups.flatMap((group) => group.pages) ?? [];
   return [
-    { title: "Lists for every kind of job · ShareList" },
+    { title: `${title} · ShareList` },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: `${origin}/for` },
-    { property: "og:title", content: "Lists for every kind of job" },
+    { property: "og:title", content: title },
     { property: "og:description", content: description },
     { property: "og:url", content: `${origin}/for` },
     ...siteShareImage(origin),
+    {
+      "script:ld+json": {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: title,
+        url: `${origin}/for`,
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: pages.length,
+          itemListElement: pages.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.label, url: origin + p.to })),
+        },
+      },
+    },
   ];
 }
 
@@ -66,8 +81,11 @@ export default function ForIndex({ loaderData }: Route.ComponentProps) {
     <div className="wrap grid gap-12 py-12 sm:py-16">
       <header className="book-panel book-lilac grid gap-4">
         <StickerHeading sticker="example-lists" className="display text-[2.25rem] sm:text-[3rem]">Lists for every kind of job</StickerHeading>
-        <p className="text-[1.0625rem] text-ink-2">Each one shows sample lists to buy, to get done and to research, worked on by AI agents.</p>
-        {start}
+        <p className="max-w-[62ch] text-[1.0625rem]">See how to shop together, split up tasks or compare answers. Start a private list, then invite friends or connect an AI assistant.</p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {start}
+          <Link to="/share" className="link flex min-h-11 w-fit items-center">Share a list with your friend’s AI agent</Link>
+        </div>
       </header>
       <div className="grid gap-10 md:grid-cols-2 md:gap-x-12">
         {loaderData.groups.map((g) => (

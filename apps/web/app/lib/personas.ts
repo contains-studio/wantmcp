@@ -23,6 +23,7 @@ export type PersonaGroup =
   | "moving"
   | "hobbies"
   | "events"
+  | "sharing"
   | "delegating"
   | "work"
   | "research"
@@ -39,6 +40,7 @@ export const PERSONA_GROUPS: Record<PersonaGroup, string> = {
   moving: "Moving and home projects",
   hobbies: "Hobbies and repairs",
   events: "Trips, weddings and events",
+  sharing: "Friends and AI agents",
   delegating: "Handing off the legwork",
   work: "Work and small organizations",
   research: "Research and fact-checking",
@@ -51,7 +53,7 @@ export const PERSONA_GROUPS: Record<PersonaGroup, string> = {
 export interface Persona {
   /** URL slug: lowercase words joined by hyphens. */
   slug: string;
-  /** Display order (1 to 67). */
+  /** Display order, starting at 1. */
   order: number;
   group: PersonaGroup;
   /** The sample the page opens on: the kind of list its headline is about. Shopping when absent. */
@@ -79,6 +81,14 @@ export interface Persona {
   path?: string;
   /** A page written for a question people type into a search box: see Guide. */
   guide?: Guide;
+  /** Practical instructions for using this sample, without a third-party comparison. */
+  howTo?: {
+    questions: Array<{ q: string; a: string }>;
+    /** A request that works with a private copy of the primary sample. */
+    prompt: string;
+    /** Other indexed examples that help with the next step, in reading order. */
+    related: string[];
+  };
 }
 
 /**
@@ -123,6 +133,24 @@ export interface GuideSection {
 /** Where a page lives: /for/<slug> unless it has an address of its own. */
 export function personaPath(p: Pick<Persona, "slug" | "path">): string {
   return p.path ?? `/for/${p.slug}`;
+}
+
+/** Only slug filenames publish pages. A local editor or sync copy must not publish a second URL. */
+export function isPersonaFile(filename: string): boolean {
+  return /^[a-z0-9]+(-[a-z0-9]+)*\.ts$/.test(filename);
+}
+
+/** Follow editorial links in both directions. Fill any gaps with nearby examples in the same group. */
+export function relatedPersonas(page: Persona, pages: Persona[]): Persona[] {
+  const others = pages.filter((p) => p.index && p.slug !== page.slug);
+  if (page.guide) return others.filter((p) => p.guide);
+  if (page.howTo) {
+    return page.howTo.related.flatMap((slug) => others.filter((p) => p.slug === slug));
+  }
+  const inbound = others.filter((p) => p.howTo?.related.includes(page.slug));
+  const nearby = others.sort((a, b) => Math.abs(a.order - page.order) - Math.abs(b.order - page.order) || a.order - b.order);
+  const peers = nearby.filter((p) => p.group === page.group);
+  return [...new Set([...inbound, ...peers, ...nearby])].slice(0, 3);
 }
 
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;

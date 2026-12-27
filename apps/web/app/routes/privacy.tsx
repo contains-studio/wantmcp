@@ -1,3 +1,4 @@
+import { GuideAnalytics } from "~/components/GuideAnalytics";
 import { siteShareImage } from "~/lib/share-image";
 import { Link } from "react-router";
 import type { Route } from "./+types/privacy";
@@ -35,10 +36,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Privacy({ loaderData }: Route.ComponentProps) {
-  const { user } = useRootData();
+  const { user, guideTag } = useRootData();
   const accountHref = (hash = "") => (user ? `/app/account${hash}` : `/login?next=${encodeURIComponent(`/app/account${hash}`)}`);
   return (
-    <LegalPage title="Privacy" updated={loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}>
+    <LegalPage title="Privacy" updated={guideTag ? "27 December 2026" : loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}
+      notice={guideTag ? "You can now choose whether to allow analytics cookies on public guides." : undefined}>
       <p>
         ShareList (sharelist.app) is run by Contains Studio. This page explains, in plain language, what we collect, what is public and
         what you can do about it. Questions: <ContactLink />.
@@ -114,13 +116,32 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 
       <h2>Cookies</h2>
       <p>
-        One cookie keeps you signed in, and preferences remember your display mode, workspace palette and browser icon. We use no tracking or advertising cookies.
+        One cookie keeps you signed in, and preferences remember your display mode, workspace palette and browser icon.{" "}
+        {guideTag ? "We use no advertising cookies." : "We use no tracking or advertising cookies."}
       </p>
       <p>
         We count page views on public pages with Cloudflare Web Analytics, which uses no cookies and doesn't follow you across sites. It never
         runs on your account pages, private lists or sign-in.
       </p>
 
+      {guideTag && (
+        <>
+          <h2>Analytics cookies</h2>
+          <p>
+            If you allow it, Google Analytics uses session cookies on the homepage, examples and sharing guides.
+            We send the public page name, the apps you pick and, when we recognize it, the search, social or AI site you came from.
+            We also count when you copy a prompt, open setup steps or create a list from an example.
+            Google receives your IP address and browser details when it handles these requests.
+          </p>
+          <p>
+            This stays off your account pages, the sign-in page and your lists. We don’t send Google your account details,
+            list names, list contents, invitation links or the text you copy. Advertising features are off.
+            This browser remembers your choice. You can change it here anytime.
+            See <a className="link" href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">how Google uses this information</a>.
+          </p>
+          <GuideAnalytics settings />
+        </>
+      )}
       <h2>Where it runs</h2>
       <p>The website, API and database are hosted on Cloudflare.</p>
 
@@ -133,7 +154,11 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         </li>
         <li>Sign-in codes expire after 10 minutes. Expired codes and sessions are deleted by a job that runs every hour.</li>
         <li>Once a list is deleted, nothing on it is served any more.</li>
-        <li>Usage statistics hold counts only: no email addresses and no content.</li>
+        <li>ShareList’s own usage statistics hold counts only. They exclude email addresses and list contents.</li>
+        {guideTag && <li>
+          We retain individual analytics data for two months. Later visits don’t reset that period.
+          Google can keep <a className="link" href="https://support.google.com/analytics/answer/7667196" rel="noreferrer">aggregate reports</a> longer.
+        </li>}
       </ul>
 
       {loaderData.routines && (

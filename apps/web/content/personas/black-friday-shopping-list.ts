@@ -15,7 +15,7 @@ export default {
   lists: {
     shopping: {
       format: "shopping",
-      title: "Black Friday: the five things",
+      title: "Four things to check on Black Friday",
       description: "Planned before the sale, checked during it.",
       look: "sheet--black-friday",
       items: [
@@ -62,7 +62,7 @@ export default {
           want: "Ask the agent for prices on the whole list Monday and again on Friday",
           details: "Same entries, so the history shows the drop.",
           status: "in_progress",
-          updates: [{ title: "Monday prices posted for all five", body: "Four of five are already lower than in October. The vacuum is the same as its October sale price.", by: "Claude" }],
+          updates: [{ title: "Monday prices for all four items", body: "Three of the four are cheaper than in October. The vacuum is the same as its October sale price.", by: "Claude" }],
         },
         { want: "Check return windows on anything over $200", dueInDays: 2, updates: [{ title: "Both stores: 30 days, holiday purchases until Jan 31", body: "Fieldstone charges a 15% restocking fee on opened headphones.", links: ["https://example.com/returns"], by: "ChatGPT" }] },
         { want: "Set the gift budget with Sam: $600 total", status: "done", doneNote: "Agreed $600, headphones count as a gift." },

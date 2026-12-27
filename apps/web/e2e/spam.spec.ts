@@ -39,6 +39,8 @@ test("Needs you: Mark as spam advances immediately, hides suggestion, and owner 
 
   // Owner Settings: Hidden spam drawer is collapsed by default on desktop too.
   await page.goto(DESK_SETTINGS);
+  // Wait for the desktop sections above the drawer to expand before clicking it.
+  await expect(page.locator('details[data-section="sharing-h"]')).toHaveJSProperty("open", true);
   const drawer = page.locator('details[data-section="spam-h"]');
   await expect(drawer).toBeVisible();
   await expect(drawer).not.toHaveAttribute("open", "");
@@ -102,6 +104,7 @@ test("ListView: owner marks item, listed entry, and comment as spam; hidden from
 
   // Owner Settings shows all 3 hidden records and can restore them.
   await page.goto(DESK_SETTINGS);
+  await expect(page.locator('details[data-section="sharing-h"]')).toHaveJSProperty("open", true);
   const drawer = page.locator('details[data-section="spam-h"]');
   await expect(drawer.locator("summary")).toContainText("3 hidden");
   await drawer.locator("summary").click();

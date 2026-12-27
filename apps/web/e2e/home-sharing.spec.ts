@@ -18,7 +18,7 @@ test("Share a list follows What can you do together?, with one heading", async (
   await expect(section(page).getByRole("heading", { level: 2, name: "Share a list." })).toBeVisible();
   // Pictures, not forms: the only control is one quiet link, and no second blue button.
   await expect(section(page).locator("a, button, input, summary")).toHaveCount(1);
-  await expect(section(page).getByRole("link", { name: "How agents connect" })).toHaveAttribute("href", "/connect");
+  await expect(section(page).getByRole("link", { name: "Share with a friend’s agent" })).toHaveAttribute("href", "/share");
   await expect(section(page).locator(".btn-want")).toHaveCount(0);
 });
 

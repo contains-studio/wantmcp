@@ -152,6 +152,10 @@ test("API-key routine agents: iPhone 390x844 dark mode touch targets >= 44x44 an
 
   await page.goto("/app/account#agent-keys");
   const sec = page.getByRole("region", { name: "API-key routine agents" });
+  // The server form has a plain Base URL field. Wait for the interactive provider
+  // picker to replace it before exercising the JavaScript-only endpoint presets.
+  await expect(sec.getByLabel("Provider")).toHaveValue("anthropic");
+  await expect(sec.locator("#ra-add-base-url")).toHaveCount(0);
   await sec.getByLabel("Provider").selectOption("openai_compatible");
   await sec.getByRole("button", { name: "OpenRouter" }).click();
 

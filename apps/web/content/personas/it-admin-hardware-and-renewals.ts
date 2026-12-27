@@ -5,19 +5,19 @@ export default {
   order: 46,
   group: "work",
   opens: "tasks",
-  title: "A scratch queue for IT hardware, renewals and research",
+  title: "An IT checklist for equipment and renewals",
   description:
-    "Small-org IT on one private list: agents price laptops, track license renewals, and research advisories with sources. Connect any MCP client you already use.",
-  h1: "Hand your agents the IT side work",
-  intro: "Hardware quotes, renewal dates and advisory questions sit outside the ticket queue. Put them here, and your MCP agents claim, report and post sources.",
-  label: "Small-org IT admin",
+    "Keep laptop prices and software renewals on a private list. Ask your AI assistant to check warranties, find prices and link to the details.",
+  h1: "Keep track of laptops and renewals",
+  intro: "Keep laptop quotes and license renewal dates on one private list. Ask your AI assistant to check which laptops will be out of warranty by March.",
+  label: "IT for a small team",
   card: "Hardware quotes and renewal dates",
   index: true,
   lists: {
     tasks: {
       format: "tasks",
-      title: "IT queue",
-      description: "Private. Nothing sensitive: no passwords, no user data.",
+      title: "IT tasks",
+      description: "Keep passwords and personal details off this list.",
       look: "tracker",
       items: [
         {
@@ -27,7 +27,7 @@ export default {
           updates: [
             {
               title: "14 of 62 laptops are out of warranty by March",
-              body: "Pulled from the asset export you attached. Six are past four years old; those are listed first.",
+              body: "I checked the equipment list you shared. Six laptops are over four years old, so I put them first.",
               by: "Codex",
             },
           ],

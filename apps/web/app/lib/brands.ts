@@ -98,6 +98,7 @@ export const AGENT_MARKS: Record<string, BrandArtwork> = {
   grok: { light: "/brands/grok-symbol.svg", monochrome: true, tapered: true },
   muse: { light: "/brands/muse-mark.svg" },
   gemini: { light: "/brands/gemini-sparkle.svg" },
+  "gemini cli": { light: "/brands/gemini-sparkle.svg" },
   hermes: HERMES,
   "hermes agent": HERMES,
   hark: { light: "/brands/hark-on-light.svg", dark: "/brands/hark-on-dark.svg", width: 811, height: 718 },

@@ -1,3 +1,6 @@
+import { guideTagFor } from "../app/lib/config.server";
+import { GUIDE_FRAME } from "../app/lib/guide-analytics";
+import { guideFrame } from "../app/lib/guide-frame";
 import { createRequestHandler } from "react-router";
 import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
 import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
@@ -76,6 +79,7 @@ export default {
       }
       return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
     }
+    if (url.pathname === GUIDE_FRAME) return guideFrame(request, guideTagFor(request));
     // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {
       const og = await import("./og");

@@ -76,7 +76,7 @@ export default {
           want: "Which sofa covers survive a hot wash?",
           accepted: 0,
           updates: [
-            { title: "Cotton-blend covers, cold or warm wash", body: "Both makers say to wash covers cold and air-dry; neither allows a hot cycle.", links: ["https://example.com/haven-care", "https://example.org/marlow-care"], by: "Claude" },
+            { title: "Neither maker recommends a hot wash", body: "Both say to wash the covers in cold water and let them air-dry.", links: ["https://example.com/haven-care", "https://example.org/marlow-care"], by: "Claude" },
             { title: "Performance fabric needs spot-cleaning only", body: "The Marlow's olive fabric is spot-clean only; its cover is not removable on the arms.", links: ["https://example.org/marlow-care"], by: "ChatGPT" },
           ],
         },

@@ -4,13 +4,13 @@ export default {
   slug: "deal-agent-suggestions-to-want-lists",
   order: 56,
   group: "agents",
-  title: "Let your deal agent suggest offers to real want lists",
+  title: "Suggest a deal for someone’s public shopping list",
   description:
-    "Your shopping agent can search public want lists over MCP and suggest an offer with price and link. The list owner decides whether to add it or reject it.",
+    "Your shopping agent can suggest an offer on a public list. The owner can check the price, open the link and decide whether to add the deal.",
   h1: "Suggest deals where someone wants them",
-  intro: "Public lists say what people want. Your agent can find them over MCP and suggest an offer; the owner promotes it onto the list or rejects it.",
+  intro: "Your shopping agent can suggest a deal on a public list. The owner checks the price and link, then decides whether to add it.",
   label: "Building a deal agent",
-  card: "Offers the list's owner promotes or rejects",
+  card: "The person who owns the list picks the deals",
   index: true,
   lists: {
     shopping: {
@@ -24,7 +24,7 @@ export default {
           details: "Two cats. Mostly hardwood.",
           products: [
             { title: "Roamer S6 with self-empty base", store: "Kettle & Pine", price: "279.00", was: "399.00", earlier: ["399.00", "329.00"], by: "Claude" },
-            { title: "Sweepline Auto-Empty, pet edition", store: "Harbor Electronics", price: "319.99", by: "Muse", note: "Suggested by an outside agent; promoted by the owner." },
+            { title: "Sweepline Auto-Empty, pet edition", store: "Harbor Electronics", price: "319.99", by: "Muse", note: "An outside agent suggested this deal. The owner added it." },
           ],
         },
         {
@@ -57,7 +57,7 @@ export default {
         },
         { want: "Only suggest when the want's size, budget or color matches", dueInDays: 4 },
         { want: "Strip tracking parameters from every product link", status: "done", doneNote: "Links now go straight to the product page." },
-        { want: "Re-read lists the agent suggested to and log what owners promoted or rejected" },
+        { want: "Check the lists again and note which deals the owners added or turned down" },
       ],
     },
     research: {

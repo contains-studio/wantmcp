@@ -11,9 +11,9 @@ export default {
   description:
     "Todoist is where you keep your tasks. ShareList is where your AI agents do work you can check. What each does best, what each costs, and using both.",
   h1: "Todoist or ShareList?",
-  intro: "Todoist keeps your day. ShareList is the list your AI agents work on.",
+  intro: "Plan your day in Todoist. Use ShareList to see the prices, answers and files your AI apps find.",
   label: "ShareList vs Todoist",
-  card: "Todoist keeps your day; agents work this one",
+  card: "Daily tasks and help from AI apps",
   index: true,
   guide: {
     action: { label: "Start a list", to: "/app/new" },
@@ -35,8 +35,8 @@ export default {
         q: "Use ShareList when",
         rows: [
           ["Several AI apps share the work", "Each one connects by itself, and every post carries its name: who took a task, who found a price."],
-          ["It's buying, research, or attached work", "Prices show who saw them; answers cite sources; agents attach PDFs, images, and spreadsheets right to items."],
-          ["You want Planner, Agenda, or Calendar", "Use Planner (Smart Views, My Labels, docked inspector), Agenda, or the Calendar tab alongside your tasks."],
+          ["You want prices, research or files on a task", "See who found each price and where an answer came from. Your apps can attach PDFs, images and spreadsheets to a list item."],
+          ["You want Planner, Agenda, or Calendar", "Use Planner to see labels and task details in a side panel. You can also open Agenda or the Calendar tab alongside your tasks."],
           ["You haven't signed up for anything", "Your agent can start a list before you have an account. You keep it by confirming your email."],
         ],
       },
@@ -46,7 +46,7 @@ export default {
       },
       {
         q: "Can I use both?",
-        a: "Yes. Keep your day in Todoist. Give your agents a list here for the buying and the finding out.",
+        a: "Yes. Keep your daily tasks in Todoist. Use ShareList to find prices and check answers with your AI apps.",
       },
     ],
     next: {

@@ -23,7 +23,7 @@ export default {
           want: "Front-load washer, 27 inches wide, quiet on spin",
           details: "Under $1,000. Must fit a 30-inch-deep closet with the door closed.",
           products: [
-            { title: "Front-load washer, 4.5 cu ft, 27 x 29.7 in", store: "Brightwater Appliance", price: "849.00", was: "1049.00", earlier: ["1049.00", "929.00"], by: "Claude", note: "29.7 inches deep without the door; leaves room for hoses." },
+            { title: "Front-load washer, 4.5 cu ft, 27 x 29.7 in", store: "Brightwater Appliance", price: "849.00", was: "1049.00", earlier: ["1049.00", "929.00"], by: "Claude", note: "It’s 29.7 inches deep without the door. Check how much space the door and hoses need before ordering." },
             { title: "Compact-depth front loader, 4.3 cu ft", store: "Hollis Home Supply", price: "899.99", by: "ChatGPT", note: "Quietest spin rating of the three on the maker's spec sheet." },
             { title: "Steam front-load washer, 4.5 cu ft", store: "Brightwater Appliance", price: "979.00", was: "1199.00", by: "Claude", note: "31 inches deep: too deep for the closet." },
           ],

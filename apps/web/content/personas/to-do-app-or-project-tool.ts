@@ -49,11 +49,11 @@ export default {
       },
       {
         q: "When is a price tracker the better choice?",
-        a: `For zero-setup tracking: [Honey's Droplist](${SRC.honeyDroplist}) and [Amazon's assistant](${SRC.amazonAssistant}). Here, routines tell you on price targets, drops, and back-in-stock.`,
+        a: `Try [Honey’s Droplist](${SRC.honeyDroplist}) or [Amazon’s assistant](${SRC.amazonAssistant}) for automatic checks. ShareList can alert you to new prices or items back in stock.`,
       },
       {
         q: "Can I use them together?",
-        a: "Yes. Keep your day in your to-do app and your team's plan in its tool. Give your agents a list for the buying and the finding out.",
+        a: "Yes. Keep using your usual apps for daily tasks and team plans. Give your assistants a shared list for finding prices and checking answers.",
       },
     ],
     next: {

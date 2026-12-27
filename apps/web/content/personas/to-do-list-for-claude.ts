@@ -28,7 +28,7 @@ export default {
       },
       {
         q: "Will Claude remember my list in a new chat?",
-        a: `Upload [our skill](/connect?app=claude) once, and Claude opens your list whenever you talk about tasks. Claude's [skills](${SRC.claudeSkills}) need code execution on.`,
+        a: `Upload [our instructions](/connect?app=claude) so Claude knows when to check your list in a new chat. Turn on code execution to use [Claude skills](${SRC.claudeSkills}).`,
       },
       {
         q: "Can my other AI apps use the same list?",

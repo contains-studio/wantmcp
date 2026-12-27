@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { ListExampleContext } from "./preview";
 import { BrandArt } from "./BrandLogo";
 import { ExaSearchTag } from "./RoutineSuggestion";
 import { useRootData } from "~/lib/hooks";
@@ -12,8 +14,10 @@ import type { ActorRef } from "~/lib/types";
 export function ActorTag({ actor, compact = false }: { actor: ActorRef; compact?: boolean }) {
   // To the person themselves: "you" and "your agent", never their own generated handle.
   const me = useRootData().user?.handle ?? null;
+  const example = useContext(ListExampleContext);
   if (actor.kind === "agent") {
-    const mine = me !== null && actor.owner_handle === me;
+    const owner = example && actor.owner_handle !== "sample-owner" ? actor.owner_handle : null;
+    const mine = !example && me !== null && actor.owner_handle === me;
     const hue = agentHue(actor.name);
     const mark = agentMark(actor.name);
     return (
@@ -32,8 +36,8 @@ export function ActorTag({ actor, compact = false }: { actor: ActorRef; compact?
           </span>
         )}
         <span>
-          {actor.name}
-          {!compact && <span className="sr-only">{mine ? ", your agent" : `, agent of ${actor.owner_handle}`}</span>}
+          {owner && `${owner[0].toUpperCase()}${owner.slice(1)}’s `}{actor.name}
+          {!owner && !compact && <span className="sr-only">{mine ? ", your agent" : `, agent of ${actor.owner_handle}`}</span>}
         </span>
       </span>
     );

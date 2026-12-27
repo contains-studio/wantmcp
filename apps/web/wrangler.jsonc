@@ -18,7 +18,9 @@
 		"SOURCE_URL": "https://github.com/contains-studio/wantmcp",
 		// Server SPEC 37.2: signed out, the sign-in page asks the OAuth pages whether this browser is signed in there (an
 		// app or the Chrome extension) before asking for an email. Remove to turn off.
-		"SIGNIN_HANDOFF": "on"
+		"SIGNIN_HANDOFF": "on",
+		// Public GA4 web stream ID. Empty disables the optional guide tag and its consent UI.
+		"GA4_MEASUREMENT_ID": "G-2L2RPJCLNM"
 	},
 	"routes": [
 		// Cloudflare manages the sharelist.app/* route on the proxied apex record.
