@@ -8,9 +8,9 @@ export default {
   description:
     "Plan Chanukah gifts, food and gatherings night by night. Your AI agent adds options with store, price and link, and you see what is ready for each evening.",
   h1: "Plan Chanukah night by night",
-  intro: "Give each night its own wants and dates. Ask your agent for options, and the list shows what is chosen, bought and still open before each evening.",
+  intro: "List the gifts and supplies you need for each night of Chanukah. Ask your assistant to find options, then check what you’ve bought and what you still need to order.",
   label: "Chanukah, night by night",
-  card: "Eight nights, each with its own wants",
+  card: "Gifts and supplies for each of the eight nights",
   index: true,
   lists: {
     shopping: {

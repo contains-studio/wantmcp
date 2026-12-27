@@ -41,7 +41,7 @@ function describe(a: NamedApp, b: NamedApp) {
   const title = same ? `Share a list across two ${left} sessions` : `Share a list with ${name}`;
   const compact = same ? `Two ${shortName(a)} sessions` : `${shortName(a)} and ${shortName(b)}`;
   const searchTitle = title.length <= 48 ? title : same ? `Share a list in two ${shortName(a)} sessions` : `Share lists in ${compact}`;
-  return { key, slug, path: `/share/${slug}`, a, b, same, name, title, searchTitle, example: content.friends.title };
+  return { key, slug, path: `/share/${slug}`, a, b, same, name, title, searchTitle, lead: content.lead, example: content.friends.title };
 }
 
 export const PAIRS = [...APP_IDS].sort().flatMap((a) =>
@@ -82,9 +82,9 @@ export function pairPath(pair: Pair, swapped = false, guest = false) {
 }
 
 const after = {
-  shopping: "Save the option, its source and the price if known. Don’t order anything.",
-  research: "Add your answer to the question. Cite any sources you used. Leave the decision to me.",
-  tasks: "Post your result as a task update. Leave the task open.",
+  shopping: "Add what you found to the item. Include the price and link if you have them. Don’t buy anything.",
+  research: "Save your answer under the question. Include any sources you used. Let me decide.",
+  tasks: "Add a note to the task with what you found. Leave it open.",
 };
 
 function promptFor(example: PairExample, i: number, id: NamedApp) {
@@ -92,10 +92,10 @@ function promptFor(example: PairExample, i: number, id: NamedApp) {
   const task = example.prompts[i];
   if (id === "wabi") return null;
   if (app.manual) {
-    return i === 0 ? task : `The first request was “${example.prompts[0]}” Ask me for the relevant result if you need it. ${task}`;
+    return i === 0 ? task : `Here’s what I asked first. “${example.prompts[0]}” Ask me for the answer if you need it. Now help me with the next part. ${task}`;
   }
-  const prior = i ? `Read the result on “${example.items[0]}” first. If it’s missing, ask me for it. ` : "";
-  return `In ShareList, open “${example.title}” and find “${example.items[i]}”. ${prior}${task} ${after[example.format]} If you can’t access the list, show me the result here.`;
+  const prior = i ? `First, read the details and answer under “${example.items[0]}”. Ask me if anything is missing. ` : "";
+  return `In ShareList, open “${example.title}” and find “${example.items[i]}”. ${prior}${task} ${after[example.format]} If you can’t open the list, reply here.`;
 }
 
 export function pairPage(pair: Pair, query: URLSearchParams, origin: string, mcp: string) {
@@ -109,22 +109,22 @@ export function pairPage(pair: Pair, query: URLSearchParams, origin: string, mcp
   const { intro, mine, friends, faq } = contentFor(pair);
   const manual = [...new Set(apps.filter((app) => app.manual).map((app) => app.name))];
   const how = manual.length
-    ? `For ${manual.join(" and ")}, use only public details and enter the result yourself.`
-    : "If your app can sign in, select only this list. If it can’t, add the result yourself.";
-  const next = apps[1].manual ? `Give ${apps[1].name} only the public facts it needs and add its answer by hand.`
-    : apps[1].id === "wabi" ? "Open the saved result in Wabi or your browser to finish the second item."
-    : `In ${apps[1].name}, use that result for the second item. If you can’t open the list there, copy over just the details you need.`;
+    ? `With ${manual.join(" and ")}, share only public details and paste the answer into the list yourself.`
+    : "When you connect your apps, give them access to just this list.";
+  const next = apps[1].manual ? `Give ${apps[1].name} just the public details it needs. Paste its answer back into the list.`
+    : apps[1].id === "wabi" ? "Open the list in Wabi or your browser and use that answer for the next step."
+    : `Ask ${apps[1].name} to read it before starting the next step. If the app can’t open the list, paste in just what it needs.`;
   const left = SHARE_APPS[a].name;
   const right = SHARE_APPS[b].name;
   const questions = [
     { q: faq[0], a: faq[1] },
     {
       q: same ? `Can a friend and I use ${left} on the same list?` : `How can two friends share a list between ${left} and ${right}?`,
-      a: `Only the owner starts “${friends.title}”. Invite the other person in Settings under Sharing. Once they accept with their own account, both of you can use the list. ${how}`,
+      a: `One of you starts the list. In the list’s Settings, open Sharing and invite your friend by email. Once they accept, you can both add to the list. ${how}`,
     },
     {
       q: same ? `How do I continue in a second ${left} session?` : `Can I use both ${left} and ${right} on my own?`,
-      a: `Use one ShareList account for “${mine.title}”. Save the first result on “${mine.items[0]}” before switching. ${next}`,
+      a: `Use the same ShareList account for both steps. Save the first answer under “${mine.items[0]}”. ${next}`,
     },
   ];
   return {

@@ -6,11 +6,11 @@ export default {
   group: "publishing",
   title: "Gift guide prices you can refresh before each issue",
   description:
-    "Publish your gift guide as one public list. Before each issue, ask your agent to check every pick again; the new price lands beside the old one, with the date.",
-  h1: "A gift guide you can re-price before every issue",
-  intro: "Put your picks on one public list and link to it. Prices are as fresh as the last time you asked your agent, and each one shows when it was checked.",
+    "Publish your gift picks on one list. Ask your assistant to check each price before your next issue so readers can see what changed and when.",
+  h1: "Check gift prices before each newsletter",
+  intro: "Put your gift picks on a public list. Before you send the next issue, ask your assistant to check prices again. Readers can see both prices and when you checked them.",
   label: "Gift guides and deal newsletters",
-  card: "Re-priced before each issue, each check dated",
+  card: "Check each price before the next issue",
   index: true,
   lists: {
     shopping: {
@@ -55,7 +55,7 @@ export default {
       look: "today",
       items: [
         {
-          want: "Ask the agent to re-price every pick on Thursday night",
+          want: "Ask my assistant to check each price again on Thursday night",
           status: "in_progress",
           updates: [
             {

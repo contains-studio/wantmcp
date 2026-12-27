@@ -81,9 +81,9 @@ export function connectionCard(id: Choice, mcp: string) {
 const FRIENDS = ["List owner", "Friend", "Second friend"];
 const MINE = ["First step", "Second step", "Third step"];
 const write = {
-  tasks: "Add the result as an update on the matching task. Leave completion to us.",
-  research: "Post your answer and source on the matching question. Leave the decision to us.",
-  shopping: "Add the product, price and source to the matching item. Don’t order anything.",
+  tasks: "Add a note to the task with what you found. Leave it open.",
+  research: "Add your answer and a link under the question. Let us decide.",
+  shopping: "Save the price and a link on the item. Don’t buy anything.",
 };
 
 export function buildRoles(plan: Plan, title: string, format: keyof typeof write, mcp: string) {
@@ -95,10 +95,10 @@ export function buildRoles(plan: Plan, title: string, format: keyof typeof write
     const manual = !app || app.manual || id === "wabi";
     const attribution = plan.list === "seats" ? " Ask my name and include it in the answer title." : "";
     const prompt = manual ? null :
-      `Read “${title}” in ShareList. Ask me for missing details. ${job}${attribution} ${write[format]} If you can’t post, show me the result here.`;
+      `Read “${title}” in ShareList. Ask me if you need more details. ${job}${attribution} ${write[format]} If you can’t save it, reply here.`;
     const action = !app ? "Use ShareList in your browser" :
       id === "wabi" ? "Check in Wabi or your browser" :
-      app.manual ? "Ask about public details only" : "Try this after connecting";
+      app.manual ? "Ask only about public information" : "Try this after connecting";
     return {
       role: (plan.mode === "mine" ? MINE : FRIENDS)[index],
       id, app, action, prompt, job, sameApp: !!app && !app.manual && ids.indexOf(id) < index,
@@ -114,17 +114,17 @@ export function handoffQuestion(plan: Plan, title: string) {
   const names = [...new Set(apps.map((a) => a?.name).filter((s): s is string => Boolean(s)))];
   const label = new Intl.ListFormat("en").format(names);
   if (!names.length) return {
-    q: friends ? "Can we share the list entirely in the browser?" : "Can I use the sample without connecting an app?",
-    a: friends ? "Yes. Only the owner needs to create a copy. Once each friend accepts the invitation, everyone can add items and update the same list from a phone or computer." :
+    q: friends ? "Can we share the list in a browser?" : "Can I use the sample without connecting an app?",
+    a: friends ? "Yes. Start one list and invite your friends. Once they accept, everyone can add things to the list from a phone or computer." :
       "Yes. Start a private copy and work through the steps yourself. An assistant is optional.",
   };
   const manual = [...new Set(apps.flatMap((app) => app?.manual ? [app.name] : []))];
-  const method = manual.length ? `For ${new Intl.ListFormat("en").format(manual)}, enter the result by hand. ` : "";
+  const method = manual.length ? `For ${new Intl.ListFormat("en").format(manual)}, paste the answer into the list yourself. ` : "";
   const q = names.length > 1
     ? `How ${friends ? "do friends" : "do I"} share a list between ${label}?`
     : apps.includes(null)
-      ? `How can ${friends ? "we" : "I"} use ${label} alongside a browser?`
+      ? `How can ${friends ? "we" : "I"} use ${label} and a browser for the same list?`
       : friends ? `Can friends use ${label} on the same list?` : `Can I pick up a list in another ${label} session?`;
-  const accounts = friends ? "Invite each person to one list. Each member uses their own ShareList account." : "Use one ShareList account for each step.";
-  return { q, a: `${accounts} ${method}Save the first result on “${title}” before starting the next check. If an app can’t read the list, give it just the public details it needs.` };
+  const accounts = friends ? "Invite everyone to the same list. Each person signs in with their own ShareList account." : "Use the same ShareList account for every step.";
+  return { q, a: `${accounts} ${method}Save the first answer on “${title}” before moving on. If an app can’t open the list, share only the public details it needs.` };
 }

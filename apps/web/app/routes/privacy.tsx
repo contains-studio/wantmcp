@@ -129,14 +129,14 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           <h2>Analytics cookies</h2>
           <p>
             If you allow it, Google Analytics uses session cookies on the homepage, examples and sharing guides.
-            We send the public page name, the referring search, social or AI site when recognized, app choices and actions
-            such as copying a prompt, opening setup instructions or creating a list from an example. Google also receives technical
-            information such as your IP address and browser when it processes these requests.
+            We send the public page name, the apps you pick and, when we recognize it, the search, social or AI site you came from.
+            We also count when you copy a prompt, open setup steps or create a list from an example.
+            Google receives your IP address and browser details when it handles these requests.
           </p>
           <p>
-            The tag stays off account pages, sign-in and live lists. We don’t send Google your account details,
+            This stays off your account pages, the sign-in page and your lists. We don’t send Google your account details,
             list names, list contents, invitation links or the text you copy. Advertising features are off.
-            Your choice is stored in this browser. You can change it here at any time.
+            This browser remembers your choice. You can change it here anytime.
             See <a className="link" href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">how Google uses this information</a>.
           </p>
           <GuideAnalytics settings />

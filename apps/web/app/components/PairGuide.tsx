@@ -9,11 +9,12 @@ import { guideFaq } from "./Guide";
 import { AppName, Setup } from "./ShareSetup";
 import { Sticker, StickerHeading, formatSticker } from "./Sticker";
 
-export function pairMeta({ pair, origin, intro, questions, friends }: PairPageData) {
+export function pairMeta(page: PairPageData) {
+  const { pair, origin, intro, questions } = page;
   const { title, searchTitle, path } = pair;
   const url = origin + path;
   const image = `${origin}/og${path}.png?v=1`;
-  const alt = `${title}. Example list, ${friends.title}.`;
+  const alt = `${title}. Try the list “${page[pair.lead].title}”`;
   return [
     { title: `${searchTitle} · ShareList` },
     { name: "description", content: intro },
@@ -54,7 +55,7 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
   const hydrated = useHydrated();
   const nav = useNavigation();
   const pending = nav.state !== "idle" && nav.formData?.get("mode") === mode;
-  const roles = friends ? (joining ? ["List owner", "You"] : ["You", "Your friend"]) : ["First session", "Second session"];
+  const roles = friends ? (joining ? ["Your friend", "You"] : ["You", "Your friend"]) : ["Start here", "Pick up here"];
   const friendUrl = origin + friendPath;
 
   return (
@@ -87,10 +88,10 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
       {error?.mode === mode && <p role="alert" className="form-error">{error.message}</p>}
       <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto] sm:gap-5">
         <p className="max-w-[78ch] text-ink-2">
-          {joining ? "Accept the owner’s email invitation with your own ShareList account. If you’ve already joined, open the shared list. You take the second item." :
-            friends ? "Start one list. In Settings, open Sharing and invite your friend by email. They accept with their own account. Save your first result before they begin." :
-            pair.same ? "Use the same ShareList account in both sessions. Save the first result on its item, then start a new session and use that result for the second item." :
-            "Use one ShareList account in both apps. Save the first result on the list, then use it for the second item. There’s no need to invite yourself."}
+          {joining ? "Sign in to ShareList with the email your friend invited. Accept the invite, open the list and read their answer. Then try step 2." :
+            friends ? "Start a private copy. Open Settings on the list, then Sharing. Invite your friend by email. Add your answer to the first item so they can use it in step 2." :
+            pair.same ? "Save your first answer on the list. Start a new chat with the same ShareList account and use that answer for step 2." :
+            "Use one ShareList account for both steps. Save the first answer on the list so you can pick up where you left off in the other app."}
         </p>
         {!pair.same && <Link className="link flex min-h-11 w-fit items-center text-sm" to={reversePath + "#" + mode} data-guide-event="guide_swap" replace>
           {friends ? "Swap apps" : "Reverse app order"}
@@ -108,8 +109,8 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
               </div>
               <h3 className="serif text-[1.3rem] leading-snug">{item}</h3>
               <p>{example.prompts[i]}</p>
-              {app.manual ? <p className="text-sm text-ink-2">Use only public details in {app.name}. Add the answer yourself.</p> :
-                !request && <p className="text-sm text-ink-2">Review the item in Wabi or your browser and save your result.</p>}
+              {app.manual ? <p className="text-sm text-ink-2">Share only public details with {app.name}. Paste the answer into the list yourself.</p> :
+                !request && <p className="text-sm text-ink-2">Open the list in Wabi or your browser and add your answer.</p>}
               {request && (
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                   {hydrated && <CopyButton key={request} onCopied={() => guideEvent("guide_prompt_copy", mode, app.id)} text={request} label={label} ariaLabel={`${label} for ${roles[i].toLowerCase()} in ${app.name}`} className="btn btn-sm" />}
@@ -135,7 +136,7 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
           <div className="grid max-w-[28ch] justify-items-start gap-2">
             {hydrated ? <CopyButton key={friendUrl} onCopied={() => guideEvent("guide_steps_copy", "friends")} text={friendUrl} label="Copy steps for a friend" className="btn" /> :
               <a href={friendPath} className="link flex min-h-11 items-center">Link to your friend’s steps</a>}
-            <p className="text-sm text-ink-2">This link shares the example. Only an invitation grants access.</p>
+            <p className="text-sm text-ink-2">This link shows the steps. Your friend still needs an invite to open your list.</p>
           </div>
         )}
       </div>
@@ -147,6 +148,7 @@ export function PairGuide({ page, error }: GuideProps) {
   const { pair, apps, mcp, intro, questions, swapped, guest } = page;
   const { search } = useLocation();
   const setups = pair.same ? apps.slice(0, 1) : apps;
+  const examples = !guest && pair.lead === "mine" ? (["mine", "friends"] as const) : (["friends", "mine"] as const);
   return (
     <div className="wrap grid min-w-0 gap-10 pb-12 pt-4 sm:gap-12 sm:pt-6">
       <header className="book-panel book-lilac grid min-w-0 items-center gap-5 lg:grid-cols-[1.2fr_1fr] lg:gap-9">
@@ -158,13 +160,17 @@ export function PairGuide({ page, error }: GuideProps) {
           </nav>
           <StickerHeading sticker="share-invite" className="display text-balance text-[2rem] sm:text-[2.7rem]">{pair.title}</StickerHeading>
           <p className="max-w-[58ch] text-[1.06rem]">{guest
-            ? `Your friend has the first item on “${page.friends.title}”. Use ${apps[1].name} for the second. The link shows the steps. Accept the invitation to see the list.`
+            ? `Your friend is doing step 1. You’ll use ${apps[1].name} for step 2. Accept their email invite to open the list.`
             : swapped
-            ? `Start “${page.friends.title}” with ${apps[0].name} and a friend using ${apps[1].name}. Working alone? Try “${page.mine.title}” with both apps.`
+            ? `Start with ${apps[0].name}. Save the first answer on your list, then ${pair.lead === "mine" ? "use" : "ask your friend to use"} ${apps[1].name} for the next step. Try it with “${page[pair.lead].title}”`
             : intro}</p>
           <nav aria-label="Examples and setup" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-            <Link className="btn btn-want" data-guide-event="guide_example" data-guide-mode="friends" to={{ search, hash: "#friends" }}>{guest ? "Join your friend" : "With a friend"}</Link>
-            <Link className="link flex min-h-11 items-center" data-guide-event="guide_example" data-guide-mode="mine" to={{ search, hash: "#mine" }}>On my own</Link>
+            {examples.map((mode, index) => (
+              <Link key={mode} className={index === 0 ? "btn btn-want" : "link flex min-h-11 items-center"}
+                data-guide-event="guide_example" data-guide-mode={mode} to={{ search, hash: "#" + mode }}>
+                {mode === "mine" ? "On my own" : guest ? "Join your friend" : "With a friend"}
+              </Link>
+            ))}
             <Link className="link flex min-h-11 items-center" to={{ search, hash: "#setup" }}>Setup steps</Link>
           </nav>
         </div>
@@ -182,14 +188,13 @@ export function PairGuide({ page, error }: GuideProps) {
         </div>
       </header>
 
-      <Example page={page} error={error} mode="friends" />
-      <Example page={page} error={error} mode="mine" />
+      {examples.map((mode) => <Example key={mode} page={page} error={error} mode={mode} />)}
 
       <section id="setup" aria-labelledby="setup-h" className="grid min-w-0 scroll-mt-24 gap-4">
         <h2 id="setup-h" className="serif text-[1.85rem] leading-tight">{setups.every((a) => a.manual) ? "Share by hand with" : "Set up"} {pair.same ? apps[0].name : pair.name}</h2>
         <p className="max-w-[78ch] text-ink-2">
           {setups.some((a) => !a.manual) && "When asked, select just this list. Leave “All my lists, including new ones” unchecked. "}
-          Check Agents in list Settings. An app with access to all lists may see this one as soon as you join. Keep keys and sign-in codes private.
+          Open Settings on the list and check Agents to see which apps can use it. Apps with access to all your lists may see this one as soon as you join. Keep your keys and sign-in codes private.
         </p>
         <div className={`grid min-w-0 items-start gap-4 ${pair.same ? "max-w-3xl" : "md:grid-cols-2"}`}>
           {setups.map((app) => (
@@ -201,7 +206,7 @@ export function PairGuide({ page, error }: GuideProps) {
             </article>
           ))}
         </div>
-        <p className="max-w-[78ch] text-sm text-ink-2">Copies start with the two open items and their instructions. If you already have a list, change the title in each prompt. If an app can’t post, add the result in ShareList yourself.</p>
+        <p className="max-w-[78ch] text-sm text-ink-2">Your copy comes with both items and the steps to try. Using a list you already have? Put its name and your item names in the prompts. If an app can’t save an answer, paste it into the list yourself.</p>
       </section>
       <section id="questions" aria-label="Sharing questions" className="grid min-w-0 gap-7 border-t border-line pt-6 sm:grid-cols-2 sm:gap-x-10">
         {questions.map(({ q, a }) => (

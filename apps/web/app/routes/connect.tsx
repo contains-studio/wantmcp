@@ -134,7 +134,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
         </pre>
         <div className="flex flex-wrap items-center gap-3">
           <CopyButton text={text} label="Copy prompt" className="btn btn-want btn-sm" />
-          <span className="text-[0.85rem] text-ink-3">Shown once. The key works on this list only; revoke it in list settings.</span>
+          <span className="text-[0.85rem] text-ink-3">You’ll only see this key once. It works for this list alone. You can turn it off in the list’s settings.</span>
         </div>
       </div>
     );
@@ -260,7 +260,7 @@ function WabiKeyBox({ ctx }: { ctx: Ctx }) {
           </code>
           <CopyButton text={made.key} label="Copy key" ariaLabel="Copy Wabi key" className="btn btn-want btn-sm" />
         </span>
-        <span className="text-[0.85rem] text-ink-3">Shown once. The key works on this list only; revoke it in list settings.</span>
+        <span className="text-[0.85rem] text-ink-3">You’ll only see this key once. It works for this list alone. You can turn it off in the list’s settings.</span>
       </div>
     );
   }
@@ -323,7 +323,7 @@ const CLIENT_STEPS = {
           In <strong>Wabi</strong>, go to <strong>Profile › Connectors › Custom MCP</strong> and tap <strong>Connect</strong>.
         </li>
         <li>
-          Paste our <strong>Server URL</strong> into <strong>Server URL</strong>:
+          Copy this address into <strong>Server URL</strong>.
           <UrlCopy mcp={c.mcp} />
         </li>
         <li>
@@ -334,8 +334,8 @@ const CLIENT_STEPS = {
     ),
     more: () => (
       <p>
-        A Wabi key (<code>wk_…</code>) connects one list in one step. Leave <strong>API key (optional)</strong> blank to sign in through Wabi and select any lists
-        you want it to work on. You can revoke keys anytime in <strong>List Settings › Agents</strong>, or{" "}
+        A Wabi key (<code>wk_…</code>) lets Wabi use just one list. To pick more than one, leave <strong>API key (optional)</strong> blank and sign in.
+        You can turn a key off in <strong>List Settings › Agents</strong> or{" "}
         <Link to="/connect/key?app=Wabi" className="link tap-44 inline-block">
           make a key for Wabi
         </Link>{" "}
@@ -347,7 +347,7 @@ const CLIENT_STEPS = {
     remember: "memory",
     steps: (c) => (
       <>
-        <p>In Grok Bot on desktop, use Connect apps, Add a custom connector, then Remote HTTPS. Or try this setup prompt in a private session. A filled prompt contains a write key for your list.</p>
+        <p>On your computer, open Connect apps in Grok Bot. Choose Add a custom connector, then Remote HTTPS. You can also try the prompt below in a private chat. It includes a key that lets Grok Bot edit your list.</p>
         <KeyPrompt ctx={c} agent="Grok Bot" app="grok-bot" />
       </>
     ),
@@ -362,7 +362,7 @@ const CLIENT_STEPS = {
             Enter ShareList as the name and <code>{c.mcp}</code> as the server URL.
           </li>
           <li>
-            HTTP header: <code>Authorization: Bearer wk_…</code> with your own list key. Leave the OAuth fields empty for this method and choose <strong>Add plugin</strong>.
+            For the HTTP header, enter <code>Authorization: Bearer wk_…</code> with your own list key. Leave the OAuth fields blank and choose <strong>Add plugin</strong>.
           </li>
         </Steps>
         <p>We haven’t tested this prompt in Grok Bot. A team admin can restrict new servers.</p>
@@ -374,7 +374,7 @@ const CLIENT_STEPS = {
     steps: () => <p>{CONNECTIONS.muse.setup}</p>,
     more: (c) => (
       <>
-        <p>Only try this optional setup if you’ve verified your app can store credentials privately. The filled prompt includes a write key. Keep it out of shared chats and messages to friends.</p>
+        <p>Only try this if you know the app can keep a key private. The prompt includes a key that lets the app edit your list. Keep it out of shared chats and messages to friends.</p>
         <KeyPrompt ctx={c} agent="Muse" app="muse" />
       </>
     ),
@@ -383,13 +383,13 @@ const CLIENT_STEPS = {
     remember: "memory",
     steps: (c) => (
       <>
-        <p className="text-ink-2">OpenAI documents full MCP support on ChatGPT web for Business, Enterprise and Edu. Your workspace controls which tools can make changes.</p>
+        <p className="text-ink-2">OpenAI lists full MCP support on the web for Business, Enterprise and Edu. Your workspace decides which tools can edit lists.</p>
         <Steps>
           <li>
             On chatgpt.com, go to <strong>Plugins</strong> › <strong>+</strong> › <strong>Add custom MCP server</strong>.
           </li>
           <li>
-            Name it ShareList, enter a short description, paste the server URL as <strong>Connection</strong>, choose <strong>OAuth</strong>, tick{" "}
+            Name it ShareList and add a short description. Paste the server URL into <strong>Connection</strong>. Choose <strong>OAuth</strong>. Read the notice, check{" "}
             <strong>I understand and want to continue</strong> and press <strong>Create as a plugin</strong>.
             <UrlCopy mcp={c.mcp} />
           </li>
@@ -401,7 +401,7 @@ const CLIENT_STEPS = {
     ),
     more: () => (
       <p>
-        If you can’t add a plugin, ask a workspace admin about custom MCP access. If your plugin only reads lists, add the answer to ShareList yourself.
+        If you can’t add a plugin, ask your workspace admin for help. If ChatGPT can read your list but can’t edit it, paste the answer into ShareList yourself.
       </p>
     ),
   },
@@ -422,14 +422,14 @@ const CLIENT_STEPS = {
       </Steps>
     ),
     more: () => (
-      <p>For a managed workspace, an owner may need to add the connector in Organization settings first. Each member then connects with their own account.</p>
+      <p>At work, an owner may need to add ShareList in Organization settings first. Everyone then connects with their own account.</p>
     ),
   },
   "claude-code": {
     remember: "command",
     steps: (c) => (
       <>
-        <p>Check <code>/mcp</code> for an existing Claude connector. Paste this into Claude Code and follow the sign-in prompts if needed.</p>
+        <p>Type <code>/mcp</code> to see if Claude already has ShareList. If it’s missing, paste this into Claude Code and sign in when asked.</p>
         <AgentPromptBuilder mcpUrl={c.mcp} lists={c.lists} selected={c.selected} signedIn={c.signedIn} />
       </>
     ),
@@ -542,7 +542,7 @@ const CLIENT_STEPS = {
         </li>
       </Steps>
     ),
-    more: () => <p>Use these steps in Gemini CLI. We haven’t verified a setup path in the Gemini chat app.</p>,
+    more: () => <p>These steps are for Gemini CLI. We couldn’t confirm how to add ShareList in the Gemini chat app.</p>,
   },
   "hermes": {
     // "Not yet checked": these steps are from Hermes Agent's docs and nobody here has run them.
@@ -568,7 +568,7 @@ const CLIENT_STEPS = {
     steps: () => <p>{CONNECTIONS.hark.setup}</p>,
     more: (c) => (
       <>
-        <p>Only try this optional setup if you’ve verified your app can store credentials privately. The filled prompt includes a write key. Keep it out of shared chats and messages to friends.</p>
+        <p>Only try this if you know the app can keep a key private. The prompt includes a key that lets the app edit your list. Keep it out of shared chats and messages to friends.</p>
         <KeyPrompt ctx={c} agent="Hark" app="hark" />
       </>
     ),
@@ -578,7 +578,7 @@ const CLIENT_STEPS = {
     steps: () => <p>{CONNECTIONS.instinct.setup}</p>,
     more: (c) => (
       <>
-        <p>Only try this optional setup if you’ve verified your app can store credentials privately. The filled prompt includes a write key. Keep it out of shared chats and messages to friends.</p>
+        <p>Only try this if you know the app can keep a key private. The prompt includes a key that lets the app edit your list. Keep it out of shared chats and messages to friends.</p>
         <KeyPrompt ctx={c} agent="Instinct" app="instinct" />
       </>
     ),
@@ -671,7 +671,7 @@ const DOCUMENTED: (Client & Connection)[] = ADDITIONAL_IDS.map((id) => {
           <>
             <UrlCopy mcp={mcp} />
             <InstallLink link={installLink(id, mcp)} />
-            <p>If sign-in works, choose only the list you need. If your app can’t post, add your findings in ShareList yourself.</p>
+            <p>If you can sign in, pick just the list you need. If the app can’t save an answer, paste it into ShareList yourself.</p>
           </>
         )}
       </>

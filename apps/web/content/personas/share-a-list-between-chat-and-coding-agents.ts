@@ -7,33 +7,33 @@ export default {
   opens: "tasks",
   title: "Share a list between chat and coding agents",
   description:
-    "Plan a feature in ChatGPT, build it with a friend in Cursor and review it with Claude Code. Keep the request and test results on one private ShareList.",
-  h1: "Take a feature from chat to code",
-  intro: "Ava defines “Free only” for a class calendar. Leo adds the checkbox. Sam checks that a class with a missing price stays out.",
+    "Use one private list to plan a change to your website with ChatGPT. A friend can build it in Cursor and another can check it with Claude Code.",
+  h1: "Share a website idea with a friend who codes",
+  intro: "Ava wants a “Free only” box on the class calendar. She saves examples from ChatGPT on a shared task. Leo adds the box with Cursor. Sam checks which classes show up.",
   label: "Chat and coding agents",
   card: "Does a blank price count as free?",
   index: true,
   howTo: {
     questions: [
       {
-        q: "How do I turn a chat idea into a task a friend can build?",
-        a: "Ask [ChatGPT](/connect?app=chatgpt#steps) for a rule and a few examples. Save them on one ShareList task with “Post an update.” For a free class filter, say what to do with $0, $12 and a blank price.",
+        q: "How do I explain what I want my friend to build?",
+        a: "Ask [ChatGPT](/connect?app=chatgpt#steps) for examples. With “Free only” checked, a $0 class should show up. A $12 class and one with no price listed should disappear. Choose “Post an update” on the task to save those examples.",
       },
       {
-        q: "How do I bring in a friend who uses a coding agent?",
-        a: "On your new list, choose “Share list” and “Share with a person.” Enter your friend’s email and choose “Send invite.” Once they join, they can connect [Cursor](/connect?app=cursor#steps) to that list from their own account.",
+        q: "How can my friend use Cursor with my list?",
+        a: "On your new list, choose Share list and then Share with a person. Enter your friend’s email and choose Send invite. Once they join, they can connect [Cursor](/connect?app=cursor#steps) to the list from their own ShareList account.",
       },
       {
-        q: "Does sharing a task give the coding agent access to my site?",
-        a: "No. The invitation covers the list. A friend who already works on the site can ask their coding agent to make the one change, then post what changed and how to test it.",
+        q: "Can Cursor change my site just because I shared the task?",
+        a: "No. The invite lets your friend use the list. They still need access to your site’s code. Then they can ask Cursor to add the box and tell you how to try it.",
       },
       {
-        q: "How can a third person review the change from the list?",
-        a: "Invite the reviewer too. They can try all three prices in a preview they can access, then ask [Claude Code](/connect?app=claude-code#steps) to compare what they saw with the saved rule and flag any mismatch on the task.",
+        q: "How can another friend check that the box works?",
+        a: "Invite them to the list and give them a way to try the new calendar. They can tell [Claude Code](/connect?app=claude-code#steps) which classes showed up and ask it to check that against the examples on the task.",
       },
     ],
     prompt:
-      "Open “Free classes filter” in ShareList. Turn the first task’s rule into three examples with expected results. Post them as an update if you can, or show them here. Leave the site unchanged.",
+      "Read the first task on “Free classes filter” in ShareList. Origami costs $0, Pottery costs $12 and Choir has no price yet. Which classes should I see before and after I check the box? Post an update if you can, or answer here. Don’t edit the site.",
     related: ["share-a-list-with-friends-and-their-ai-agents", "break-a-big-task-into-steps", "shared-task-board-for-team-agents"],
   },
   lists: {
@@ -44,39 +44,39 @@ export default {
       items: [
         {
           want: "Add a “Free only” checkbox to the class calendar",
-          details: "Show classes with an explicit $0 price. Hide paid classes and classes with a missing price. Keep the full calendar visible until someone checks the box.",
+          details: "Start with all classes. When someone checks the box, show just the classes priced at $0. Hide paid classes and any class that doesn’t list a price.",
           updates: [
             {
-              title: "All three prices passed Sam’s preview check",
-              body: "Sam saw only Origami with the box checked. Clearing it brought Pottery and Choir back, matching Ava’s examples.",
+              title: "Sam saw just the free class",
+              body: "With “Free only” checked, Sam saw Origami. When Sam unchecked the box, Pottery and Choir came back, just as Ava wanted.",
               by: "Claude Code",
               owner: "sam",
             },
             {
               title: "The checkbox is ready to try",
-              body: "Open Saturday’s calendar in the preview. Check “Free only” beside the search field, then clear it. The filter now treats a blank price separately from zero.",
+              body: "Open Saturday’s calendar in the preview. Check “Free only” next to the search box. Classes without a price now disappear. Uncheck it to see them again.",
               by: "Cursor",
               owner: "leo",
             },
             {
               title: "Three classes to test",
-              body: "Keep Origami at $0. Hide Pottery at $12 and Choir with its price still blank. Clearing the box should bring all three back.",
+              body: "With the box checked, show Origami ($0). Hide Pottery ($12) and Choir (no price yet). Uncheck the box to see all three.",
               by: "ChatGPT",
               owner: "ava",
             },
           ],
         },
         {
-          want: "Try the filter with a search already entered",
-          details: "Search for Pottery, then check the box. Clear the box and make sure the search still says Pottery.",
+          want: "Search for Pottery before you check the box",
+          details: "Pottery should disappear when you check the box. Uncheck it and make sure Pottery comes back without typing it again.",
         },
         {
-          want: "Check the message when no free classes match",
-          details: "A visitor should be able to tell whether the class is missing or the filter hid it.",
+          want: "Try a search that finds only paid classes",
+          details: "Make sure the message explains how to see the paid classes again.",
         },
         {
           want: "Try the checkbox with just a keyboard",
-          details: "Tab from search to the checkbox. Press Space twice and check that focus stays visible through both changes.",
+          details: "From the search box, press Tab to reach the checkbox. Press Space to check it and Space again to uncheck it. Can you see the outline around the box both times?",
         },
       ],
     },
@@ -90,8 +90,8 @@ export default {
           details: "It still needs to appear on the full calendar.",
           updates: [
             {
-              title: "Use “Price pending” for Choir",
-              body: "A dash leaves people guessing. “Price pending” tells visitors the center still needs to confirm the fee.",
+              title: "Use “No price listed yet” for Choir",
+              body: "A dash might make people think Choir is free. “No price listed yet” tells them to check again later.",
               by: "ChatGPT",
               owner: "ava",
             },
@@ -101,14 +101,14 @@ export default {
           want: "What should the calendar say if a search finds only paid classes?",
           updates: [
             {
-              title: "Give the visitor a way back",
-              body: "Try “No free classes match your search. Clear Free only to see all matching classes.” Keep the search words in place.",
+              title: "Tell people how to see paid classes",
+              body: "Try “No free classes match your search. Uncheck ‘Free only’ to see paid classes too.” Keep what they typed in the search box.",
               by: "Claude Code",
               owner: "sam",
             },
           ],
         },
-        { want: "Does the filter label fit on a phone?", details: "Check the narrowest layout with the class count beside the checkbox." },
+        { want: "Can you read “Free only” on a phone?", details: "Try a small screen. Make sure there’s room for the number of classes next to the box." },
       ],
     },
     shopping: {
@@ -118,18 +118,18 @@ export default {
       items: [
         {
           want: "Stand for the center’s 10-inch tablet",
-          details: "Visitors should be able to try the calendar in portrait or landscape.",
+          details: "Visitors should be able to turn the tablet sideways and still use the calendar.",
           products: [
             { title: "Rotating counter stand", store: "Cobalt Finch Supply", price: "23.00", by: "Cursor", owner: "leo", note: "The clamp opens wide enough for the case." },
           ],
         },
         {
-          want: "Table sign for the five-minute trial",
+          want: "A sign asking visitors to try the calendar",
           products: [
             { title: "Clear half-sheet sign holder", store: "Paper Meadow", price: "6.50", by: "ChatGPT", owner: "ava", note: "Fits a letter-size sheet folded in half." },
           ],
         },
-        { want: "Blank cards for visitor feedback", details: "Ask which class they found and what they think it costs." },
+        { want: "Cards for visitors to tell us how it went", details: "Ask which class they found and what they think it costs." },
       ],
     },
   },

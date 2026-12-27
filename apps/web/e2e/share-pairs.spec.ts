@@ -8,6 +8,16 @@ test.beforeAll(resetMock);
 const pair = "/share/codex-and-openclaw";
 const same = "/share/two-claude-agents";
 
+test("the first button and example follow the intro, and guest links put the friend's steps first @phone", async ({ page }) => {
+  for (const [path, mode] of [[pair, "mine"], [pair + "?swap=1", "mine"], [pair + "?view=friend", "friends"], ["/share/codex-and-cursor", "friends"]]) {
+    await page.goto(path);
+    const first = page.locator('[data-guide-event="guide_example"]').first();
+    await expect(first).toHaveAttribute("data-guide-mode", mode);
+    await expect(first).toHaveAttribute("href", path + "#" + mode);
+    await expect(page.locator("#mine, #friends").first()).toHaveAttribute("id", mode);
+  }
+});
+
 test.describe("pair pages work without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -81,10 +91,13 @@ test.describe("pair pages work without JavaScript", () => {
 });
 
 test("the directory filters on either list title without putting search text in the URL @phone", async ({ page }) => {
+  await page.goto(pair);
+  const titles = await page.locator("#mine h2, #friends h2").allTextContents();
+  expect(titles).toHaveLength(2);
   await page.goto("/share/pairs");
   const input = page.getByRole("searchbox", { name: "Filter by app or list title" });
   const rows = page.locator("#pairs li a");
-  for (const text of ["Equal minutes for six", "A keypress in the wrong box", "openclaw CODEX"]) {
+  for (const text of [...titles, "openclaw CODEX"]) {
     await input.fill(text);
     await expect(rows).toHaveCount(1);
     await expect(rows).toHaveAttribute("href", pair);

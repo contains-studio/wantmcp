@@ -162,7 +162,7 @@ test("swapping, copying, opening setup, revoking consent and going back keep pri
   await expect.poll(() => hits.map((h) => h.name)).toEqual(["page_view", "guide_steps_copy", "guide_prompt_copy", "guide_swap", "guide_setup"]);
   expect(hits[2].params).toMatchObject({ guide_mode: "friends", setup_app: "cursor" });
   expect(hits.at(-1)?.params).toMatchObject({ first_app: "codex", second_app: "cursor", setup_app: "codex" });
-  expect(JSON.stringify(hits)).not.toMatch(/wk_secret|lst_private|swap=|#friends|hidden-search|Dunes|checkout requests/);
+  expect(JSON.stringify(hits)).not.toMatch(/wk_secret|lst_private|swap=|#friends|hidden-search|pottery class|last seat|booking emails/i);
   await page.goto("/privacy#guide-analytics");
   await expect(page.locator(frame)).toHaveCount(0);
   await page.getByRole("button", { name: "Turn off" }).click();

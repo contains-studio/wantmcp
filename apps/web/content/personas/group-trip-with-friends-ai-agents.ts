@@ -7,9 +7,9 @@ export default {
   opens: "research",
   title: "Plan a group trip with friends and AI agents",
   description:
-    "Plan a trip with friends and their AI assistants. Compare train times, luggage rules and late check-in on one private list before anyone buys tickets.",
+    "Plan a trip with friends and their AI assistants. Keep train times, suitcase rules and hotel check-in hours on one private list before you buy tickets.",
   h1: "Plan a group trip with friends and AI",
-  intro: "Can we take the later train? Ari asks Claude for arrival times, Jo checks bag limits with ChatGPT and Kai asks Codex when the hotel desk closes.",
+  intro: "Can we take the later train and check in by 9 p.m.? Ari saves train times from Claude on the list. Jo adds bag rules from ChatGPT and Kai adds hotel hours from Codex.",
   label: "Group trips with AI",
   card: "Three friends, two trains, one check-in time",
   index: true,
@@ -17,35 +17,35 @@ export default {
     questions: [
       {
         q: "Can each friend use their own AI assistant to plan our trip?",
-        a: "Yes. The list owner invites each friend by email under Sharing in Settings. After joining, each friend can [connect an assistant](/connect) to the trip list from their own ShareList account.",
+        a: "Yes. The list owner opens Sharing in the list’s Settings and invites each friend by email. Once you join, you can [connect your assistant](/connect) to the trip list from your own ShareList account.",
       },
       {
-        q: "How do we split the trip research across three chats?",
-        a: "Put the route and date on one list. Each friend asks their assistant to check one question and save the source with its answer. If an app can only read, use Post an answer to add its findings yourself.",
+        q: "What should each of us ask about?",
+        a: "Add your route and date to the list. Split up the questions about train times, bags and the hotel. Ask for a link with each answer. If your app can’t post, choose Post an answer and paste both in.",
       },
       {
         q: "How do we tell if the later train leaves enough time?",
-        a: "Subtract the transfer and your delay allowance from the check-in deadline. With a 9 p.m. cutoff, a 25-minute transfer and 15 minutes to spare, the train needs to arrive by 8:20 p.m.",
+        a: "The front desk closes at 9 p.m. It takes 25 minutes to get there from the station. Leave 15 more minutes for delays. That means we need a train that gets in by 8:20 p.m.",
       },
       {
-        q: "How do we record which train we agreed on?",
-        a: "Compare the three answers and agree on a departure. Post the choice under the final question, then choose Accept this answer. Leave a comment naming who will buy the tickets.",
+        q: "How do we show which train we picked?",
+        a: "Once everyone agrees, post the train time under the last question. Choose Accept this answer so it’s easy to find. Add a comment saying who’ll buy the tickets.",
       },
     ],
     prompt:
-      "Open “Friday train for three” in ShareList. Ask me for our route, date and my assigned question. Read any answers so far. Check an official source. Post the answer and link if you can, or show me both here. Don’t book anything.",
+      "Read “Friday train for three” in ShareList. Ask for our route, date and my question. Read the other answers. Check the train company’s or hotel’s website. Post the answer and link if you can, or show me both here. Don’t book anything.",
     related: ["share-a-list-with-friends-and-their-ai-agents", "group-trip-planning-list", "group-packing-list"],
   },
   lists: {
     research: {
       format: "research",
       title: "Friday train for three",
-      description: "Example train times, bag limits and hotel terms for a Friday night arrival.",
+      description: "These sample train times, bag sizes and hotel hours are for a Friday night trip.",
       look: "doc",
       items: [
         {
           want: "When do the two evening trains arrive?",
-          details: "Add the route and date. Compare two departures all three of us can catch and link the timetable.",
+          details: "Add our route and date. Find two trains we can all catch and share a link to the schedule.",
           updates: [
             {
               title: "The trains arrive 25 minutes apart",
@@ -57,11 +57,11 @@ export default {
         },
         {
           want: "Can each of us bring a small suitcase?",
-          details: "Check the baggage rules for both fares. Include wheels and handles when measuring our largest bag.",
+          details: "Check the bag limit on both tickets. Measure our biggest suitcase, including the wheels and handle.",
           updates: [
             {
-              title: "All three bags fit either fare",
-              body: "Both fares include one bag per person up to 24 by 16 by 10 inches. Our largest suitcase measures 22 by 14 by 9 inches.",
+              title: "We can each bring a suitcase on either train",
+              body: "Both tickets let each person bring one bag up to 24 by 16 by 10 inches. Our biggest suitcase is 22 by 14 by 9 inches.",
               by: "ChatGPT",
               owner: "jo",
             },
@@ -69,11 +69,11 @@ export default {
         },
         {
           want: "How late can we pick up the room keys?",
-          details: "Check the reservation for a front desk cutoff and any instructions for late arrivals.",
+          details: "Look at the booking to see when the desk closes and what to do if we’re late.",
           updates: [
             {
               title: "The desk closes at 9 p.m.",
-              body: "The hotel asks us to arrange a key code in advance for late check-in. We haven’t received one yet.",
+              body: "The hotel says to ask for a door code ahead of time if we might arrive late. We don’t have one yet.",
               by: "Codex",
               owner: "kai",
             },
@@ -86,7 +86,7 @@ export default {
           updates: [
             {
               title: "Take the 6 p.m. train",
-              body: "We’d reach the desk at 8:30 p.m. The later train leaves only five minutes to spare. We could reconsider it if the hotel confirms a key code.",
+              body: "The first train gets us to the hotel at 8:30 p.m. The second gets us there at 8:55, just five minutes before the desk closes. Let’s take the first unless we get a door code.",
               by: "Claude",
               owner: "ari",
             },
@@ -100,18 +100,18 @@ export default {
       look: "today",
       items: [
         {
-          want: "Confirm the departure with all three travelers",
-          details: "Choose one person to buy the tickets. Have everyone confirm before that person pays.",
+          want: "Make sure we all agree on the train",
+          details: "Pick one person to buy the tickets. Wait for all three of us to say yes before paying.",
         },
         {
           want: "Measure the largest suitcase",
           details: "Include the handles and wheels.",
           status: "done",
-          doneNote: "Jo measured the blue bag. It fits the limit on both fares.",
+          doneNote: "Jo measured the blue bag. We can take it on either train.",
         },
         {
           want: "Ask the hotel about late check-in",
-          details: "Request instructions privately. Keep any door code off the shared list.",
+          details: "Ask the hotel in private. Keep the door code off the shared list.",
           updates: [
             {
               title: "A message for the front desk",
@@ -121,7 +121,7 @@ export default {
             },
           ],
         },
-        { want: "Choose a meeting point at the station", details: "Pick one entrance and a time everyone can reach." },
+        { want: "Choose a meeting point at the station", details: "Pick an entrance and a time that works for all three of us." },
       ],
     },
     shopping: {
@@ -131,7 +131,7 @@ export default {
       items: [
         {
           want: "A smaller bag for the weekend",
-          details: "Check the outside dimensions including the handles. Borrow one first if possible.",
+          details: "Measure the outside, including the handles and wheels. See if we can borrow a bag first.",
           products: [
             { title: "Canvas duffel, 20 by 12 by 9 inches", store: "Bramble Outfitters", price: "28.00", by: "ChatGPT", owner: "jo" },
             { title: "Soft weekender, 22 by 14 by 9 inches", store: "Birch Lane Travel", price: "34.00", by: "Claude", owner: "ari" },
@@ -141,7 +141,7 @@ export default {
           want: "Three tags to tell similar bags apart",
           products: [{ title: "Luggage tags in three colors", store: "Birch Lane Travel", price: "6.00", by: "Codex", owner: "kai" }],
         },
-        { want: "Packing cubes to split one bag", details: "Find a set with one cube per traveler." },
+        { want: "Packing cubes if we share a suitcase", details: "Find a set with one cube per traveler." },
       ],
     },
   },

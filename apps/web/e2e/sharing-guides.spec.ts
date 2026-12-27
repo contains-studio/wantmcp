@@ -103,7 +103,7 @@ test("friends, one account and same-app examples retain distinct roles, with a c
   await page.goto(setup.pathname + setup.search + setup.hash);
   await expect(page.getByRole("link", { name: "Open my lists" })).toHaveAttribute("href", "/app");
   await expect(page.getByRole("button", { name: "Start with this list" })).toHaveCount(0);
-  await expect(page.locator("#plan")).toContainText("An agent authorized for all lists");
+  await expect(page.locator("#plan")).toContainText("Apps that can see all your lists may see this one as soon as you join");
   await page.getByRole("link", { name: "I’m the owner" }).click();
   await expect(page.getByRole("button", { name: "Start with this list" })).toBeVisible();
   const owner = page.locator("article").first();

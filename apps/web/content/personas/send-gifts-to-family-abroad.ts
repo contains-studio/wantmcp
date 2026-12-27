@@ -8,7 +8,7 @@ export default {
   description:
     "Write where the gift is going and when it has to land. Your agent looks for stores that ship there, with prices and delivery notes on one shareable list.",
   h1: "Gifts that reach family overseas",
-  intro: "Put the city and the date in the want. Your agent posts options from stores that deliver there, and relatives you invite can add what they're sending too.",
+  intro: "Next to each gift, write the delivery city and the date it needs to arrive. Ask your assistant to find stores that ship there. Relatives you invite can add what they’re sending too.",
   label: "Sending gifts abroad",
   card: "Stores that deliver to their city, in time",
   index: true,

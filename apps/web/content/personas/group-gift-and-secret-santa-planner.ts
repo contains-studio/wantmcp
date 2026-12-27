@@ -8,15 +8,15 @@ export default {
   description:
     "Keep the ideas under the spending limit, the jobs and who's done what on one list. Invite the group to tick things off on the web, no agent needed.",
   h1: "Run the group gift from one list",
-  intro: "Your agent gathers ideas under the limit and posts updates on the jobs. People you invite can add ideas and tick off their part on the web.",
+  intro: "Plan a $25 office gift exchange and collect $12 each for a separate farewell gift. Invite the group to add ideas and check off their part.",
   label: "Group gifts and Secret Santa",
-  card: "Ideas under the limit; everyone ticks a part",
+  card: "Keep the two gift budgets separate",
   index: true,
   lists: {
     shopping: {
       format: "shopping",
-      title: "Office exchange, $25 limit",
-      description: "Ideas anyone in the exchange can borrow.",
+      title: "Office exchange and Priya’s farewell gift",
+      description: "Spend up to $25 each for the exchange. The team has a separate $144 budget for Priya.",
       look: "sheet--christmas",
       items: [
         {
@@ -35,12 +35,12 @@ export default {
           ],
         },
         {
-          want: "Farewell gift for Priya from the whole team, about $150",
+          want: "A farewell gift for Priya from the team, up to $144",
           details: "She's moving to Denver and getting into skiing.",
           bought: 0,
           products: [
             { title: "Insulated ski gloves, women's M", store: "Summit Supply Co.", price: "89.00", was: "120.00", by: "ChatGPT" },
-            { title: "Framed trail map of the Front Range", store: "Paper Lantern", price: "64.00", by: "Claude", note: "With the gloves, $153 total." },
+            { title: "Framed trail map of the Front Range", store: "Paper Lantern", price: "64.00", by: "Claude", note: "The gloves and map together cost $153. That’s $9 over our budget." },
           ],
         },
       ],
@@ -55,7 +55,7 @@ export default {
           status: "in_progress",
           updates: [{ title: "Nine replies, three still out", body: "Two people prefer the 17th; nobody has a hard conflict on either date.", by: "Claude" }],
         },
-        { want: "Collect $12 each for Priya's gift", dueInDays: 5, details: "Dana ticks it off once all twelve have paid." },
+        { want: "Collect $12 each for Priya's gift", dueInDays: 5, details: "If all 12 of us chip in $12, we’ll have $144. Dana will check this off when everyone’s paid." },
         { want: "Pick the exchange date and spending limit", status: "done", doneNote: "Dec 18 after lunch, $25 limit." },
         { want: "Book the small conference room for the party" },
         { want: "Get a card everyone can sign for Priya" },

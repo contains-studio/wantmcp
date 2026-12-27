@@ -6,16 +6,16 @@ export default {
   group: "deals",
   title: "Set a target price and keep every check on record",
   description:
-    "Write down the exact model and your number. Every price your agent posts joins the history, and a routine tells you when one is at or under it.",
-  h1: "Your target price, and every check on record",
-  intro: "Name the model and your number. Every price your agent posts lands in the item's history, and a routine tells you when one is at or under it, in the app or by email if you choose.",
+    "Save the model and the most you’d pay. Set up an alert and get a heads-up when your assistant adds a price at or below your limit.",
+  h1: "Find out when the price fits your budget",
+  intro: "Add the model and the most you’d pay. Set up a price alert to hear when your assistant posts a price at or below that amount. Choose an alert in the app or by email.",
   label: "Waiting for a target price",
-  card: "Told when a price is at or under your number",
+  card: "Get an alert when the price drops to your target",
   index: true,
   lists: {
     shopping: {
       format: "shopping",
-      title: "Buy at my number",
+      title: "Prices I’d pay",
       description: "Exact models, target prices in the details.",
       look: "tracker--cyber-monday",
       items: [
@@ -45,7 +45,7 @@ export default {
         },
         {
           want: "Flat-burr coffee grinder",
-          details: "Target: $300. Bought it when it hit the number.",
+          details: "My limit was $300. I bought it when the price dropped to that amount.",
           bought: 0,
           products: [
             { title: "64mm flat-burr grinder, single dose", store: "Roast & Steam", price: "289.00", was: "349.00", earlier: ["349.00", "329.00"], by: "Claude", image: "grinder" },
@@ -72,7 +72,7 @@ export default {
     },
     research: {
       format: "research",
-      title: "Is the number realistic?",
+      title: "Can I get it for that price?",
       look: "doc",
       items: [
         {

@@ -7,33 +7,33 @@ export default {
   opens: "shopping",
   title: "How to get back-in-stock alerts for your size",
   description:
-    "Track the same size and color at several stores. Set up a ShareList alert when a new stock report shows a sold-out product is available again.",
+    "Look for the same shoes in your size at two stores. Set up a ShareList email alert for when an update shows a sold-out pair is back in stock.",
   h1: "Back-in-stock alerts for your size",
-  intro: "Ask your agent to post stock checks for your size. Turn on Back in stock for an email when a new report shows it’s available again.",
+  intro: "Looking for green trail shoes in a men’s 10 wide? Ask your AI assistant to check two stores. Turn on Back in stock for an email when your list shows your size is back.",
   label: "Back-in-stock alerts",
-  card: "The green pair in a 10 wide, at two stores",
+  card: "Who has the green shoes in a 10 wide?",
   index: true,
   howTo: {
     questions: [
       {
         q: "How do I set up a back-in-stock alert?",
-        a: "Open your shopping list’s Settings, then Routines. Choose New routine and Back in stock. Pick one item or the whole list, choose how to hear about it and select Make this routine.",
+        a: "On your shopping list, open Settings, then Routines. Choose New routine, then Back in stock. Pick one item or the whole list. Choose how to get the alert and tap Make this routine.",
       },
       {
         q: "Does the Back in stock routine check store websites?",
-        a: "No. It compares stock reports on your list. Ask your agent to recheck each store and post the price and stock on the same product. A new listing starts its own history.",
+        a: "No. It compares updates on your list. Ask your assistant to check each store again and update the price and stock on the same product. A new listing starts a separate history.",
       },
       {
-        q: "Can I get an email as soon as my size comes back?",
-        a: "Choose “In the app and by email” and check “Email me at once.” The email depends on a new stock report. For store checks only, turn off “Include unverified stock reports.”",
+        q: "How soon will I get a back-in-stock email?",
+        a: "Choose “In the app and by email” and “Email me at once when it's back in stock” to hear as soon as your list shows it’s back. Turn off “Include unverified stock reports” to count store checks only.",
       },
       {
         q: "How is Back in stock different from Restock essentials?",
-        a: "Back in stock tells you when a store has the shoes again. Restock essentials offers to put an item like detergent back on your list a few weeks after you mark it bought.",
+        a: "Back in stock tells you when your list shows the store has your shoes again. Restock essentials can ask if you need more detergent a few weeks after you mark it bought.",
       },
     ],
     prompt:
-      "Open “Trail gear in my size” in ShareList. Check the green trail shoes in men’s 10 wide at two stores. Post each store’s link, price and stock for that size. Update existing listings where possible. If the size is unclear, say so.",
+      "Open “Trail gear in my size” in ShareList. Check two stores for green trail shoes in men’s 10 wide. Add each store’s link, price and whether that size is in stock. Update the same listings if they’re already there. Say if you can’t check the size.",
     related: ["wait-for-the-right-price", "track-prices-with-chatgpt-or-claude", "shared-grocery-list"],
   },
   lists: {
@@ -44,7 +44,7 @@ export default {
       items: [
         {
           want: "Green trail shoes, men’s 10 wide",
-          details: "Select green first, then check the wide width in size 10. Keep a separate listing for each store.",
+          details: "Pick green first, then look for size 10 wide. Keep a separate listing for each store.",
           products: [
             {
               title: "Pine Loop 3, green, men’s 10 wide",
@@ -53,7 +53,7 @@ export default {
               by: "Claude",
               image: "shoe",
               checkedHoursAgo: 1,
-              note: "The wide pair is available for shipping. The store showed it as sold out yesterday.",
+              note: "The store showed the wide pair as sold out yesterday. Today it’s available to ship.",
             },
             {
               title: "Pine Loop 3, green, men’s 10 wide",
@@ -63,27 +63,27 @@ export default {
               image: "shoe",
               inStock: false,
               checkedHoursAgo: 2,
-              note: "Size 10 is available in standard width. The wide pair is still sold out.",
+              note: "The store has a regular 10, but the 10 wide is still sold out.",
             },
           ],
         },
         {
-          want: "Rain shell, men’s medium tall",
-          details: "Check the tall cut in any color. The regular sleeves are too short.",
+          want: "Rain jacket, men’s medium tall",
+          details: "Any color works. I need the tall size because the regular sleeves are too short.",
           products: [
-            { title: "Mistline shell, navy, medium tall", store: "Switchback Supply", price: "89.00", by: "Claude", inStock: false },
+            { title: "Mistline rain jacket, navy, medium tall", store: "Switchback Supply", price: "89.00", by: "Claude", inStock: false },
           ],
         },
         {
-          want: "Daypack, 18 liters, long torso",
-          details: "The long and short versions share a product page. Check which one ships.",
+          want: "18-liter backpack for a long torso",
+          details: "Both sizes are on the same page. Make sure the store can ship the long one.",
           products: [
-            { title: "Creek Bend 18, long", store: "Timber Post Gear", price: "65.00", by: "ChatGPT", note: "The long pack ships in orange." },
+            { title: "Creek Bend 18, long", store: "Timber Post Gear", price: "65.00", by: "ChatGPT", note: "The store can ship the long one in orange." },
           ],
         },
         {
           want: "Short trail gaiters, large, one pair",
-          details: "Look for a pair that fits over wide shoes. Skip single replacements.",
+          details: "These covers keep dirt out of my shoes. I need a pair that fits over wide shoes. Skip single replacements.",
         },
       ],
     },
@@ -98,19 +98,19 @@ export default {
           doneNote: "Added the full size from the label inside my old shoes.",
         },
         {
-          want: "Check the selected size on each store page",
-          details: "Save each store’s product link with its price and stock.",
+          want: "Double-check the size at each store",
+          details: "Save a link, the price and whether the store has my size.",
           updates: [
-            { title: "One store has the wide pair", body: "Switchback Supply has the green 10 wide for $119. Juniper Ridge still has just the standard width.", by: "Claude" },
+            { title: "One store has the wide pair", body: "Switchback Supply has the green 10 wide for $119. Juniper Ridge has a regular 10 but no wide pairs.", by: "Claude" },
           ],
         },
         { want: "Set up Back in stock on the shopping list", details: "Choose email for items I need before the trip." },
-        { want: "Check shipping dates before ordering", details: "Compare pickup if the delivery window is too late." },
+        { want: "Check shipping dates before ordering", details: "If the shoes won’t arrive in time, see if I can pick them up." },
       ],
     },
     research: {
       format: "research",
-      title: "Is it the right version?",
+      title: "Will this gear fit?",
       look: "doc",
       items: [
         {
@@ -126,17 +126,17 @@ export default {
           ],
         },
         {
-          want: "Does the rain shell come in tall at both stores?",
+          want: "Do both stores sell the rain jacket in tall?",
           updates: [
             {
-              title: "Only one lists a tall cut",
-              body: "Switchback Supply lists medium tall as sold out. The other store’s size chart stops at regular length.",
+              title: "Only Switchback lists a tall size",
+              body: "Switchback sells medium tall, but it’s sold out. The other store’s size chart stops at regular length.",
               links: ["https://example.com/mistline/lengths", "https://example.org/juniper/shells"],
               by: "Claude",
             },
           ],
         },
-        { want: "Can I return the daypack in store if the straps sit too low?" },
+        { want: "Can I return the backpack at the store if the straps sit too low?" },
       ],
     },
   },

@@ -6,9 +6,9 @@ export default {
   group: "agents",
   title: "A hands-on AI agent exercise for your next class",
   description:
-    "An exercise your class can connect in 15 minutes: each learner writes a want, connects an assistant over MCP and watches their own agent post a real result.",
+    "Run a 15-minute class exercise. Each student connects an AI assistant, asks a question and gets an answer with a link on their own list.",
   h1: "An agent exercise your class finishes in one session",
-  intro: "Each learner writes a want, connects their assistant, and watches their own agent post a product, an update or a sourced answer to the list.",
+  intro: "Each student adds a question to the list, connects an AI assistant and asks it to save an answer with a link. Try it with the Saturday hours at your local library.",
   label: "Teaching agents hands-on",
   card: "Each learner's own agent posts in one session",
   index: true,
@@ -37,7 +37,7 @@ export default {
         },
         {
           want: "Two power strips with 15-foot cords",
-          details: "Enough outlets for 20 laptops along the back wall.",
+          details: "We need 12 outlets for the laptops along the back wall.",
           products: [
             { title: "Heavy-duty 6-outlet strip, 15 ft", store: "Pinewood Hardware", price: "21.95", by: "Grok", coupon: "SAVE5" },
             { title: "Flat-plug 6-outlet strip, 15 ft, 2-pack", store: "Brightwire Supply", price: "38.50", by: "Claude" },
@@ -73,12 +73,12 @@ export default {
           details: "List which assistants support custom connectors, and say there's a plan B for everyone else.",
           dueInDays: 1,
         },
-        { want: "Write the three starter wants learners will copy", status: "done", doneNote: "One to buy, one to do, one question. All three fit on one slide." },
+        { want: "Write three sample items students can copy", status: "done", doneNote: "One to buy, one to do, one question. All three fit on one slide." },
         {
           want: "Plan a pair-up for anyone whose assistant won't connect",
-          details: "They can still add wants and tick things off on the web, then watch a partner's agent fill in an answer.",
+          details: "They can add items and check things off in a browser, then watch a partner’s assistant answer a question.",
         },
-        { want: "Remind learners how list privacy works", details: "New lists start private; switch a list to public in Settings only when you want to share a link with the class." },
+        { want: "Remind learners how list privacy works", details: "New lists start private. Only make the list public in Settings if you’re happy for anyone with the link to see it." },
       ],
     },
     research: {

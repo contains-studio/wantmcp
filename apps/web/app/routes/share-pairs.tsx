@@ -29,7 +29,7 @@ export function headers() {
 }
 
 const title = "Share lists between AI agents";
-const intro = "Pick two apps to see their setup links, a list you can use with both agents and a second example to try with a friend.";
+const intro = "Pick two apps. You’ll get links to set them up, a list to try on your own and one to share with a friend.";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Agent pairs · ShareList" }];
@@ -100,13 +100,13 @@ export default function SharePairs({ loaderData }: Route.ComponentProps) {
           {selected ? <Link to="/share/pairs" className="link flex min-h-11 items-center">Show all {count} pairs</Link> :
             <Link to="/share#picker" className="link flex min-h-11 items-center">Three people or a friend without AI</Link>}
         </div>
-        <p className="max-w-[76ch] text-ink-2">Each guide labels the connections ShareList has tested. Where private access is unverified, you can still save your findings in the browser.</p>
+        <p className="max-w-[76ch] text-ink-2">We’ll show you which apps we’ve tested. If an app can’t open your list, you can still paste its answer into ShareList.</p>
         {hydrated && (
           <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
             <label className="grid min-w-0 gap-1 text-sm font-semibold">
               Filter by app or list title
               <input type="search" className="input w-full min-w-0 font-normal sm:w-80" value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)} placeholder="Try Codex or book swap" />
+                onChange={(e) => setSearch(e.currentTarget.value)} placeholder="Try Codex or pottery" />
             </label>
             <p className="flex min-h-11 items-center text-sm text-ink-2" role="status">
               {results.length ? `${results.length} of ${pairs.length} guides` : "No matches. Try another app or topic."}

@@ -6,33 +6,33 @@ export default {
   group: "home",
   title: "Shared grocery list for families and roommates",
   description:
-    "Start a shared grocery list with quantities and backup choices. Invite your household to add items, check off purchases and see what’s left to buy.",
+    "Make a shared grocery list for your family or roommates. Say how much to buy, suggest swaps if the store runs out and check off what you’ve bought.",
   h1: "Keep one shared grocery list",
-  intro: "Add quantities and backup choices. Check off the milk so nobody buys it twice.",
+  intro: "You grab the oat milk and check it off. Your roommate sees it’s covered and picks up the eggs. You both use the same grocery list.",
   label: "Shared grocery list",
-  card: "Two cartons of oat milk or a half gallon",
+  card: "Who’s picking up the oat milk?",
   index: true,
   howTo: {
     questions: [
       {
         q: "How do I share a grocery list with someone?",
-        a: "In ShareList, open your list’s Settings, choose Sharing and invite them by email. Once they join, you can both add groceries, leave comments and mark items bought.",
+        a: "Open your grocery list in ShareList. Go to Settings, choose Sharing and send an email invite. Once the other person joins, you can both add groceries, leave comments and check off what you buy.",
       },
       {
         q: "How do we avoid buying the same groceries twice?",
-        a: "Split the aisles or comment on an item to say you’re getting it. In the Checklist layout, tap the circle beside it to mark it bought.",
+        a: "Leave a comment like “I’ll get the milk” before you head to the store. Once you buy it, tap the circle next to it in the Checklist layout. Everyone can see it’s checked off.",
       },
       {
-        q: "Where do I put substitutes if something is sold out?",
-        a: "Put the amount in the item name and the backup in Details. For two 32 oz cartons of oat milk, try “A half gallon also works. Unsweetened only.”",
+        q: "Where can I say what to buy if the store runs out?",
+        a: "Put the amount in the item name, like “Oat milk, two 32 oz cartons.” In Details, write what else would work. Try “A half gallon is fine too. Unsweetened only.”",
       },
       {
-        q: "Can I repeat grocery items every week?",
-        a: "Yes. Under Routines in Settings, choose New routine, then Restock essentials. Set a one-week wait for an item. A week after you mark it bought, choose Add it back or Not this time.",
+        q: "Can I add the same groceries back each week?",
+        a: "Yes. In Settings, open Routines. Choose New routine, then Restock essentials. Pick an item and set the wait to one week. A week after you check it off, you can choose Add it back or Not this time.",
       },
     ],
     prompt:
-      "Open “This week’s groceries” in ShareList. Ask which store I use, then compare package sizes for the yogurt and oat milk. Post the store links, total price for the amount I need and cost per ounce. Flag any prices you can’t verify.",
+      "Read “This week’s groceries” in ShareList. Ask where I shop. Which sizes of yogurt and oat milk cost the least for the amounts I need? Add a store link, total price and price per ounce for each. Tell me if you can’t check a price.",
     related: ["shared-shopping-list-for-couples", "potluck-sign-up-sheet", "household-admin-list"],
   },
   lists: {
@@ -51,7 +51,7 @@ export default {
         },
         {
           want: "Oat milk, two 32 oz cartons",
-          details: "A half gallon also works. Unsweetened only.",
+          details: "A half gallon is fine too. Unsweetened only.",
           products: [{ title: "Unsweetened oat milk, half gallon", store: "Clover Lane Market", price: "3.84", note: "6 cents per ounce.", by: "Claude" }],
         },
         { want: "Eggs, 1 dozen", details: "We still have half a carton. Skip the 18-pack." },
@@ -72,13 +72,13 @@ export default {
       title: "Before the grocery run",
       look: "today",
       items: [
-        { want: "Check the fridge before adding dairy", details: "Count eggs and check how much yogurt is left.", status: "done", doneNote: "Six eggs left. We’re out of yogurt." },
+        { want: "Check the fridge for eggs and yogurt", details: "How many eggs and how much yogurt do we have left?", status: "done", doneNote: "Six eggs left. We’re out of yogurt." },
         {
-          want: "Combine ingredients for dinners and packed lunches",
+          want: "Count the peppers for dinner and lunches",
           updates: [{ title: "Three peppers cover both meals", body: "The fajitas take two peppers. Cut the third into strips for lunch boxes.", by: "Claude" }],
         },
-        { want: "Split the shopping by aisle", details: "One person can pick up produce and dairy while the other gets pantry items." },
-        { want: "Check for last-minute additions before checkout" },
+        { want: "Split the shopping by aisle", details: "One of us can get the fruit, vegetables and yogurt. The other can get beans, oats and tortillas." },
+        { want: "Check the list one more time before we pay" },
       ],
     },
     research: {
@@ -98,8 +98,8 @@ export default {
             },
           ],
         },
-        { want: "Does the half-gallon carton come in an unsweetened version?", details: "Check the label for the exact variety." },
-        { want: "Which store sells tortillas in a pack of 12?", details: "Compare the pack price with two packs of six." },
+        { want: "Can we get a half gallon of unsweetened oat milk?", details: "Look for “unsweetened” on the carton." },
+        { want: "Which store sells tortillas in a pack of 12?", details: "Does it cost less than two packs of six?" },
       ],
     },
   },

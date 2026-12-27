@@ -44,6 +44,10 @@ test("all 650 private starter lists use original titles, prompts, items and illu
   }
   for (const pair of PAIRS) {
     const { intro, friends, mine, faq } = contentFor(pair);
+    assert.ok(pair.lead === "mine" || pair.lead === "friends", pair.key);
+    const first = intro.indexOf(SHARE_APPS[pair.a].name);
+    const second = intro.indexOf(SHARE_APPS[pair.b].name, first + 1);
+    assert.ok(first >= 0 && (pair.same || second > first), `${pair.key} introduces its apps in order`);
     check(pair.key, intro, 95, 155);
     check(pair.key, faq[0], 15, 170);
     check(pair.key, faq[1], 75, 260);

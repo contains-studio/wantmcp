@@ -8,7 +8,7 @@ export default {
   description:
     "Task and research lists start private, and you can make a shopping list private too. Connect the assistant you prefer, and delete your account when you're done.",
   h1: "A private list for the assistant you choose",
-  intro: "Task and research lists start private, and a shopping list can be made private. Connect the assistant you prefer; you can delete your account whenever you like.",
+  intro: "Keep a private list of questions, errands or things to buy. Pick the assistant you want to help and choose which lists it can use.",
   label: "Private lists, your assistant",
   card: "Private, with the assistant you prefer",
   index: true,
@@ -16,7 +16,7 @@ export default {
     shopping: {
       format: "shopping",
       title: "Home office upgrades",
-      description: "Made private before the first want went on.",
+      description: "I made this list private before adding the first item.",
       look: "sheet",
       items: [
         {

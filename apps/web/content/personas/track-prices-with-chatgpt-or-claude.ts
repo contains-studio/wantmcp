@@ -7,52 +7,56 @@ export default {
   group: "deals",
   title: "Can ChatGPT or Claude track prices?",
   description:
-    "ChatGPT and Claude can check a price when you ask, or on a schedule. A list keeps every check, with who looked and when, and reminds you at your number.",
+    "Ask ChatGPT or Claude to check prices on a schedule. Save each price in ShareList and set an alert for when the headphones you want drop to $250.",
   h1: "Can ChatGPT or Claude track prices?",
-  intro: "Yes, when you ask or on a schedule. A list keeps every check and reminds you at your number.",
+  intro: "Yes. Ask for a price check or set a schedule. Save each price on your list to see what changed.",
   label: "Prices with ChatGPT or Claude",
-  card: "Every check kept; told when it's at your number",
+  card: "Waiting for $279 headphones to drop to $250",
   index: true,
   guide: {
     action: { label: "Start a list", to: "/app/new" },
     checked: CHECKED,
     sections: [
       {
-        q: "Which plans can post prices to a list?",
+        q: "Which plans can add prices to ShareList?",
         rows: [
-          ["Claude, every plan", `Yes. Free [allows one custom connector](${SRC.claudeConnectors}), and this can be it.`],
-          ["ChatGPT Business, Enterprise and Edu", `[On the web](${SRC.chatgptCustomMcp}), if your workspace permits writes.`],
-          ["Other ChatGPT plans", `Check [custom MCP access](${SRC.chatgptCustomMcp}). If you can only read, enter the price yourself.`],
+          ["All Claude plans", `On the free plan, you can [add one custom connector](${SRC.claudeConnectors}). That’s how you link Claude to ShareList.`],
+          ["ChatGPT Business, Enterprise and Edu", `Use [ChatGPT on the web](${SRC.chatgptCustomMcp}). Your workspace has to let ChatGPT make changes to the list.`],
+          ["Other ChatGPT plans", `Check [what your plan allows](${SRC.chatgptCustomMcp}). If ChatGPT can read the list but can’t add prices, type them in yourself.`],
         ],
       },
       {
         q: "Can ChatGPT track a price?",
-        a: `Yes. A [scheduled task](${SRC.chatgptScheduled}) can look again on a schedule and notify you by push or email. Free allows 3 tasks at a time.`,
+        a: `Yes. Set up a [scheduled task](${SRC.chatgptScheduled}) to check again and send a push notification or email. The free plan allows three tasks at once.`,
       },
       {
         q: "Can Claude track a price?",
-        a: `On a paid plan, yes. A [scheduled task](${SRC.claudeScheduled}) runs even while your computer is asleep, and can use your connectors.`,
+        a: `Yes, on a paid plan. A [scheduled task](${SRC.claudeScheduled}) can use the apps you’ve connected and check a price even while your computer is asleep.`,
       },
       {
-        q: "Where does each price go?",
-        a: "On your list, with who looked, when, and whether it was read on the store's own page. The history stays.",
+        q: "Can I see who checked the price and when?",
+        a: "Yes. Your list keeps the prices people and apps post. You can see who checked each price, when and whether it came from the store’s own page.",
       },
       {
-        q: "Does ShareList watch prices?",
-        a: "Your agent or a scheduled API-key routine checks prices. Routines tell you on price drops, back-in-stock items, or [your number](/for/wait-for-the-right-price).",
+        q: "Who checks the store for a new price?",
+        a: "Ask your AI app to check. You can also schedule Agent checks in ShareList with your own API key, a private code from your AI provider.",
+      },
+      {
+        q: "When can ShareList send me an alert?",
+        a: "Set up alerts in Routines. When your list gets an update, you can hear about a price drop, a restock or [the price you want](/for/wait-for-the-right-price).",
       },
       {
         q: "Use a price watcher when",
         rows: [
-          ["You want it watched with no assistant", `[Honey's Droplist](${SRC.honeyDroplist}) emails you when a store drops the price, at [select stores](${SRC.honeyStores}).`],
-          ["It's on Amazon", `[Amazon's assistant](${SRC.amazonAssistant}) sets price alerts and shows up to a year of price history.`],
-          ["You want it bought for you", `[Amazon's](${SRC.amazonAssistant}) can buy at a set price. Google's [agentic checkout](${SRC.googleCheckout}) buys with Google Pay, in the US and Australia. We never buy.`],
+          ["You want an email without using AI", `[Honey’s Droplist](${SRC.honeyDroplist}) can email you when a price drops at a [store it supports](${SRC.honeyStores}).`],
+          ["You’re shopping on Amazon", `[Amazon’s assistant](${SRC.amazonAssistant}) can set a price alert and show up to a year of past prices.`],
+          ["You want an app to buy it for you", `[Amazon](${SRC.amazonAssistant}) can buy at a price you set. In the US and Australia, [Google](${SRC.googleCheckout}) can buy with Google Pay. ShareList never buys anything.`],
         ],
       },
     ],
     next: {
       h: "Start your list",
-      line: "Write the exact model and your number. Then connect the AI app you use.",
+      line: "Add the exact model and the most you’d pay. Connect your AI app, then ask it to check the price.",
       primary: { label: "Start a list", to: "/app/new" },
       secondary: { label: "Connect an agent", to: "/connect" },
     },
@@ -60,29 +64,29 @@ export default {
   lists: {
     shopping: {
       format: "shopping",
-      title: "Waiting for my price",
-      description: "Each target price is in the details.",
+      title: "What I’m waiting to buy",
+      description: "I wrote the most I’d pay in each item’s details.",
       look: "sheet",
       items: [
         {
           want: "Over-ear noise-canceling headphones",
-          details: "Target: $250 or less.",
+          details: "I’d pay up to $250.",
           products: [
             { title: "Stillwave over-ear headphones, black", store: "Harbor Electronics", price: "279.00", was: "329.00", earlier: ["329.00", "299.00"], by: "Claude" },
-            { title: "Stillwave over-ear headphones, open box", store: "Switchyard", price: "259.00", earlier: ["269.00"], by: "ChatGPT", note: "Open box, full warranty, 30-day returns." },
+            { title: "Stillwave over-ear headphones, open box", store: "Switchyard", price: "259.00", earlier: ["269.00"], by: "ChatGPT", note: "The box has been opened. You still get the full warranty and 30 days to return them." },
           ],
         },
         {
-          want: "Robot vacuum with a self-empty base",
-          details: "Target: $400.",
+          want: "Robot vacuum that empties itself",
+          details: "I’d like to spend $400 or less.",
           products: [
-            { title: "Sweepline S7 with self-empty base", store: "Maple Street Home", price: "449.99", was: "599.99", earlier: ["599.99", "499.99"], by: "ChatGPT" },
-            { title: "Dustwell R5 with self-empty base", store: "Copperline Kitchen", price: "429.00", earlier: ["459.00"], by: "Claude", note: "A smaller dust bag than the S7's; bags are $18 for three." },
+            { title: "Sweepline S7 with self-emptying base", store: "Maple Street Home", price: "449.99", was: "599.99", earlier: ["599.99", "499.99"], by: "ChatGPT" },
+            { title: "Dustwell R5 with self-emptying base", store: "Copperline Kitchen", price: "429.00", earlier: ["459.00"], by: "Claude", note: "The dust bag is smaller than the S7’s. Three bags cost $18." },
           ],
         },
         {
           want: "Hard-shell carry-on suitcase",
-          details: "Target: $150. Bought when it got there.",
+          details: "I wanted to stay under $150 and bought this one for $148.",
           bought: 0,
           products: [
             { title: "Hard-shell carry-on, 21 inch, spinner wheels", store: "Northway Supply", price: "148.00", was: "189.00", earlier: ["189.00", "169.00"], by: "Claude" },
@@ -93,40 +97,40 @@ export default {
     },
     tasks: {
       format: "tasks",
-      title: "Keeping the prices fresh",
+      title: "When to check prices again",
       look: "today",
       items: [
         {
-          want: "Re-check every open item on Sunday mornings",
-          details: "Post the new price on the same product, so the history builds up.",
+          want: "Check prices every Sunday morning for anything I still need",
+          details: "Add each new price to the same product so I can see how the price has changed.",
           status: "in_progress",
           claimedBy: "Claude",
-          updates: [{ title: "This week's prices are in", body: "The headphones dropped $20. The vacuum didn't move.", by: "Claude" }],
+          updates: [{ title: "The headphones are down $20 this week", body: "The black headphones went from $299 to $279. The vacuum still costs the same.", by: "Claude" }],
         },
-        { want: "Ask for Cyber Monday prices on everything still open", dueInDays: 2 },
-        { want: "Write a target price under each item", status: "done", doneNote: "Targets set from the lowest prices found for last year." },
-        { want: "Decide if an open-box pair is fine" },
+        { want: "Check Cyber Monday prices on what’s left", dueInDays: 2 },
+        { want: "Write down the most I’d pay for each item", status: "done", doneNote: "I used last year’s lowest prices to pick a budget for each item." },
+        { want: "Decide if I’d buy headphones in an opened box" },
       ],
     },
     research: {
       format: "research",
-      title: "Is my number realistic?",
+      title: "Are these prices worth waiting for?",
       look: "doc",
       items: [
         {
-          want: "Have these headphones ever sold for $250?",
+          want: "Have these headphones ever sold for $250 or less?",
           accepted: 0,
           updates: [
-            { title: "Yes, twice this year", body: "Archived store pages show $249 for a few days in July and again in early November.", links: ["https://example.com/headphone-price-archive"], by: "Claude" },
-            { title: "Open-box pairs have gone lower", body: "A few open-box listings sold at $229 to $239, with the full warranty.", links: ["https://example.org/open-box"], by: "ChatGPT" },
+            { title: "Yes, twice this year", body: "Past store listings show a price of $249 for a few days in July and again in early November.", links: ["https://example.com/headphone-price-archive"], by: "Claude" },
+            { title: "An opened box could save more", body: "A few pairs in opened boxes sold for $229 to $239 and still had the full warranty.", links: ["https://example.org/open-box"], by: "ChatGPT" },
           ],
         },
         {
-          want: "When do robot vacuums usually get marked down?",
+          want: "When do robot vacuums go on sale?",
           status: "in_progress",
-          updates: [{ title: "Late November, and when a new model arrives", body: "Two stores on this list cut last year's model in November and again in March.", links: ["https://example.com/vacuum-markdowns"], by: "ChatGPT" }],
+          updates: [{ title: "Late November and when a new model comes out", body: "Two stores on this list cut the price of last year’s model in November and again in March.", links: ["https://example.com/vacuum-markdowns"], by: "ChatGPT" }],
         },
-        { want: "Is the self-empty base worth $120 more?" },
+        { want: "Is it worth $120 more for a vacuum that empties itself?" },
       ],
     },
   },

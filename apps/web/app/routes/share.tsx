@@ -174,8 +174,8 @@ function Roles({ data }: { data: Data }) {
           <p className="eyebrow">{role}</p>
           <h3 className="serif text-2xl leading-tight">{app ? <AppName name={app.name} /> : "Use a browser"}</h3>
           {app && <p className="text-sm font-semibold text-ink-2">{app.label}</p>}
-          {friends && index > 0 && <p>Open the invitation, sign in to your own ShareList account and accept.</p>}
-          {sameApp && <p>{friends ? "Connect separately, even though you use the same app. Check the name on the sign-in screen." : "You can use the same connection in a second session. Read the earlier result first."}</p>}
+          {friends && index > 0 && <p>Sign in to your own ShareList account and accept the invite.</p>}
+          {sameApp && <p>{friends ? "Connect separately, even though you use the same app. Check the name on the sign-in screen." : "You can use the same connection again. Ask the app to read your first answer in the next chat."}</p>}
           {app && (
             index === 0 && primary ? <Link to={{ search, hash: "#connection" }} className="link flex min-h-11 w-fit items-center">See {app.name} setup</Link> :
             <div className="grid min-w-0 gap-x-5 border-y border-line text-[0.94rem]">
@@ -194,7 +194,7 @@ function Roles({ data }: { data: Data }) {
           <div className="grid gap-2 rounded-xl bg-sunk p-4">
             <p className="text-sm font-semibold">{action}</p>
             <blockquote className="select-text text-[0.98rem]">{prompt ?? job}</blockquote>
-            {!prompt && <p className="text-sm text-ink-2">Save the result on the matching item in ShareList.</p>}
+            {!prompt && <p className="text-sm text-ink-2">Add your answer to that item in ShareList.</p>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             {hydrated && app && app.id !== "wabi" && <CopyButton onCopied={() => guideEvent("guide_prompt_copy", plan.mode, app.id)} text={prompt ?? job} label={prompt ? "Copy prompt" : "Copy question"} ariaLabel={`Copy ${prompt ? "prompt" : "question"} for ${role.toLowerCase()}`} className="btn btn-sm" />}
@@ -222,8 +222,8 @@ function Plan({ data }: { data: Data }) {
             {sample.title}
           </h2>
           <p className="max-w-[66ch] text-ink-2">
-            {joining ? "Use the invitation from the owner to join their list. You don’t need to start a copy." :
-              friends ? "Only the owner starts a private copy. Friends join that same list by invitation." :
+            {joining ? "Use your friend’s invite to open the list they started." :
+              friends ? "One person starts a private copy and invites everyone else to join." :
               "Start a private copy or work from a list you already have."}
           </p>
         </div>
@@ -249,18 +249,18 @@ function Plan({ data }: { data: Data }) {
         <div className="grid content-start gap-2">
           <h3 className="font-semibold">{joining ? "Join with your own account" : friends ? "Invite each friend" : "Keep one account"}</h3>
           {plan.list === "supplies" && !joining && <p>If your agent gave you a claim link, choose Keep this list first. Keep the claim link private.</p>}
-          <p>{joining ? "Open the email invitation, sign in and accept. If you already joined, open your lists and find the shared one." :
-            friends ? "Open the list’s Settings, then Sharing. Enter your friend’s email and choose Send invite. Repeat for each friend. A private link alone grants no access." :
+          <p>{joining ? "Open the email, sign in and accept the invite. Already joined? Look for the shared list under My lists." :
+            friends ? "Open Settings on the list, then Sharing. Enter your friend’s email and choose Send invite. Each friend needs their own invite to open the list." :
             "Use your own ShareList account in each app. You can switch between chats and editors without inviting yourself."}</p>
         </div>
         <div className="grid content-start gap-2">
           <h3 className="font-semibold">{hasSetup ? "Choose just this list" : "Work in the browser"}</h3>
           <p>{hasSetup ? "When signing in, leave “All my lists, including new ones” unchecked and select this list. Keep keys and login codes private." :
             "Open the list in ShareList to add items, save answers and check off tasks."}</p>
-          <p>An agent authorized for all lists may see this one as soon as you join. Check Agents in list Settings before adding private details.</p>
+          <p>Apps that can see all your lists may see this one as soon as you join. Open Settings on the list and check Agents before you add private details.</p>
         </div>
       </div>
-      {roles.some((r) => r.prompt) && <p className="text-ink-2">Using an existing list? Replace “{sample.title}” in each prompt with its title. If an app can’t post, add the result yourself.</p>}
+      {roles.some((r) => r.prompt) && <p className="text-ink-2">Using an existing list? Change “{sample.title}” to your list’s name in each prompt. If an app can’t save its answer, paste it into the list yourself.</p>}
       <Roles data={data} />
       {data.selectedPair && (
         <Link to={data.selectedPair.to} className="link flex min-h-11 w-fit items-center">
@@ -271,7 +271,7 @@ function Plan({ data }: { data: Data }) {
         <div className="grid max-w-[65ch] gap-1">
           <h3 className="font-semibold">{friends ? "Finish together" : "Make your decision"}</h3>
           <p>{finish}</p>
-          <p className="text-sm text-ink-2">The setup link shares these steps and a public example. It grants no list access.</p>
+          <p className="text-sm text-ink-2">This link shows the steps and the example. Your list stays private.</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {hydrated ? <CopyButton onCopied={() => guideEvent("guide_steps_copy", plan.mode)} text={permalink} label="Copy setup link" className="btn" /> : <a href={permalink} className="link">Link to these steps</a>}
@@ -333,7 +333,7 @@ function Planner({ data }: { data: Data }) {
       {!primary && (
         <section id="apps" aria-labelledby="apps-h" className="grid min-w-0 scroll-mt-24 gap-4">
           <h2 id="apps-h" className="serif text-3xl">Find your app’s connection page</h2>
-          <p className="max-w-[69ch] text-ink-2">Open a guide for the provider’s settings or instructions. Some apps require sign-in or a desktop install. We label what ShareList has tested.</p>
+          <p className="max-w-[69ch] text-ink-2">Choose your app to see its settings or setup guide. We’ll show you what we’ve tested and when you’ll need to sign in or switch to a computer.</p>
           <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
             {directory.map(({ id, name, status, href, link }) => (
               <li key={id} className="border-b border-line">

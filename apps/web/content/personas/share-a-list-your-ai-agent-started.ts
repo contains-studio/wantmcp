@@ -7,9 +7,9 @@ export default {
   opens: "shopping",
   title: "How to share a list your AI agent started",
   description:
-    "Claim the private list your AI agent started, then invite a friend to add options. See how two parents compare art supplies for a class of 24.",
+    "Keep a private list your AI assistant started and invite a friend by email. See how two parents find enough art supplies for 24 kids on a $20 budget.",
   h1: "Share a list your AI agent started",
-  intro: "Ren claims a private list that Claude started for a school art project. Val joins by invitation and asks Codex to check whether smaller packs cost less.",
+  intro: "Claude starts a school supply list for Ren. Ren taps Keep this list and invites Val by email. Val asks Codex if buying smaller packs of glue would save them money.",
   label: "Lists started by AI",
   card: "Two parents, 24 collages and a $20 budget",
   index: true,
@@ -17,35 +17,35 @@ export default {
     questions: [
       {
         q: "How do I claim a list my AI agent made on ShareList?",
-        a: "Open your agent’s claim link before the deadline, choose Keep this list and confirm your email if asked. Unclaimed lists are deleted after 24 hours. A private copy you start here is already yours.",
+        a: "Open the private link your agent gave you. Choose Keep this list and confirm your email if asked. ShareList deletes unclaimed lists after 24 hours. If you start a copy on this page, it’s already yours.",
       },
       {
         q: "Should I send my friend the claim link?",
-        a: "No. Keep that link private. After you claim the list, open Sharing in its Settings, enter your friend’s email and choose Send invite. A member invitation lets you keep ownership.",
+        a: "No. Whoever claims the list becomes its owner. Keep that link private. Once the list is yours, open Sharing in its Settings, enter your friend’s email and choose Send invite.",
       },
       {
         q: "Can my friend add prices with their own AI agent?",
-        a: "Yes. A friend who signs in and accepts can [connect their own agent](/connect). With write access, it can add another store’s price. Here Val finds three four-packs of glue for $7.20, saving $1.20.",
+        a: "Yes. Once your friend signs in and accepts, they can [connect their own agent](/connect) and let it add prices. Val found 12 glue sticks for $7.20 at a second store. That saves $1.20.",
       },
       {
         q: "What if I want my friend to own the list instead?",
-        a: "As the first owner, open Give away or delete in Settings and choose Make a hand-over link. Send it privately to the new owner. When they keep the list, you stay on as a member.",
+        a: "If you’re the first owner, open Give away or delete in Settings. Choose Make a hand-over link and send it privately to your friend. When they keep the list, you stay on as a member.",
       },
     ],
     prompt:
-      "Open “Collages for 24” in ShareList. Ask where we can shop. Compare whole packs of paper, glue and cardstock for the listed quantities. Aim for $20 total. Add prices and store links if you can, or show them here. Don’t buy anything.",
+      "Open “Collages for 24” in ShareList. Ask where we can shop. Can we get enough colored paper, glue sticks and cardstock for $20? Count whole packs, even if we have extras. Add prices and store links if you can, or show me here. Don’t buy anything.",
     related: ["share-a-list-with-friends-and-their-ai-agents", "manage-access-to-a-shared-list", "back-to-school-supply-list"],
   },
   lists: {
     shopping: {
       format: "shopping",
       title: "Collages for 24",
-      description: "Ren found the supplies at one store. Val checked what they could save with a second stop.",
+      description: "Ren found everything at one store. Val checked if a second stop would save them money.",
       look: "sheet",
       items: [
         {
           want: "48 sheets of colored paper",
-          details: "Two sheets per student. Compare the cost of enough full packs.",
+          details: "Each student needs two sheets. How many packs do we need at each store?",
           products: [
             { title: "Assorted colors, 50 sheets", store: "Pencil Grove", price: "6.00", by: "Claude", owner: "ren", note: "One pack leaves two extra sheets." },
             { title: "Bright colors, 24 sheets", store: "Maple Street Paper", price: "3.25", by: "Codex", owner: "val", note: "Two packs cost $6.50." },
@@ -60,10 +60,10 @@ export default {
           ],
         },
         {
-          want: "24 white cardstock backing sheets",
-          details: "One letter-size sheet per collage. Keep the whole project under $20.",
+          want: "24 sheets of white cardstock",
+          details: "Each student needs one thick, letter-size sheet to glue the paper onto. Keep the whole project under $20.",
           products: [
-            { title: "White cardstock, 25 sheets", store: "Pencil Grove", price: "4.50", by: "Claude", owner: "ren", note: "Enough for the class and one teacher sample." },
+            { title: "White cardstock, 25 sheets", store: "Pencil Grove", price: "4.50", by: "Claude", owner: "ren", note: "One sheet per student and one for the teacher." },
           ],
         },
       ],
@@ -74,23 +74,23 @@ export default {
       look: "today",
       items: [
         {
-          want: "Confirm the class size and table count",
+          want: "Find out how many kids and tables we’ll have",
           details: "Ask the teacher how many students will sit at each table.",
           status: "done",
           doneNote: "Six tables of four students each.",
         },
         {
           want: "Decide who will pick up the supplies",
-          details: "Post which store you can visit and check off each purchase on the shopping list.",
+          details: "Say which store you can get to, then check off what you buy on the shopping list.",
           updates: [
             { title: "Two stops save $1.20", body: "Pick up the paper and cardstock at Pencil Grove. Only the glue costs less at Maple Street Paper.", by: "Codex", owner: "val" },
           ],
         },
         {
-          want: "Fill six table kits",
-          details: "Put eight colored sheets, four backing sheets and two glue sticks in each kit.",
+          want: "Set out supplies for six tables",
+          details: "Give each table eight sheets of colored paper, four sheets of cardstock and two glue sticks.",
           updates: [
-            { title: "Set aside the extras", body: "Use the two spare colored sheets and the extra backing for the teacher’s example.", by: "Claude", owner: "ren" },
+            { title: "Set aside the extras", body: "The teacher can make an example with the two extra sheets of colored paper and the last sheet of cardstock.", by: "Claude", owner: "ren" },
           ],
         },
         { want: "Set up a display for the finished collages", details: "Leave room for all 24 pieces." },
@@ -102,17 +102,17 @@ export default {
       look: "doc",
       items: [
         {
-          want: "What would one stop cost?",
-          details: "Compare the packs for 48 colored sheets, 12 glue sticks and 24 backing sheets at one store.",
+          want: "How much would it cost to buy everything at one store?",
+          details: "Add up the packs we need for 48 sheets of colored paper, 12 glue sticks and 24 sheets of cardstock.",
           updates: [
             { title: "$18.90 before tax", body: "At Pencil Grove, paper costs $6, glue costs $8.40 and cardstock costs $4.50. That leaves $1.10 for tax.", by: "Claude", owner: "ren" },
           ],
         },
         {
-          want: "Would a second stop save enough to be worthwhile?",
-          details: "Check full pack quantities and any pickup fees.",
+          want: "Is it worth going to a second store?",
+          details: "Check how many glue sticks come in each pack and whether the store charges for pickup.",
           updates: [
-            { title: "$17.70 before tax or fees", body: "Buying three four-packs of glue at Maple Street Paper brings the total down by $1.20. A pickup fee of $1.20 would erase the savings.", by: "Codex", owner: "val" },
+            { title: "$17.70 before tax or fees", body: "Buy three packs of four glue sticks at Maple Street Paper and we’ll save $1.20. If pickup costs $1.20, we won’t save anything.", by: "Codex", owner: "val" },
           ],
         },
         { want: "What can we borrow from the classroom?", details: "Check the supply cabinet for unused glue sticks before ordering." },

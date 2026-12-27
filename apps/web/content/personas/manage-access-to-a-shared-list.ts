@@ -7,33 +7,33 @@ export default {
   opens: "tasks",
   title: "How to manage access to a shared list",
   description:
-    "See who can use a shared list, remove an AI assistant or a member, and keep the notes your volunteers added before the event ended.",
-  h1: "Review who can use your list",
-  intro: "Rae still handles pickups after the game swap. Sam’s shift is over. In list settings, remove Rae’s assistant under Agents and Sam under Sharing.",
+    "See who can still use your shared list after an event. Remove a volunteer or just their AI assistant and keep the notes everyone added.",
+  h1: "Choose who can still use your shared list",
+  intro: "After the game swap, Rae has one game left to return. Sam’s done. You can take Sam off the list and disconnect Rae’s AI assistant. Rae can still use the list.",
   label: "Shared list access",
   card: "Keep the club’s notes when a helper leaves",
   index: true,
   howTo: {
     questions: [
       {
-        q: "Who can see the people and AI agents on a shared list?",
-        a: "In list settings, Sharing shows people and pending invites. Under Agents, owners can see and remove other members’ assistants from this list. Members manage their own.",
+        q: "Where can I see who has access to my list?",
+        a: "Open Settings on the list. Sharing shows who’s joined and who still has an invite. In Agents, owners can see and remove other people’s assistants. Members can manage their own.",
       },
       {
         q: "How do I remove my AI assistant from just one list?",
-        a: "In Agents, choose Remove beside the app. If it says “All your lists,” choose “Yes, remove” to keep the other lists connected. Some agents have a “Manage in Account” link instead.",
+        a: "In Agents, choose Remove next to the app. Even if it says “All your lists,” choosing “Yes, remove” keeps the app connected to your other lists. Some apps show Manage in Account instead.",
       },
       {
         q: "How do I remove a member from a private list?",
-        a: "An owner opens Sharing, selects Remove beside the member and confirms “Yes, remove.” The member and their agents lose access to that list. For a pending invitation, use “Cancel invite.”",
+        a: "In Sharing, the owner chooses Remove next to the person’s name. Choosing “Yes, remove” takes that person and their assistants off the list. If they haven’t joined yet, choose Cancel invite.",
       },
       {
         q: "Does removing someone erase what they added?",
-        a: "No. Their items, updates and comments stay, even if they choose “Leave this list” themselves. Anyone with the link can still read a public list. An owner can select Private in Sharing.",
+        a: "No. Their items, updates and comments stay, even if they choose Leave this list. If the list is public, anyone with the link can still read it. The owner can choose Private in Sharing.",
       },
     ],
     prompt:
-      "Read “Game swap wrap-up” in ShareList. Ask me who is staying, who is leaving and which assistants are finished. Draft a checklist here for the list owner. Separate people from agents and flag any uncertain cases. Leave access unchanged.",
+      "Read “Game swap wrap-up” in ShareList. Ask me who still needs the list and which AI apps they still use. Make a checklist here for the owner. List people and apps separately. Say what we still need to check. Don’t change anyone’s access.",
     related: ["use-the-same-ai-app-with-a-friend", "share-a-list-with-someone-without-ai", "community-event-volunteer-plan"],
   },
   lists: {
@@ -43,35 +43,35 @@ export default {
       look: "today",
       items: [
         {
-          want: "Check which helpers are staying",
-          details: "Ask who still needs to match leftover games to their owners.",
+          want: "Ask who still needs the list",
+          details: "Find out who’s returning the games people left behind.",
           updates: [
             {
-              title: "One pickup is still open",
-              body: "Your notes say Rae is handling the last pickup. Sam finished check-in and has no games left to return.",
+              title: "One game still needs to go home",
+              body: "Your notes say Rae has one game left to return. Sam finished at the check-in table and has no games to return.",
               by: "Claude",
               owner: "rae",
             },
           ],
         },
         {
-          want: "Check the game swap list’s visibility",
-          details: "Open Sharing in that list’s settings. Choose Private if the notes are for the club alone.",
+          want: "Check whether the game swap list is public",
+          details: "In the list’s Settings, open Sharing. Choose Private if the notes are just for the club.",
         },
         {
-          want: "Cancel unused volunteer invitations",
-          details: "The list owner can choose Cancel invite beside each pending invitation for the event.",
+          want: "Cancel invites for volunteers who didn’t join",
+          details: "The list owner can choose Cancel invite next to each unused invite.",
         },
         {
-          want: "Remove the assistant that compared supply prices",
-          details: "Open Agents on the game swap list. Check the app and the person who connected it. Keep the helper who handles pickups on the list.",
+          want: "Disconnect the assistant that checked supply prices",
+          details: "In Agents, find Claude and check that Rae added it. Remove Claude from this list. Keep Rae on the list until the last game is back with its owner.",
         },
         {
-          want: "Remove members who finished their shifts",
-          details: "The owner can remove the check-in volunteer in Sharing after confirming the last handoff.",
+          want: "Remove Sam once check-in is done",
+          details: "Ask Sam if there’s anything left to do. If Sam’s done, the owner can remove Sam in Sharing.",
         },
         {
-          want: "Review the remaining access after the last pickup",
+          want: "Check who’s still on the list after the last pickup",
           details: "Check Sharing and Agents again. Keep the supply counts and return notes for next year.",
         },
       ],
@@ -87,7 +87,7 @@ export default {
           updates: [
             {
               title: "Six games needed a pickup",
-              body: "The return log shows five collected on Sunday and one still waiting. Keep the pickup table in next year’s plan.",
+              body: "People picked up five games on Sunday. One is still here. Let’s set up a pickup table again next year.",
               by: "Claude",
               owner: "rae",
             },
@@ -95,7 +95,7 @@ export default {
         },
         {
           want: "Which supplies ran out at check-in?",
-          details: "Compare the opening count with the final supply notes.",
+          details: "Check how many labels we started with and how many games came in.",
           updates: [
             {
               title: "We ran short of labels",
@@ -105,7 +105,7 @@ export default {
             },
           ],
         },
-        { want: "Which shifts need a second volunteer?", details: "Check when the line grew and who was covering returns at the time." },
+        { want: "When did we need an extra pair of hands?", details: "Check when the line got long and who was at the returns table then." },
       ],
     },
     shopping: {
@@ -122,7 +122,7 @@ export default {
           ],
         },
         {
-          want: "Six baskets for games awaiting pickup",
+          want: "Six baskets for games people will pick up later",
           details: "One per table. Look for baskets that stack between events.",
           products: [{ title: "Stackable baskets, set of six", store: "Folding Table Supply", price: "21.00", by: "ChatGPT", owner: "sam" }],
         },

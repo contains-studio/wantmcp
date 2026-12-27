@@ -12,6 +12,8 @@ export interface PairExample {
 }
 
 export interface PairCopy {
+  /** The example described in the introduction. Guests always see their friend's steps first. */
+  lead: "mine" | "friends";
   intro: string;
   mine: PairExample;
   friends: PairExample;

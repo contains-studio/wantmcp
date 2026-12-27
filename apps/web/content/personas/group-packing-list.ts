@@ -7,9 +7,9 @@ export default {
   opens: "tasks",
   title: "Group camping packing list for a weekend trip",
   description:
-    "Share a camping checklist for four. See who's bringing the tent and cooler, track personal gear for each camper and check off what's in the car.",
+    "Share a camping checklist for four. See who’s bringing the tent and cooler, check that everyone has a sleeping bag and mark what’s in each car.",
   h1: "Pack for a group camping trip",
-  intro: "Four campers, two cars. Pick one person per tent or cooler, then count a sleeping bag for each camper.",
+  intro: "You’re taking two cars to the campsite. Use one list to see who’s bringing the cooler, which car has the tent and whether all four of you packed a sleeping bag.",
   label: "Group packing list",
   card: "Two cars, four campers, one cooler",
   index: true,
@@ -17,63 +17,63 @@ export default {
     questions: [
       {
         q: "What camping gear can a group share?",
-        a: "Start with the tent, stove, cookware, cooler and cleanup supplies. Check how many people the tent sleeps and how many meals you'll cook before you divide up the gear.",
+        a: "You can share a tent, stove, pots, cooler and cleanup supplies. Check how many people fit in the tent and how many meals you’ll cook before you decide who brings what.",
       },
       {
         q: "How do we keep two people from packing the same thing?",
-        a: "Invite each camper by email. Whoever takes the cooler opens its task menu and chooses Status, then In progress. ShareList shows their name on the task. Check it off once it's in the car.",
+        a: "Invite everyone by email. If you’re bringing the cooler, open its task menu and choose Status, then In progress. Everyone can see your name next to the cooler. Check it off when it’s in the car.",
       },
       {
         q: "What should each camper pack separately?",
-        a: "Each camper packs a sleeping bag, pad, headlamp, water bottle, clothes and toiletries. Ask everyone to post an update on each personal gear task. Check it off when all four campers have confirmed.",
+        a: "Pack your own sleeping bag, pad, headlamp, water bottle, clothes and toiletries. Add a note to each task when you’ve packed yours. Wait for all four people to say they’re packed before checking it off.",
       },
       {
         q: "How do we split camping gear between two cars?",
-        a: "Keep each kit together. Put the tent, poles and stakes in the first car to arrive. Pack the stove with its cookware. Post the car number as an update on each task.",
+        a: "Put the tent, poles and stakes in the car that’ll get there first. Keep the stove and pans together. On each task, say which car has the gear. A quick “Stove’s in the blue car” works.",
       },
     ],
     prompt:
-      "Review my ShareList checklist “Camping weekend for four” for two nights and two cars. Flag unclaimed shared gear, possible duplicates and personal items short of four. Ask about missing counts. Leave the checklist unchanged.",
+      "Read “Camping weekend for four” in ShareList. We’re taking two cars for two nights. What still needs a volunteer? Are we bringing anything twice? Is there enough gear for all four of us? Ask if a count is missing. Don’t change the list.",
     related: ["group-trip-planning-list", "shared-grocery-list", "shared-map-of-places"],
   },
   lists: {
     tasks: {
       format: "tasks",
       title: "Camping weekend for four",
-      description: "Two nights, two cars. Check off shared gear when it's loaded and personal gear when all four campers confirm.",
+      description: "We’re going for two nights in two cars. Check off the tent when it’s in the car. Check off sleeping bags once all four of us have packed one.",
       look: "today",
       items: [
         {
-          want: "One tent for four, with poles, stakes and rainfly",
-          details: "Load the whole kit in the first car to arrive.",
+          want: "A tent for four with poles, stakes and a rain cover",
+          details: "Pack all the pieces in the car that’ll get there first.",
         },
         {
           want: "One cooler with ice and food for two nights",
-          details: "Leave room for Saturday's dinner. Pack this last.",
-          updates: [{ title: "Two dinners and a carton of milk need space", body: "I checked our meal plan. The oats, fruit and coffee can go in the dry food bin.", by: "Claude" }],
+          details: "Leave room for Saturday’s dinner. Pack the cooler last.",
+          updates: [{ title: "Save room for two dinners and a carton of milk", body: "The oats, fruit and coffee from our meal plan can go in the dry food bin.", by: "Claude" }],
         },
         {
-          want: "One camp stove and cooking kit",
+          want: "A camp stove, pots and utensils",
           details: "Keep the fuel, pot, skillet, spatula and can opener together.",
         },
         { want: "One water jug for camp", details: "Check where we can refill it before leaving." },
-        { want: "One cleanup kit", details: "Pack a wash bin, sponge, dish towels and trash bags.", status: "done", doneNote: "In the blue bin in the second car." },
-        { want: "A sleeping bag and pad per camper", details: "Each person posts an update when both are packed." },
-        { want: "A headlamp and water bottle per camper", details: "Count four of each across both cars." },
-        { want: "A personal bag per camper", details: "Pack clothes, rain gear, toiletries, a bowl, a mug and a fork." },
+        { want: "Supplies for washing up", details: "Pack a wash bin, sponge, dish towels and trash bags.", status: "done", doneNote: "In the blue bin in the second car." },
+        { want: "Four sleeping bags and four sleeping pads", details: "Let everyone know when you’ve packed both of yours." },
+        { want: "A headlamp and a water bottle for each of us", details: "Count four of each across both cars." },
+        { want: "A bag with your own things", details: "Pack clothes, rain gear, toiletries, a bowl, a mug and a fork." },
       ],
     },
     shopping: {
       format: "shopping",
-      title: "Gear we still need for four",
+      title: "Camping gear we still need",
       description: "Check what we can borrow before buying.",
       look: "sheet",
       items: [
         {
-          want: "A tent for four for two nights",
-          details: "Compare the full weekend rental with the purchase price.",
+          want: "A four-person tent for the weekend",
+          details: "Which costs less, renting for two nights or buying the tent?",
           products: [
-            { title: "Four-person tent, two-night rental", store: "Pine Loop Rentals", price: "38.00", by: "Claude", note: "Poles, stakes and rainfly included." },
+            { title: "Four-person tent, two-night rental", store: "Pine Loop Rentals", price: "38.00", by: "Claude", note: "Includes poles, stakes and a rain cover." },
             { title: "Four-person dome tent", store: "Trailhead Outfitters", price: "129.00", by: "ChatGPT" },
           ],
         },
@@ -97,21 +97,21 @@ export default {
       look: "doc",
       items: [
         {
-          want: "How often would we need to camp to make buying the tent cheaper?",
+          want: "After how many weekends is it cheaper to buy the tent?",
           details: "The tent costs $129 to buy or $38 to rent for a weekend.",
           accepted: 0,
           updates: [
-            { title: "Four weekends", body: "Three rentals cost $114. Four cost $152, which is $23 more than buying the tent before taxes or fees.", by: "ChatGPT" },
+            { title: "Four weekends", body: "Three rentals cost $114. Four cost $152. By the fourth weekend, buying the $129 tent saves $23 before taxes and fees.", by: "ChatGPT" },
           ],
         },
         {
           want: "Will four sleeping pads fit across the tent floor?",
-          details: "Compare the inside floor width with four 20-inch pads.",
+          details: "Each pad is 20 inches wide. Can all four of us sleep side by side?",
           updates: [
-            { title: "We need 80 inches of clear width", body: "Four pads side by side take up 80 inches. Ask the rental shop for the narrowest inside measurement.", by: "Claude" },
+            { title: "The tent needs to be at least 80 inches wide inside", body: "Four pads side by side take up 80 inches. Ask the rental shop how wide the tent floor is at its narrowest point.", by: "Claude" },
           ],
         },
-        { want: "Can both cars park at the campsite?", details: "Check the reservation for vehicle limits and the nearest overflow lot." },
+        { want: "Can both cars park at the campsite?", details: "Check how many cars the site allows and where else we can park." },
       ],
     },
   },
