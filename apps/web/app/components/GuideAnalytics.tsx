@@ -1,7 +1,6 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useMatches, useRouteLoaderData } from "react-router";
 import { GUIDE_FRAME, GUIDE_PREF, assistantSource, guideView, isGuideAction, measurement, publicReferrer, type GuideAction, type GuideMode, type GuideView } from "~/lib/guide-analytics";
-import { useNonce } from "~/lib/nonce";
 
 type Permission = "allow" | "decline" | "ask" | "blocked" | "failed";
 const changed = "sl-guide-choice";
@@ -28,12 +27,8 @@ function choice(): Permission {
   }
 }
 
-// Show the question before the first paint, without shifting the guide after hydration.
-// The HTML stays cacheable. With JavaScript disabled the controls stay hidden. This never loads the tag.
-const showQuestion = `try{if(navigator.doNotTrack!=="1"&&!navigator.globalPrivacyControl&&!["allow","decline"].includes(localStorage.getItem("${GUIDE_PREF}")))document.currentScript.parentElement.hidden=false}catch{}`;
-
 function Consent({ id, permission, settings }: { id: string; permission: Permission | null; settings: boolean }) {
-  const nonce = useNonce();
+  const [closed, setClosed] = useState(false);
   function decide(next: "allow" | "decline") {
     try {
       localStorage.setItem(GUIDE_PREF, next);
@@ -52,26 +47,26 @@ function Consent({ id, permission, settings }: { id: string; permission: Permiss
     }
     window.dispatchEvent(new Event(changed));
   }
-  if (!settings && permission && permission !== "ask" && permission !== "failed") return null;
+  if (!settings && (closed || (permission && permission !== "ask" && permission !== "failed"))) return null;
   const disabled = permission === "blocked" || permission === "failed";
   return (
-    <aside className={settings ? "my-4 scroll-mt-24" : "wrap py-3"} aria-label="Optional analytics" id="guide-analytics"
-      data-nosnippet="" hidden={permission === null} suppressHydrationWarning>
-      {!settings && permission === null && <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: showQuestion }} />}
+    <aside className={settings ? "my-4 scroll-mt-24" : "cookie-choice"} aria-label="Analytics cookies" id="guide-analytics"
+      data-nosnippet="" hidden={permission === null}>
       <div className="card grid items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="max-w-[78ch] text-sm leading-relaxed">
-          {permission === "failed" ? <div role="status">We couldn’t save your choice. Google Analytics is off on this page. Check your browser’s storage settings before trying again.</div> :
-            permission === "blocked" ? "Your browser’s privacy settings keep Google Analytics off." : settings ?
-            <div role="status" className="font-semibold">Google Analytics is {permission === "allow" ? "on" : "off"} in this browser.</div> : <>
-            Allow Google Analytics to use session cookies to count guide visits, setup clicks and list starts?{" "}
-            <Link to="/privacy#guide-analytics" className="link">Privacy choices</Link>
+        <div className="text-sm leading-normal">
+          {permission === "failed" ? <div role="status">We couldn’t save your choice. Analytics cookies are off on this page. Check your browser’s storage settings before trying again.</div> :
+            permission === "blocked" ? "Your browser’s privacy settings keep analytics cookies off." : settings ?
+            <div role="status" className="font-semibold">Analytics cookies are {permission === "allow" ? "on" : "off"} in this browser.</div> : <>
+            Can we use analytics cookies to improve ShareList?{" "}
+            <Link to="/privacy#guide-analytics" className="link" aria-label="Privacy choices">Privacy</Link>
           </>}
         </div>
-        {!disabled && <div className="flex flex-wrap gap-2">
+        {!settings && permission === "failed" && <button type="button" className="btn btn-sm min-h-11" onClick={() => setClosed(true)}>Close</button>}
+        {!disabled && <div className={settings ? "flex flex-wrap gap-2" : "grid grid-cols-2 gap-2"}>
           <button type="button" className="btn btn-sm min-h-11" onClick={() => decide("decline")} disabled={permission === "decline"}>
             {settings ? permission === "ask" ? "Keep off" : "Turn off" : "No thanks"}
           </button>
-          <button type="button" className="btn btn-sm min-h-11" onClick={() => decide("allow")} disabled={permission === "allow"}>Allow analytics</button>
+          <button type="button" className="btn btn-sm min-h-11" aria-label="Allow analytics cookies" onClick={() => decide("allow")} disabled={permission === "allow"}>Allow</button>
         </div>}
       </div>
     </aside>

@@ -613,6 +613,24 @@ button.check-toggle:hover { border-color: var(--ink); }
     box-shadow: var(--card-shadow, var(--shadow));
   }
 
+  /* Keep the optional choice out of the guide's layout. Leave the last footer links reachable. */
+  .cookie-choice {
+    position: fixed; z-index: 40; inset-inline: 0; margin-inline: auto;
+    bottom: calc(1rem + env(safe-area-inset-bottom)); width: min(42rem, calc(100% - 1.5rem));
+  }
+  .cookie-choice > .card {
+    border: 1px solid var(--line); box-shadow: 0 4px 24px rgb(0 0 0 / 15%), 0 1px 4px rgb(0 0 0 / 7%);
+    max-height: 55dvh; overflow-y: auto; overscroll-behavior: contain;
+  }
+  html:has(.cookie-choice:not([hidden])) {
+    --cookie-space: calc(11rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--cookie-space);
+  }
+  @media (min-width: 640px) {
+    html:has(.cookie-choice:not([hidden])) { --cookie-space: calc(6.5rem + env(safe-area-inset-bottom)); }
+  }
+  body:has(.cookie-choice:not([hidden])) > footer { padding-bottom: var(--cookie-space); }
+
   /* Controls. Sizes, focus and label rules live here and in app/components/ui.tsx; themes may
      change colours, radius and fonts, never height, padding rhythm or the focus ring. */
   /* Buttons are pills with no outline. Secondary (the default) is a quiet grey fill derived from
@@ -1197,15 +1215,6 @@ button.stretched-link { background: none; border: 0; padding: 0; font: inherit; 
 .copy-row > :first-child { flex: 1; min-width: 0; }
 .copy-row > :last-child { flex: none; }
 @media (max-width: 339px) { .copy-row { flex-direction: column; } }
-
-/* /connect step 3: Claude's (light) screen, darkened in dark mode so it isn't a white block on a dark page. The blue
-   ring drawn over it is its own element and keeps its colour. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .shot-frame { background: #1c1c1e; }
-  :root:not([data-theme="light"]) .shot-light { filter: invert(0.92) hue-rotate(180deg); }
-}
-:root[data-theme="dark"] .shot-frame { background: #1c1c1e; }
-:root[data-theme="dark"] .shot-light { filter: invert(0.92) hue-rotate(180deg); }
 
 /* "Something else…" sits with the options; open, its answer box takes the whole row. */
 .choice-other[open] { flex-basis: 100%; }

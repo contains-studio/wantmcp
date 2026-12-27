@@ -84,14 +84,19 @@ test("a list card says which question was answered", async ({ page }) => {
 });
 
 test.describe("/connect", () => {
-  test("step 3's illustration has no caption repeating the step, and is dark in dark mode", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "dark" });
+  test("Claude links to the current connector and explains OAuth in dark and light mode", async ({ page }) => {
     await page.goto("/connect?app=claude");
-    const fig = page.locator("figure").filter({ has: page.locator('img[src*="claude-add-custom-connector"]') });
-    await expect(fig.locator("figcaption")).toHaveCount(0);
-    expect(await fig.locator("img").evaluate((i) => getComputedStyle(i).filter)).toContain("invert");
-    await page.emulateMedia({ colorScheme: "light" });
-    expect(await fig.locator("img").evaluate((i) => getComputedStyle(i).filter)).toBe("none");
+    const link = page.getByRole("link", { name: /Open Claude Connectors/ });
+    const colors = new Set<string>();
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute("href", "https://claude.ai/customize/connectors");
+      await expect(page.locator("#steps")).toContainText("OAuth");
+      await expect(page.locator('img[src*="claude-add-custom-connector"]')).toHaveCount(0);
+      colors.add(await link.evaluate((el) => getComputedStyle(el).color));
+    }
+    expect(colors.size).toBe(2);
   });
 
   test("Copy sits to the right of its text, as the server URL's, at 390", async ({ page }) => {

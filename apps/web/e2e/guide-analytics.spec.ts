@@ -56,7 +56,9 @@ test("a failed storage write explains the problem and keeps the tag off @phone",
   await page.goto(pair);
   await page.getByRole("button", { name: "Allow analytics" }).click();
   const message = page.locator("#guide-analytics [role=status]");
-  await expect(message).toContainText("Google Analytics is off");
+  await expect(message).toContainText("Analytics cookies are off");
+  await page.locator("#guide-analytics").getByRole("button", { name: "Close" }).click();
+  await expect(message).toHaveCount(0);
   // Quota failures must not silently preserve an earlier opt-in on withdrawal.
   await page.evaluate((key) => { localStorage[key] = "allow"; }, pref);
   await page.goto("/privacy#guide-analytics");
@@ -100,12 +102,31 @@ test("no analytics before consent, after declining or when the browser opts out 
   await page.goto(pair);
   const prompt = page.locator("#guide-analytics");
   await expect(prompt).toBeVisible();
+  await expect(prompt).toContainText("Can we use analytics cookies to improve ShareList?");
+  await expect(prompt).not.toContainText("Google");
+  await expect(prompt).toHaveCSS("position", "fixed");
+  await expect(prompt.getByRole("link", { name: "Privacy choices" })).toHaveAttribute("href", "/privacy#guide-analytics");
+  const start = await page.locator("main").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const checkPosition = async () => {
+    const box = await prompt.boundingBox();
+    expect(box).not.toBeNull();
+    const gap = page.viewportSize()!.height - (box!.y + box!.height);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(32);
+  };
+  await checkPosition();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await checkPosition();
+  const footer = page.getByRole("navigation", { name: "Footer" });
+  await expect.poll(async () => (await footer.boundingBox())!.y + (await footer.boundingBox())!.height).toBeLessThan((await prompt.boundingBox())!.y);
+  await page.evaluate(() => scrollTo(0, 0));
   await expect(page.getByRole("button", { name: "Copy steps for a friend" })).toBeVisible();
   await expect(page.locator(frame)).toHaveCount(0);
   expect((await new AxeBuilder({ page }).include("#guide-analytics").analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await prompt.getByRole("button", { name: "No thanks" }).click();
   await expect(prompt).toHaveCount(0);
+  expect(await page.locator("main").evaluate((el) => el.getBoundingClientRect().top + window.scrollY)).toBe(start);
   await page.goto("/share/pairs");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(prompt).toHaveCount(0);
@@ -115,7 +136,7 @@ test("no analytics before consent, after declining or when the browser opts out 
   await expect(page.getByRole("button", { name: "Copy steps for a friend" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
   await page.goto("/privacy#guide-analytics");
-  await expect(prompt).toContainText("privacy settings keep Google Analytics off");
+  await expect(prompt).toContainText("privacy settings keep analytics cookies off");
   expect(result).toEqual({ hits: [], thirdParty: [], frames: [], issues: [] });
 });
 
@@ -145,7 +166,7 @@ test("swapping, copying, opening setup, revoking consent and going back keep pri
   await page.goto("/privacy#guide-analytics");
   await expect(page.locator(frame)).toHaveCount(0);
   await page.getByRole("button", { name: "Turn off" }).click();
-  await expect(page.locator("#guide-analytics")).toContainText("is off in this browser.");
+  await expect(page.locator("#guide-analytics")).toContainText("Analytics cookies are off in this browser.");
   await page.goBack();
   await expect(page.getByRole("button", { name: "Copy steps for a friend" })).toBeVisible();
   await expect(page.locator(frame)).toHaveCount(0);

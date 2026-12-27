@@ -40,7 +40,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
   const accountHref = (hash = "") => (user ? `/app/account${hash}` : `/login?next=${encodeURIComponent(`/app/account${hash}`)}`);
   return (
     <LegalPage title="Privacy" updated={guideTag ? "27 December 2026" : loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}
-      notice={guideTag ? "We added an optional Google Analytics setting for public guides." : undefined}>
+      notice={guideTag ? "You can now choose whether to allow analytics cookies on public guides." : undefined}>
       <p>
         ShareList (sharelist.app) is run by Contains Studio. This page explains, in plain language, what we collect, what is public and
         what you can do about it. Questions: <ContactLink />.
@@ -126,7 +126,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 
       {guideTag && (
         <>
-          <h2>Optional Google Analytics</h2>
+          <h2>Analytics cookies</h2>
           <p>
             If you allow it, Google Analytics uses session cookies on the homepage, examples and sharing guides.
             We send the public page name, the referring search, social or AI site when recognized, app choices and actions
@@ -156,7 +156,7 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         <li>Once a list is deleted, nothing on it is served any more.</li>
         <li>ShareList’s own usage statistics hold counts only. They exclude email addresses and list contents.</li>
         {guideTag && <li>
-          We set Google Analytics to retain individual user and event data for two months. Later visits don’t reset that period.
+          We retain individual analytics data for two months. Later visits don’t reset that period.
           Google can keep <a className="link" href="https://support.google.com/analytics/answer/7667196" rel="noreferrer">aggregate reports</a> longer.
         </li>}
       </ul>
