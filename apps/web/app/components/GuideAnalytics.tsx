@@ -57,7 +57,7 @@ function Consent({ id, permission, settings }: { id: string; permission: Permiss
           {permission === "failed" ? <div role="status">We couldn’t save your choice. Analytics cookies are off on this page. Check your browser’s storage settings before trying again.</div> :
             permission === "blocked" ? "Your browser’s privacy settings keep analytics cookies off." : settings ?
             <div role="status" className="font-semibold">Analytics cookies are {permission === "allow" ? "on" : "off"} in this browser.</div> : <>
-            Can we use analytics cookies to improve ShareList?{" "}
+            Help us improve the site by saving cookies.{" "}
             <Link to="/privacy#guide-analytics" className="link" aria-label="Privacy choices">Privacy</Link>
           </>}
         </div>

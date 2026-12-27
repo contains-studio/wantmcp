@@ -102,7 +102,7 @@ test("no analytics before consent, after declining or when the browser opts out 
   await page.goto(pair);
   const prompt = page.locator("#guide-analytics");
   await expect(prompt).toBeVisible();
-  await expect(prompt).toContainText("Can we use analytics cookies to improve ShareList?");
+  await expect(prompt).toContainText("Help us improve the site by saving cookies.");
   await expect(prompt).not.toContainText("Google");
   await expect(prompt).toHaveCSS("position", "fixed");
   await expect(prompt.getByRole("link", { name: "Privacy choices" })).toHaveAttribute("href", "/privacy#guide-analytics");
