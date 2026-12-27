@@ -1,3 +1,4 @@
+import { measureGuideAction } from "~/lib/guide-analytics";
 import { StickerHeading, formatSticker } from "~/components/Sticker";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { cleanRef, RefField } from "~/lib/ref";
@@ -93,6 +94,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
+export function clientAction({ serverAction }: Route.ClientActionArgs) {
+  return measureGuideAction(serverAction);
+}
+
 /** "Start with this list": a private copy of the sample's wants (no products or answers), after sign-in. */
 export async function action({ request, params }: Route.ActionArgs) {
   assertSameOrigin(request);
@@ -139,7 +144,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
     </nav>
   );
   const start = (
-    <Form method="post" className={p.howTo ? "w-full sm:w-auto" : undefined}>
+    <Form data-guide-start="" method="post" className={p.howTo ? "w-full sm:w-auto" : undefined}>
       <input type="hidden" name="format" value={shown} />
       <RefField />
       <button className={`btn btn-want ${p.howTo ? "btn-lg w-full" : ""}`} disabled={starting === shown}>
@@ -197,7 +202,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
       <p className="tap-44-row flex flex-wrap gap-x-6 gap-y-2 text-[0.9rem]">
         {/* A guide's last step already says how to connect. */}
         {!guide && !p.howTo && (
-          <Link to="/connect" className="link tap-44">
+          <Link data-guide-event="guide_setup" to="/connect" className="link tap-44">
             Connect your AI app
           </Link>
         )}
@@ -262,7 +267,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
               <Link to={user ? "/app/new" : "/login?next=/app/new"} className="btn btn-want btn-lg">
                 Start a list
               </Link>
-              <Link to="/connect" className="btn btn-lg">
+              <Link data-guide-event="guide_setup" to="/connect" className="btn btn-lg">
                 Connect an agent
               </Link>
             </>

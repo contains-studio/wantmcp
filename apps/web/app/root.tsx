@@ -1,3 +1,4 @@
+import { GuideAnalytics } from "./components/GuideAnalytics";
 import { useEffect, useState } from "react";
 import { useRememberRef } from "~/lib/ref";
 import {
@@ -28,7 +29,7 @@ import { STYLESHEET_GUARD, useNonce } from "./lib/nonce";
 import { feedbackAbout } from "./lib/feedback";
 import { frameAppearance } from "./lib/exhibits";
 import { getUser } from "./lib/auth.server";
-import { mcpUrl, siteOrigin, sourceUrl, webAnalyticsToken } from "./lib/config.server";
+import { guideTagFor, mcpUrl, siteOrigin, sourceUrl, webAnalyticsToken } from "./lib/config.server";
 import { BUILD_ID, forgetTarget, installBuildGuard, isHydrated, markHydrated, rememberTarget, takeLastErrorRef } from "./lib/build";
 import { newRef } from "./lib/telemetry";
 import { currentTrace } from "./lib/trace.server";
@@ -47,7 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const headers = !user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
   // ref: this request's reference, shown if the page turns out to be an error page.
   return data(
-    { user, now: Date.now(), icon: iconFor(readCookie(request, ICON_COOKIE)), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken() },
+    { user, now: Date.now(), icon: iconFor(readCookie(request, ICON_COOKIE)), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken(), guideTag: guideTagFor(request) },
     { headers },
   );
 }
@@ -266,6 +267,7 @@ export default function App() {
   return (
     <>
       <Header minimal={minimal} />
+      <GuideAnalytics />
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>

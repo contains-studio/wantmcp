@@ -12,6 +12,7 @@ export function CopyButton({
   doneText = "Copied",
   tooltip,
   shareTitle,
+  onCopied,
 }: {
   text: string;
   label?: string;
@@ -30,6 +31,7 @@ export function CopyButton({
   tooltip?: string;
   /** On a touch screen with a share sheet, open it (with this title) instead of copying. */
   shareTitle?: string;
+  onCopied?: () => void;
 }) {
   const [state, setState] = useState<"idle" | "done" | "fail">("idle");
   return (
@@ -51,6 +53,7 @@ export function CopyButton({
         try {
           await navigator.clipboard.writeText(text);
           setState("done");
+          onCopied?.();
         } catch {
           setState("fail");
         }

@@ -1,3 +1,4 @@
+import { guideEvent } from "~/lib/guide-analytics";
 import { Form, Link, useLocation, useNavigation } from "react-router";
 import { useHydrated } from "~/lib/hooks";
 import type { PairPageData } from "~/lib/pair-pages.server";
@@ -72,7 +73,7 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
             <Link className="link flex min-h-11 items-center" to={ownerPath + "#friends"}>I’m the owner</Link>
           </div>
         ) : (
-          <Form method="post" action={ownerPath + "#" + mode} className="grid gap-2">
+          <Form data-guide-start="" method="post" action={ownerPath + "#" + mode} className="grid gap-2">
             <input type="hidden" name="mode" value={mode} />
             <RefField />
             {error?.mode === mode && error.existing ?
@@ -91,7 +92,7 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
             pair.same ? "Use the same ShareList account in both sessions. Save the first result on its item, then start a new session and use that result for the second item." :
             "Use one ShareList account in both apps. Save the first result on the list, then use it for the second item. There’s no need to invite yourself."}
         </p>
-        {!pair.same && <Link className="link flex min-h-11 w-fit items-center text-sm" to={reversePath + "#" + mode} replace>
+        {!pair.same && <Link className="link flex min-h-11 w-fit items-center text-sm" to={reversePath + "#" + mode} data-guide-event="guide_swap" replace>
           {friends ? "Swap apps" : "Reverse app order"}
         </Link>}
       </div>
@@ -111,7 +112,7 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
                 !request && <p className="text-sm text-ink-2">Review the item in Wabi or your browser and save your result.</p>}
               {request && (
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                  {hydrated && <CopyButton key={request} text={request} label={label} ariaLabel={`${label} for ${roles[i].toLowerCase()} in ${app.name}`} className="btn btn-sm" />}
+                  {hydrated && <CopyButton key={request} onCopied={() => guideEvent("guide_prompt_copy", mode, app.id)} text={request} label={label} ariaLabel={`${label} for ${roles[i].toLowerCase()} in ${app.name}`} className="btn btn-sm" />}
                   <details className="group min-w-0 flex-1 basis-32 open:basis-full">
                     <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
                       <span className="group-open:hidden">{app.manual ? "Full question" : "Full prompt"}</span>
@@ -132,7 +133,7 @@ function Example({ page, error, mode }: GuideProps & { mode: "friends" | "mine" 
         </div>
         {friends && !guest && (
           <div className="grid max-w-[28ch] justify-items-start gap-2">
-            {hydrated ? <CopyButton key={friendUrl} text={friendUrl} label="Copy steps for a friend" className="btn" /> :
+            {hydrated ? <CopyButton key={friendUrl} onCopied={() => guideEvent("guide_steps_copy", "friends")} text={friendUrl} label="Copy steps for a friend" className="btn" /> :
               <a href={friendPath} className="link flex min-h-11 items-center">Link to your friend’s steps</a>}
             <p className="text-sm text-ink-2">This link shares the example. Only an invitation grants access.</p>
           </div>
@@ -162,8 +163,8 @@ export function PairGuide({ page, error }: GuideProps) {
             ? `Start “${page.friends.title}” with ${apps[0].name} and a friend using ${apps[1].name}. Working alone? Try “${page.mine.title}” with both apps.`
             : intro}</p>
           <nav aria-label="Examples and setup" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-            <Link className="btn btn-want" to={{ search, hash: "#friends" }}>{guest ? "Join your friend" : "With a friend"}</Link>
-            <Link className="link flex min-h-11 items-center" to={{ search, hash: "#mine" }}>On my own</Link>
+            <Link className="btn btn-want" data-guide-event="guide_example" data-guide-mode="friends" to={{ search, hash: "#friends" }}>{guest ? "Join your friend" : "With a friend"}</Link>
+            <Link className="link flex min-h-11 items-center" data-guide-event="guide_example" data-guide-mode="mine" to={{ search, hash: "#mine" }}>On my own</Link>
             <Link className="link flex min-h-11 items-center" to={{ search, hash: "#setup" }}>Setup steps</Link>
           </nav>
         </div>
@@ -172,7 +173,7 @@ export function PairGuide({ page, error }: GuideProps) {
             <div key={app.id} className="grid min-w-0 gap-1 border-b border-line pb-2 last:border-0 last:pb-0">
               <h2 className="serif text-[1.38rem] leading-tight"><AppName name={app.name} /></h2>
               <p className="text-sm text-ink-2">{app.label}</p>
-              <a className="link flex min-h-11 w-fit items-center text-[0.95rem]" href={app.links[0][1]} target="_blank" rel="noopener noreferrer">
+              <a className="link flex min-h-11 w-fit items-center text-[0.95rem]" data-guide-event="guide_setup" data-setup-app={app.id} href={app.links[0][1]} target="_blank" rel="noopener noreferrer">
                 {app.links[0][0]}<span className="sr-only"> (opens in a new tab)</span>
               </a>
             </div>

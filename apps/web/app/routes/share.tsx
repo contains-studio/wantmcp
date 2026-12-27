@@ -1,3 +1,4 @@
+import { guideEvent, measureGuideAction } from "~/lib/guide-analytics";
 import { Form, Link, redirect, useLocation, useNavigation } from "react-router";
 import type { Route } from "./+types/share";
 import { AppName, Setup } from "~/components/ShareSetup";
@@ -58,6 +59,10 @@ export function loader({ request, params }: Route.LoaderArgs) {
     pickerPath: planPath(plan, "picker", joining),
     permalink: origin + planPath(plan, "plan", true),
   };
+}
+
+export function clientAction({ serverAction }: Route.ClientActionArgs) {
+  return measureGuideAction(serverAction);
 }
 
 export function action({ request, params }: Route.ActionArgs) {
@@ -174,7 +179,7 @@ function Roles({ data }: { data: Data }) {
           {app && (
             index === 0 && primary ? <Link to={{ search, hash: "#connection" }} className="link flex min-h-11 w-fit items-center">See {app.name} setup</Link> :
             <div className="grid min-w-0 gap-x-5 border-y border-line text-[0.94rem]">
-              <a href={app.links[0][1]} target="_blank" rel="noopener noreferrer" className="link flex min-h-11 w-fit items-center">
+              <a data-guide-event="guide_setup" data-setup-app={app.id} href={app.links[0][1]} target="_blank" rel="noopener noreferrer" className="link flex min-h-11 w-fit items-center">
                 {app.links[0][0]}<span className="sr-only"> (opens in a new tab)</span>
               </a>
               <details className="group min-w-0">
@@ -192,7 +197,7 @@ function Roles({ data }: { data: Data }) {
             {!prompt && <p className="text-sm text-ink-2">Save the result on the matching item in ShareList.</p>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            {hydrated && app && app.id !== "wabi" && <CopyButton text={prompt ?? job} label={prompt ? "Copy prompt" : "Copy question"} ariaLabel={`Copy ${prompt ? "prompt" : "question"} for ${role.toLowerCase()}`} className="btn btn-sm" />}
+            {hydrated && app && app.id !== "wabi" && <CopyButton onCopied={() => guideEvent("guide_prompt_copy", plan.mode, app.id)} text={prompt ?? job} label={prompt ? "Copy prompt" : "Copy question"} ariaLabel={`Copy ${prompt ? "prompt" : "question"} for ${role.toLowerCase()}`} className="btn btn-sm" />}
             {app?.guide && primary?.id !== app.id && <Link to={app.guide} className="link flex min-h-11 items-center text-sm">{app.name} guide</Link>}
           </div>
         </article>
@@ -230,7 +235,7 @@ function Plan({ data }: { data: Data }) {
             </>
           ) : (
             <>
-              <Form action={sample.path} method="post">
+              <Form data-guide-start="" data-guide-mode={plan.mode} action={sample.path} method="post">
                 <input type="hidden" name="format" value={sample.format} />
                 <RefField />
                 <button className="btn btn-want" disabled={nav.state !== "idle"}>Start with this list</button>
@@ -269,7 +274,7 @@ function Plan({ data }: { data: Data }) {
           <p className="text-sm text-ink-2">The setup link shares these steps and a public example. It grants no list access.</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {hydrated ? <CopyButton text={permalink} label="Copy setup link" className="btn" /> : <a href={permalink} className="link">Link to these steps</a>}
+          {hydrated ? <CopyButton onCopied={() => guideEvent("guide_steps_copy", plan.mode)} text={permalink} label="Copy setup link" className="btn" /> : <a href={permalink} className="link">Link to these steps</a>}
           <Link to={data.pickerPath} className="link flex min-h-11 items-center">Change apps</Link>
         </div>
       </div>
@@ -336,7 +341,7 @@ function Planner({ data }: { data: Data }) {
                   <strong><AppName name={name} /></strong>
                   <span className="text-sm text-ink-2">{status}</span>
                 </Link>
-                <a href={link[1]} className="link flex min-h-11 w-fit items-center text-sm" target="_blank" rel="noopener noreferrer">
+                <a data-guide-event="guide_setup" data-setup-app={id} href={link[1]} className="link flex min-h-11 w-fit items-center text-sm" target="_blank" rel="noopener noreferrer">
                   {link[0]}<span className="sr-only"> (opens in a new tab)</span>
                 </a>
               </li>

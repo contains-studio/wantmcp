@@ -4,7 +4,7 @@ import type { AccountTheme, UserSelf } from "./types";
 import { DEFAULT_ICON, type AppIcon } from "./app-icon";
 import { defaultCurrency } from "./currency";
 
-type RootData = { icon: AppIcon; user: UserSelf | null; now: number; palette: AccountTheme; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null };
+type RootData = { icon: AppIcon; user: UserSelf | null; now: number; palette: AccountTheme; theme: "light" | "dark" | "system"; mcpUrl: string; origin: string; sourceUrl?: string | null; guideTag?: string | null };
 
 export function useRootData(): RootData {
   const data = useRouteLoaderData("root") as RootData | undefined;
