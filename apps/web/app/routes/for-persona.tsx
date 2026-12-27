@@ -9,6 +9,7 @@ import { HeadingBase } from "~/components/preview";
 import { api } from "~/lib/api.server";
 import { siteOrigin } from "~/lib/config.server";
 import { PERSONA_GROUPS, personaPath, relatedPersonas } from "~/lib/personas";
+import { planForExample } from "~/lib/sharing.server";
 import { PERSONAS, personaByPath, personaBySlug } from "~/lib/personas.server";
 import { buildSample, DEFAULT_LOOK } from "~/lib/samples";
 import { useRootData } from "~/lib/hooks";
@@ -46,7 +47,7 @@ export function loader({ request, params }: Route.LoaderArgs) {
   const related = relatedPersonas(persona, PERSONAS).map((p) => ({
     slug: p.slug, to: personaPath(p), title: persona.guide ? p.label : p.title,
   }));
-  return { persona: page, path, theme, sample, origin, related, shown };
+  return { persona: page, path, theme, sample, origin, related, shown, sharing: planForExample(page.slug) };
 }
 
 export function headers() {
@@ -209,7 +210,7 @@ export default function ForPersona({ loaderData, actionData }: Route.ComponentPr
   if (p.howTo) {
     return (
       <>
-        <ListExample page={p} shown={shown} start={start} switcher={samples}>{preview}</ListExample>
+        <ListExample page={p} sharing={loaderData.sharing} shown={shown} start={start} switcher={samples}>{preview}</ListExample>
         {relatedLinks}
       </>
     );

@@ -5,7 +5,7 @@
 import { Sticker } from "./Sticker";
 import { ReactionRow } from "./Reactions";
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { HeadingBase, headingTag, SampleLinksAsText } from "./preview";
+import { HeadingBase, headingTag, ListExampleContext } from "./preview";
 import { useFetcher } from "react-router";
 import { formatDateTime, formatDue, hasDueTime } from "~/lib/format";
 import type { FormatInfo } from "~/lib/formats";
@@ -296,7 +296,7 @@ export function StatusOptions({
 }
 
 function Links({ links }: { links: string[] | undefined }) {
-  const sampleLinksAsText = useContext(SampleLinksAsText);
+  const sampleLinksAsText = useContext(ListExampleContext);
   if (!links?.length) return null;
   return (
     <ul className="tap-44-list grid gap-1 text-[0.85rem]">

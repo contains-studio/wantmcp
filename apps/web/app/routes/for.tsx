@@ -82,7 +82,10 @@ export default function ForIndex({ loaderData }: Route.ComponentProps) {
       <header className="book-panel book-lilac grid gap-4">
         <StickerHeading sticker="example-lists" className="display text-[2.25rem] sm:text-[3rem]">Lists for every kind of job</StickerHeading>
         <p className="max-w-[62ch] text-[1.0625rem]">See how to shop together, split up tasks or compare answers. Start a private list, then invite friends or connect an AI assistant.</p>
-        {start}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {start}
+          <Link to="/share" className="link flex min-h-11 w-fit items-center">Share a list with your friend’s AI agent</Link>
+        </div>
       </header>
       <div className="grid gap-10 md:grid-cols-2 md:gap-x-12">
         {loaderData.groups.map((g) => (

@@ -14,14 +14,22 @@ const examples = [
   ["subscription-renewal-tracker", "Trials and renewals", "tasks", "agenda"],
   ["back-in-stock-alerts", "Trail gear in my size", "shopping", "sheet"],
   ["shared-list-for-chatgpt-and-claude", "Workshop venues", "research", "doc"],
+  ["share-a-list-with-friends-and-their-ai-agents", "Brunch for six", "shopping", "sheet"],
+  ["use-the-same-ai-app-with-a-friend", "Concert seats", "research", "doc"],
+  ["share-a-list-with-someone-without-ai", "Saturday yard sale", "tasks", "today"],
+  ["share-a-list-with-multiple-ai-agents", "Movie night", "research", "doc"],
+  ["group-trip-with-friends-ai-agents", "Friday train for three", "research", "doc"],
+  ["share-a-list-your-ai-agent-started", "Collages for 24", "shopping", "sheet"],
+  ["manage-access-to-a-shared-list", "Game swap wrap-up", "tasks", "today"],
+  ["share-a-list-between-chat-and-coding-agents", "Free classes filter", "tasks", "today"],
 ] as const;
 
 test("public examples are linked once in the directory and sitemap, with no held pages", async ({ page, request }) => {
   const xml = await (await request.get("/sitemap.xml")).text();
   const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
   const examplesInSitemap = paths.filter((p) => /^\/(for\/|compare(?:\/|$))/.test(p));
-  expect(examplesInSitemap).toHaveLength(61);
-  expect(new Set(examplesInSitemap).size).toBe(61);
+  expect(examplesInSitemap).toHaveLength(69);
+  expect(new Set(examplesInSitemap).size).toBe(69);
   expect(paths).not.toContain("/for/gift-registry-from-any-store");
   await page.goto("/for");
   const collection = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
@@ -34,7 +42,7 @@ test("public examples are linked once in the directory and sitemap, with no held
   }
   const instructions = await (await request.get("/llms.txt")).text();
   expect(await (await request.get("/agents.txt")).text()).toEqual(instructions);
-  for (const slug of ["shared-grocery-list", "shared-map-of-places", "shared-list-for-chatgpt-and-claude"]) {
+  for (const slug of ["shared-grocery-list", "shared-map-of-places", "shared-list-for-chatgpt-and-claude", "share-a-list-with-multiple-ai-agents", "manage-access-to-a-shared-list"]) {
     expect(instructions).toContain(`/for/${slug}`);
   }
 });
@@ -98,8 +106,8 @@ test.describe("with JavaScript off", () => {
   });
 });
 
-test("all eight samples create private, editable lists with no sample results", async ({ page }) => {
-  test.setTimeout(90_000);
+test("all how-to samples create private, editable lists with no sample results", async ({ page }) => {
+  test.setTimeout(160_000);
   await signIn(page, freshEmail("copies"));
   for (const [slug, title, format, look] of examples) {
     await page.goto(`/for/${slug}`);
@@ -161,7 +169,7 @@ test("iPhone jumps to the answers on successive examples and preserves the selec
 });
 
 test("answers, prompts and list previews fit small screens and pass axe @phone", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const phone = test.info().project.name === "phone";
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: phone ? "dark" : "light", reducedMotion: "reduce" });

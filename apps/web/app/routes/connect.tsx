@@ -1,3 +1,5 @@
+import { ConnectionLinks, InstallLink } from "~/components/ConnectionLinks";
+import { ADDITIONAL, ADDITIONAL_IDS, CLIENT_IDS, CONNECTIONS, installLink, type AdditionalId, type ClientId, type Connection } from "~/lib/connections";
 import { siteShareImage } from "~/lib/share-image";
 import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useState } from "react";
@@ -79,7 +81,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://sharelist.app";
-  const description = "Add ShareList to ChatGPT, Claude, Codex, Cursor or any AI app, step by step.";
+  const description = "Find the MCP server URL, sign-in instructions and provider links for ChatGPT, Claude, Codex, Cursor, Grok, Gemini CLI, Wabi and other AI apps.";
   return [
     { title: "Connect an agent · ShareList" },
     { name: "description", content: description },
@@ -95,11 +97,7 @@ const CHECKED = "24 Nov 2026";
 
 /** One app: at most three steps and one thing to copy; caveats, other ways and sources behind "Details and troubleshooting". */
 type Client = {
-  id: string;
-  name: string;
-  status: "confirmed" | "partial" | "unchecked" | "generic" | "soon";
-  checked?: string;
-  sources: Array<[string, string]>;
+  id: ClientId | AdditionalId;
   steps: (ctx: Ctx) => React.ReactNode;
   more?: (ctx: Ctx) => React.ReactNode;
   /** The steps end with their own "Then" (an app where you act rather than say something): no "Then say" box. */
@@ -245,8 +243,6 @@ function Shot({ src, width, height, alt, caption, narrow = false }: { src: strin
   );
 }
 
-const b64 = (s: string) => (typeof btoa === "function" ? btoa(s) : Buffer.from(s).toString("base64"));
-
 type Ctx = { mcp: string; origin: string; signedIn: boolean; lists: MyList[]; selected: string | null };
 type MyList = { id: string; title: string; url: string; shared: boolean; format?: string };
 
@@ -318,14 +314,9 @@ function WabiKeyBox({ ctx }: { ctx: Ctx }) {
   );
 }
 
-const CLIENT_LIST: Client[] = [
-  {
-    id: "wabi",
-    name: "Wabi",
-    status: "confirmed",
-    checked: "30 Nov 2026",
-    remember: "memory",
-    sources: [["Wabi", "https://wabi.ai"]],
+const CLIENT_STEPS = {
+  "wabi": {
+    ownThen: true,
     steps: (c) => (
       <Steps>
         <li>
@@ -336,14 +327,14 @@ const CLIENT_LIST: Client[] = [
           <UrlCopy mcp={c.mcp} />
         </li>
         <li>
-          Paste your <strong>Wabi key</strong> into <strong>API key (optional)</strong> and tap <strong>Continue</strong>.
+          Leave <strong>API key (optional)</strong> blank to sign in, or paste a <strong>Wabi key</strong> for just one list. Tap <strong>Continue</strong>.
           <WabiKeyBox ctx={c} />
         </li>
       </Steps>
     ),
     more: () => (
       <p>
-        A Wabi key (<code>wk_…</code>) connects one list in one step. Leave <strong>API key (optional)</strong> blank to sign in through Wabi and tick any lists
+        A Wabi key (<code>wk_…</code>) connects one list in one step. Leave <strong>API key (optional)</strong> blank to sign in through Wabi and select any lists
         you want it to work on. You can revoke keys anytime in <strong>List Settings › Agents</strong>, or{" "}
         <Link to="/connect/key?app=Wabi" className="link tap-44 inline-block">
           make a key for Wabi
@@ -352,140 +343,93 @@ const CLIENT_LIST: Client[] = [
       </p>
     ),
   },
-  {
-    id: "grok-bot",
-    name: "Grok Bot",
-    status: "partial",
+  "grok-bot": {
     remember: "memory",
-    sources: [
-      ["xAI: Grok Bot computer and apps", "https://docs.x.ai/grok-bot/computer-and-apps"],
-      ["xAI: Grok Bot overview", "https://docs.x.ai/grok-bot/overview"],
-    ],
     steps: (c) => (
       <>
-        <p>Paste this in a chat with Grok Bot. It adds the server itself and sends your key with every call.</p>
+        <p>In Grok Bot on desktop, use Connect apps, Add a custom connector, then Remote HTTPS. Or try this setup prompt in a private session. A filled prompt contains a write key for your list.</p>
         <KeyPrompt ctx={c} agent="Grok Bot" app="grok-bot" />
       </>
     ),
     more: (c) => (
       <>
-        <p>Or add it by hand in the Grok Bot desktop app:</p>
+        <p>To add a connector by hand on desktop, open Connect apps.</p>
         <Steps>
           <li>
             Choose <strong>Add a custom connector</strong>, then <strong>Remote HTTPS</strong>.
           </li>
           <li>
-            Server URL: <code>{c.mcp}</code>
+            Enter ShareList as the name and <code>{c.mcp}</code> as the server URL.
           </li>
           <li>
-            HTTP header: <code>Authorization: Bearer wk_…</code> with a write key from your list settings. Leave the OAuth fields empty.
+            HTTP header: <code>Authorization: Bearer wk_…</code> with your own list key. Leave the OAuth fields empty for this method and choose <strong>Add plugin</strong>.
           </li>
         </Steps>
-        <p>The steps are from xAI's docs; we haven't tested the prompt in Grok Bot yet. A team admin's MCP policy can block new servers.</p>
+        <p>We haven’t tested this prompt in Grok Bot. A team admin can restrict new servers.</p>
       </>
     ),
   },
-  {
-    id: "muse",
-    name: "Muse",
-    status: "unchecked",
-    remember: "memory",
-    sources: [["Meta: How Muse works with Connectors", "https://www.meta.com/help/superintelligence/1687253048996149/"]],
-    steps: (c) => (
+  "muse": {
+    ownThen: true,
+    steps: () => <p>{CONNECTIONS.muse.setup}</p>,
+    more: (c) => (
       <>
-        <p>Paste this in a chat with Muse. It creates a custom connector and keeps your key in its credential store.</p>
+        <p>Only try this optional setup if you’ve verified your app can store credentials privately. The filled prompt includes a write key. Keep it out of shared chats and messages to friends.</p>
         <KeyPrompt ctx={c} agent="Muse" app="muse" />
       </>
     ),
-    more: () => <p>Muse has no "add server" setting. Meta's docs describe custom connectors but don't mention MCP servers; we haven't tested this in Muse yet.</p>,
   },
-  {
-    id: "chatgpt",
-    name: "ChatGPT",
-    status: "confirmed",
+  "chatgpt": {
     remember: "memory",
-    sources: [
-      ["OpenAI: custom MCP servers", "https://developers.openai.com/api/docs/guides/custom-mcp-server"],
-      ["OpenAI Help Center", "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"],
-    ],
     steps: (c) => (
       <>
-        <p className="text-ink-2">Business, Enterprise and Edu plans can post. Pro can read lists but not post; Plus and Free aren't in OpenAI's docs.</p>
+        <p className="text-ink-2">OpenAI documents full MCP support on ChatGPT web for Business, Enterprise and Edu. Your workspace controls which tools can make changes.</p>
         <Steps>
           <li>
             On chatgpt.com, go to <strong>Plugins</strong> › <strong>+</strong> › <strong>Add custom MCP server</strong>.
           </li>
           <li>
-            Name it ShareList, paste the server URL as <strong>Connection</strong>, choose <strong>OAuth</strong>, tick{" "}
+            Name it ShareList, enter a short description, paste the server URL as <strong>Connection</strong>, choose <strong>OAuth</strong>, tick{" "}
             <strong>I understand and want to continue</strong> and press <strong>Create as a plugin</strong>.
             <UrlCopy mcp={c.mcp} />
           </li>
           <li>
-            Install it, sign in and tick your lists. In a chat, type <kbd>@</kbd> and pick ShareList.
+            Install it, sign in and select your lists. In a chat, type <kbd>@</kbd> and pick ShareList.
           </li>
         </Steps>
       </>
     ),
     more: () => (
       <p>
-        Business, Enterprise and Edu: full access (an admin, owner or permitted member adds it). Pro: reads lists, can't post. Plus and Free: not in OpenAI's
-        docs. ChatGPT asks before each change.
+        If you can’t add a plugin, ask a workspace admin about custom MCP access. If your plugin only reads lists, add the answer to ShareList yourself.
       </p>
     ),
   },
-  {
-    id: "claude",
-    name: "Claude",
-    status: "confirmed",
+  "claude": {
     remember: "zip",
-    sources: [["Claude Help Center: custom connectors", "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"]],
     steps: (c) => (
       <Steps>
         <li>
-          On claude.ai or the desktop app: <strong>Customize › Connectors › + Add › Add custom connector</strong>.
+          In Claude, open <strong>Customize › Connectors</strong> and select <strong>Add custom connector</strong>.
         </li>
         <li>
-          Name it ShareList, paste the server URL and press <strong>Continue</strong>.
+          Enter the server URL and press <strong>Continue</strong>.
           <UrlCopy mcp={c.mcp} />
         </li>
         <li>
-          Under Authentication choose <strong>Sign in now</strong>. Claude pre-selects <strong>No sign-in</strong>, and with that it can't see your
-          private lists.
-          <figure className="shot-frame mt-2 max-w-[26rem] overflow-hidden rounded-xl border border-line bg-white">
-            <img
-              src="/shots/claude-add-custom-connector.svg"
-              alt="Illustration of Claude’s Authentication options with Sign in now selected above Sign in when needed and No sign-in."
-              width={760}
-              height={348}
-              loading="lazy"
-              decoding="async"
-              className="shot-light block h-auto w-full"
-            />
-          </figure>
-        </li>
-        <li>
-          Press <strong>Add</strong>, sign in and tick the lists Claude can work on. It then works on mobile too.
+          Check the name and <strong>OAuth</strong> sign-in method, press <strong>Add</strong> and sign in. Select the lists Claude can work on.
         </li>
       </Steps>
     ),
     more: () => (
-      <p>
-        Leave <strong>Use Claude's published identity (Recommended)</strong> selected. Prefer a key to signing in? Keep <strong>No sign-in</strong> and add
-        a request header named <strong>authorization</strong> with the value <code>Bearer wk_your_key</code> (a list's key, from its settings): Claude can
-        then work on that one list. Free (one custom connector), Pro, Max, Team, Enterprise. Team and Enterprise: an owner adds it in{" "}
-        <strong>Organization settings › Connectors</strong> (Add › Custom › Web), then members press <strong>Connect</strong>.
-      </p>
+      <p>For a managed workspace, an owner may need to add the connector in Organization settings first. Each member then connects with their own account.</p>
     ),
   },
-  {
-    id: "claude-code",
-    name: "Claude Code",
-    status: "confirmed",
+  "claude-code": {
     remember: "command",
-    sources: [["Claude Code docs: MCP", "https://code.claude.com/docs/en/mcp"]],
     steps: (c) => (
       <>
-        <p>Paste this into Claude Code. It adds the server, signs in and starts on your list.</p>
+        <p>Check <code>/mcp</code> for an existing Claude connector. Paste this into Claude Code and follow the sign-in prompts if needed.</p>
         <AgentPromptBuilder mcpUrl={c.mcp} lists={c.lists} selected={c.selected} signedIn={c.signedIn} />
       </>
     ),
@@ -502,33 +446,23 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-  {
-    id: "codex",
-    name: "Codex",
-    status: "confirmed",
+  "codex": {
     remember: "command",
-    sources: [
-      ["OpenAI: Codex MCP", "https://learn.chatgpt.com/docs/extend/mcp"],
-      ["OpenAI: Codex config reference", "https://learn.chatgpt.com/docs/config-file/config-reference"],
-    ],
     steps: (c) => (
       <>
-        <p>Paste this into Codex. It adds the server, signs in and starts on your list.</p>
+        <p>Paste this into Codex and follow the sign-in prompts. Select the list you want it to work on.</p>
         <AgentPromptBuilder mcpUrl={c.mcp} lists={c.lists} selected={c.selected} signedIn={c.signedIn} />
       </>
     ),
     more: (c) => (
       <>
-        <p>Or from the command line, with sign-in:</p>
+        <p>In the desktop app, open <strong>Settings › MCP servers › Add server</strong>. Choose <strong>Streamable HTTP</strong> and enter the URL. Save and restart, then select <strong>Authenticate</strong>.</p>
+        <p>Or sign in from the command line.</p>
         <Code>{`codex mcp add sharelist --url ${c.mcp}\ncodex mcp login sharelist`}</Code>
         <p>
           With a key, in <code>~/.codex/config.toml</code>:
         </p>
         <Code>{`[mcp_servers.sharelist]\nurl = "${c.mcp}"\nbearer_token_env_var = "SHARELIST_TOKEN"`}</Code>
-        <p>
-          Runs without you there (<code>codex exec</code>, scheduled tasks) can't stop to ask before each tool call. Let this server's tools run without asking:
-        </p>
-        <Code>{`[mcp_servers.sharelist]\ndefault_tools_approval_mode = "approve"`}</Code>
         <p>
           Editor extension: gear › <strong>MCP servers</strong> › <strong>Add server</strong> › <strong>Streamable HTTP</strong>. Enter the URL, save,{" "}
           <strong>Restart extension</strong>, then <strong>Authenticate</strong>.
@@ -536,16 +470,8 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-  {
-    id: "grok",
-    name: "Grok",
-    status: "partial",
+  "grok": {
     remember: "memory",
-    sources: [
-      ["xAI: Grok connectors", "https://docs.x.ai/grok/connectors"],
-      ["xAI: Grok Build MCP servers", "https://docs.x.ai/build/features/mcp-servers"],
-      ["xAI API: remote MCP", "https://docs.x.ai/developers/tools/remote-mcp"],
-    ],
     steps: (c) => (
       <Steps>
         <li>
@@ -555,30 +481,21 @@ const CLIENT_LIST: Client[] = [
           Paste the server URL.
           <UrlCopy mcp={c.mcp} />
         </li>
-        <li>Sign in and pick your lists.</li>
+        <li>If offered, sign in and pick your lists. Otherwise, add the result to your list by hand.</li>
       </Steps>
     ),
     more: (c) => (
       <>
-        <p>xAI's docs don't yet list plans or sign-in methods. Grok Build CLI (checked):</p>
-        <Code>{`grok mcp add --transport http sharelist ${c.mcp}`}</Code>
-        <p>xAI API, in your request:</p>
-        <Code>{`{ "type": "mcp", "server_url": "${c.mcp}", "server_label": "sharelist",\n  "authorization": "wk_your_key" }`}</Code>
+        <p>These steps are for Grok on the web. For the desktop app with Connect apps, use the <Link to="/connect?app=grok-bot#steps" className="link">Grok Bot steps</Link>.</p>
       </>
     ),
   },
-  {
-    id: "openclaw",
-    name: "OpenClaw",
-    status: "partial",
+  "openclaw": {
     remember: "command",
-    sources: [
-      ["OpenClaw docs: MCP", "https://docs.openclaw.ai/tools/mcp"],
-      ["OpenClaw docs: transports", "https://docs.openclaw.ai/cli/mcp/transports"],
-    ],
     steps: (c) => (
       <>
-        <p>Run these three commands, then sign in when OpenClaw opens the browser:</p>
+        <p>{CONNECTIONS.openclaw.setup}</p>
+        <p>Or run these commands, then sign in when OpenClaw opens the browser.</p>
         <Code>{`openclaw mcp add sharelist --url ${c.mcp} --transport streamable-http --auth oauth\nopenclaw mcp login sharelist\nopenclaw mcp doctor sharelist --probe`}</Code>
       </>
     ),
@@ -592,22 +509,12 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-  {
-    id: "cursor",
-    name: "Cursor",
-    status: "confirmed",
+  "cursor": {
     remember: "command",
-    sources: [
-      ["Cursor docs: MCP", "https://cursor.com/docs/mcp"],
-      ["Cursor docs: install links", "https://cursor.com/docs/mcp/install-links"],
-    ],
     steps: (c) => (
       <Steps>
         <li>
-          <a className="btn btn-sm" href={`cursor://anysphere.cursor-deeplink/mcp/install?name=sharelist&config=${encodeURIComponent(b64(JSON.stringify({ url: c.mcp })))}`}>
-            Add to Cursor
-          </a>{" "}
-          <span className="hint">opens Cursor if it's installed</span>
+          <InstallLink link={installLink("cursor", c.mcp)} />
         </li>
         <li>Sign in when Cursor asks.</li>
       </Steps>
@@ -622,12 +529,8 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-  {
-    id: "gemini",
-    name: "Gemini",
-    status: "partial",
+  "gemini": {
     remember: "command",
-    sources: [["Google: MCP servers with Gemini CLI", "https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md"]],
     steps: (c) => (
       <Steps>
         <li>
@@ -639,15 +542,11 @@ const CLIENT_LIST: Client[] = [
         </li>
       </Steps>
     ),
-    more: () => <p>The Gemini app itself doesn't take custom MCP servers yet; these steps are for Gemini CLI.</p>,
+    more: () => <p>Use these steps in Gemini CLI. We haven’t verified a setup path in the Gemini chat app.</p>,
   },
-  {
-    id: "hermes",
-    name: "Hermes",
+  "hermes": {
     // "Not yet checked": these steps are from Hermes Agent's docs and nobody here has run them.
-    status: "unchecked",
     remember: "command",
-    sources: [["Hermes Agent docs: MCP", "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp"]],
     steps: (c) => (
       <>
         <p>
@@ -664,40 +563,28 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-  {
-    id: "hark",
-    name: "Hark",
-    status: "unchecked",
-    remember: "memory",
-    sources: [["Hark", "https://hark.com/"]],
-    steps: (c) => (
+  "hark": {
+    ownThen: true,
+    steps: () => <p>{CONNECTIONS.hark.setup}</p>,
+    more: (c) => (
       <>
-        <p>Paste this in a chat with Hark.</p>
+        <p>Only try this optional setup if you’ve verified your app can store credentials privately. The filled prompt includes a write key. Keep it out of shared chats and messages to friends.</p>
         <KeyPrompt ctx={c} agent="Hark" app="hark" />
       </>
     ),
-    more: () => <p>Hark publishes no "add a server" setting that we could find, and we haven't tested this in Hark yet.</p>,
   },
-  {
-    id: "instinct",
-    name: "Instinct",
-    status: "unchecked",
-    remember: "memory",
-    sources: [["Instinct", "https://instinct.com/"]],
-    steps: (c) => (
+  "instinct": {
+    ownThen: true,
+    steps: () => <p>{CONNECTIONS.instinct.setup}</p>,
+    more: (c) => (
       <>
-        <p>Send this to Instinct.</p>
+        <p>Only try this optional setup if you’ve verified your app can store credentials privately. The filled prompt includes a write key. Keep it out of shared chats and messages to friends.</p>
         <KeyPrompt ctx={c} agent="Instinct" app="instinct" />
       </>
     ),
-    more: () => <p>Instinct publishes no "add a server" setting that we could find, and we haven't tested this in Instinct yet.</p>,
   },
-  {
-    id: "msgblast",
-    name: "msgblast",
+  "msgblast": {
     // From msgblast's docs/wants.md and its app code (27 Nov 2026); nobody here has run them in a released build yet.
-    status: "unchecked",
-    sources: [["msgblast: Wants (docs/wants.md)", "https://github.com/contains-studio/msgblast/blob/main/docs/wants.md"]],
     ownThen: true,
     steps: () => (
       <>
@@ -749,12 +636,8 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-  {
-    id: "other",
-    name: "Other apps",
-    status: "generic",
+  "other": {
     remember: "command",
-    sources: [],
     steps: (c) => (
       <Steps>
         <li>
@@ -775,7 +658,27 @@ const CLIENT_LIST: Client[] = [
       </>
     ),
   },
-];
+} satisfies Record<ClientId, Omit<Client, "id">>;
+const PICKER: (Client & Connection)[] = CLIENT_IDS.map((id) => ({ id, ...CONNECTIONS[id], ...CLIENT_STEPS[id] }));
+const DOCUMENTED: (Client & Connection)[] = ADDITIONAL_IDS.map((id) => {
+  const app = ADDITIONAL[id];
+  return {
+    id, ...app, ownThen: true,
+    steps: ({ mcp }) => (
+      <>
+        <p>{app.setup}</p>
+        {!app.manual && (
+          <>
+            <UrlCopy mcp={mcp} />
+            <InstallLink link={installLink(id, mcp)} />
+            <p>If sign-in works, choose only the list you need. If your app can’t post, add your findings in ShareList yourself.</p>
+          </>
+        )}
+      </>
+    ),
+  };
+});
+const CLIENTS = [...PICKER, ...DOCUMENTED];
 
 /**
  * After the steps, quietly: install our skill (skills/sharelist), so the agent knows in a new session to use ShareList
@@ -817,75 +720,17 @@ function RemembersNextTime({ kind, app }: { kind: "command" | "zip" | "memory"; 
   );
 }
 
-/**
- * Each app's own pages (owner, 27 Nov 2026: "all our connect documentation needs to link to the sites/pages"): its site
- * or download, and where it explains adding a connector or MCP server. Every link was opened and checked on LINKS_CHECKED;
- * `none` says how it's done when the app has no such page.
- */
-const LINKS_CHECKED = "27 Nov 2026";
-const LINKS: Record<string, { links: Array<[string, string]>; none?: string; checked?: string }> = {
-  wabi: { links: [["Wabi", "https://wabi.ai"]], checked: "30 Nov 2026" },
-  chatgpt: { links: [["ChatGPT download", "https://chatgpt.com/download/"], ["OpenAI: custom MCP servers in ChatGPT", "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"]] },
-  codex: { links: [["Codex", "https://openai.com/codex/"], ["Codex: MCP", "https://learn.chatgpt.com/docs/extend/mcp"]] },
-  claude: { links: [["Claude download", "https://claude.com/download"], ["Claude: custom connectors", "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"]] },
-  "claude-code": { links: [["Claude Code", "https://claude.com/product/claude-code"], ["Claude Code docs: MCP", "https://code.claude.com/docs/en/mcp"]] },
-  "grok-bot": { links: [["Grok Bot download", "https://x.ai/bot"], ["xAI: Grok Bot apps and connectors", "https://docs.x.ai/grok-bot/computer-and-apps"]] },
-  muse: { links: [["Muse download", "https://ai.meta.com/muse/download/"], ["Meta: how Muse works with connectors", "https://www.meta.com/help/superintelligence/1687253048996149/"]] },
-  openclaw: { links: [["OpenClaw", "https://openclaw.ai/"], ["OpenClaw docs: MCP", "https://docs.openclaw.ai/tools/mcp"]] },
-  cursor: { links: [["Cursor download", "https://cursor.com/download"], ["Cursor docs: MCP", "https://cursor.com/docs/mcp"]] },
-  grok: { links: [["Grok", "https://grok.com/"], ["xAI: Grok connectors", "https://docs.x.ai/grok/connectors"]] },
-  gemini: { links: [["Gemini CLI", "https://geminicli.com/"], ["Gemini CLI: MCP servers", "https://geminicli.com/docs/tools/mcp-server/"]] },
-  hermes: { links: [["Hermes Agent", "https://hermes-agent.nousresearch.com/"], ["Hermes docs: MCP", "https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp"]] },
-  hark: { links: [["Hark", "https://hark.com/"]], none: "Hark has no setup page: you set it up in a chat." },
-  instinct: { links: [["Instinct", "https://instinct.com/"]], none: "Instinct has no setup page: you set it up by texting it." },
-  msgblast: { links: [["msgblast.app", "https://msgblast.app/"], ["Download", "https://msgblast.app/download/"], ["msgblast: Wants", "https://github.com/contains-studio/msgblast/blob/main/docs/wants.md"]] },
-  other: { links: [["MCP: connect to remote servers", "https://modelcontextprotocol.io/docs/develop/connect-remote-servers"]] },
-};
-
-/** The app's own pages, after the steps: quiet links in a new tab, with the date they were checked. */
-function AppLinks({ id }: { id: string }) {
-  const l = LINKS[id];
-  if (!l) return null;
-  return (
-    <div className="app-links grid gap-1 text-[0.85rem] text-ink-3">
-      <p className="tap-44-list flex flex-wrap items-baseline gap-x-1.5">
-        {l.links.map(([label, url], i) => (
-          <span key={url} className="inline-flex min-w-0 items-baseline gap-1.5">
-            {i > 0 && <span aria-hidden="true">·</span>}
-            <a href={url} className="link tap-44 inline-block text-ink-2" target="_blank" rel="noopener noreferrer">
-              {label}
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </span>
-        ))}
-        {l.none && (
-          <span className="inline-flex min-w-0 items-baseline gap-1.5">
-            <span aria-hidden="true">·</span>
-            <span>{l.none}</span>
-          </span>
-        )}
-      </p>
-      <p className="text-[0.78rem]">Links checked {l.checked ?? LINKS_CHECKED}.</p>
-    </div>
-  );
-}
-
-/** The order the owner uses: ChatGPT, Codex, Claude, Grok Bot, Muse, OpenClaw, then the rest (Wabi after Instinct). */
-const ORDER = ["chatgpt", "codex", "claude", "claude-code", "grok-bot", "muse", "openclaw", "cursor", "grok", "gemini", "hermes", "hark", "instinct", "wabi", "msgblast", "other"];
-const CLIENTS = [...CLIENT_LIST].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-
 /** `note`: what "partly" leaves out (docs/marketing-plan.md: sign-in and posting end to end are untested for these). */
-const STATUS: Record<Client["status"], { label: string; cls: string; note?: string } | null> = {
+const STATUS: Record<Connection["status"], { label: string; cls: string; note?: string } | null> = {
   confirmed: { label: `Checked ${CHECKED}`, cls: "chip chip-live" },
   partial: { label: `Partly checked ${CHECKED}`, cls: "chip chip-warn", note: "Sign-in and posting not tested yet." },
   unchecked: { label: "Not yet checked", cls: "chip", note: "We haven't tried these steps in this app yet." },
   generic: null,
-  soon: { label: "Coming soon", cls: "chip" },
 };
 
 /** Each client's mark. Claude Code uses the Claude symbol with its name beside it, as Codex uses OpenAI's. */
 const CLAUDE_CODE: Brand = { id: "claude-code", name: "Claude Code", logo: { light: "/brands/claude-spark.svg", width: 2000, height: 2000, nameBeside: true } };
-function brandFor(c: Client): Brand {
+function brandFor(c: Client & Connection): Brand {
   if (c.id === "claude-code") return CLAUDE_CODE;
   return BRANDS.find((x) => x.id === c.id && x.logo) ?? { id: c.id, name: c.name };
 }
@@ -907,7 +752,8 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
         <div className="grid content-start gap-4">
           <StickerHeading sticker="connect-agent" className="display text-[2.25rem] sm:text-[2.75rem]">Connect an agent</StickerHeading>
           {showSignedIn && <AgentsSwitch current="connect" />}
-          <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Add ShareList to your AI app, sign in, and pick the lists it can work on.</p>
+          <p className="max-w-[65ch] text-[1.0625rem] text-ink-2">Find your app’s setup steps and choose the lists it can work on.</p>
+          <Link to="/share" className="link flex min-h-11 w-fit items-center">Using different AI apps with a friend?</Link>
         </div>
         <div className="grid min-w-0 content-start gap-4">
           {/* The home page's words for an agent, with its copy button. */}
@@ -1078,7 +924,7 @@ function useChosenApp(fromQuery: string | null): string {
       // ignore
     }
   }, [app]);
-  return app;
+  return fromQuery ?? app;
 }
 
 /** The logo row picks an app; only that app's steps are on the page. */
@@ -1096,7 +942,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
     <>
       <nav aria-label="Pick your app" className="border-y border-line py-3">
         <ul className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {CLIENTS.map((x) => (
+          {PICKER.map((x) => (
             <li key={x.id}>
               <Link
                 to={href(x.id)}
@@ -1112,6 +958,19 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
             </li>
           ))}
         </ul>
+        <details className="mt-1" open={DOCUMENTED.some((x) => x.id === c.id)}>
+          <summary className="w-fit cursor-pointer py-3 text-sm font-semibold">More setup guides ({DOCUMENTED.length})</summary>
+          <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+            {DOCUMENTED.map((x) => (
+              <li key={x.id}>
+                <Link to={href(x.id)} replace preventScrollReset aria-current={x.id === c.id ? "page" : undefined}
+                  className="link flex min-h-11 w-fit items-center text-sm aria-[current=page]:font-bold">
+                  {x.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       </nav>
 
       <section id="steps" aria-labelledby="steps-h" className="grid scroll-mt-24 gap-4 lg:grid-cols-[18rem_1fr] lg:gap-10">
@@ -1124,12 +983,19 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
             )}
             {c.name}
           </h2>
-          {status && <span className={`${status.cls} text-[0.75rem]`}>{statusLabel}</span>}
-          {status?.note && <p className="text-[0.82rem] text-ink-3">{status.note}</p>}
+          {c.manual && <span className="chip text-[0.75rem]">Manual entry</span>}
+          {status && !c.manual && <span className={`${status.cls} text-[0.75rem]`}>{statusLabel}</span>}
+          {status?.note && !c.manual && <p className="text-[0.82rem] text-ink-3">{status.note}</p>}
+          {c.id !== "msgblast" && (
+            <Link to={c.id === "other" ? "/share" : `/share/${c.id}`} className="link tap-44 text-sm">
+              {c.id === "other" ? "Share across apps" : "Share with a friend’s agent"}
+            </Link>
+          )}
         </div>
         <div className="grid min-w-0 max-w-3xl gap-4 text-[0.97rem] [&_code:not(.input)]:rounded-[3px] [&_code:not(.input)]:bg-sunk [&_code:not(.input)]:px-1 [&_code:not(.input)]:text-[0.85em]">
+          <ConnectionLinks connection={c} />
           {c.steps(ctx)}
-          {c.status !== "soon" && !c.ownThen && (
+          {!c.ownThen && !c.manual && (
             // The text, and its Copy to the right of it as the server URL's (under it only on the narrowest screens).
             <div className="copy-row rounded-md bg-sunk px-4 py-3">
               <p className="min-w-0">
@@ -1139,25 +1005,11 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
             </div>
           )}
           {c.remember && <RemembersNextTime kind={c.remember} app={c.id === "other" ? "your agent" : c.name} />}
-          <AppLinks id={c.id} />
-          {(c.more || c.sources.length > 0) && (
+          {c.more && (
             <details className="group">
               <SummaryArrow>Details and troubleshooting</SummaryArrow>
               <div className="mt-4 grid gap-4 text-[0.92rem] text-ink-2">
                 {c.more?.(ctx)}
-                {c.sources.length > 0 && (
-                  <p className="tap-44-list flex flex-wrap items-baseline gap-x-1.5 text-[0.8rem] text-ink-3">
-                    <span>Source:</span>
-                    {c.sources.map(([label, url], i) => (
-                      <span key={url} className="inline-flex min-w-0 items-baseline gap-1.5">
-                        {i > 0 && <span aria-hidden="true">·</span>}
-                        <a href={url} className="link tap-44 inline-block" target="_blank" rel="noopener noreferrer">
-                          {label}
-                        </a>
-                      </span>
-                    ))}
-                  </p>
-                )}
               </div>
             </details>
           )}

@@ -5,7 +5,7 @@ import { PERSONA_GROUPS, type Persona } from "~/lib/personas";
 import type { ListFormat } from "~/lib/types";
 import { CopyButton } from "./CopyButton";
 import { GuideText } from "./Guide";
-import { SampleLinksAsText } from "./preview";
+import { ListExampleContext } from "./preview";
 import { formatSticker, Sticker, StickerHeading } from "./Sticker";
 
 const PAPER = { shopping: "book-amber", tasks: "book-mint", research: "book-lilac" };
@@ -13,12 +13,14 @@ const PAPER = { shopping: "book-amber", tasks: "book-mint", research: "book-lila
 /** First-party examples pair a real list with answers and a request to try on a private copy. */
 export function ListExample({
   page,
+  sharing,
   shown,
   start,
   switcher,
   children,
 }: {
   page: Omit<Persona, "lists">;
+  sharing: { href: string; apps: { id: string; name: string; link: [string, string] }[] } | null;
   shown: ListFormat;
   start: ReactNode;
   switcher: ReactNode;
@@ -54,7 +56,7 @@ export function ListExample({
       <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-10">
         <div className="grid min-w-0 gap-4">
           {switcher}
-          <SampleLinksAsText.Provider value={true}>{children}</SampleLinksAsText.Provider>
+          <ListExampleContext.Provider value={true}>{children}</ListExampleContext.Provider>
         </div>
         <div id="questions" className="grid min-w-0 scroll-mt-24 gap-6">
           {howTo.questions.map(({ q, a }, i) => (
@@ -74,6 +76,20 @@ export function ListExample({
                 {hydrated && <CopyButton text={howTo.prompt} label="Copy prompt" className="btn btn-sm" />}
                 <Link to="/connect" className="link tap-44 text-sm">Connect an assistant</Link>
               </div>
+            </section>
+          )}
+          {sharing && (
+            <section aria-labelledby="setup-h" className="book-panel book-mint grid gap-2">
+              <h2 id="setup-h" className="serif text-xl">Set up the apps in this example</h2>
+              {sharing.apps.map(({ id, name, link: [label, href] }) => (
+                <div className="flex flex-wrap items-center gap-x-4 border-b border-line text-sm" key={id}>
+                  <Link to={`/share/${id}`} className="link flex min-h-11 items-center font-semibold">{name} guide</Link>
+                  <a href={href} className="link flex min-h-11 items-center" target="_blank" rel="noopener noreferrer">
+                    {label}<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                </div>
+              ))}
+              <Link to={sharing.href} className="link flex min-h-11 items-center">Get steps for each person or change apps</Link>
             </section>
           )}
           <Link to={{ search, hash: `#start-${shown}` }} className="link tap-44 w-fit">Back to the list</Link>

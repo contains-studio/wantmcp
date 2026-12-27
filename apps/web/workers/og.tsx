@@ -10,6 +10,8 @@
  */
 import mark from "../../../assets/handshake.svg?raw";
 import { formatOf } from "../app/lib/formats";
+import { DIRECTORY } from "../app/lib/sharing.server";
+import { GUIDES, HUB } from "../app/lib/sharing-guides.server";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
 import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline";
@@ -262,7 +264,7 @@ function PersonaCard({ eyebrow, title, foot = "Sample lists to buy, to get done 
   );
 }
 
-const PATH = /^\/og\/(home|l\/([A-Za-z0-9_-]{1,64})|for\/([a-z0-9-]{1,64})|explorations\/([a-z0-9-]{1,64}))\.png$/;
+const PATH = /^\/og\/(home|l\/([A-Za-z0-9_-]{1,64})|for\/([a-z0-9-]{1,64})|explorations\/([a-z0-9-]{1,64})|share(?:\/([a-z0-9-]{1,64}))?)\.png$/;
 
 /** Explorations (interactive essays): the card says what it is and its title. */
 const EXPLORATION_CARDS: Record<string, string> = { "redesigning-the-looks": "Redesigning the looks" };
@@ -290,6 +292,11 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
     let element: React.ReactElement;
     if (m[1] === "home") {
       element = <HomeCard />;
+    } else if (m[1] === "share" || m[5]) {
+      const app = DIRECTORY.find((a) => a.id === m[5]);
+      if (m[5] && !app) throw new Error("no such guide");
+      const page = app ? GUIDES[app.id] : HUB;
+      element = <PersonaCard eyebrow="Sharing guides" title={page.title} foot={app?.status ?? "Friends and AI agents"} />;
     } else if (m[4]) {
       const title = EXPLORATION_CARDS[m[4]];
       if (!title) throw new Error("no such page");

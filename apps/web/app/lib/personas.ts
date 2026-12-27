@@ -23,6 +23,7 @@ export type PersonaGroup =
   | "moving"
   | "hobbies"
   | "events"
+  | "sharing"
   | "delegating"
   | "work"
   | "research"
@@ -39,6 +40,7 @@ export const PERSONA_GROUPS: Record<PersonaGroup, string> = {
   moving: "Moving and home projects",
   hobbies: "Hobbies and repairs",
   events: "Trips, weddings and events",
+  sharing: "Friends and AI agents",
   delegating: "Handing off the legwork",
   work: "Work and small organizations",
   research: "Research and fact-checking",

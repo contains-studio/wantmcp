@@ -17,7 +17,7 @@ export default {
     questions: [
       {
         q: "How do I connect both AI apps to the same private list?",
-        a: "If both apps support custom connections, follow the [ChatGPT](/connect?app=chatgpt) and [Claude](/connect?app=claude) setup steps. Use the same ShareList account and choose the same list each time.",
+        a: "If both apps support custom connections, follow the [ChatGPT](/connect?app=chatgpt#steps) and [Claude](/connect?app=claude#steps) setup steps. Use the same ShareList account and choose the same list each time.",
       },
       {
         q: "Can Claude see my ChatGPT conversation through ShareList?",

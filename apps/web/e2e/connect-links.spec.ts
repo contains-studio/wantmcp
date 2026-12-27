@@ -28,7 +28,7 @@ test("msgblast: Mac and iPhone steps, demo screenshots, the honest fine print an
   await expect(steps.locator("figure img")).toHaveCount(3);
   for (const alt of await steps.locator("figure img").evaluateAll((els) => els.map((e) => e.getAttribute("alt") ?? ""))) expect(alt.length).toBeGreaterThan(20);
   const links = steps.locator(".app-links a");
-  await expect(links).toHaveText([/msgblast\.app/, /Download/, /msgblast: Wants/]);
+  await expect(links).toHaveText([/msgblast\.app/, /Download/, /msgblast: Wants/, /iPhone setup/]);
   await expect(links.first()).toHaveAttribute("target", "_blank");
   await expect(links.first()).toHaveAttribute("rel", "noopener noreferrer");
   // No "Then say": msgblast's own Then steps instead.
@@ -37,12 +37,15 @@ test("msgblast: Mac and iPhone steps, demo screenshots, the honest fine print an
 
 test("every app's section links to its own site and how it adds a server, with the date checked", async ({ page }) => {
   await page.goto("/connect");
-  const apps = await page.getByRole("navigation", { name: "Pick your app" }).getByRole("link").evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).searchParams.get("app")!));
-  expect(apps.length).toBe(16);
+  const picker = page.getByRole("navigation", { name: "Pick your app" });
+  await picker.locator("summary").click();
+  const apps = await picker.getByRole("link").evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).searchParams.get("app")!));
+  expect(new Set(apps).size).toBe(27);
   for (const app of apps) {
     await page.goto(`/connect?app=${app}`);
+    await expect(picker.locator('[aria-current="page"]')).toHaveAttribute("href", "/connect?app=" + app + "#steps");
     const line = page.locator("#steps .app-links");
-    await expect(line, app).toContainText(app === "wabi" ? "Links checked 30 Nov 2026" : "Links checked 27 Nov 2026");
+    await expect(line, app).toContainText("Links checked 27 Dec 2026");
     const hrefs = await line.locator("a").evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).href));
     expect(hrefs.length, app).toBeGreaterThanOrEqual(1);
     for (const h of hrefs) expect(h, app).toMatch(/^https:\/\//);

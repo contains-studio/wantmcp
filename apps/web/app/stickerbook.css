@@ -19,6 +19,10 @@ h1.sticker-title { display: flex; align-items: center; gap: .24em; font-family: 
 .book-lilac { background: var(--book-lilac); }
 .book-mint { background: var(--book-mint); }
 .book-amber { background: var(--book-amber); }
+/* A native radio choice updates the planner labels even when scripts are off. */
+.share-picker:has([value="friends"]:checked) .share-mine,
+.share-picker:has([value="mine"]:checked) .share-friends { display: none; }
+.share-picker .select { width: 100%; text-overflow: ellipsis; }
 .note-form { background: var(--card); }
 .idea-group { padding: 1rem 1.2rem; border: 1px solid var(--line); background: var(--card); border-radius: 16px; box-shadow: var(--shadow); }
 .idea-group .eyebrow { font: 700 1.1rem/1.3 var(--font-display); color: var(--ink); }

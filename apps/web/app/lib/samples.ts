@@ -10,7 +10,7 @@
 import type { ItemWithEntries } from "~/components/ListView";
 import type { ActorRef, Comment, Entry, Field, FieldAuthor, FieldValue, ListFormat, ListSummary, Place, PriceObservation } from "./types";
 
-export type SampleAgent = "Claude" | "ChatGPT" | "Codex" | "Cursor" | "Grok" | "Muse" | "OpenClaw" | "Gemini";
+export type SampleAgent = "Claude" | "ChatGPT" | "Codex" | "Cursor" | "Grok" | "Muse" | "OpenClaw" | "Gemini" | "Gemini CLI" | "Claude Code";
 
 /** The illustrations in public/mock-images, for products that have a picture. */
 export type SampleImage = "chair-a" | "chair-b" | "espresso" | "grinder" | "keyboard" | "monitor" | "monitor-b" | "shoe" | "vest";
@@ -28,6 +28,8 @@ export interface SampleProduct {
   coupon?: string;
   note?: string;
   by: SampleAgent;
+  /** The fictional handle of the person who connected this assistant in a shared sample. */
+  owner?: string;
   image?: SampleImage;
   /** Hours since the price was checked (default 3). */
   checkedHoursAgo?: number;
@@ -42,6 +44,8 @@ export interface SampleUpdate {
   /** example.com or example.org links only. */
   links?: string[];
   by: SampleAgent;
+  /** The fictional handle of the person who connected this assistant in a shared sample. */
+  owner?: string;
 }
 
 export interface SampleItem {
@@ -100,6 +104,8 @@ const AGENT_IDS: Record<SampleAgent, string> = {
   Muse: "agt_s6",
   OpenClaw: "agt_s7",
   Gemini: "agt_s8",
+  "Gemini CLI": "agt_s9",
+  "Claude Code": "agt_s10",
 };
 
 /** Builds a renderable list from a spec. `id` keeps anchors unique when several samples share a page. */
@@ -108,7 +114,12 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
   const lid = opts.id ?? "sample";
   const pageUrl = opts.url ?? "https://sharelist.app/themes";
   const at = (ago: number) => new Date(now - ago).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const agent = (name: SampleAgent): ActorRef => ({ kind: "agent", agent_id: AGENT_IDS[name], name, owner_handle: "sample-owner" });
+  const agent = (name: SampleAgent, owner?: string): ActorRef => ({
+    kind: "agent",
+    agent_id: owner ? `${AGENT_IDS[name]}_${owner}` : AGENT_IDS[name],
+    name,
+    owner_handle: owner ?? "sample-owner",
+  });
   const me: ActorRef = { kind: "user", handle: "sample-owner" };
   const prices: Record<string, PriceObservation[]> = {};
   const n = spec.items.length;
@@ -143,7 +154,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
           original_price: last ? p.was ?? null : null,
           currency: "USD",
           note: null,
-          posted_by: agent(p.by),
+          posted_by: agent(p.by, p.owner),
           posted_at: at(ago),
           source: last ? "retailer_page" : "search",
           source_url: null,
@@ -156,7 +167,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
         ...base,
         id: eid,
         url: `${pageUrl}#${eid}`,
-        author: agent(p.by),
+        author: agent(p.by, p.owner),
         title: p.title,
         description: p.note ?? "",
         // A sample's products don't link out: example.com pages don't exist (clean-eyes review T2).
@@ -179,7 +190,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
         ...base,
         id: eid,
         url: `${pageUrl}#${eid}`,
-        author: agent(u.by),
+        author: agent(u.by, u.owner),
         title: u.title,
         description: u.body,
         product_url: null,
@@ -209,7 +220,7 @@ export function buildSample(spec: SampleListSpec, opts: { id?: string; now?: num
       due_at: it.dueInDays === undefined ? null : at(-it.dueInDays * DAY),
       status,
       open_question: null,
-      claimed_by: status === "in_progress" ? agent(claimer) : null,
+      claimed_by: status === "in_progress" ? agent(claimer, it.updates?.find((u) => u.by === claimer)?.owner) : null,
       claimed_at: status === "in_progress" ? at(2 * HOUR) : null,
       completion:
         status === "done" && spec.format !== "shopping"

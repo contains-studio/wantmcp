@@ -80,16 +80,26 @@ test("a key app: signed out says sign in to fill it; signed in makes the key rig
 
 test("/connect says what each app's check covers: ChatGPT's plans up front, what partly means, and not yet checked", async ({ page }) => {
   await page.goto("/connect?app=chatgpt");
-  await expect(page.locator("#steps").getByText(/Business, Enterprise and Edu plans can post/)).toBeVisible();
+  await expect(page.locator("#steps").getByText(/full MCP support on ChatGPT web for Business, Enterprise and Edu/)).toBeVisible();
   await page.goto("/connect?app=openclaw");
   await expect(page.getByText("Partly checked 24 Nov 2026")).toBeVisible();
   await expect(page.getByText("Sign-in and posting not tested yet.")).toBeVisible();
-  for (const app of ["hermes", "muse", "hark", "instinct"]) {
+  for (const app of ["hermes", "perplexity", "github-copilot"]) {
     await page.goto(`/connect?app=${app}`);
     await expect(page.getByText("Not yet checked"), app).toBeVisible();
   }
+  // A manual route must never tell people to assume their assistant has list access.
+  for (const app of ["muse", "hark", "instinct", "jetbrains"]) {
+    await page.goto(`/connect?app=${app}`);
+    const steps = page.locator("#steps");
+    await expect(steps.getByText("Manual entry", { exact: true }), app).toBeVisible();
+    await expect(steps, app).toContainText("couldn’t verify");
+    await expect(steps.getByText("Then say:"), app).toHaveCount(0);
+  }
   // A key app's sign-in link comes back to that app.
   await page.goto("/connect?app=hark");
+  await expect(page.locator("#steps")).toContainText("couldn’t verify a custom server");
+  await page.getByText("Details and troubleshooting").click();
   await expect(page.getByRole("link", { name: "Sign in to fill this in" })).toHaveAttribute("href", `/login?next=${encodeURIComponent("/connect?app=hark")}`);
 });
 

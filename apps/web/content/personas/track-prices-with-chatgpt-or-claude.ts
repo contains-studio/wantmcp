@@ -21,9 +21,8 @@ export default {
         q: "Which plans can post prices to a list?",
         rows: [
           ["Claude, every plan", `Yes. Free [allows one custom connector](${SRC.claudeConnectors}), and this can be it.`],
-          ["ChatGPT Business, Enterprise and Edu", `Yes, [on the web](${SRC.chatgptCustomMcp}).`],
-          ["ChatGPT Pro", `It can [read a list](${SRC.chatgptCustomMcp}). It can't post to one.`],
-          ["ChatGPT Free, Go and Plus", `[OpenAI's page](${SRC.chatgptCustomMcp}) on custom servers doesn't list these plans.`],
+          ["ChatGPT Business, Enterprise and Edu", `[On the web](${SRC.chatgptCustomMcp}), if your workspace permits writes.`],
+          ["Other ChatGPT plans", `Check [custom MCP access](${SRC.chatgptCustomMcp}). If you can only read, enter the price yourself.`],
         ],
       },
       {

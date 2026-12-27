@@ -108,14 +108,14 @@ test("every list names a current layout (no retired Cards, no occasion without a
     }
 });
 
-test("61 pages are indexed and the 18 held pages stay out", () => {
-  assert.equal(personas.filter((p) => p.index).length, 61);
+test("69 pages are indexed and the 18 held pages stay out", () => {
+  assert.equal(personas.filter((p) => p.index).length, 69);
   assert.equal(personas.filter((p) => !p.index).length, 18);
 });
 
 test("first-party examples have short, distinct answers, usable prompts and three editorial links", () => {
   const pages = personas.filter((p) => p.howTo);
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, 16);
   const seen = new Set<string>();
   for (const p of pages) {
     const { questions, prompt, related } = p.howTo!;
