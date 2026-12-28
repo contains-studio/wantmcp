@@ -102,9 +102,13 @@ export function resolveLook(slug: string | null | undefined, format: ListFormat 
   return { template: tpl, occasion, slug: lookSlug(tpl.slug, occasion?.slug ?? null, format) };
 }
 
+/** Pages of their own under /themes/: never a look's slug (app/routes.ts). */
+export const RESERVED_LOOK_SLUGS: ReadonlySet<string> = new Set(["community"]);
+
 /** Like resolveLook, but null when either half is unknown (for URLs, where a typo should 404). */
 export function parseLook(slug: string): Look | null {
   const raw = slug.toLowerCase();
+  if (RESERVED_LOOK_SLUGS.has(raw)) return null;
   if (raw.includes("--")) {
     const [t, o] = raw.split("--", 2);
     if (!TEMPLATE_BY_SLUG.has(t) || !resolveDressing(o)) return null;

@@ -303,6 +303,8 @@ test("swapping, copying, opening setup, revoking consent and going back keep pri
   await page.locator("#friends").getByRole("button", { name: /Copy (prompt|question)/ }).first().click();
   await page.locator("#friends").getByRole("link", { name: "Swap apps" }).click();
   await expect(page).toHaveURL(/grok-build\?mode=friends$/);
+  // The address changes a moment before the swapped page is drawn; a link touched in between is replaced under the click.
+  await expect(page.locator("#friends").getByRole("link", { name: "Swap apps" })).toHaveAttribute("href", /swap=1/);
   const setup = page.locator("a[data-guide-event='guide_setup'][data-setup-app='codex']").first();
   await setup.evaluate((link) => link.addEventListener("click", (event) => event.preventDefault(), { once: true }));
   await setup.click();

@@ -2,6 +2,11 @@
 export function siteShareImage(origin: string) {
   const url = `${origin}/og/home.png?v=19`;
   const alt = "ShareList at sharelist.app. One list for you, your friends and AI. A person and a robot clasp hands above stickers for shopping, tasks and research.";
+  return shareImage(url, alt);
+}
+
+/** The tags for a page's own 1200x630 card. */
+export function shareImage(url: string, alt: string) {
   return [
     { property: "og:site_name", content: "ShareList" },
     { property: "og:image", content: url },

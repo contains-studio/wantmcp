@@ -118,7 +118,7 @@ export async function handleWriterIntent(request: Request, form: FormData, listI
           method: "POST",
           body: { item_ids },
         });
-        return { ok: true, intent, item_ids: res?.item_ids ?? item_ids };
+        return { ok: true, intent, item_ids: res?.item_ids ?? item_ids, asked: item_ids };
       }
       case "comment": {
         const body = str(form, "body");

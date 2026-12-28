@@ -8,7 +8,7 @@ import { LogoMark } from "./Logo";
 const SWATCH_PATH = "M3.197 22.697L22.697 3.197A7.5 7.5 0 0 1 28 1H247.5A7.5 7.5 0 0 1 255 8.5V47.5A7.5 7.5 0 0 1 247.5 55H28A7.5 7.5 0 0 1 22.697 52.803L3.197 33.303A7.5 7.5 0 0 1 3.197 22.697Z";
 
 export function MarkPalettePicker() {
-  const { palette, theme } = useRootData();
+  const { palette, theme, themes } = useRootData();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>({ key: "account-appearance" });
   const details = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -20,7 +20,8 @@ export function MarkPalettePicker() {
   const next = pending ? markPalette(fetcher.formData?.get("preset")) : undefined;
   const mode = next?.mode ?? (theme === "system" ? deviceMode : theme);
 
-  const active = MARK_PALETTES.find((p) => p.theme === (next?.theme ?? palette) && p.mode === mode);
+  // A theme of one's own is on: no palette is, until one is picked.
+  const active = themes?.on && !next ? undefined : MARK_PALETTES.find((p) => p.theme === (next?.theme ?? palette) && p.mode === mode);
 
   useEffect(() => {
     const query = matchMedia("(prefers-color-scheme: dark)");
@@ -124,6 +125,11 @@ export function MarkPalettePicker() {
             </svg>
           </fetcher.Form>
           <Link to="/icon" className="mark-icon-link" onClick={() => close(false)}>Choose app icon</Link>
+          {themes && (
+            <Link to="/themes/community" className="mark-icon-link" onClick={() => close(false)}>
+              More themes
+            </Link>
+          )}
           {fetcher.data?.error && !pending && <p role="alert" className="form-error px-2 py-1">{fetcher.data.error}</p>}
         </div>
       </div>

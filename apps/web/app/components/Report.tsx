@@ -8,6 +8,11 @@ import { PreviewContext } from "./preview";
 export { PreviewContext };
 
 const REASONS = ["Spam or scam", "Misleading price or product", "Offensive or abusive", "Personal information", "Something else"];
+// The API takes a reason as free text, so these are only the ones that fit. A theme or a profile has no price or product.
+const REASONS_FOR: Partial<Record<ReportTargetType, string[]>> = {
+  theme: ["Spam or scam", "Offensive name or text", "Someone else's work", "Pretending to be someone else", "Something else"],
+  profile: ["Spam or scam", "Offensive name or text", "Pretending to be someone else", "Personal information", "Something else"],
+};
 
 /** The report form. Posts to /report, so it also works without JavaScript. */
 function ReportForm({ type, id }: { type: ReportTargetType; id: string }) {
@@ -29,7 +34,7 @@ function ReportForm({ type, id }: { type: ReportTargetType; id: string }) {
       <input type="hidden" name="target_id" value={id} />
       <fieldset className="grid gap-1">
         <legend className="label mb-1">What's wrong with this {type}?</legend>
-        {REASONS.map((r, i) => (
+        {(REASONS_FOR[type] ?? REASONS).map((r, i) => (
           <label key={r} className="check text-[0.85rem]">
             <input type="radio" name="reason" value={r} required defaultChecked={i === 0} />
             {r}

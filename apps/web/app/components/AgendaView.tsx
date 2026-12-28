@@ -15,7 +15,7 @@ import {
 import { fieldName } from "~/lib/fields";
 import type { FormatInfo } from "~/lib/formats";
 import { useHydrated, useNow } from "~/lib/hooks";
-import { applyOptimisticOrder } from "~/lib/reorder";
+import { answersOrder, applyOptimisticOrder, type ReorderAnswer } from "~/lib/reorder";
 
 /**
  * Agenda To Do view: filter pills (All / Today (N) / Upcoming / Done), live search,
@@ -49,7 +49,7 @@ export function AgendaView({
   const [query, setQuery] = useState("");
   const [categoryValue, setCategoryValue] = useState("");
 
-  const reorderFetcher = useFetcher<{ ok?: boolean; error?: string; item_ids?: string[] }>();
+  const reorderFetcher = useFetcher<ReorderAnswer>();
   const [pendingOrders, setPendingOrders] = useState<Record<string, string[]>>({});
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
@@ -69,6 +69,7 @@ export function AgendaView({
   useEffect(() => {
     if (reorderFetcher.state !== "idle" || !inFlightRef.current) return;
     const done = inFlightRef.current;
+    if (!answersOrder(reorderFetcher.data, done.ids)) return;
     inFlightRef.current = null;
     if (reorderFetcher.data?.error) setReorderError(reorderFetcher.data.error);
     setPendingOrders((prev) => {

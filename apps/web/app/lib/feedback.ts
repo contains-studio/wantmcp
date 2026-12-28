@@ -23,11 +23,11 @@ export const FEEDBACK_STATUS_LINE: Record<string, string> = {
 
 /** Pages whose second path segment is a fixed name (never a token, id or handle), and which names are allowed. */
 const NAMED_CHILDREN: Record<string, RegExp> = {
-  app: /^(new|activity|skills|preferences|account)$/,
+  app: /^(new|activity|skills|preferences|account|customize)$/,
   themes: /^[a-z][a-z-]{0,23}$/,
   for: /^[a-z][a-z-]{0,23}$/,
 };
-const KNOWN = new Set(["", "app", "l", "login", "invite", "claim", "unsubscribe", "connect", "themes", "for", "start", "privacy", "terms"]);
+const KNOWN = new Set(["", "app", "l", "login", "invite", "claim", "unsubscribe", "connect", "themes", "u", "t", "for", "start", "privacy", "terms"]);
 
 /**
  * Where the person came from, as `about` (SPEC 16.1): the page, never a token, id or query string. "/claim/clm_…" is

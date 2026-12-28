@@ -20,10 +20,18 @@ test("anything that could leave the site falls back to /app", () => {
     "/\t/evil.example",
     "/app\r\nSet-Cookie: x=1",
     "https://evil.example/",
+    // Only a path passes, so neither address of this site does, now or before the move.
+    "https://sharelist.app/app",
+    "https://wantmcp.com/app",
     "javascript:alert(1)",
     "evil.example",
     "",
     "/%E0%A4%A",
+    // A dot segment goes away when the address is resolved, and leaves the two slashes behind.
+    "/.//evil.example",
+    "/x/..//evil.example",
+    "/%2e//evil.example",
+    "/x/%2E%2e//evil.example",
     "/" + "a".repeat(600),
   ]) {
     assert.equal(safeNext(bad), "/app", JSON.stringify(bad));

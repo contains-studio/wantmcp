@@ -80,6 +80,24 @@ export function applyOptimisticOrder<T extends Positionable>(items: T[], ordered
   return indexed.map((x) => x.item);
 }
 
+/** What the reorder form answers with. `asked` is the order that request sent. */
+export interface ReorderAnswer {
+  ok?: boolean;
+  error?: string;
+  item_ids?: string[];
+  asked?: string[];
+}
+
+/**
+ * Whether an idle fetcher's answer is for the order being saved now. A new move can start in the moment between the last
+ * answer arriving and React's effects running for it; that older answer must not end the newer move, or the row jumps
+ * back until its own answer comes (and the next key press starts from the wrong order).
+ */
+export function answersOrder(answer: ReorderAnswer | undefined, sent: string[]): boolean {
+  const asked = answer?.asked;
+  return !asked || (asked.length === sent.length && asked.every((id, i) => id === sent[i]));
+}
+
 /**
  * Compare two items within an open Agenda bucket: manual `position` takes priority
  * (positioned before unpositioned, lower `position` first), falling back to `dueSortFn`.

@@ -4,7 +4,7 @@ const UNSAFE = /[\u0000-\u001f\u007f\\\s]/;
 
 /**
  * Only allow a same-site path as a redirect target: one leading `/`, no `//`, no backslash, no control
- * characters or whitespace (raw or percent-encoded), no scheme. Anything else becomes `fallback`.
+ * characters or whitespace (raw or percent-encoded), no scheme, before and after dot segments are resolved. Anything else becomes `fallback`.
  */
 export function safeNext(value: string | null | undefined, fallback = "/app"): string {
   if (!value || value.length > 512) return fallback;
@@ -20,7 +20,9 @@ export function safeNext(value: string | null | undefined, fallback = "/app"): s
   try {
     const url = new URL(value, BASE);
     if (url.origin !== BASE) return fallback;
-    return url.pathname + url.search + url.hash;
+    // Again on what is really sent: resolving "/.//x" or "/a/..//x" drops the dot segment and leaves "//x".
+    const path = url.pathname + url.search + url.hash;
+    return /^\/[/\\]/.test(path) ? fallback : path;
   } catch {
     return fallback;
   }

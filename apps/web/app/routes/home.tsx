@@ -30,8 +30,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Signed-in visitors go straight to their lists (/app). Signed-out visitors and crawlers carry no
   // wm_session cookie, so getUser short-circuits with zero API calls and `/` stays publicly cacheable.
   // /about renders this public overview even while signed in (noindex, canonical /).
-  if (!isAbout && (await getUser(request))) {
-    throw redirect("/app", { headers: { "Cache-Control": "private, no-store" } });
+  const user = isAbout ? null : await getUser(request);
+  if (user) {
+    // Where the person chose ShareList to open (/app/customize); Lists unless they chose.
+    const start = { lists: "/app", needs_you: "/app/needs-you", activity: "/app/activity" }[user.prefs?.start_page ?? "lists"] ?? "/app";
+    throw redirect(start, { headers: { "Cache-Control": "private, no-store" } });
   }
   const accountDeleted = !isAbout && url.searchParams.get("account") === "deleted";
   const now = requestNow(request);

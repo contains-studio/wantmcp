@@ -8,6 +8,7 @@ import { redirect } from "react-router";
 import type { Route } from "./+types/oauth-accept";
 import { api } from "~/lib/api.server";
 import { acceptState, clearAcceptStateCookie, sessionCookie } from "~/lib/session.server";
+import { keepGuestTheme } from "~/lib/themes.server";
 import { safeNext } from "~/lib/url";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -24,5 +25,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       : null;
   if (!pass?.session_token) return redirect(`/login?${new URLSearchParams({ next, wm_mcp: "0" })}`, { headers });
   headers.append("set-cookie", sessionCookie(request, pass.session_token));
+  // The same as signing in with a code: the pass works once, and only a post in this browser can have set the cookie.
+  await keepGuestTheme(request, pass.session_token, headers);
   return redirect(next, { headers });
 }
