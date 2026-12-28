@@ -9,7 +9,7 @@ import { CopyButton } from "./CopyButton";
 /** The owner's choice (25 Nov 2026): these four first, then "Other" (with Wabi after Instinct). */
 const FIRST = ["ChatGPT", "Claude", "Muse", "Grok Bot"];
 // msgblast is an app (SPEC 24.2): it takes the plain key, so it is named here with its mark.
-const OTHER = ["msgblast", "Codex", "Gemini", "OpenClaw", "Cursor", "Grok", "Hermes", "Hark", "Instinct", "Wabi"];
+const OTHER = ["msgblast", "Codex", "Gemini", "OpenClaw", "Grok Build", "Grok", "Hermes", "Hark", "Instinct", "Wabi"];
 
 type KeyResult = { ok?: boolean; error?: string; intent?: string; key?: string; agent?: { id: string; name: string } };
 

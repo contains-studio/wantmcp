@@ -5,14 +5,15 @@ import { AppName } from "~/components/ShareSetup";
 import { StickerHeading } from "~/components/Sticker";
 import { useHydrated } from "~/lib/hooks";
 import { siteOrigin } from "~/lib/config.server";
-import { findPair, PAIRS, PAIR_DIRECTORY, pairPath, pairingLinks } from "~/lib/pair-pages.server";
+import { findPair, PAIRS, PAIR_DIRECTORY, pairingLinks } from "~/lib/pair-pages.server";
+import { appId, appSlug, pairPath } from "~/lib/share-paths";
 import { isNamedApp, SHARE_APPS } from "~/lib/sharing-apps.server";
 import { DIRECTORY } from "~/lib/sharing.server";
 
 export function loader({ request }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams;
-  const first = q.get("app");
-  const second = q.get("with");
+  const first = appId(q.get("app"));
+  const second = appId(q.get("with"));
   const match = findPair(first, second);
   if (match) throw redirect(pairPath(match, match.a !== first));
   const app = isNamedApp(first) ? first : isNamedApp(second) ? second : undefined;
@@ -29,12 +30,12 @@ export function headers() {
 }
 
 const title = "Share lists between AI agents";
-const intro = "Pick two apps. You’ll get links to set them up, a list to try on your own and one to share with a friend.";
+const intro = "Pick two apps to see how to use the same list in both. Set them up yourself or invite a friend to connect theirs.";
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Agent pairs · ShareList" }];
   const { url, count } = loaderData;
-  const image = new URL("/og/share/pairs.png?v=1", url).href;
+  const image = new URL("/og/share/pairs.png?v=2", url).href;
   return [
     { title: `${title} · ${count} pairs · ShareList` },
     { name: "description", content: intro },
@@ -60,12 +61,12 @@ export default function SharePairs({ loaderData }: Route.ComponentProps) {
   const { selected, pairs, count, directory } = loaderData;
   const hydrated = useHydrated();
   const [search, setSearch] = useState("");
-  const words = search.toLocaleLowerCase("en").trim().split(/\s+/).filter(Boolean);
-  const results = !words.length ? pairs : pairs.filter(({ name, example, personal }) => {
-    const text = [selected?.name, name, example, personal].join(" ").toLocaleLowerCase("en");
+  const words = search.toLocaleLowerCase("en").replace(/\bcursor\b/g, "grok build").trim().split(/\s+/).filter(Boolean);
+  const results = !words.length ? pairs : pairs.filter(({ name }) => {
+    const text = [selected?.name, name].join(" ").toLocaleLowerCase("en");
     return words.every((word) => text.includes(word));
   });
-  const apps = directory.map(({ id, name }) => <option key={id} value={id}>{name}</option>);
+  const apps = directory.map(({ id, name }) => <option key={id} value={appSlug(id)}>{name}</option>);
   return (
     <div className="wrap grid min-w-0 gap-9 pb-12 pt-4 sm:pt-6">
       <header id="choose" className="book-panel book-lilac grid scroll-mt-24 min-w-0 items-center gap-6 lg:grid-cols-2">
@@ -78,7 +79,7 @@ export default function SharePairs({ loaderData }: Route.ComponentProps) {
         <form key={selected?.id ?? "all"} action="/share/pairs" method="get" className="card grid min-w-0 gap-4 p-5 sm:p-6">
           <label className="grid min-w-0 gap-1 text-sm font-semibold">
             My app
-            <select className="select w-full min-w-0 text-ellipsis font-normal" name="app" defaultValue={selected?.id ?? ""}>
+            <select className="select w-full min-w-0 text-ellipsis font-normal" name="app" defaultValue={appSlug(selected?.id ?? "")}>
               <option value="">Any app</option>{apps}
             </select>
           </label>
@@ -104,23 +105,22 @@ export default function SharePairs({ loaderData }: Route.ComponentProps) {
         {hydrated && (
           <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
             <label className="grid min-w-0 gap-1 text-sm font-semibold">
-              Filter by app or list title
+              Filter by app name
               <input type="search" className="input w-full min-w-0 font-normal sm:w-80" value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)} placeholder="Try Codex or pottery" />
+                onChange={(e) => setSearch(e.currentTarget.value)} placeholder="Try Codex or Grok Build" />
             </label>
             <p className="flex min-h-11 items-center text-sm text-ink-2" role="status">
-              {results.length ? `${results.length} of ${pairs.length} guides` : "No matches. Try another app or topic."}
+              {results.length ? `${results.length} of ${pairs.length} guides` : "No matches. Try another app."}
             </p>
             {search && <button className="link min-h-11 text-sm" type="button" onClick={() => setSearch("")}>Clear filter</button>}
           </div>
         )}
         <ul className="grid min-w-0 gap-x-7 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map(({ name, path, example, personal }) => (
+          {results.map(({ name, path, summary }) => (
             <li className="border-b border-line" key={path}>
               <Link to={path} className="grid min-h-16 content-start gap-1 py-4 hover:underline">
                 <strong className="leading-snug">{selected ? <AppName name={name} /> : name}</strong>
-                <span className="text-sm text-ink-2">With a friend · {example}</span>
-                <span className="text-sm text-ink-2">On my own · {personal}</span>
+                <span className="text-sm text-ink-2">{summary}</span>
               </Link>
             </li>
           ))}

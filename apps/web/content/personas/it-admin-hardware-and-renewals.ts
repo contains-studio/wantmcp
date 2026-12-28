@@ -52,7 +52,7 @@ export default {
           want: "14-inch business laptop, 16 GB RAM, 512 GB SSD, 3-year warranty",
           products: [
             { title: "Workmate 14 G5, 16/512, 3-yr on-site", store: "Corridor Business IT", price: "1029.00", was: "1149.00", earlier: ["1149.00", "1089.00"], by: "Claude" },
-            { title: "Fieldbook 14, 16/512, 3-yr depot", store: "Bluestem Technology", price: "949.00", by: "Cursor", note: "Depot warranty: ship it back for repair." },
+            { title: "Fieldbook 14, 16/512, 3-yr depot", store: "Bluestem Technology", price: "949.00", by: "Grok Build", note: "Depot warranty: ship it back for repair." },
           ],
         },
         {
@@ -90,7 +90,7 @@ export default {
             {
               title: "Only exposed if remote management is on the WAN side",
               body: "Ours is LAN-only per the config notes, which lowers urgency but doesn't remove the need to patch.",
-              by: "Cursor",
+              by: "Grok Build",
             },
           ],
         },

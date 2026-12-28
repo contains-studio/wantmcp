@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { freshEmail, resetMock, signIn } from "./helpers";
 
-const pair = "/share/codex-and-cursor";
+const pair = "/share/codex-and-grok-build";
 const frame = 'iframe[title="Public guide analytics"]';
 const pref = "sl_guide_measurement_v1";
 const fixture = "G-TEST123ABC";
@@ -72,10 +72,10 @@ test("a failed storage write explains the problem and keeps the tag off @phone",
   expect(issues).toEqual([]);
 });
 
-test("expired sessions preserve the selected example without counting a creation", async ({ page, context }) => {
+test("expired sessions preserve the selected guide without counting a creation", async ({ page, context }) => {
   const { hits, issues } = await watch(page);
   await signIn(page, freshEmail("guide-expired"));
-  const next = pair + "?swap=1#friends";
+  const next = pair + "?swap=1&mode=friends";
   await page.goto(next);
   await page.getByRole("button", { name: "Accept all" }).click();
   await expect.poll(() => hits.length).toBe(1);
@@ -99,7 +99,7 @@ test("expired sessions preserve the selected example without counting a creation
 
 test("no analytics before consent, after declining or when the browser opts out @phone", async ({ page }) => {
   const result = await watch(page);
-  await page.goto(pair);
+  await page.goto(pair + "?mode=friends");
   const prompt = page.locator("#guide-analytics");
   await expect(prompt).toBeVisible();
   await expect(prompt).toContainText("Help us improve the site by saving cookies.");
@@ -137,7 +137,7 @@ test("no analytics before consent, after declining or when the browser opts out 
     Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
     localStorage.setItem(key, "allow");
   }, pref);
-  await page.goto(pair);
+  await page.goto(pair + "?mode=friends");
   await expect(page.getByRole("button", { name: "Copy steps for a friend" })).toBeVisible();
   await expect(prompt).toHaveCount(0);
   await page.goto("/privacy#guide-analytics");
@@ -290,24 +290,25 @@ test("Do Not Track keeps the optional switch off even with a saved opt-in", asyn
 test("swapping, copying, opening setup, revoking consent and going back keep private data out @phone", async ({ page, context }) => {
   const { hits, thirdParty, frames, issues } = await watch(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(pair + "?swap=1&token=wk_secret&list=lst_private#friends", { referer: "https://chatgpt.com/c/hidden-search" });
+  await page.goto(pair + "?swap=1&mode=friends&token=wk_secret&list=lst_private#friends", { referer: "https://chatgpt.com/c/hidden-search" });
   await page.getByRole("button", { name: "Accept all" }).click();
   await expect.poll(() => hits.length).toBe(1);
   expect(hits[0]).toEqual({
     name: "page_view", params: {
-      send_to: fixture, page_location: "https://sharelist.app" + pair, page_title: "Share a list with Codex and Cursor",
+      send_to: fixture, page_location: "https://sharelist.app" + pair, page_title: "Connect Codex and Grok Build",
       page_referrer: "https://chatgpt.com/", content_group: "pair", first_app: "cursor", second_app: "codex", guide_view: "owner",
     },
   });
   await page.getByRole("button", { name: "Copy steps for a friend" }).click();
   await page.locator("#friends").getByRole("button", { name: /Copy (prompt|question)/ }).first().click();
   await page.locator("#friends").getByRole("link", { name: "Swap apps" }).click();
-  await expect(page).toHaveURL(/cursor#friends$/);
+  await expect(page).toHaveURL(/grok-build\?mode=friends$/);
   const setup = page.locator("a[data-guide-event='guide_setup'][data-setup-app='codex']").first();
   await setup.evaluate((link) => link.addEventListener("click", (event) => event.preventDefault(), { once: true }));
   await setup.click();
   await expect.poll(() => hits.map((h) => h.name)).toEqual(["page_view", "guide_steps_copy", "guide_prompt_copy", "guide_swap", "guide_setup"]);
-  expect(hits[2].params).toMatchObject({ guide_mode: "friends", setup_app: "cursor" });
+  expect(hits[2].params).toMatchObject({ guide_mode: "friends", first_app: "cursor", second_app: "codex" });
+  expect(hits[2].params).not.toHaveProperty("setup_app");
   expect(hits.at(-1)?.params).toMatchObject({ first_app: "codex", second_app: "cursor", setup_app: "codex" });
   expect(JSON.stringify(hits)).not.toMatch(/wk_secret|lst_private|swap=|#friends|hidden-search|pottery class|last seat|booking emails/i);
   await page.goto("/privacy#guide-analytics");
@@ -322,9 +323,9 @@ test("swapping, copying, opening setup, revoking consent and going back keep pri
   expect(issues).toEqual([]);
 });
 
-test("the public guide counts a completed private copy once and never treats login as completion", async ({ page }) => {
+test("the public guide counts a completed private list once and never treats login as completion", async ({ page }) => {
   const { hits, frames, issues } = await watch(page);
-  await page.goto(pair);
+  await page.goto(pair + "?mode=friends");
   await page.getByRole("button", { name: "Accept all" }).click();
   await expect.poll(() => hits.length).toBe(1);
   await page.locator("#friends form[data-guide-start] button").click();
@@ -359,7 +360,7 @@ test("a friend view and client-side navigation count the correct pages even when
   expect(hits[0].params).toMatchObject({ campaign_source: "chatgpt.com", campaign_medium: "referral", page_referrer: "" });
   expect(hits[1].name).toBe("guide_friend_open");
   expect(hits[1].params).toMatchObject({ guide_view: "friend", guide_mode: "friends" });
-  await page.getByRole("link", { name: "Agent pairs", exact: true }).first().click();
+  await page.getByRole("link", { name: "App pairs", exact: true }).first().click();
   await expect(page).toHaveURL(/\/share\/pairs$/);
   await expect.poll(() => hits.length).toBe(3);
   expect(hits[2]).toMatchObject({ name: "page_view", params: {

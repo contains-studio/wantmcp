@@ -24,7 +24,7 @@ export default {
           details: "Learners bring their own laptops; most have only USB-C.",
           products: [
             { title: "USB-C to HDMI 4K adapter, 3-pack", store: "Brightwire Supply", price: "24.99", was: "32.99", by: "Claude" },
-            { title: "Braided USB-C to HDMI adapter", store: "Lattice Office Supply", price: "11.49", by: "Cursor", note: "Sold singly: $34.47 for three." },
+            { title: "Braided USB-C to HDMI adapter", store: "Lattice Office Supply", price: "11.49", by: "Grok Build", note: "Sold singly: $34.47 for three." },
           ],
         },
         {

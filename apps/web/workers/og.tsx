@@ -11,7 +11,8 @@
 import mark from "../../../assets/handshake.svg?raw";
 import { formatOf } from "../app/lib/formats";
 import { DIRECTORY } from "../app/lib/sharing.server";
-import { contentFor, pairFromSlug, PAIRS } from "../app/lib/pair-pages.server";
+import { appId } from "../app/lib/share-paths";
+import { pairFromSlug, PAIRS } from "../app/lib/pair-pages.server";
 import { GUIDES, HUB } from "../app/lib/sharing-guides.server";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
@@ -277,7 +278,7 @@ export function isOgPath(pathname: string) {
 export async function handleOg(request: Request, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   // An old saved card URL can still be requested with its original version.
-  url.searchParams.set("brand", "sharelist-2");
+  url.searchParams.set("brand", url.pathname.startsWith("/og/share/") ? "sharelist-3" : "sharelist-2");
   const cacheKey = new Request(url.toString(), { method: "GET" });
   const edge = (caches as unknown as { default: Cache }).default;
   try {
@@ -297,10 +298,9 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
       element = <PersonaCard eyebrow="Sharing guides" title="Share lists between AI agents" foot={`${PAIRS.length} agent pairs for you and your friends`} />;
     } else if (m[5] && pairFromSlug(m[5])) {
       const pair = pairFromSlug(m[5])!;
-      const label = pair.lead === "mine" ? "Try it on your own" : "Try it with a friend";
-      element = <PersonaCard eyebrow="Agent pairs" title={pair.title} foot={`${label} · ${contentFor(pair)[pair.lead].title}`} />;
+      element = <PersonaCard eyebrow="App pairs" title={pair.title} foot={pair.manual.length ? pair.summary : "On your own or with a friend"} />;
     } else if (m[1] === "share" || m[5]) {
-      const app = DIRECTORY.find((a) => a.id === m[5]);
+      const app = DIRECTORY.find((a) => a.id === appId(m[5]));
       if (m[5] && !app) throw new Error("no such guide");
       const page = app ? GUIDES[app.id] : HUB;
       element = <PersonaCard eyebrow="Sharing guides" title={page.title} foot={app?.status ?? "Friends and AI agents"} />;

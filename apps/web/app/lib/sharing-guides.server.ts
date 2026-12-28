@@ -36,7 +36,7 @@ export const GUIDES: Record<NamedApp, Guide> = {
   },
   codex: {
     title: "Share a list between Codex and a friend’s agent",
-    answer: "Ask Codex to check a page for free classes. Put what you find on a ShareList task so a friend can try the same steps in Cursor.",
+    answer: "Ask Codex to check a page for free classes. Put what you find on a ShareList task so a friend can try the same steps in Grok Build.",
     example: "classes", partner: "cursor",
     questions: [
       ["Does my friend need to open my Codex project?", "They can read the steps on the list and try them on a page you share. They’ll need separate access to run the code themselves."],
@@ -89,11 +89,11 @@ export const GUIDES: Record<NamedApp, Guide> = {
     ],
   },
   cursor: {
-    title: "Share a Cursor task list with a friend’s AI",
-    answer: "Found a bug while working in Cursor? Put the steps on a shared task. A friend can check the page and tell you what they see.",
+    title: "Share a Grok Build task list with a friend’s AI",
+    answer: "Found a bug while working in Grok Build? Put the steps on a shared task. A friend can check the page and tell you what they see.",
     example: "classes", partner: "claude-code",
     questions: [
-      ["What happens when I click Add to Cursor?", "Cursor opens on your computer and asks to add ShareList. Check the server address before you approve. The link contains no invite, password or private list address."],
+      ["What happens when I click Add to Grok Build?", "Grok Build opens on your computer and asks to add ShareList. Check the server address before you approve. The link contains no invite, password or private list address."],
       ["Can a friend check a bug without opening my project?", "Yes. Share a preview they can open. Ask them to check “Free only” and tell you if they still see a $12 class. They can add the answer to the task."],
     ],
   },

@@ -6,7 +6,7 @@ Google Analytics 4 is optional. Visitors can choose **Essentials only** or **Acc
 
 Start with **Pages and screens**. Choose **Page path and screen class** and filter by `/share/`. Use **Content group** to separate `pair`, `same_app`, `app`, `directory` and `planner`. The main planner lives at `/share`. The other groups are `home`, `examples`, `article` and `comparison`.
 
-The two directions of a pairing contribute to one page. For example, choosing Cursor first and Codex second opens the same [Codex and Cursor guide](https://sharelist.app/share/codex-and-cursor) as the reverse order. Compare **First app** and **Second app** on the event to see the displayed order at the time. Swapping in place sends a swap event without a second page view.
+The two directions of a pairing contribute to one page. For example, choosing Grok Build first and Codex second opens the same [Codex and Grok Build guide](https://sharelist.app/share/codex-and-grok-build) as the reverse order. Compare **First app** and **Second app** on the event to see the displayed order at the time. Swapping in place sends a swap event without a second page view. Grok Build keeps the historical app ID `cursor` for continuity. Its page URLs now use `grok-build`.
 
 Use **Traffic acquisition** to compare **Session source / medium** for recognized search, social and AI referrals. An assistant link with a known `utm_source` can supply the source if the browser omits the referrer. An unrecognized site or a stripped source can look direct. These counts cover opted-in visits and cannot measure every search impression, answer citation or referral.
 
@@ -16,17 +16,17 @@ Use **Traffic acquisition** to compare **Session source / medium** for recognize
 | --- | --- |
 | `page_view` | A public guide or other eligible page opened. The URL is the public canonical path. |
 | `guide_friend_open` | The reader opened the friend instructions. This gives no access to a list. |
-| `guide_example` | The reader chose a personal or friend example. |
+| `guide_example` | The reader chose “On my own” or “With a friend”. |
 | `guide_swap` | The reader reversed app order. |
 | `guide_setup` | The reader followed a marked setup link. |
 | `guide_install` | The reader clicked an install link. The destination app controls installation. |
-| `guide_prompt_copy` | The browser copied an example prompt or public question. |
+| `guide_prompt_copy` | The browser copied a command, example prompt or public question. |
 | `guide_url_copy` | The browser copied the public MCP URL. |
-| `guide_steps_copy` | The browser copied a link to instructions. |
+| `guide_steps_copy` | The browser copied setup instructions or a link to them. |
 | `guide_list_start` | A starter form was submitted. Signing in can require another attempt. |
-| `guide_list_created` | The server completed a private example and returned its success redirect. This is the key event, counted once per creation. |
+| `guide_list_created` | The server created a private list and returned its success redirect. Pair guides start empty task lists. Example pages use the selected sample. This is the key event, counted once per creation. |
 
-To compare examples, create a free-form exploration with the page path and event name as rows and event count as the value. Break down by **Guide mode** or **Guide view**. Filter the key event to `guide_list_created`. A copy or setup click alone does not establish that a friend joined, an app connected or an agent wrote to a list.
+To compare guides, create a free-form exploration with the page path and event name as rows and event count as the value. Break down by **Guide mode** or **Guide view**. Filter the key event to `guide_list_created`. A copy or setup click alone does not establish that a friend joined, an app connected or an agent wrote to a list.
 
 | Event-scoped dimension | Parameter | Meaning |
 | --- | --- | --- |

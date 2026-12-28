@@ -925,7 +925,7 @@ function normalizeAgentClient(name: string): string {
   if (/claude/i.test(s)) return "Claude";
   if (/chatgpt|openai/i.test(s)) return "ChatGPT";
   if (/codex/i.test(s)) return "Codex";
-  if (/cursor/i.test(s)) return "Cursor";
+  if (/cursor|grok build/i.test(s)) return "Grok Build";
   if (/gemini/i.test(s)) return "Gemini";
   if (/openclaw/i.test(s)) return "OpenClaw";
   return s || "Other";

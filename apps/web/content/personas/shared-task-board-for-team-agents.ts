@@ -58,7 +58,7 @@ export default {
         },
         { want: "Check every link in the launch email", dueInDays: 2 },
         { want: "Write alt text for all 18 product photos", status: "done", doneNote: "Priya’s Claude added the descriptions to all 18 photos on the site." },
-        { want: "Compare the staging site against the approved mockups", updates: [{ title: "Three differences found", body: "Button color on pricing, footer spacing and a missing FAQ item. Screenshots attached.", links: ["https://example.com/fernbrook/staging-diff"], by: "Cursor" }] },
+        { want: "Compare the staging site against the approved mockups", updates: [{ title: "Three differences found", body: "Button color on pricing, footer spacing and a missing FAQ item. Screenshots attached.", links: ["https://example.com/fernbrook/staging-diff"], by: "Grok Build" }] },
       ],
     },
     research: {

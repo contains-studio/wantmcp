@@ -24,7 +24,7 @@ export default {
           products: [
             { title: "Desk plant in a self-watering pot", store: "Greenhouse & Co.", price: "22.00", by: "Claude" },
             { title: "Wireless charging pad, walnut finish", store: "Harbor Electronics", price: "24.99", was: "34.99", by: "ChatGPT" },
-            { title: "Mini cable organizer set", store: "Fieldstone", price: "14.50", by: "Cursor" },
+            { title: "Mini cable organizer set", store: "Fieldstone", price: "14.50", by: "Grok Build" },
           ],
         },
         {

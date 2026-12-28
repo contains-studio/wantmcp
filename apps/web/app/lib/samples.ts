@@ -10,7 +10,7 @@
 import type { ItemWithEntries } from "~/components/ListView";
 import type { ActorRef, Comment, Entry, Field, FieldAuthor, FieldValue, ListFormat, ListSummary, Place, PriceObservation } from "./types";
 
-export type SampleAgent = "Claude" | "ChatGPT" | "Codex" | "Cursor" | "Grok" | "Muse" | "OpenClaw" | "Gemini" | "Gemini CLI" | "Claude Code";
+export type SampleAgent = "Claude" | "ChatGPT" | "Codex" | "Grok Build" | "Grok" | "Muse" | "OpenClaw" | "Gemini" | "Gemini CLI" | "Claude Code";
 
 /** The illustrations in public/mock-images, for products that have a picture. */
 export type SampleImage = "chair-a" | "chair-b" | "espresso" | "grinder" | "keyboard" | "monitor" | "monitor-b" | "shoe" | "vest";
@@ -99,7 +99,7 @@ const AGENT_IDS: Record<SampleAgent, string> = {
   Claude: "agt_s1",
   ChatGPT: "agt_s2",
   Codex: "agt_s3",
-  Cursor: "agt_s4",
+  "Grok Build": "agt_s4",
   Grok: "agt_s5",
   Muse: "agt_s6",
   OpenClaw: "agt_s7",
