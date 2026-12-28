@@ -130,6 +130,8 @@ export function guestThemeId(request: Request): string | null {
   const id = readCookie(request, GUEST_THEME_COOKIE);
   return isThemeId(id) ? id : null;
 }
+/** This browser still sends the cookie, whatever is in it. */
+export const hasGuestThemeCookie = (request: Request): boolean => new RegExp(`(?:^|;)\\s*${GUEST_THEME_COOKIE}\\s*=`).test(request.headers.get("cookie") ?? "");
 
 /** Why the theme from before signing in isn't on: said once, on the first page after (app/root.tsx), then cleared. */
 const NOT_KEPT_COOKIE = "sl_theme_not_kept";

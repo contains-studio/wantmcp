@@ -161,6 +161,33 @@ test.describe("a real visit (not one of our checks)", () => {
     await expect.poll(async () => (await counts(owner, "hn-launch")).tag).toBeGreaterThan(before.tag);
     expect((await counts(owner, "hn-launch")).signups).toBe(before.signups + 1);
   });
+
+  test("a visit to a themes page is sent as its route pattern alone, with no username, theme or asked-for text", async ({ page }) => {
+    const themes = { "x-sharelist-themes": "on" };
+    const sent = async () => ((await (await page.request.get("/__test/theme")).json()) as { sent: Array<Record<string, unknown>> }).sent;
+    // Signed in first, with our own header, so that only the pages below are sent.
+    await page.setExtraHTTPHeaders({ ...themes, "x-sharelist-check": "1" });
+    await signIn(page, freshEmail("traffic-themes"));
+    await page.setExtraHTTPHeaders(themes);
+    const before = (await sent()).length;
+    const theme = "/u/brave-heron-1207/midnight-garden";
+    for (const path of ["/themes/community", "/u/brave-heron-1207", theme, "/app/customize?ask=secret-words"]) expect((await page.goto(path))!.status(), path).toBe(200);
+    // A theme's short link only leads to the theme, so it is the theme that is sent.
+    await page.goto("/t/thm_midnight_garden");
+    await expect(page).toHaveURL(new RegExp(`${theme}$`));
+    // The whole of what was sent, so nothing else can be in it.
+    const visit = (path: string) => ({ path, ref_host: "direct", signed_in: true });
+    await expect.poll(async () => (await sent()).slice(before)).toEqual(["/themes/community", "/u/:handle", "/u/:handle/:slug", "/app/customize", "/u/:handle/:slug"].map(visit));
+
+    // And the mock counts them, as the real API does with its switch on: they are in the owner's report.
+    await page.context().clearCookies();
+    await page.setExtraHTTPHeaders({ ...themes, "x-sharelist-check": "1" });
+    await signIn(page, DEMO);
+    await page.goto("/app/traffic?days=7");
+    const report = await page.content();
+    for (const path of ["/themes/community", "/u/:handle", "/u/:handle/:slug", "/app/customize"]) expect(report).toContain(path);
+    expect(report).not.toMatch(/brave-heron-1207|midnight-garden|secret-words/);
+  });
 });
 
 test("our own checks are never counted", async ({ page, browser }) => {

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { latestDate, THEMES_UPDATED_DATE } from "../app/lib/legal-dates";
 import { freshEmail, resetMock, signIn } from "./helpers";
 
 /** Account themes beside the cookie choice and Google Analytics. The analytics fixture works on the mock alone. */
@@ -75,7 +76,7 @@ test("people are told about a theme's cookies only while themes are on", async (
   };
   const on = await read(page);
   expect(on.cookies).toContain("like your display mode, browser icon and theme.");
-  expect(on.cookies).toContain("a cookie remembers it in this browser for up to a year");
+  expect(on.cookies).toContain("a cookie remembers it in this browser for up to a year. It goes when you stop using the theme, choose one of our palettes or sign in, or on your next visit if the theme is no longer shared.");
   expect(on.essential).toBe("These keep you signed in, help protect your account and remember settings you choose, like a theme.");
   const ctx = await browser.newContext({ extraHTTPHeaders: BASE });
   const off = await read(await ctx.newPage());
@@ -83,6 +84,67 @@ test("people are told about a theme's cookies only while themes are on", async (
   expect(off.cookies).not.toContain("someone’s theme");
   expect(off.essential).toBe("These keep you signed in and help protect your account.");
   await ctx.close();
+});
+
+test("the privacy page that says more about themes is never dated earlier than the one that doesn't", async ({ browser }) => {
+  const added = "This page now says how a theme is remembered.";
+  const dated = async (headers: Record<string, string>) => {
+    const ctx = await browser.newContext({ extraHTTPHeaders: { "x-sharelist-check": "1", ...headers } });
+    const page = await ctx.newPage();
+    await page.goto("/privacy");
+    await expect(page.getByText(added)).toHaveCount("x-sharelist-themes" in headers ? 1 : 0);
+    const date = /updated (\d{1,2} \w+ \d{4})/i.exec(await page.locator(".prose-page .eyebrow").innerText())![1].toLowerCase();
+    await ctx.close();
+    return date;
+  };
+  // With the analytics choice on the page and without it: each has a date of its own.
+  for (const guide of [{ "x-guide-fixture": "1" }, {}] as Record<string, string>[]) {
+    const off = await dated(guide);
+    const on = await dated({ ...guide, "x-sharelist-themes": "on" });
+    expect(on).toBe(latestDate(off, THEMES_UPDATED_DATE).toLowerCase());
+  }
+});
+
+test("each way the page says a theme's cookie goes is true", async ({ page, context }) => {
+  const use = async () => {
+    await page.goto(GARDEN);
+    await page.getByRole("button", { name: "Use this theme" }).click();
+    await expect(isOn(page)).toBeVisible();
+    expect(await themeCookies(context)).toEqual(["sl_theme_id"]);
+  };
+  /** As the browser posts a form. */
+  const asForm = () => ({ origin: new URL(page.url()).origin, accept: "text/html" });
+  await use();
+  await page.request.post("/theme/change", { headers: asForm(), form: { intent: "reset", back: "/" } });
+  expect(await themeCookies(context), "stopped using it").toEqual([]);
+  await use();
+  await page.request.post("/theme", { headers: asForm(), form: { preset: "light" } });
+  expect(await themeCookies(context), "chose a palette").toEqual([]);
+  // No theme answers to this id any more.
+  await context.addCookies([{ name: "sl_theme_id", value: "thm_no_longer_shared", url: new URL(page.url()).origin }]);
+  await page.goto("/");
+  expect(await themeCookies(context), "no longer shared").toEqual([]);
+  await use();
+  await signIn(page, freshEmail("cookie-goes"));
+  expect(await themeCookies(context), "signed in").toEqual([]);
+});
+
+test("switched off again, themes leave no cookie behind, and nobody else's answer changes", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ extraHTTPHeaders: BASE });
+  const page = await context.newPage();
+  const url = baseURL!;
+  for (const value of ["thm_midnight_garden", "not-a-theme"]) {
+    await context.addCookies([{ name: "sl_theme_id", value, url }, { name: "wm_theme", value: "dark", url }]);
+    const res = await page.goto("/privacy");
+    expect((await res!.headerValues("set-cookie")).join("\n")).toBe("sl_theme_id=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    expect((await res!.allHeaders())["cache-control"]).toBe("private, no-store");
+    expect((await context.cookies()).map((c) => c.name), value).toEqual(["wm_theme"]);
+  }
+  await context.clearCookies();
+  const plain = await page.goto("/privacy");
+  expect(await plain!.headerValues("set-cookie")).toEqual([]);
+  expect((await plain!.allHeaders())["cache-control"] ?? "").not.toContain("private");
+  await context.close();
 });
 
 test("the themes pages send nothing outside, with or without permission, and a guide opened from one doesn't name it", async ({ page }) => {

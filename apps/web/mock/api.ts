@@ -46,6 +46,7 @@ export function resetMockStore() {
   seedAll();
   // State the store doesn't hold.
   unsubscribed.clear();
+  visitsSent = [];
 }
 
 // ---------- helpers
@@ -905,9 +906,17 @@ const VISIT_PATHS = new Set([
   "/app", "/app/new", "/app/activity", "/app/needs-you", "/app/preferences", "/app/routines", "/app/skills", "/app/account", "/app/traffic", "/app/lists/:id/settings",
   "/llms.txt", "/agents.txt", "/skill.md",
 ]);
-route("POST", "/internal/visit", ({ body }) => {
+/** SPEC 58: the pages of account themes, known only while themes are on. Refused as any unknown path until then. */
+const THEME_VISIT_PATHS = new Set(["/themes/community", "/u/:handle", "/u/:handle/:slug", "/t/:id", "/app/customize"]);
+/** Tests only: every visit as it was sent, the refused ones too (GET /__visits). */
+let visitsSent: unknown[] = [];
+route("GET", "/__visits", () => ({ sent: visitsSent }));
+route("POST", "/internal/visit", ({ req, body }) => {
+  visitsSent.push(body);
   const path = String(body.path ?? "");
-  if (!VISIT_PATHS.has(path)) throw invalid("path is not a known page");
+  // The switch is read from this request: another one may have set the mock's own since.
+  const known = VISIT_PATHS.has(path) || (THEME_VISIT_PATHS.has(path) && req.headers.get("x-sharelist-themes") === "on");
+  if (!known) throw invalid("path is not a known page");
   const host = typeof body.ref_host === "string" ? body.ref_host.toLowerCase().replace(/^www\./, "") : "direct";
   // The page counts; our own host is never a source (the server's OWN; localhost in development).
   const own = host === "sharelist.app" || host === "localhost";

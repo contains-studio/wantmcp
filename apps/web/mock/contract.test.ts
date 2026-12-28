@@ -34,3 +34,21 @@ test("every paged route answers { data, next_cursor }", async () => {
   const { body: lists } = await call("/me/lists?include=summary", { token });
   for (const key of ["items", "done", "waiting", "latest", "note"]) assert.ok(key in lists.data[0].summary, `summary.${key}`);
 });
+
+test("a visit to a themes page is counted by its pattern only while themes are on, and a real address never is", async () => {
+  resetMockStore();
+  const visit = async (path: string, themes: boolean) =>
+    (await handleMockRequest(
+      new Request("http://mock/v1/internal/visit", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(themes ? { "x-sharelist-themes": "on" } : {}) },
+        body: JSON.stringify({ path, ref_host: "direct", signed_in: false }),
+      }),
+    )).status;
+  for (const path of ["/themes/community", "/u/:handle", "/u/:handle/:slug", "/t/:id", "/app/customize"]) {
+    assert.equal(await visit(path, true), 204, `${path}, on`);
+    assert.equal(await visit(path, false), 400, `${path}, off`);
+  }
+  for (const path of ["/u/brave-heron-1207", "/u/brave-heron-1207/midnight-garden", "/t/thm_midnight_garden", "/app/customize?ask=x"]) assert.equal(await visit(path, true), 400, path);
+  assert.equal(await visit("/themes", false), 204);
+});

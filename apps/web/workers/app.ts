@@ -150,7 +150,7 @@ export default {
     applyCachePolicy(request, url, res);
     // Aggregate visits set no cookies. Sign-up attribution is a separate choice in the browser.
     const visit = visitFor(request, url, res);
-    if (visit) ctx.waitUntil(recordVisit(visit));
+    if (visit) ctx.waitUntil(recordVisit(visit, themesOn(request)));
     applyWorkspaceHeaders(url, res.headers);
     return res;
   },

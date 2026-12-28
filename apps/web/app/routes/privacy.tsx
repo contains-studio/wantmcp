@@ -2,7 +2,8 @@ import { GuideAnalytics } from "~/components/GuideAnalytics";
 import { siteShareImage } from "~/lib/share-image";
 import { Link } from "react-router";
 import type { Route } from "./+types/privacy";
-import { ContactLink, LegalPage, ROUTINES_UPDATED_DATE } from "~/components/Legal";
+import { ContactLink, LegalPage, ROUTINES_UPDATED_DATE, UPDATED_DATE } from "~/components/Legal";
+import { latestDate, THEMES_UPDATED_DATE } from "~/lib/legal-dates";
 import { siteOrigin } from "~/lib/config.server";
 import { getUser } from "~/lib/auth.server";
 import { fieldsOn } from "~/lib/fields";
@@ -38,9 +39,10 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Privacy({ loaderData }: Route.ComponentProps) {
   const { user, guideTag, themes } = useRootData();
   const accountHref = (hash = "") => (user ? `/app/account${hash}` : `/login?next=${encodeURIComponent(`/app/account${hash}`)}`);
+  const updated = guideTag ? "27 December 2026" : loaderData.routines ? ROUTINES_UPDATED_DATE : undefined;
   return (
-    <LegalPage title="Privacy" updated={guideTag ? "27 December 2026" : loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}
-      notice={guideTag ? "You can now choose whether to allow analytics cookies on public guides." : undefined}>
+    <LegalPage title="Privacy" updated={themes ? latestDate(updated ?? UPDATED_DATE, THEMES_UPDATED_DATE) : updated}
+      notice={[guideTag && "You can now choose whether to allow analytics cookies on public guides.", themes && "This page now says how a theme is remembered."].filter(Boolean).join(" ") || undefined}>
       <p>
         ShareList (sharelist.app) is run by Contains Studio. This page explains, in plain language, what we collect, what is public and
         what you can do about it. Questions: <ContactLink />.
@@ -121,9 +123,9 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
       </p>
       {themes && (
         <p>
-          If you use someone’s theme while signed out, a cookie remembers it in this browser for up to a year. It goes when you stop using the
-          theme or sign in. If we can’t add the theme to your account when you sign in, another cookie holds the reason for up to a minute, so
-          the next page can tell you.
+          If you use someone’s theme while signed out, a cookie remembers it in this browser for up to a year. It goes when you stop
+          using the theme, choose one of our palettes or sign in, or on your next visit if the theme is no longer shared. If we can’t add
+          the theme to your account when you sign in, another cookie holds the reason for up to a minute, so the next page can tell you.
         </p>
       )}
       <p>

@@ -26,8 +26,9 @@ export function visitFor(request: Request, url: URL, res: Response): Record<stri
 /**
  * SPEC 23: send the page view after the response has gone (the caller hands this to ctx.waitUntil). It never throws
  * and never delays the page. Without the proxy secret (and not on the mock) nothing is sent.
+ * `themes`: whether the page was drawn with account themes on. Only the mock is told; the real API has its own switch.
  */
-export async function recordVisit(visit: Record<string, unknown>): Promise<void> {
+export async function recordVisit(visit: Record<string, unknown>, themes = false): Promise<void> {
   const base = apiBaseUrl();
   const secret = proxySecret();
   if (base !== "mock" && !secret) return;
@@ -35,7 +36,7 @@ export async function recordVisit(visit: Record<string, unknown>): Promise<void>
     await send(
       new Request(`${base === "mock" ? "http://mock/v1" : base}/internal/visit`, {
         method: "POST",
-        headers: { "content-type": "application/json", ...(secret ? { "x-wantmcp-proxy-secret": secret } : {}) },
+        headers: { "content-type": "application/json", ...(secret ? { "x-wantmcp-proxy-secret": secret } : {}), ...(base === "mock" && themes ? { "x-sharelist-themes": "on" } : {}) },
         body: JSON.stringify(visit),
       }),
     );

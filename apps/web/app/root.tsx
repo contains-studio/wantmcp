@@ -36,7 +36,7 @@ import { newRef } from "./lib/telemetry";
 import { currentTrace } from "./lib/trace.server";
 import { DEFAULT_ICON, ICON_COOKIE, iconFor } from "./lib/app-icon";
 import { useRootData, type RootThemes } from "./lib/hooks";
-import { clearGuestThemeCookie, clearNotKeptCookie, clearSessionCookie, getSessionToken, readCookie, readNotKept } from "./lib/session.server";
+import { clearGuestThemeCookie, clearNotKeptCookie, clearSessionCookie, getSessionToken, hasGuestThemeCookie, readCookie, readNotKept } from "./lib/session.server";
 import { isBuiltin } from "./lib/theme-data";
 import { guestTheme } from "./lib/themes.server";
 import { paintTheme } from "./themes/theme-doc";
@@ -49,19 +49,22 @@ export async function loader({ request }: Route.LoaderArgs) {
   // An exhibit frame of an exploration is shown in the appearance its essay asks for; null on every other page.
   const theme = frameAppearance(new URL(request.url)) ?? user?.appearance ?? (isAppearanceMode(t) ? t : "system");
   // The cookie names a session the API no longer knows: drop it.
-  const headers = !user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
+  const headers = new Headers(!user && getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined);
   // ref: this request's reference, shown if the page turns out to be an error page.
   const root = { user, now: Date.now(), icon: iconFor(readCookie(request, ICON_COOKIE)), theme, palette, mcpUrl: mcpUrl(), origin: siteOrigin(request), sourceUrl: sourceUrl(), ref: currentTrace()?.ref ?? null, analytics: webAnalyticsToken(), guideTag: guideTagFor(request) };
   // Nothing about account themes is in the page at all while they are off.
-  if (!themesOn(request)) return data(root as typeof root & { themes?: RootThemes }, { headers });
+  if (!themesOn(request)) {
+    // Themes were on once, and this browser still keeps one. /privacy no longer says so, so the cookie goes.
+    if (hasGuestThemeCookie(request)) headers.append("set-cookie", clearGuestThemeCookie(request));
+    return data(root as typeof root & { themes?: RootThemes }, { headers });
+  }
   const guest = user ? null : await guestTheme(request);
-  const all = new Headers(headers);
-  if (guest?.gone) all.append("set-cookie", clearGuestThemeCookie(request));
+  if (guest?.gone) headers.append("set-cookie", clearGuestThemeCookie(request));
   const notice = user ? readNotKept(request) : null;
-  if (notice) all.append("set-cookie", clearNotKeptCookie(request));
+  if (notice) headers.append("set-cookie", clearNotKeptCookie(request));
   const on = user ? (user.theme && !isBuiltin(user.theme) ? user.theme : null) : guest?.theme;
   const themes: RootThemes = { on: on ? { id: on.id, name: on.name, doc: on.doc } : null, guest: !!guest?.theme, ...(notice ? { notice } : {}) };
-  return data({ ...root, themes }, { headers: all });
+  return data({ ...root, themes }, { headers });
 }
 
 // Give browsers and link previews fresh URLs after the change from the tag to the handshake.
