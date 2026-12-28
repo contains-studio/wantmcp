@@ -1,0 +1,188 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { freshEmail, resetMock, signIn } from "./helpers";
+
+/** Account themes beside the cookie choice and Google Analytics. The analytics fixture works on the mock alone. */
+test.beforeAll(resetMock);
+const BASE = { "x-sharelist-check": "1", "x-guide-fixture": "1" };
+const ON = { ...BASE, "x-sharelist-themes": "on" };
+test.use({ extraHTTPHeaders: ON });
+
+const HANDLE = "brave-heron-1207";
+const GARDEN = `/u/${HANDLE}/midnight-garden`;
+const GUIDE = "/share/codex-and-grok-build";
+const THEME_COOKIES = ["sl_theme_id", "sl_theme_not_kept"];
+const LISBON = { light: { paper: "#eef2f4", ink: "#1d2b36", accent: "#a2542b" }, dark: { paper: "#141c23", ink: "#e6edf2", accent: "#f0a878" }, shape: { radius: "round", card: "flat" } };
+
+const themeCookies = async (c: BrowserContext) => (await c.cookies()).filter((k) => THEME_COOKIES.includes(k.name)).map((k) => k.name);
+const overlay = (page: Page) => page.locator(".cookie-choice");
+/** The page's own words, not the copy for screen readers. */
+const isOn = (page: Page) => page.getByRole("region", { name: "This theme is on" }).getByText("Midnight Garden is on.");
+const saved = (page: Page) => page.evaluate(() => localStorage.getItem("sl_guide_measurement_v1"));
+
+/** Everything the page asks of any address but this one, and everything the Google tag is told. Nothing leaves the machine. */
+async function watch(page: Page) {
+  const outside: string[] = [];
+  const told: string[] = [];
+  await page.exposeFunction("reportGuideTest", (name: string, params: unknown) => told.push(JSON.stringify([name, params])));
+  await page.context().route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (["localhost", "127.0.0.1"].includes(url.hostname)) return route.continue();
+    outside.push(`${url.href} ${route.request().headers().referer ?? ""} ${route.request().postData() ?? ""}`);
+    if (url.hostname !== "www.googletagmanager.com") return route.abort();
+    return route.fulfill({ contentType: "application/javascript", body: `
+      const observe = ([command, name, params]) => { if (command === "event") parent.reportGuideTest(name, params); };
+      window.dataLayer.forEach(observe);
+      const push = window.dataLayer.push.bind(window.dataLayer);
+      window.dataLayer.push = (args) => { observe(args); return push(args); };` });
+  });
+  return { outside, told };
+}
+
+test("a theme's cookie comes only from asking for the theme, and the analytics choice leaves it alone", async ({ page, context }) => {
+  for (const choice of ["Essentials only", "Accept all"]) {
+    await context.clearCookies();
+    await page.goto(GUIDE);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await overlay(page).getByRole("button", { name: choice }).click();
+    await expect(overlay(page)).toHaveCount(0);
+    for (const path of ["/themes/community", `/u/${HANDLE}`, GARDEN, "/t/thm_midnight_garden", "/login"]) {
+      await page.goto(path);
+      expect(await themeCookies(context), `${choice}: ${path}`).toEqual([]);
+    }
+  }
+  await page.goto(GARDEN);
+  await page.getByRole("button", { name: "Use this theme" }).click();
+  await expect(isOn(page)).toBeVisible();
+  expect(await themeCookies(context)).toEqual(["sl_theme_id"]);
+  // Turning analytics off afterwards takes nothing the person asked for.
+  await page.getByRole("button", { name: "Cookie preferences" }).click();
+  await page.getByRole("switch", { name: "Analytics cookies" }).click();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect.poll(() => saved(page)).toBe("decline");
+  expect(await themeCookies(context)).toEqual(["sl_theme_id"]);
+  await page.reload();
+  await expect(isOn(page)).toBeVisible();
+});
+
+test("people are told about a theme's cookies only while themes are on", async ({ page, browser }) => {
+  const read = async (p: Page) => {
+    await p.goto("/privacy");
+    const cookies = await p.locator("main").innerText();
+    await p.getByRole("navigation", { name: "Footer" }).getByRole("button", { name: "Cookie preferences" }).click();
+    return { cookies, essential: await p.locator("#cookie-essential-info").innerText() };
+  };
+  const on = await read(page);
+  expect(on.cookies).toContain("like your display mode, browser icon and theme.");
+  expect(on.cookies).toContain("a cookie remembers it in this browser for up to a year");
+  expect(on.essential).toBe("These keep you signed in, help protect your account and remember settings you choose, like a theme.");
+  const ctx = await browser.newContext({ extraHTTPHeaders: BASE });
+  const off = await read(await ctx.newPage());
+  expect(off.cookies).toContain("like your display mode and browser icon.");
+  expect(off.cookies).not.toContain("someone’s theme");
+  expect(off.essential).toBe("These keep you signed in and help protect your account.");
+  await ctx.close();
+});
+
+test("the themes pages send nothing outside, with or without permission, and a guide opened from one doesn't name it", async ({ page }) => {
+  const { outside, told } = await watch(page);
+  const pages = ["/themes/community", `/u/${HANDLE}`, GARDEN, "/t/thm_midnight_garden", "/app/customize?ask=secret-words"];
+  const visit = async () => {
+    for (const path of pages) {
+      await page.goto(path);
+      await expect(page.locator("h1")).toBeVisible();
+      await expect(overlay(page)).toHaveCount(0);
+      await expect(page.locator('iframe[title="Public guide analytics"]')).toHaveCount(0);
+    }
+  };
+  await signIn(page, freshEmail("quiet"));
+  await visit();
+  await page.goto(GUIDE);
+  await expect(overlay(page)).toBeVisible();
+  expect(outside).toEqual([]);
+  await overlay(page).getByRole("button", { name: "Accept all" }).click();
+  await expect.poll(() => told.length).toBe(1);
+  outside.length = 0;
+  await visit();
+  expect(outside).toEqual([]);
+  expect(told).toHaveLength(1);
+  // From the theme to a public page, by a link in the page and by its address: counted there, with no word of where from.
+  await page.goto(GARDEN);
+  await page.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "Ideas" }).click();
+  await expect.poll(() => told.length).toBe(2);
+  await page.goto(GUIDE, { referer: new URL(GARDEN, page.url()).href });
+  await expect.poll(() => told.length).toBe(3);
+  expect([...told, ...outside].join("\n")).not.toMatch(/brave-heron|midnight|thm_|secret-words|customize|\/u\/|\/t\//);
+});
+
+test("the cookie choice is readable and clear of everything under any theme, and wears its colors @phone-only", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const maker = await browser.newContext({ extraHTTPHeaders: ON });
+  const email = freshEmail("overlay");
+  const agent = await maker.newPage();
+  await signIn(agent, email);
+  const wrong: string[] = [];
+  // Side by side: each type value is a person, a theme and a browser of its own.
+  const underType = async (type: string) => {
+    const made = await agent.request.post("/__test/theme", { data: { email, agent: "Claude Code", name: `Cookie ${type}`, theme: { ...LISBON, type: { display: type, body: type } }, publish: true } });
+    const { id } = (await made.json()) as { id: string };
+    for (const colorScheme of ["light", "dark"] as const) {
+      const ctx = await browser.newContext({ extraHTTPHeaders: ON, colorScheme, viewport: { width: 390, height: 844 } });
+      await ctx.addCookies([{ name: "sl_theme_id", value: id, url: baseURL! }]);
+      const page = await ctx.newPage();
+      // Home, a planner, a pair guide, a search page and a comparison: where the choice is offered.
+      for (const path of ["/", "/share", GUIDE, "/for/shared-grocery-list", "/compare/todoist"]) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-account-theme", "custom");
+        await expect(overlay(page)).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [320, 360, 390, 430, 1280]) {
+          await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+          const at = `${type} ${colorScheme} ${path} ${width}`;
+          const seen = await page.evaluate(() => {
+            const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+            const words = document.createRange();
+            words.selectNodeContents(document.querySelector("header .brand-home")!);
+            scrollTo(0, 0);
+            const fromHeader = box(".cookie-choice").top - box("body > header").bottom;
+            scrollTo(0, document.documentElement.scrollHeight);
+            const last = Math.max(...[...document.querySelectorAll("body > footer :is(a, button)")].map((el) => el.getBoundingClientRect().bottom));
+            const buttons = [...document.querySelectorAll<HTMLElement>(".cookie-choice button")];
+            return {
+              fromHeader, fromFooter: box(".cookie-choice").top - last,
+              fromMenu: box("header nav").left - words.getBoundingClientRect().right,
+              face: getComputedStyle(document.querySelector("header .brand-home span") ?? document.querySelector("header .brand-home")!).fontFamily,
+              tight: buttons.filter((el) => el.getBoundingClientRect().height < 44 || el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+              hidden: document.querySelector(".cookie-choice .cookie-bar")!.scrollHeight - document.querySelector(".cookie-choice .cookie-bar")!.clientHeight,
+              wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            };
+          });
+          if (seen.fromHeader < 0 || seen.fromFooter < 0 || seen.fromMenu < 0 || seen.tight.length || seen.hidden > 0 || seen.wide > 0 || !seen.face.includes("Bricolage")) wrong.push(`${at}: ${JSON.stringify(seen)}`);
+        }
+      }
+      // Colors: the bar and the details, by axe, and that the bar really is the theme's.
+      const card = await page.evaluate(() => {
+        const probe = document.createElement("i");
+        probe.style.color = "var(--card)";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      });
+      await expect(overlay(page).locator(".cookie-bar")).toHaveCSS("background-color", card);
+      const bar = await new AxeBuilder({ page }).include(".cookie-choice").analyze();
+      await page.setViewportSize({ width: 320, height: 568 });
+      await overlay(page).getByRole("button", { name: "Cookie preferences" }).click();
+      await page.getByRole("switch", { name: "Analytics cookies" }).click();
+      const details = await new AxeBuilder({ page }).include(".cookie-dialog").analyze();
+      for (const v of [...bar.violations, ...details.violations]) wrong.push(`${type} ${colorScheme}: ${v.id} ${v.nodes.map((n) => n.target).join(" ")}`);
+      const spill = await page.locator(".cookie-dialog").evaluate((el) => el.scrollWidth - el.clientWidth);
+      if (spill > 0) wrong.push(`${type} ${colorScheme}: the details are ${spill}px too wide`);
+      await ctx.close();
+    }
+  };
+  await Promise.all(["default", "serif", "rounded", "mono"].map(underType));
+  await maker.close();
+  expect(wrong).toEqual([]);
+});

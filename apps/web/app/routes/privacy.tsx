@@ -36,7 +36,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Privacy({ loaderData }: Route.ComponentProps) {
-  const { user, guideTag } = useRootData();
+  const { user, guideTag, themes } = useRootData();
   const accountHref = (hash = "") => (user ? `/app/account${hash}` : `/login?next=${encodeURIComponent(`/app/account${hash}`)}`);
   return (
     <LegalPage title="Privacy" updated={guideTag ? "27 December 2026" : loaderData.routines ? ROUTINES_UPDATED_DATE : undefined}
@@ -116,9 +116,16 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
 
       <h2 id="cookies" className="scroll-mt-24">Cookies</h2>
       <p>
-        Essential cookies keep you signed in and help protect your account. We also remember settings you choose, like your display mode and browser icon.{" "}
+        Essential cookies keep you signed in and help protect your account. We also remember settings you choose, like {themes ? "your display mode, browser icon and theme" : "your display mode and browser icon"}.{" "}
         {guideTag ? "We use no advertising cookies." : "We use no tracking or advertising cookies."}
       </p>
+      {themes && (
+        <p>
+          If you use someone’s theme while signed out, a cookie remembers it in this browser for up to a year. It goes when you stop using the
+          theme or sign in. If we can’t add the theme to your account when you sign in, another cookie holds the reason for up to a minute, so
+          the next page can tell you.
+        </p>
+      )}
       <p>
         We count page views on public pages with Cloudflare Web Analytics, which uses no cookies and doesn't follow you across sites. It never
         runs on your account pages, private lists or sign-in.

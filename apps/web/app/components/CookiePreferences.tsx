@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CookieChoice, Permission } from "~/lib/cookie-choice";
+import { useRootData } from "~/lib/hooks";
 
 type Controls = { permission: Permission; onSave: (value: CookieChoice) => void };
 
@@ -11,6 +12,7 @@ function Preferences({ permission, onSave, onClose }: Controls & { onClose: () =
   const dialog = useRef<HTMLDialogElement>(null);
   const [analytics, setAnalytics] = useState(permission === "allow");
   const locked = permission === "blocked" || permission === "failed";
+  const { themes } = useRootData();
   // A different tab can change the saved preference while this panel is open.
   useEffect(() => { setAnalytics(permission === "allow"); }, [permission]);
   useEffect(() => {
@@ -42,7 +44,9 @@ function Preferences({ permission, onSave, onClose }: Controls & { onClose: () =
               <span id="cookie-essential">Essential cookies</span>
               <span className="cookie-badge" id="cookie-always">Always on</span>
             </div>
-            <p id="cookie-essential-info">These keep you signed in and help protect your account.</p>
+            <p id="cookie-essential-info">
+              {themes ? "These keep you signed in, help protect your account and remember settings you choose, like a theme." : "These keep you signed in and help protect your account."}
+            </p>
           </div>
           <button type="button" className="cookie-switch" role="switch" aria-checked="true" disabled
             aria-labelledby="cookie-essential" aria-describedby="cookie-always cookie-essential-info"><span /></button>

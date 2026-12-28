@@ -58,6 +58,12 @@ test("the public catalog allows only named setup choices and known controls", ()
     assert.equal(guideView("routes/" + route, page), null);
   }
   assert.equal(guideView("routes/for-persona", { ...page, persona: { index: false } }), null);
+  // Account themes and profiles are never eligible, whatever their loaders answer: usernames and theme ids stay here.
+  for (const route of ["customize", "themes-community", "profile", "public-theme", "theme-short", "theme-change"]) {
+    assert.equal(guideView("routes/" + route, page), null);
+  }
+  // Nor does a public page opened from one say so.
+  for (const from of ["/u/brave-heron-1207/midnight-garden", "/t/thm_abc", "/app/customize?ask=anything"]) assert.equal(publicReferrer(site + from), "");
   assert.equal(guideView("routes/for-persona", { ...page, path: "/for/a-guide?key=private" }), null);
   assert.equal(guideView("routes/share", undefined), null);
   assert.equal(guideView("routes/share", { kind: "planner", path: "/share?token=private" }), null);

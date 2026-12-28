@@ -38,6 +38,8 @@ To compare guides, create a free-form exploration with the page path and event n
 
 ## Privacy and verification
 
+Account themes (`/app/customize`, `/themes/community`, `/u/…` and `/t/…`) are not eligible pages. They never show the cookie invitation or load the Google tag, whatever the visitor chose. ShareList’s own count records them by route pattern, never by username or theme. The cookies that keep a theme for someone signed out are settings the person asked for, so they are essential and separate from the analytics choice.
+
 The browser keeps the existing choice in local storage. The analytics switch starts off for new visitors. Changes only apply on **Save preferences**. Cancel, Escape, the close button and a click outside the panel discard unsaved changes. Other tabs pick up a saved choice through the storage event.
 
 ShareList’s page counts do not need cookies. With permission, a public page can send a short referral tag or a recognized referring host to `POST /cookie-preferences`. The server saves the first one in the HttpOnly cookie `wm_src` for up to 30 days. A short campaign tag can also live in `wm_ref` for the current tab. **Essentials only** clears those values and the two guide cookies. Sign-in requires permission to include a source even if a browser was offline during removal.
