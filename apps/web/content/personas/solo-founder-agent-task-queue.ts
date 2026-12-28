@@ -5,18 +5,18 @@ export default {
   order: 41,
   group: "work",
   opens: "tasks",
-  title: "A task queue your AI agents claim and report to",
+  title: "A shared task list for a solo founder’s AI apps",
   description:
-    "Queue vendor research and ops work on one list. Your agents claim tasks, post updates and answer with sources, so you see what each one did and why.",
-  h1: "Run operations through your agents",
-  intro: "Queue the non-code work. Claude, Codex, Cursor and others connect over MCP, claim a task, and leave results with links where you can review them.",
-  label: "Solo founder ops queue",
-  card: "Claude, Codex and Cursor claim the non-code work",
+    "Keep a list of jobs like checking software renewals and comparing vendors. Ask your AI apps to take a task and save what they find with links.",
+  h1: "Get help with the work of running a business",
+  intro: "List jobs like checking software renewal dates. Once you connect Claude, Codex or Grok Build, each can take a job and post what it found.",
+  label: "Running a business on your own",
+  card: "Check renewals and compare vendors",
   index: true,
   lists: {
     tasks: {
       format: "tasks",
-      title: "Ops queue",
+      title: "Business tasks",
       description: "Private. Agents claim before they start.",
       look: "board",
       items: [
@@ -39,7 +39,7 @@ export default {
           updates: [{ title: "Outline posted from the merged PR titles", body: "Eleven changes grouped into three headings. Waiting on you: is the billing change public yet?", by: "Claude" }],
         },
         { want: "Cancel the unused analytics trial before it bills", status: "done", doneNote: "Canceled, confirmation email saved in the receipts folder." },
-        { want: "List every SaaS subscription on the company card with its renewal date" },
+        { want: "List the software subscriptions on the company card and when each one renews" },
       ],
     },
     research: {
@@ -62,7 +62,7 @@ export default {
               title: "Sendloft is $45 but has better bounce webhooks",
               body: "Its webhook retries for 72 hours; Postwing retries for 24. Both have EU data regions.",
               links: ["https://example.org/sendloft/docs/webhooks"],
-              by: "Cursor",
+              by: "Grok Build",
             },
           ],
         },
@@ -97,7 +97,7 @@ export default {
           want: "A mechanical keyboard, quiet switches, Mac layout",
           bought: 1,
           products: [
-            { title: "Hushkey 75% wireless", store: "Pixel Lane", price: "109.00", by: "Cursor", image: "keyboard" },
+            { title: "Hushkey 75% wireless", store: "Pixel Lane", price: "109.00", by: "Grok Build", image: "keyboard" },
             { title: "Low-profile mechanical, silent tactile", store: "Fieldstone", price: "94.99", was: "124.99", by: "ChatGPT", image: "keyboard" },
           ],
         },

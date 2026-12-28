@@ -7,9 +7,9 @@ export default {
   opens: "tasks",
   title: "A moving checklist your AI agent helps work through",
   description:
-    "Put your move on one list: movers, utilities, lease questions and what the new apartment needs. Your agent gathers quotes and drafts; you decide and book.",
+    "Compare movers, check internet plans and draft a note to your landlord. Keep the prices and the things you still need to do on one moving checklist.",
   h1: "Get through your move on one list",
-  intro: "Your agent collects mover quotes, utility options and drafts. You decide, book and sign, and the list shows what's left before moving day.",
+  intro: "Ask your assistant to compare movers, find internet plans and draft a note to your landlord. You decide what to book and send.",
   label: "Moving checklist",
   card: "Mover quotes and utilities, then moving day",
   index: true,
@@ -60,7 +60,7 @@ export default {
           updates: [{ title: "Two providers serve the building", body: "Fiber at $55 a month with free installation if booked a week ahead, or cable at $45 plus a $90 install fee.", links: ["https://example.org/internet-options"], by: "ChatGPT" }],
         },
         { want: "Transfer electric and gas to the new address", details: "Stop service at the old place the day after move-out." },
-        { want: "Send the notice to vacate to the current landlord", status: "done", doneNote: "Agent drafted it; sent by email and certified mail on the 1st." },
+        { want: "Send the notice to vacate to the current landlord", status: "done", doneNote: "My assistant wrote the draft. I sent it by email and certified mail on the 1st." },
       ],
     },
     research: {

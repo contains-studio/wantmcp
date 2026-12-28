@@ -128,19 +128,28 @@ test.describe("a real visit (not one of our checks)", () => {
   // These two requests must look like a person's: no check header, an ordinary browser.
   test.use({ extraHTTPHeaders: {}, userAgent: SAFARI });
 
-  test("a page view from a tagged link is counted, and its source is kept once for sign-up", async ({ page, browser }) => {
+  test("page counts need no cookie and sign-up attribution starts only after accepting analytics", async ({ page, browser }) => {
     const owner = await (await browser.newContext({ extraHTTPHeaders: { "x-sharelist-check": "1" } })).newPage();
     await signIn(owner, DEMO);
     const before = await counts(owner, "hn-launch");
 
     const res = await page.goto("/?ref=hn-launch");
-    // allHeaders(): headers() leaves cookie headers out.
-    const h = await res!.allHeaders();
-    expect(h["set-cookie"] ?? "").toMatch(/wm_src=hn-launch;.*Max-Age=2592000/);
-    expect(h["cache-control"]).toBe("private, no-store");
-    // Set only once: a later visit from elsewhere doesn't replace it.
-    const again = await page.goto("/connect?ref=x-post");
-    expect((await again!.allHeaders())["set-cookie"] ?? "").not.toMatch(/wm_src=/);
+    expect((await res!.allHeaders())["set-cookie"] ?? "").not.toMatch(/wm_src=/);
+    expect(await page.evaluate(() => sessionStorage.getItem("wm_ref"))).toBeNull();
+
+    // Only activate the loopback consent fixture after the page count has been recorded.
+    await page.setExtraHTTPHeaders({ "x-sharelist-check": "1", "x-guide-fixture": "1" });
+    await page.route("https://**", (route) => route.abort());
+    await page.goto("/?ref=hn-launch");
+    const saved = page.waitForResponse("**/cookie-preferences");
+    await page.getByRole("button", { name: "Accept all" }).click();
+    const headers = await (await saved).allHeaders();
+    expect(headers["set-cookie"]).toMatch(/wm_src=hn-launch;.*Max-Age=2592000/);
+    expect(headers["cache-control"]).toBe("private, no-store");
+    // Set only once. A later opted-in visit does not replace the original source.
+    const next = page.waitForResponse("**/cookie-preferences");
+    await page.goto("/?ref=x-post");
+    expect((await (await next).allHeaders())["set-cookie"] ?? "").not.toMatch(/wm_src=/);
 
     // Signing up carries the source.
     await page.goto("/login?next=/app");

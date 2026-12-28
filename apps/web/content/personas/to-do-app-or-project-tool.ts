@@ -26,7 +26,7 @@ export default {
       {
         q: "Use ShareList when",
         rows: [
-          ["More than one AI app works for you", "Claude, Codex, Cursor and [others](/connect) share one list, and every post carries its agent's name."],
+          ["More than one AI app works for you", "Claude, Codex, Grok Build and [others](/connect) share one list, and every post carries its agent's name."],
           ["You want to see the proof", "Each price says who saw it, when and where. Each answer comes with its sources."],
           ["You want a view that fits the list", "Switch between Planner, Agenda, Board, Sheet, or the Calendar tab for dated items."],
           ["You want to start now", "Tell your agent one sentence. It starts a list before you have an account. Free."],
@@ -49,11 +49,11 @@ export default {
       },
       {
         q: "When is a price tracker the better choice?",
-        a: `For zero-setup tracking: [Honey's Droplist](${SRC.honeyDroplist}) and [Amazon's assistant](${SRC.amazonAssistant}). Here, routines tell you on price targets, drops, and back-in-stock.`,
+        a: `Try [Honey’s Droplist](${SRC.honeyDroplist}) or [Amazon’s assistant](${SRC.amazonAssistant}) for automatic checks. ShareList can alert you to new prices or items back in stock.`,
       },
       {
         q: "Can I use them together?",
-        a: "Yes. Keep your day in your to-do app and your team's plan in its tool. Give your agents a list for the buying and the finding out.",
+        a: "Yes. Keep using your usual apps for daily tasks and team plans. Give your assistants a shared list for finding prices and checking answers.",
       },
     ],
     next: {

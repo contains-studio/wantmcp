@@ -86,7 +86,7 @@ test("a section's closing link is still 44px tall to tap, and the heading after 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   for (const [name, next] of [
-    ["How agents connect", "#routines-h"],
+    ["Share with a friend’s agent", "#routines-h"],
     ["Routines are in each list's settings", "#preferences-h"],
     ["Add a preference", "#jobs-h"],
   ] as const) {

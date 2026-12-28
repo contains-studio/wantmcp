@@ -12,6 +12,10 @@
  */
 import mark from "../../../assets/handshake.svg?raw";
 import { formatOf } from "../app/lib/formats";
+import { DIRECTORY } from "../app/lib/sharing.server";
+import { appId } from "../app/lib/share-paths";
+import { pairFromSlug, PAIRS } from "../app/lib/pair-pages.server";
+import { GUIDES, HUB } from "../app/lib/sharing-guides.server";
 import { ownersText } from "../app/lib/owners";
 import { cache, CustomFont, ImageResponse } from "@cf-wasm/og/workerd";
 import inter300 from "@fontsource/inter/files/inter-latin-300-normal.woff?inline";
@@ -339,7 +343,7 @@ function ProfileCard({ profile }: { profile: PublicProfile }) {
 }
 
 const THEME_PATH = /^\/og\/(?:t\/(thm_[A-Za-z0-9_-]{1,64})|u\/([a-z0-9][a-z0-9-]{2,39}))\.png$/;
-const PATH = /^\/og\/(home|l\/([A-Za-z0-9_-]{1,64})|for\/([a-z0-9-]{1,64})|explorations\/([a-z0-9-]{1,64}))\.png$/;
+const PATH = /^\/og\/(home|l\/([A-Za-z0-9_-]{1,64})|for\/([a-z0-9-]{1,64})|explorations\/([a-z0-9-]{1,64})|share(?:\/([a-z0-9-]{1,64}))?)\.png$/;
 
 /** Explorations (interactive essays): the card says what it is and its title. */
 const EXPLORATION_CARDS: Record<string, string> = { "redesigning-the-looks": "Redesigning the looks" };
@@ -352,7 +356,7 @@ export function isOgPath(pathname: string, themes = false) {
 export async function handleOg(request: Request, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   // An old saved card URL can still be requested with its original version.
-  url.searchParams.set("brand", "sharelist-2");
+  url.searchParams.set("brand", url.pathname.startsWith("/og/share/") ? "sharelist-3" : "sharelist-2");
   const cacheKey = new Request(url.toString(), { method: "GET" });
   const edge = (caches as unknown as { default: Cache }).default;
   try {
@@ -376,6 +380,16 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
       else throw new Error("nothing to draw");
     } else if (m[1] === "home") {
       element = <HomeCard />;
+    } else if (m[5] === "pairs") {
+      element = <PersonaCard eyebrow="Sharing guides" title="Share lists between AI agents" foot={`${PAIRS.length} agent pairs for you and your friends`} />;
+    } else if (m[5] && pairFromSlug(m[5])) {
+      const pair = pairFromSlug(m[5])!;
+      element = <PersonaCard eyebrow="App pairs" title={pair.title} foot={pair.manual.length ? pair.summary : "On your own or with a friend"} />;
+    } else if (m[1] === "share" || m[5]) {
+      const app = DIRECTORY.find((a) => a.id === appId(m[5]));
+      if (m[5] && !app) throw new Error("no such guide");
+      const page = app ? GUIDES[app.id] : HUB;
+      element = <PersonaCard eyebrow="Sharing guides" title={page.title} foot={app?.status ?? "Friends and AI agents"} />;
     } else if (m[4]) {
       const title = EXPLORATION_CARDS[m[4]];
       if (!title) throw new Error("no such page");
@@ -383,7 +397,7 @@ export async function handleOg(request: Request, ctx: ExecutionContext): Promise
     } else if (m[3]) {
       const persona = personaBySlug(m[3] === "the-want-mcp-vs-todoist" ? "sharelist-vs-todoist" : m[3]);
       if (!persona) throw new Error("no such page");
-      element = <PersonaCard eyebrow={PERSONA_GROUPS[persona.group]} title={persona.h1} />;
+      element = <PersonaCard eyebrow={PERSONA_GROUPS[persona.group]} title={persona.h1} foot={persona.howTo ? persona.card : undefined} />;
     } else {
       // Always anonymous: a private list is not_found here, so it falls back to the generic image.
       const list = await api<ListDetail>(request, `/lists/${encodeURIComponent(m[2])}`, { anonymous: true });

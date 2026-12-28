@@ -5,19 +5,19 @@ export default {
   order: 46,
   group: "work",
   opens: "tasks",
-  title: "A scratch queue for IT hardware, renewals and research",
+  title: "An IT checklist for equipment and renewals",
   description:
-    "Small-org IT on one private list: agents price laptops, track license renewals, and research advisories with sources. Connect any MCP client you already use.",
-  h1: "Hand your agents the IT side work",
-  intro: "Hardware quotes, renewal dates and advisory questions sit outside the ticket queue. Put them here, and your MCP agents claim, report and post sources.",
-  label: "Small-org IT admin",
+    "Keep laptop prices and software renewals on a private list. Ask your AI assistant to check warranties, find prices and link to the details.",
+  h1: "Keep track of laptops and renewals",
+  intro: "Keep laptop quotes and license renewal dates on one private list. Ask your AI assistant to check which laptops will be out of warranty by March.",
+  label: "IT for a small team",
   card: "Hardware quotes and renewal dates",
   index: true,
   lists: {
     tasks: {
       format: "tasks",
-      title: "IT queue",
-      description: "Private. Nothing sensitive: no passwords, no user data.",
+      title: "IT tasks",
+      description: "Keep passwords and personal details off this list.",
       look: "tracker",
       items: [
         {
@@ -27,7 +27,7 @@ export default {
           updates: [
             {
               title: "14 of 62 laptops are out of warranty by March",
-              body: "Pulled from the asset export you attached. Six are past four years old; those are listed first.",
+              body: "I checked the equipment list you shared. Six laptops are over four years old, so I put them first.",
               by: "Codex",
             },
           ],
@@ -52,7 +52,7 @@ export default {
           want: "14-inch business laptop, 16 GB RAM, 512 GB SSD, 3-year warranty",
           products: [
             { title: "Workmate 14 G5, 16/512, 3-yr on-site", store: "Corridor Business IT", price: "1029.00", was: "1149.00", earlier: ["1149.00", "1089.00"], by: "Claude" },
-            { title: "Fieldbook 14, 16/512, 3-yr depot", store: "Bluestem Technology", price: "949.00", by: "Cursor", note: "Depot warranty: ship it back for repair." },
+            { title: "Fieldbook 14, 16/512, 3-yr depot", store: "Bluestem Technology", price: "949.00", by: "Grok Build", note: "Depot warranty: ship it back for repair." },
           ],
         },
         {
@@ -90,7 +90,7 @@ export default {
             {
               title: "Only exposed if remote management is on the WAN side",
               body: "Ours is LAN-only per the config notes, which lowers urgency but doesn't remove the need to patch.",
-              by: "Cursor",
+              by: "Grok Build",
             },
           ],
         },

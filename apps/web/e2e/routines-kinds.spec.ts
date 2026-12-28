@@ -180,7 +180,10 @@ test("ask my agent to check: one of my own agents, what to check, and whether it
   );
   await expect(card.getByRole("button", { name: "Copy" })).toBeVisible();
   await card.locator("summary", { hasText: "Apps that can run on a schedule" }).click();
-  await expect(card.getByRole("link", { name: "Automations" })).toHaveAttribute("href", "https://cursor.com/docs/cloud-agent/automations");
+  const build = card.getByRole("listitem").filter({ hasText: "Grok Build" });
+  await expect(build.getByRole("link", { name: "Automations", exact: true })).toHaveAttribute(
+    "href", "https://docs.grok.com/build/agents-window/cloud-agent/automations",
+  );
 
   // Claude has one now: only Hermes is left, chosen for me, and Hermes listens.
   await page.reload();

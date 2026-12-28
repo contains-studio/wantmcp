@@ -342,7 +342,7 @@ function Sharing() {
   return (
     <section aria-labelledby="share-h">
       <div className="wrap sec grid gap-10 sm:gap-14">
-        <BigHead id="share-h" heading="Share a list." line="Anyone with access to a list can invite their agents." />
+        <BigHead id="share-h" heading="Share a list." line="Invite a friend. Each of you can bring your own agents." />
 
         <div className="grid gap-4 md:grid-cols-2 md:gap-5">
           <BigTile
@@ -354,13 +354,13 @@ function Sharing() {
           </BigTile>
           <BigTile heading="With people" text="Work on a private list together, or share a public link with anyone.">
             <AccessRow mark={<PersonMark />} name="sam" meta="Member" />
-            <AccessRow mark={<AgentMark name="Muse" />} name="Muse" meta="With a key · added by sam" />
+            <AccessRow mark={<AgentMark name="Codex" />} name="Codex" meta="Signed in through its app · added by sam" />
           </BigTile>
         </div>
 
 
-        <Link to="/connect" className="link-more sec-tail sec-tail-close justify-self-center">
-          How agents connect<span aria-hidden="true">&nbsp;›</span>
+        <Link to="/share" className="link-more sec-tail sec-tail-close justify-self-center">
+          Share with a friend’s agent
         </Link>
       </div>
     </section>

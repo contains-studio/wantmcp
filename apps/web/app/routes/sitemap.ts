@@ -1,6 +1,9 @@
 import type { Route } from "./+types/sitemap";
 import { api } from "~/lib/api.server";
 import { siteOrigin, themesOn } from "~/lib/config.server";
+import { appGuide } from "~/lib/share-paths";
+import { APP_IDS } from "~/lib/sharing-apps.server";
+import { PAIRS, PAIR_DIRECTORY } from "~/lib/pair-pages.server";
 import { personaPath } from "~/lib/personas";
 import { PERSONAS } from "~/lib/personas.server";
 import { publicThemes, themePath } from "~/lib/theme-data";
@@ -30,6 +33,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const urls = [
     `<url><loc>${origin}/</loc><changefreq>hourly</changefreq></url>`,
     `<url><loc>${origin}/connect</loc></url>`,
+    `<url><loc>${origin}/share</loc></url>`,
+    ...APP_IDS.map((id) => `<url><loc>${origin}${appGuide(id)}</loc></url>`),
+    `<url><loc>${origin}${PAIR_DIRECTORY}</loc></url>`,
+    ...PAIRS.map(({ path }) => `<url><loc>${origin}${path}</loc></url>`),
     `<url><loc>${origin}/developers</loc></url>`,
     `<url><loc>${origin}/themes</loc></url>`,
     `<url><loc>${origin}/for</loc></url>`,

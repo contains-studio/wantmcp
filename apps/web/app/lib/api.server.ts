@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import { apiBaseUrl, proxySecret, themesOn } from "./config.server";
-import { getSessionToken } from "./session.server";
+import { clearSessionCookie, getSessionToken } from "./session.server";
 import type { ApiError as ApiErrorBody, ErrorCode } from "./types";
 import { errorLine } from "./telemetry";
 import { currentTrace } from "./trace.server";
@@ -174,6 +174,19 @@ export async function apiOptional<T>(request: Request, path: string, init: ApiIn
     if (err instanceof ApiError && (err.status === 404 || err.status === 405 || err.status === 501)) return null;
     throw err;
   }
+}
+
+/** A starter can need sign-in before its first write or after a private list already exists.
+ * Resume at the selected example or the partial list, without replaying the POST. */
+export function rethrowStarterRedirect(error: unknown, request: Request, next: string) {
+  if (!(error instanceof Response)) return;
+  if (error.headers.get("Location")?.startsWith("/login?")) {
+    throw redirect(`/login?next=${encodeURIComponent(next)}`, {
+      status: 303,
+      headers: { "Set-Cookie": clearSessionCookie(request), "Cache-Control": "private, no-store" },
+    });
+  }
+  throw error;
 }
 
 /** Turn an ApiError into something a form can show; rethrow anything else. */

@@ -6,10 +6,11 @@ import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { getUser } from "~/lib/auth.server";
-import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, guestThemeId, sessionCookie } from "~/lib/session.server";
+import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, guestThemeId, readCookie, sessionCookie } from "~/lib/session.server";
 import { mcpUrl, signinHandoffOn, themesOn } from "~/lib/config.server";
 import { cleanRef, RefField } from "~/lib/ref";
 import { keepGuestTheme } from "~/lib/themes.server";
+import { privacySignal } from "~/lib/visits";
 import { safeNext } from "~/lib/url";
 import type { VerifyResult } from "~/lib/types";
 import { SEASON } from "~/lib/season";
@@ -70,6 +71,8 @@ export async function action({ request }: Route.ActionArgs) {
     const code = String(form.get("code") ?? "").replace(/\s+/g, "");
     if (!/^\d{6}$/.test(code)) return data<ActionResult>({ step: "code", email, optIn, error: "Enter the 6-digit code." }, 400);
     const attempt = getAttemptId(request);
+    const optedIn = form.get("allowSource") === "yes" && !privacySignal(request.headers);
+    const source = optedIn ? signupSource(request) : null;
     try {
       // The API applies the choice only when this call creates the account; an existing account's stored choice is
       // never changed by signing in, whatever the box says.
@@ -77,8 +80,8 @@ export async function action({ request }: Route.ActionArgs) {
         method: "POST",
         anonymous: true,
         // SPEC 23: where this person first came from (wm_src), counted only when this call creates the account.
-        body: { email, code, updates_opt_in: optIn, ...(attempt ? { attempt_id: attempt } : {}), ...(signupSource(request) ? { src: signupSource(request) } : {}) },
-        ref: cleanRef(form.get("ref")),
+        body: { email, code, updates_opt_in: optIn, ...(attempt ? { attempt_id: attempt } : {}), ...(source ? { src: source } : {}) },
+        ref: optedIn ? cleanRef(form.get("ref")) : null,
       });
       const headers = new Headers();
       headers.append("set-cookie", sessionCookie(request, res.token));
@@ -130,7 +133,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const verifying = isVerifyNav && (submitting || (nav.state === "loading" && nav.location?.pathname !== "/login"));
   const sending = submitting && !isVerifyNav;
   // An explicit action: left implicit, the server and the browser encode ?next= differently and hydration complains.
-  const action = `/login?next=${encodeURIComponent(next)}`;
+  // This page is shown once OAuth pages were asked; the loader reruns here after each post, so without this marker it asks again and loses the code step.
+  const action = `/login?next=${encodeURIComponent(next)}&wm_mcp=0`;
   const onCode = result?.step === "code";
   // From a claim link: the list waits on the other side of sign-in. From a start action: a new list does.
   const claiming = next === "/claim";
@@ -155,7 +159,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
               </p>
             )}
             <input type="hidden" name="intent" value="verify" />
-            <RefField />
+            <RefField signUp />
             <input type="hidden" name="email" value={result.email} />
             <input type="hidden" name="next" value={next} />
             {result.optIn && <input type="hidden" name="updates_opt_in" value="on" />}
@@ -215,10 +219,9 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** The wm_src cookie (a tag or a referring host, set by the Worker on the first visit), when it is plain. */
+/** First opted-in sign-up source, limited to a plain tag or hostname. */
 function signupSource(request: Request): string | null {
-  const m = /(?:^|;\s*)wm_src=([^;]+)/.exec(request.headers.get("cookie") ?? "");
-  const v = m ? decodeURIComponent(m[1]) : null;
+  const v = readCookie(request, "wm_src");
   return v && /^[a-z0-9_.-]{1,64}$/.test(v) ? v : null;
 }
 

@@ -47,7 +47,7 @@ export default {
     },
     tasks: {
       format: "tasks",
-      title: "Homelab: standing jobs",
+      title: "Regular checks for my home server",
       look: "today",
       items: [
         {
@@ -57,7 +57,7 @@ export default {
           updates: [{ title: "6 of 7 backups completed", body: "The photo library job stopped at 82% when the disk filled up. Old snapshots older than 90 days would free about 300 GB.", by: "OpenClaw" }],
         },
         { want: "Renew the home domain before it lapses", dueInDays: 5, updates: [{ title: "Renewal is $14.99 for one year", body: "Auto-renew is off on the registrar account; this one needs you to log in.", links: ["https://example.com/registrar/renew"], by: "OpenClaw" }] },
-        { want: "Prune container images unused for 30 days", status: "done", doneNote: "Freed 41 GB. Kept the two images pinned in the compose file." },
+        { want: "Remove container images I haven’t used in 30 days", status: "done", doneNote: "Freed 41 GB. Kept the two images pinned in the compose file." },
         { want: "Move the media server to the new mini PC" },
       ],
     },

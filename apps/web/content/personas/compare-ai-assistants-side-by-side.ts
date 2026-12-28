@@ -9,7 +9,7 @@ export default {
   description:
     "Ask Claude, ChatGPT, Grok and Gemini the same thing. Each answer lands on one list with the assistant's name on it, so you can see who found the better one.",
   h1: "Ask them all, compare on one page",
-  intro: "Give the same want to every assistant you use. Their finds and answers land side by side, each tagged with who posted it, and you pick the winner.",
+  intro: "Ask each assistant to find a backpack that fits under an airplane seat. Save their picks on one list so you can compare prices and sizes.",
   label: "Comparing AI assistants",
   card: "Every assistant's answer, side by side",
   index: true,
@@ -57,7 +57,7 @@ export default {
           claimedBy: "Gemini",
           updates: [{ title: "Three of four have posted", body: "Still working on it; it asked whether 'under the seat' is a must-have.", by: "Gemini" }],
         },
-        { want: "Measure the under-seat space on the airline's site and add it to the want", dueInDays: 3 },
+        { want: "Look up the airline’s size limit and add it to the backpack request", dueInDays: 3 },
         { want: "Re-run the grinder request on the new models", status: "done", doneNote: "Same top two as last time; only the prices moved." },
         { want: "Write up which assistant did best on each request" },
       ],

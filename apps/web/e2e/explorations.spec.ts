@@ -138,8 +138,11 @@ test("a frame that has not drawn says so in words, offers a link after eight sec
     await gate;
     await route.continue();
   });
-  // The page's own clock, so its eight seconds can be jumped rather than waited.
-  await page.clock.install();
+  // Freeze before navigating. Loading the rest of the page on CI can otherwise
+  // consume the gap between the seven- and eight-second assertions below.
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 60_000);
   await page.goto(ESSAY);
   // In the grid of eight tops, each name is above its frame, so it cannot read as the heading of the frame below.
   const glance = page.locator("#ex-glance-after").locator("xpath=..");
@@ -148,6 +151,7 @@ test("a frame that has not drawn says so in words, offers a link after eight sec
 
   const box = page.locator("#look-sheet .ex-side:visible .ex-device");
   await box.scrollIntoViewIfNeeded();
+  await expect(box.locator("iframe[data-live][data-drawing]")).toBeAttached();
   const wait = box.locator("[data-wait]");
   // Words in the box, the half-loaded frame out of sight, no link yet; nothing animates.
   await expect(wait).toHaveText("Loading the example…");
@@ -157,13 +161,14 @@ test("a frame that has not drawn says so in words, offers a link after eight sec
   expect(await wait.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   // Still nothing after eight seconds: a plain link to the example on its own, a full touch target.
   const link = wait.getByRole("link", { name: /^Open it on its own/ });
-  await page.clock.fastForward(7_000);
+  await page.clock.fastForward(7_999);
   await expect(wait.getByRole("link")).toHaveCount(0);
-  await page.clock.fastForward(1_100);
+  await page.clock.fastForward(1);
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", `${FRAME}/after/sheet?format=shopping`);
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // Once the page has drawn, the words go and the example shows.
+  await page.clock.resume();
   release();
   await expect(box.locator("iframe")).toBeVisible();
   await expect(wait).toHaveCount(0);

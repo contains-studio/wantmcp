@@ -26,7 +26,8 @@ test("an app takes a plain key; a chat agent, the prompt; a typed name, the key"
   assert.equal(clientKind("Pantry Pal").kind, "app");
 });
 
-test("Cursor keeps its chat setup without appearing in logo rows or agent marks", () => {
+test("Grok Build and previously saved Cursor connections keep their chat setup", () => {
+  assert.equal(clientKind("Grok Build").kind, "chat");
   assert.equal(clientKind("Cursor").kind, "chat");
   assert.equal(agentMark("Cursor"), null);
   assert.ok(!liveBrands(true).some((brand) => brand.id === "cursor"));

@@ -10,6 +10,6 @@ export const SCHEDULERS: Array<[name: string, feature: string, href: string]> = 
   ["Claude", "Scheduled tasks", "https://support.claude.com/en/articles/13854387-schedule-recurring-tasks-in-claude-cowork"],
   ["Claude Code", "Scheduled tasks", "https://code.claude.com/docs/en/routines"],
   ["Codex", "Scheduled tasks in the desktop app", "https://learn.chatgpt.com/docs/automations"],
-  ["Cursor", "Automations", "https://cursor.com/docs/cloud-agent/automations"],
+  ["Grok Build", "Automations", "https://docs.grok.com/build/agents-window/cloud-agent/automations"],
   ["Grok Bot", "Routines", "https://docs.x.ai/grok-bot/skills-routines-and-automations"],
 ];

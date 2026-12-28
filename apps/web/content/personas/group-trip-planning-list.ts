@@ -16,7 +16,7 @@ export default {
     shopping: {
       format: "shopping",
       title: "Lake weekend: where to stay and what to rent",
-      description: "Eight people, three nights in June. Options only; whoever books, books.",
+      description: "Eight people, three nights in June. We’ll pick the house together and Priya will book it.",
       look: "sheet",
       items: [
         {

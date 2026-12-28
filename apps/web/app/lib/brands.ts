@@ -98,6 +98,7 @@ export const AGENT_MARKS: Record<string, BrandArtwork> = {
   grok: { light: "/brands/grok-symbol.svg", monochrome: true, tapered: true },
   muse: { light: "/brands/muse-mark.svg" },
   gemini: { light: "/brands/gemini-sparkle.svg" },
+  "gemini cli": { light: "/brands/gemini-sparkle.svg" },
   hermes: HERMES,
   "hermes agent": HERMES,
   hark: { light: "/brands/hark-on-light.svg", dark: "/brands/hark-on-dark.svg", width: 811, height: 718 },
@@ -117,7 +118,7 @@ export function clientKind(name: string): { kind: "chat" | "app"; pasteInto?: st
   const n = name.trim().toLowerCase();
   const b = BRANDS.find((x) => x.name.toLowerCase() === n);
   if (b) return { kind: b.kind ?? "chat", pasteInto: b.pasteInto };
-  // Existing Cursor connections still use the chat prompt after its logo was retired.
-  if (n === "cursor" || n in AGENT_MARKS) return { kind: "chat" };
+  // Use the chat prompt for Grok Build and for connections saved under its earlier name.
+  if (n === "grok build" || n === "cursor" || n in AGENT_MARKS) return { kind: "chat" };
   return { kind: "app" };
 }

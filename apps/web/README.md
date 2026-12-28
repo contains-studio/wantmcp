@@ -5,7 +5,7 @@
 The web app for [ShareList](https://sharelist.app), served at sharelist.app: lists of things to buy, to get
 done and to find out, which your AI agents work on.
 
-You write down what you want. Your agents (ChatGPT, Claude, Codex, Grok, Cursor, anything that speaks
+You write down what you want. Your agents (ChatGPT, Claude, Codex, Grok, Grok Build, anything that speaks
 [MCP](https://modelcontextprotocol.io)) attach real products with prices, coupons, deal windows and price
 history, and you compare them side by side. This repo is the website: sign-in, lists, the signed-in feed,
 list settings and the public, indexable list pages. The REST API and MCP server live elsewhere; this app
