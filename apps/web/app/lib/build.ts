@@ -6,12 +6,15 @@
  * the server. From then on:
  *   - internal link clicks become full page loads (not client-side navigations),
  *   - the live poller stops revalidating, and
- *   - the page reloads quietly the next time the tab is focused, unless a form holds unsaved text.
+ *   - the page reloads quietly the next time the tab is focused, unless a form holds unsaved text or the
+ *     page shows something it can't show again (lib/shown-once.ts).
  *
  * React Router also reloads the page itself when a route module fails to import, but it reloads
  * the page you are on, not the one you clicked. `rememberTarget` records where a navigation was
  * going so that reload can carry on to it.
  */
+import { showsOnce } from "./shown-once";
+
 export const BUILD_ID: string = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev";
 export const BUILD_HEADER = "X-Build-Id";
 
@@ -73,9 +76,24 @@ export function forgetTarget() {
   }
 }
 
+type Field = HTMLInputElement | HTMLTextAreaElement;
+/**
+ * Fields the person has typed in whose text React holds in state (controlled): it writes that text into defaultValue too, so
+ * comparing the two misses it. Any other field is left to the comparison, which is even again once its text is saved.
+ */
+const typedIn = new WeakSet<Field>();
+/** Fields seen with text of their own right after typing: not controlled, also when the two are even later. */
+const plain = new WeakSet<Field>();
+
+/** After typing, once React has rendered it. */
+function noteTyped(el: Field) {
+  if (el.value !== el.defaultValue) plain.add(el);
+  else if (!plain.has(el)) typedIn.add(el);
+}
+
 function hasUnsavedInput() {
-  for (const el of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio])")) {
-    if (el.value !== el.defaultValue) return true;
+  for (const el of document.querySelectorAll<Field>("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio])")) {
+    if (el.value !== el.defaultValue || (typedIn.has(el) && el.value !== "")) return true;
   }
   return false;
 }
@@ -103,6 +121,16 @@ export function installBuildGuard() {
   } catch {
     // ignore
   }
+
+  // Only the person's own typing, never a script's. From a timer: React renders at the end of the event.
+  window.addEventListener(
+    "input",
+    (e) => {
+      const el = e.target;
+      if (e.isTrusted && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) setTimeout(() => noteTyped(el), 0);
+    },
+    true,
+  );
 
   // Watch our own responses (data loads, route discovery, the live poll) for a new build.
   const nativeFetch = window.fetch.bind(window);
@@ -143,7 +171,7 @@ export function installBuildGuard() {
   });
 
   const reloadIfQuiet = () => {
-    if (stale && document.visibilityState === "visible" && !hasUnsavedInput()) location.reload();
+    if (stale && document.visibilityState === "visible" && !hasUnsavedInput() && !showsOnce()) location.reload();
   };
   onStale(() => {
     // Wait for the next time the tab is brought back rather than reloading under the reader.

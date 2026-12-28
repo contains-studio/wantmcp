@@ -33,3 +33,13 @@ test("list pages allow OpenFreeMap tiles, blob workers, and blob images without 
   assert.deepEqual(directive(homeCsp, "worker-src"), []);
   assert.deepEqual(directive(homeCsp, "img-src"), ["'self'", "https:", "data:"]);
 });
+
+test("a form may end at the sign-in handoff's own origin, and nothing else in the policy changes for it", () => {
+  const directives = (csp: string) => csp.split(";").map((d) => d.trim());
+  const without = directives(contentSecurityPolicy("abc", true, "'none'", "/claim"));
+  const withOrigin = directives(contentSecurityPolicy("abc", true, "'none'", "/claim", "https://mcp.example"));
+  assert.ok(without.includes("form-action 'self'"));
+  assert.ok(withOrigin.includes("form-action 'self' https://mcp.example"));
+  const others = (all: string[]) => all.filter((d) => !d.startsWith("form-action "));
+  assert.deepEqual(others(withOrigin), others(without));
+});

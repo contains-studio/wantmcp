@@ -9,13 +9,13 @@ import type { ClaimEntry, ClaimItem, ListFormat } from "~/lib/types";
 import { orUnavailable } from "~/lib/degrade.server";
 import { Unavailable } from "~/components/Unavailable";
 import type { Route } from "./+types/claim";
-import { keep, keepAndLand } from "~/lib/claims.server";
+import { keep, keepAndLand, signInToKeep } from "~/lib/claims.server";
 import { lookupClaim } from "~/lib/tokens.server";
 import { getUser } from "~/lib/auth.server";
 import { hoursLeft, inHours, UNCLAIMED_TTL_HOURS } from "~/lib/claims";
 import { PrivateBadge } from "~/components/ListView";
 import { FORMATS } from "~/lib/formats";
-import { assertSameOrigin, claimCookie, getSessionToken } from "~/lib/session.server";
+import { assertSameOrigin, getSessionToken } from "~/lib/session.server";
 
 /**
  * A claim link (SPEC 13.4): a list an agent started for its person, or a list handed over to them.
@@ -49,10 +49,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export async function action({ request, params }: Route.ActionArgs) {
   assertSameOrigin(request);
-  if (!getSessionToken(request)) {
-    // Sign in (or sign up) first; /claim finishes the job with the token from the cookie.
-    throw redirect("/login?next=/claim", { headers: { "Set-Cookie": claimCookie(request, params.token), ...PRIVATE_HEADERS } });
-  }
+  if (!getSessionToken(request)) throw signInToKeep(request, params.token);
   const landed = await keepAndLand(request, params.token, PRIVATE_HEADERS);
   if (landed instanceof Response) throw landed;
   return data({ error: landed.error }, { status: 400, headers: PRIVATE_HEADERS });

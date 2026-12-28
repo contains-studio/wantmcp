@@ -5,12 +5,13 @@ import { siteShareImage } from "~/lib/share-image";
 import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useState } from "react";
 import { AWAY_PROMPT, SCHEDULERS } from "~/lib/schedulers";
-import { data, Form, Link, useFetcher } from "react-router";
+import { data, Form, Link, useActionData, useFetcher } from "react-router";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt, promptFacts } from "~/lib/agent-prompt";
 import { agentsText } from "~/lib/agents-text";
 import { AgentPromptBuilder } from "~/components/AgentPrompt";
 import { api, apiOptional, formError } from "~/lib/api.server";
 import { afterChange } from "~/lib/prg.server";
+import { getUser } from "~/lib/auth.server";
 import { assertSameOrigin, getSessionToken } from "~/lib/session.server";
 import type { AgentInfo, ListSummary } from "~/lib/types";
 import type { Route } from "./+types/connect";
@@ -18,6 +19,7 @@ import { CopyButton } from "~/components/CopyButton";
 import { Time } from "~/components/Time";
 import { apiBaseUrl, mcpUrl, siteOrigin } from "~/lib/config.server";
 import { signinUrl, useRootData } from "~/lib/hooks";
+import { SHOWN_ONCE, useKept } from "~/lib/shown-once";
 import { agentMark, BRANDS, MSGBLAST_WANTS_RELEASED, msgblastNote, type Brand } from "~/lib/brands";
 import { BrandArt, BrandLogo } from "~/components/BrandLogo";
 import { AgentLine } from "~/components/AgentLine";
@@ -26,7 +28,8 @@ import { AgentsSwitch } from "./app";
 
 export async function loader({ request }: Route.LoaderArgs) {
   // Signed in: offer the person's own lists in the agent prompt (so the page is private then).
-  const signedIn = Boolean(getSessionToken(request));
+  // Asked, not read off the cookie: with a session that has ended, "make a list first" would be wrong for most.
+  const signedIn = Boolean(await getUser(request).catch(() => null));
   const [lists, agentKeys] = signedIn
     ? await Promise.all([
         api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
@@ -45,9 +48,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   const app = CLIENTS.some((c) => c.id === asked_app) ? asked_app : null;
   return data(
     { origin: siteOrigin(request), signedIn, lists: mine, agentKeys, selected, forAgents, app },
-    { headers: { "Cache-Control": signedIn ? "private, no-store" : "public, max-age=300, s-maxage=3600", Vary: "Cookie" } },
+    { headers: { "Cache-Control": getSessionToken(request) ? "private, no-store" : "public, max-age=300, s-maxage=3600", Vary: "Cookie" } },
   );
 }
+
+/** `agent`: the name the key form posted, so the answer shows in that form and no other. `listId`: the list picked in it, kept after an error. */
+type KeyAnswer = { ok?: boolean; intent: "create-key"; agent: string; listId?: string; key?: string; listUrl?: string; error?: string };
 
 /** "Create a key for <app>": a write key for one list, made with the person's session; or remove an account agent key. */
 export async function action({ request }: Route.ActionArgs) {
@@ -59,20 +65,21 @@ export async function action({ request }: Route.ActionArgs) {
       await api(request, `/me/agent-keys/${encodeURIComponent(String(form.get("agent_id") ?? ""))}`, { method: "DELETE" });
       return afterChange(request, { ok: true, intent });
     } catch (err) {
-      return data(formError(err), 400);
+      return data({ intent, ...formError(err) }, 400);
     }
   }
-  if (intent !== "create-key") return data({ error: "Unknown action" }, 400);
+  if (intent !== "create-key") return data({ intent, error: "Unknown action" }, 400);
   const listId = String(form.get("list_id") ?? "");
+  const agent = String(form.get("agent_name") ?? "").slice(0, 60);
   try {
     const res = await api<{ key: string }>(request, `/lists/${encodeURIComponent(listId)}/keys`, {
       method: "POST",
-      body: { agent_name: String(form.get("agent_name") ?? "").slice(0, 60) },
+      body: { agent_name: agent },
     });
     const list = await api<ListSummary>(request, `/lists/${encodeURIComponent(listId)}`);
-    return data({ ok: true, key: res.key, listUrl: list.url }, { headers: { "Cache-Control": "no-store" } });
+    return data({ ok: true, intent, agent, key: res.key, listUrl: list.url } satisfies KeyAnswer, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
-    return data(formError(err), 400);
+    return data({ intent, agent, listId, ...formError(err) } satisfies KeyAnswer, 400);
   }
 }
 
@@ -103,6 +110,8 @@ type Client = {
   more?: (ctx: Ctx) => React.ReactNode;
   /** The steps end with their own "Then" (an app where you act rather than say something): no "Then say" box. */
   ownThen?: boolean;
+  /** Its key form is in `more`: that opens when the form comes back as a page with its answer. */
+  keyInMore?: boolean;
   /** "So it remembers next time": our skill's install command (coding agents), its ZIP (Claude apps), or a line for the app's memory (chat apps). */
   remember?: "command" | "zip" | "memory";
 };
@@ -118,18 +127,50 @@ function UrlCopy({ mcp }: { mcp: string }) {
 }
 
 /**
+ * The answer the browser's own post of a key form brought back (before JavaScript has loaded, or without it), if there is
+ * one. Read once, in Connect, and passed down in Ctx: the form that shows a key and the fold around it must not disagree.
+ */
+function usePostedKey(): KeyAnswer | undefined {
+  const posted = useActionData() as KeyAnswer | undefined;
+  const answer = posted?.intent === "create-key" ? posted : undefined;
+  return useKept(answer?.key ? answer : undefined) ?? answer;
+}
+
+/** Where a key form is on the page. Only the chosen app's steps are shown, and each app has at most one. */
+const KEY_FORM = "app-key";
+
+/**
+ * A key form's state, for one agent. The answer is the fetcher's, or without JavaScript the page's own; either way only
+ * the one for this agent: React keeps the same form when the person switches between two apps with alike steps, and one
+ * app's key must not show as the other's. `action` names the app and the form, so a page that comes back is on both.
+ */
+function useKeyForm(ctx: Ctx, agent: string, app: string) {
+  const fetcher = useFetcher<KeyAnswer>();
+  const mine = ctx.posted?.agent === agent ? ctx.posted : undefined;
+  const answer = fetcher.data?.agent === agent ? fetcher.data : mine;
+  const kept = ctx.lists.find((l) => l.id === mine?.listId)?.id;
+  const [listId, setListId] = useState(kept ?? ctx.selected ?? ctx.lists[0]?.id ?? "");
+  return {
+    fetcher,
+    listId,
+    setListId,
+    action: `/connect?${new URLSearchParams({ app: appSlug(app), ...(listId ? { list: listId } : {}) })}#${KEY_FORM}`,
+    made: answer?.ok && answer.key ? { key: answer.key, listUrl: answer.listUrl ?? "" } : null,
+    error: answer?.error,
+  };
+}
+
+/**
  * The prompt for apps that need a write key. Signed in: "Create a key for <app>" makes one for the chosen list (the call
  * list settings uses) and fills it in, shown once, leaving only through Copy. Signed out: the placeholders, and a way to
  * sign in to fill them.
  */
 function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }) {
-  const fetcher = useFetcher<{ ok?: boolean; key?: string; listUrl?: string; error?: string }>();
-  const [listId, setListId] = useState(ctx.selected ?? ctx.lists[0]?.id ?? "");
-  const made = fetcher.data?.ok && fetcher.data.key ? fetcher.data : null;
+  const { fetcher, listId, setListId, action, made, error } = useKeyForm(ctx, agent, app);
   if (made) {
-    const text = fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl: ctx.mcp, listUrl: made.listUrl ?? "", key: made.key });
+    const text = fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl: ctx.mcp, listUrl: made.listUrl, key: made.key });
     return (
-      <div className="grid gap-2">
+      <div className="grid gap-2" id={KEY_FORM} {...SHOWN_ONCE}>
         <pre className="codeblock text-[0.78rem]" tabIndex={0} role="region" aria-label={`Prompt for ${agent}, with your new key`}>
           {text}
         </pre>
@@ -176,7 +217,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
     );
   }
   return (
-    <fetcher.Form method="post" className="grid gap-2">
+    <fetcher.Form method="post" action={action} id={KEY_FORM} className="grid gap-2">
       <input type="hidden" name="intent" value="create-key" />
       <input type="hidden" name="agent_name" value={agent} />
       {ctx.lists.length > 1 ? (
@@ -196,9 +237,9 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
       <button className="btn btn-want btn-sm w-fit" disabled={fetcher.state !== "idle"}>
         {fetcher.state !== "idle" ? "Creating…" : `Create a key for ${agent}`}
       </button>
-      {fetcher.data?.error && (
+      {error && (
         <p className="form-error" role="alert">
-          {fetcher.data.error}
+          {error}
         </p>
       )}
     </fetcher.Form>
@@ -244,17 +285,15 @@ function Shot({ src, width, height, alt, caption, narrow = false }: { src: strin
   );
 }
 
-type Ctx = { mcp: string; origin: string; signedIn: boolean; lists: MyList[]; selected: string | null };
+type Ctx = { mcp: string; origin: string; signedIn: boolean; lists: MyList[]; selected: string | null; posted?: KeyAnswer };
 type MyList = { id: string; title: string; url: string; shared: boolean; format?: string };
 
 /** Inline key generator for Wabi's Custom MCP API key field. */
 function WabiKeyBox({ ctx }: { ctx: Ctx }) {
-  const fetcher = useFetcher<{ ok?: boolean; key?: string; listUrl?: string; error?: string }>();
-  const [listId, setListId] = useState(ctx.selected ?? ctx.lists[0]?.id ?? "");
-  const made = fetcher.data?.ok && fetcher.data.key ? fetcher.data : null;
-  if (made && made.key) {
+  const { fetcher, listId, setListId, action, made, error } = useKeyForm(ctx, "Wabi", "wabi");
+  if (made) {
     return (
-      <div className="mt-2 grid gap-2">
+      <div className="mt-2 grid gap-2" id={KEY_FORM} {...SHOWN_ONCE}>
         <span className="flex items-stretch gap-2">
           <code className="input flex min-w-0 flex-1 items-center break-all py-2 font-mono text-[0.8rem]" aria-label="Wabi key">
             {made.key}
@@ -286,7 +325,7 @@ function WabiKeyBox({ ctx }: { ctx: Ctx }) {
     );
   }
   return (
-    <fetcher.Form method="post" className="mt-2 grid gap-2">
+    <fetcher.Form method="post" action={action} id={KEY_FORM} className="mt-2 grid gap-2">
       <input type="hidden" name="intent" value="create-key" />
       <input type="hidden" name="agent_name" value="Wabi" />
       {ctx.lists.length > 1 ? (
@@ -306,9 +345,9 @@ function WabiKeyBox({ ctx }: { ctx: Ctx }) {
       <button className="btn btn-want btn-sm w-fit" disabled={fetcher.state !== "idle"}>
         {fetcher.state !== "idle" ? "Creating…" : "Create a Wabi key"}
       </button>
-      {fetcher.data?.error && (
+      {error && (
         <p className="form-error" role="alert">
-          {fetcher.data.error}
+          {error}
         </p>
       )}
     </fetcher.Form>
@@ -372,6 +411,7 @@ const CLIENT_STEPS = {
   },
   "muse": {
     ownThen: true,
+    keyInMore: true,
     steps: () => <p>{CONNECTIONS.muse.setup}</p>,
     more: (c) => (
       <>
@@ -566,6 +606,7 @@ const CLIENT_STEPS = {
   },
   "hark": {
     ownThen: true,
+    keyInMore: true,
     steps: () => <p>{CONNECTIONS.hark.setup}</p>,
     more: (c) => (
       <>
@@ -576,6 +617,7 @@ const CLIENT_STEPS = {
   },
   "instinct": {
     ownThen: true,
+    keyInMore: true,
     steps: () => <p>{CONNECTIONS.instinct.setup}</p>,
     more: (c) => (
       <>
@@ -745,8 +787,10 @@ const ASKS: Array<[string, string]> = [
 export default function Connect({ loaderData, actionData }: Route.ComponentProps) {
   const { mcpUrl, user } = useRootData();
   const showSignedIn = loaderData.signedIn && Boolean(user);
-  const removeError = actionData && "error" in actionData ? actionData.error : undefined;
+  // A key form shows its own error (useKeyForm).
+  const removeError = actionData && "error" in actionData && actionData.intent !== "create-key" ? actionData.error : undefined;
   const app = useChosenApp(loaderData.app);
+  const posted = usePostedKey();
   return (
     <div className="wrap grid gap-12 pt-10 sm:pt-14">
       <header className="book-panel book-mint setup-cover">
@@ -777,7 +821,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
 
       <AppPicker
         app={app}
-        ctx={{ mcp: mcpUrl, origin: loaderData.origin, signedIn: loaderData.signedIn, lists: loaderData.lists, selected: loaderData.selected }}
+        ctx={{ mcp: mcpUrl, origin: loaderData.origin, signedIn: loaderData.signedIn, lists: loaderData.lists, selected: loaderData.selected, posted }}
         listParam={loaderData.selected}
       />
 
@@ -1007,7 +1051,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
           )}
           {c.remember && <RemembersNextTime kind={c.remember} app={c.id === "other" ? "your agent" : c.name} />}
           {c.more && (
-            <details className="group">
+            <details className="group" open={!!c.keyInMore && ctx.posted?.agent === c.name}>
               <SummaryArrow>Details and troubleshooting</SummaryArrow>
               <div className="mt-4 grid gap-4 text-[0.92rem] text-ink-2">
                 {c.more?.(ctx)}

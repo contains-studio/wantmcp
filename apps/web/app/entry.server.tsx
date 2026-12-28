@@ -1,5 +1,7 @@
 import { contentSecurityPolicy } from "./lib/csp";
 import { frameAncestors } from "./lib/exhibits";
+import { isPluginWorkspace } from "./lib/workspace.server";
+import { signinHandoffOrigin } from "./lib/config.server";
 import type { EntryContext, RouterContextProvider } from "react-router";
 import { NonceContext } from "./lib/nonce";
 import { ServerRouter } from "react-router";
@@ -14,6 +16,12 @@ function makeNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
+function policyFor(request: Request, nonce: string): string {
+  const url = new URL(request.url);
+  // The plugin workspace has its own sign-in and never hands off (routes/login.tsx), so its forms stay on this site.
+  const handoff = isPluginWorkspace(url) ? null : signinHandoffOrigin();
+  return contentSecurityPolicy(nonce, url.protocol === "https:", frameAncestors(url.pathname), url.pathname, handoff);
+}
 
 export default async function handleRequest(
   request: Request,
@@ -26,7 +34,7 @@ export default async function handleRequest(
   if (request.method.toUpperCase() === "HEAD") {
     // Same headers as GET. No body means no scripts, so the nonce is never used.
     if (!import.meta.env.DEV) {
-      responseHeaders.set("Content-Security-Policy", contentSecurityPolicy(makeNonce(), new URL(request.url).protocol === "https:", frameAncestors(new URL(request.url).pathname), new URL(request.url).pathname));
+      responseHeaders.set("Content-Security-Policy", policyFor(request, makeNonce()));
     }
     responseHeaders.set("Content-Type", "text/html; charset=utf-8");
     return new Response(null, {
@@ -66,7 +74,7 @@ export default async function handleRequest(
   // The Vite dev server injects un-nonced inline scripts for hot reload, so the policy
   // is only enforced on production builds.
   if (!import.meta.env.DEV) {
-    responseHeaders.set("Content-Security-Policy", contentSecurityPolicy(nonce, new URL(request.url).protocol === "https:", frameAncestors(new URL(request.url).pathname), new URL(request.url).pathname));
+    responseHeaders.set("Content-Security-Policy", policyFor(request, nonce));
   }
   return new Response(body, {
     headers: responseHeaders,

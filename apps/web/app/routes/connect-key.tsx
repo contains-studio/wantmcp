@@ -17,6 +17,7 @@ import { getUser } from "~/lib/auth.server";
 import { agentMark, clientKind } from "~/lib/brands";
 import { appLabel, connectKeyPath, listParam } from "~/lib/connect-key";
 import { useRootData } from "~/lib/hooks";
+import { useKept } from "~/lib/shown-once";
 import { assertSameOrigin, clearSessionCookie, getSessionToken } from "~/lib/session.server";
 import type { AgentInfo, ListSummary, Page } from "~/lib/types";
 
@@ -41,16 +42,18 @@ async function myLists(request: Request): Promise<Row[]> {
   return rows.map((l) => ({ id: l.id, title: l.title, url: l.url }));
 }
 
+/** To sign-in and back to this step, rebuilt from the cleaned values only. A cookie the API no longer knows is cleared. */
+function signInFirst(request: Request, app: string | null, asked: string | null): Response {
+  const headers = getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
+  return redirect(`/login?next=${encodeURIComponent(connectKeyPath(app, asked))}`, { headers });
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const app = appLabel(url.searchParams.get("app"));
   const asked = listParam(url.searchParams.get("list"));
   const user = await getUser(request);
-  if (!user) {
-    // Back here after sign-in, rebuilt from the cleaned values only.
-    const headers = getSessionToken(request) ? { "set-cookie": clearSessionCookie(request) } : undefined;
-    throw redirect(`/login?next=${encodeURIComponent(connectKeyPath(app, asked))}`, { headers });
-  }
+  if (!user) throw signInFirst(request, app, asked);
   const lists = await myLists(request);
   // A list id that isn't one of theirs is ignored: the picker shows instead.
   const list = asked ? (lists.find((l) => l.id === asked) ?? null) : null;
@@ -65,6 +68,13 @@ export async function action({ request }: Route.ActionArgs) {
   const app = appLabel(url.searchParams.get("app"));
   const form = await request.formData();
   const s = (k: string) => String(form.get(k) ?? "").trim();
+  try {
+    // The session can end while the step is open.
+    if (!(await getUser(request))) throw signInFirst(request, app, listParam(url.searchParams.get("list")));
+  } catch (err) {
+    // The API can't say just now: under the field, as for any other failure (formError throws the redirect on).
+    return data({ intent: s("intent") === "new-list" ? "new-list" : "create-key", ...formError(err) } satisfies ActionResult, { status: 400, headers: HEADERS });
+  }
   if (s("intent") === "new-list") {
     const title = s("title");
     if (!title) return data({ intent: "new-list", error: "Give the list a title" } satisfies ActionResult, { status: 400, headers: HEADERS });
@@ -80,9 +90,9 @@ export async function action({ request }: Route.ActionArgs) {
   const name = app ?? appLabel(s("app_name"));
   if (!name) return data({ intent: "create-key", error: "Give the app a name: letters, digits, spaces, dots, dashes" } satisfies ActionResult, { status: 400, headers: HEADERS });
   const listId = listParam(s("list_id"));
-  const list = listId ? (await myLists(request)).find((l) => l.id === listId) : undefined;
-  if (!list) return data({ intent: "create-key", error: "Pick a list" } satisfies ActionResult, { status: 400, headers: HEADERS });
   try {
+    const list = listId ? (await myLists(request)).find((l) => l.id === listId) : undefined;
+    if (!list) return data({ intent: "create-key", error: "Pick a list" } satisfies ActionResult, { status: 400, headers: HEADERS });
     const res = await api<{ agent: AgentInfo; key: string }>(request, `/lists/${list.id}/keys`, { method: "POST", body: { agent_name: name } });
     return data({ intent: "create-key", key: res.key, agent: { id: res.agent.id, name: res.agent.name }, list } satisfies ActionResult, { headers: HEADERS });
   } catch (err) {
@@ -154,7 +164,8 @@ function MakeKey({ app, who, list, lists, asked }: { app: string | null; who: st
   const fetcher = useFetcher<ActionResult>({ key: "connect-key" });
   // Without JavaScript the form posts as a page: its answer is the page's action data.
   const posted = useActionData<ActionResult>();
-  const answer = fetcher.data ?? posted;
+  const kept = useKept(posted?.intent === "create-key" && posted.key ? posted : undefined);
+  const answer = fetcher.data ?? kept ?? posted;
   const result = answer?.intent === "create-key" ? answer : undefined;
   const [picked, setPicked] = useState(list?.id ?? lists[0]?.id ?? "");
   const [typed, setTyped] = useState("");

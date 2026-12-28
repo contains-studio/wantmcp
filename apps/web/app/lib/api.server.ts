@@ -4,12 +4,15 @@ import { clearSessionCookie, getSessionToken } from "./session.server";
 import type { ApiError as ApiErrorBody, ErrorCode } from "./types";
 import { errorLine } from "./telemetry";
 import { currentTrace } from "./trace.server";
+import { returnAddress } from "./url";
 
 export class ApiError extends Error {
   status: number;
   /** An ErrorCode, or a newer code such as `email_unavailable`, or `network` / `internal`. */
   code: ErrorCode | "network" | "internal" | (string & {});
   details?: unknown;
+  /** On a 401 to a call made as the person: where to come back to after signing in (formError uses it). */
+  signInNext?: string;
   constructor(status: number, code: ApiError["code"], message: string, details?: unknown) {
     super(message);
     this.status = status;
@@ -28,6 +31,8 @@ interface ApiInit {
   token?: string | null;
   /** Send no credential even if signed in. */
   anonymous?: boolean;
+  /** Set by api() itself, when it asks again without the session: where that 401 comes back to. */
+  signInNext?: string;
   /** Read response headers (e.g. local-dev-only headers). */
   onHeaders?: (headers: Headers) => void;
   /** A source tag (`?ref=`), sent as X-Want-Ref; the API trusts it only beside the proxy secret. */
@@ -123,11 +128,11 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
   // public pages: retry reads anonymously. The root loader clears the dead cookie.
   const cookieToken = !init.anonymous && init.token === undefined && token;
   if (res.status === 401 && cookieToken && (init.method ?? "GET") === "GET") {
-    return api<T>(request, path, { ...init, anonymous: true });
+    return api<T>(request, path, { ...init, anonymous: true, signInNext: returnAddress(request) });
   }
   // The session ended mid-action (bug audit, 27 Nov 2026): sign in again and come back to the page the person was on,
   // not /app. For an action that's the page that posted (same site only), else the action's own address.
-  if (res.status === 401 && cookieToken) throw redirect(`/login?next=${encodeURIComponent(backTo(request))}`);
+  if (res.status === 401 && cookieToken) throw redirect(`/login?next=${encodeURIComponent(returnAddress(request))}`);
   init.onHeaders?.(res.headers);
   if (!res.ok && res.status !== 401) {
     // One line per upstream failure, with the API's own request id so the two logs can be joined.
@@ -150,7 +155,11 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
   }
   if (!res.ok) {
     const err = (data as ApiErrorBody | null)?.error;
-    throw new ApiError(res.status, (err?.code as string | undefined) ?? "internal", err?.message ?? `API error ${res.status}`, err?.details);
+    const failure = new ApiError(res.status, (err?.code as string | undefined) ?? "internal", err?.message ?? `API error ${res.status}`, err?.details);
+    // The cookie has gone too, so there was no session to send: the same way back as above. Left on the error, not thrown
+    // as a redirect, because some callers answer a 401 themselves.
+    if (res.status === 401) failure.signInNext = init.signInNext ?? (init.anonymous || init.token !== undefined ? undefined : returnAddress(request));
+    throw failure;
   }
   return data as T;
 }
@@ -184,7 +193,7 @@ export function rethrowStarterRedirect(error: unknown, request: Request, next: s
 /** Turn an ApiError into something a form can show; rethrow anything else. */
 export function formError(err: unknown): { error: string; code?: string; details?: unknown } {
   if (err instanceof ApiError) {
-    if (err.status === 401) throw redirect("/login");
+    if (err.status === 401) throw redirect(err.signInNext ? `/login?next=${encodeURIComponent(err.signInNext)}` : "/login");
     return { error: friendlyError(err), code: err.code, details: err.details };
   }
   // fetch itself failed (offline, DNS, a dropped connection): say so instead of an error page.
@@ -202,20 +211,4 @@ export function toRouteError(err: unknown): never {
     throw new Response(err.message, { status: err.status >= 500 ? 503 : err.status });
   }
   throw err;
-}
-
-/** Where to come back to after signing in again: the referring page for a post from this site, else this address. */
-function backTo(request: Request): string {
-  const here = new URL(request.url);
-  const ref = request.headers.get("referer");
-  if (request.method !== "GET" && ref) {
-    try {
-      const r = new URL(ref);
-      if (r.origin === here.origin) return r.pathname + r.search;
-    } catch {
-      // not a URL: fall through
-    }
-  }
-  here.searchParams.delete("index");
-  return here.pathname.replace(/\.data$/, "") + here.search;
 }

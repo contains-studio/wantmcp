@@ -5,20 +5,24 @@ import { StickerHeading } from "~/components/Sticker";
  * no account created). `about` is the page the person came from (the footer link passes it), never a token or id.
  */
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, redirect, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 import { CopyButton } from "~/components/CopyButton";
 import { siteOrigin } from "~/lib/config.server";
 import type { Route } from "./+types/feedback";
 import { api, ApiError, formError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
 import { INVALID_EMAIL } from "~/lib/errors";
+import { useKept } from "~/lib/shown-once";
 import { FEEDBACK_ID, FEEDBACK_KINDS, FEEDBACK_LIMITS, feedbackAbout } from "~/lib/feedback";
 import {
   assertSameOrigin,
+  clearCodeStepCookie,
   clearFeedbackAttemptCookie,
+  codeStepCookie,
   feedbackAttemptCookie,
   feedbackSentCookie,
   getFeedbackAttemptId,
+  readCodeStep,
   readFeedbackSent,
 } from "~/lib/session.server";
 import type { FeedbackInput, FeedbackKind, FeedbackResult, FeedbackStartInput, FeedbackStartResult, FeedbackVerifyInput } from "~/lib/types";
@@ -46,12 +50,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     // The API's own status_url for this report (kept in a cookie across the redirect); built only for older API builds.
     statusUrl: id ? (statusUrlFor(readFeedbackSent(request), id) ?? `${siteOrigin(request)}/feedback/${id}`) : null,
     signedIn,
+    // Somebody's address: headers() above keeps it out of every cache, for the page and for its data alone.
+    waiting: readCodeStep(request, "feedback"),
   };
 }
 
 type ActionResult =
   | { step: "code"; email: string; expiresInMinutes?: number; devCode?: string; error?: string }
-  | { step: "form"; kind?: FeedbackKind; text?: string; expected?: string; email?: string; error: string };
+  | { step: "form"; kind?: FeedbackKind; text?: string; expected?: string; email?: string; error: string; askEmail: boolean };
 
 export async function action({ request }: Route.ActionArgs) {
   assertSameOrigin(request);
@@ -77,6 +83,7 @@ export async function action({ request }: Route.ActionArgs) {
     const id = FEEDBACK_ID.test(result?.id ?? "") ? result.id : null;
     const headers = new Headers();
     headers.append("Set-Cookie", clearFeedbackAttemptCookie(request));
+    headers.append("Set-Cookie", clearCodeStepCookie(request, "feedback"));
     if (result?.status_url) headers.append("Set-Cookie", feedbackSentCookie(request, result.status_url));
     throw redirect(`/feedback?sent=${id ?? "1"}`, { headers });
   }
@@ -87,11 +94,17 @@ export async function action({ request }: Route.ActionArgs) {
   const about = feedbackAbout(String(form.get("about") ?? ""));
   const email = String(form.get("email") ?? "").trim();
 
+  // Whether the form needs its email field: it had one, or the session has ended since the page was loaded (below).
+  let askEmail = form.has("email");
+  // No code went out: the form shows, and a reload mustn't bring back the step for an earlier one.
+  const refused = (error: string, status: number) =>
+    data<ActionResult>({ step: "form", kind, text, expected, email, error, askEmail }, { status, headers: { "Set-Cookie": clearCodeStepCookie(request, "feedback") } });
+
   if (!FEEDBACK_KINDS.some((k) => k.kind === kind)) {
-    return data<ActionResult>({ step: "form", text, expected, email, error: "Pick one of the three." }, 400);
+    return data<ActionResult>({ step: "form", text, expected, email, error: "Pick one of the three.", askEmail }, { status: 400, headers: { "Set-Cookie": clearCodeStepCookie(request, "feedback") } });
   }
   if (!text) {
-    return data<ActionResult>({ step: "form", kind, text, expected, email, error: kind === "request" ? "Say what you'd like it to do." : "Say what happened." }, 400);
+    return refused(kind === "request" ? "Say what you'd like it to do." : "Say what happened.", 400);
   }
 
   const user = await getUser(request);
@@ -102,9 +115,9 @@ export async function action({ request }: Route.ActionArgs) {
       result = await api<FeedbackResult>(request, "/feedback", { method: "POST", body });
     } catch (err) {
       // The limit is the server's own sentence (SPEC 16.3), as are its validation messages.
-      if (err instanceof ApiError && err.code === "rate_limited") return data<ActionResult>({ step: "form", kind, text, expected, email, error: err.message }, 429);
+      if (err instanceof ApiError && err.code === "rate_limited") return refused(err.message, 429);
       if (err instanceof ApiError || err instanceof TypeError) {
-        return data<ActionResult>({ step: "form", kind, text, expected, email, error: formError(err).error }, err instanceof ApiError ? err.status : 503);
+        return refused(formError(err).error, err instanceof ApiError ? err.status : 503);
       }
       throw err;
     }
@@ -112,8 +125,12 @@ export async function action({ request }: Route.ActionArgs) {
     throw redirect(`/feedback?sent=${id ?? "1"}`, result?.status_url ? { headers: { "Set-Cookie": feedbackSentCookie(request, result.status_url) } } : undefined);
   }
 
+  if (!askEmail) {
+    askEmail = true;
+    return refused("You're signed out. Add your email and we'll send you a code.", 400);
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    return data<ActionResult>({ step: "form", kind, text, expected, email, error: INVALID_EMAIL }, 400);
+    return refused(INVALID_EMAIL, 400);
   }
   const body: FeedbackStartInput = { kind, text, ...(expected ? { expected } : {}), ...(about ? { about } : {}), email };
   let devCode: string | undefined;
@@ -128,14 +145,16 @@ export async function action({ request }: Route.ActionArgs) {
       },
     });
   } catch (err) {
-    if (err instanceof ApiError && err.code === "rate_limited") return data<ActionResult>({ step: "form", kind, text, expected, email, error: err.message }, 429);
+    if (err instanceof ApiError && err.code === "rate_limited") return refused(err.message, 429);
     if (err instanceof ApiError || err instanceof TypeError) {
-      return data<ActionResult>({ step: "form", kind, text, expected, email, error: formError(err).error }, err instanceof ApiError ? err.status : 503);
+      return refused(formError(err).error, err instanceof ApiError ? err.status : 503);
     }
     throw err;
   }
   const payload: ActionResult = { step: "code", email, expiresInMinutes: res?.expires_in_minutes ?? 10, devCode };
-  return res?.attempt_id ? data<ActionResult>(payload, { headers: { "Set-Cookie": feedbackAttemptCookie(request, res.attempt_id) } }) : payload;
+  const headers = new Headers({ "Set-Cookie": codeStepCookie(request, "feedback", email) });
+  if (res?.attempt_id) headers.append("Set-Cookie", feedbackAttemptCookie(request, res.attempt_id));
+  return data<ActionResult>(payload, { headers });
 }
 
 /** The cookie's status_url, if it is an https (or local http) link to this very report. */
@@ -153,7 +172,22 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
   const { about, sent, statusUrl, signedIn } = loaderData;
   const nav = useNavigation();
   const busy = nav.state === "submitting";
-  const formState = actionData?.step === "form" ? actionData : null;
+  // Until the code step (or a signed-in person's thanks) is there: through the post and the page data loaded after it.
+  const sending = nav.state !== "idle" && !!nav.formData && nav.formData.get("intent") !== "verify";
+  const [params] = useSearchParams();
+  // The answer to the post just made, kept when React Router drops it.
+  const answer = useKept(actionData as ActionResult | undefined);
+  // The code step: that answer, or without one (a reload) the step the cookie remembers. React Router has the answer a
+  // request before the address changes: until then the step is held back, so whoever sees it can leave for their mail at
+  // once and find it again. Only then: an answer that came with the page shows at any address (a form from before the
+  // marker was added posts without it).
+  const onItsWay = sending && params.get("step") !== "code";
+  const code: Extract<ActionResult, { step: "code" }> | null = onItsWay ? null : answer ? (answer.step === "code" ? answer : null) : loaderData.waiting;
+  // step=code: a code was asked for from this address, so the loader may show its step again (readCodeStep).
+  const action = `/feedback?${new URLSearchParams({ ...(about ? { from: about } : {}), step: "code" })}`;
+  const formState = answer?.step === "form" ? answer : null;
+  // Signed out since the page was loaded: the action says so (askEmail), or is already sending the code.
+  const askEmail = !signedIn || answer?.step === "code" || !!formState?.askEmail;
   const [kind, setKind] = useState<FeedbackKind | null>(formState?.kind ?? null);
   const [text, setText] = useState(formState?.text ?? "");
   const [expected, setExpected] = useState(formState?.expected ?? "");
@@ -196,27 +230,27 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
     );
   }
 
-  if (actionData?.step === "code") {
+  if (code) {
     return (
       <div className="wrap grid max-w-xl gap-6 py-8 sm:py-14">
         <header className="grid gap-2">
           <StickerHeading sticker="feedback" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Check your email</StickerHeading>
           <p className="text-ink-2">
-            We sent a code to <strong className="break-all text-ink">{actionData.email}</strong>. It works for {actionData.expiresInMinutes ?? 10} minutes. Enter it to send your feedback. It's sent when you've typed all six digits.
+            We sent a code to <strong className="break-all text-ink">{code.email}</strong>. It works for {code.expiresInMinutes ?? 10} minutes. Enter it to send your feedback. It's sent when you've typed all six digits.
           </p>
         </header>
-        {actionData.devCode && (
+        {code.devCode && (
           <p className="chip chip-warn w-fit">
-            Local dev: your code is <code className="font-bold">{actionData.devCode}</code>
+            Local dev: your code is <code className="font-bold">{code.devCode}</code>
           </p>
         )}
-        <Form method="post" key="code" className="grid gap-5">
+        <Form method="post" action={action} key="code" className="grid gap-5">
           <input type="hidden" name="intent" value="verify" />
-          <input type="hidden" name="email" value={actionData.email} />
-          <CodeField result={actionData} busy={busy} />
-          {actionData.error && (
+          <input type="hidden" name="email" value={code.email} />
+          <CodeField result={code} busy={busy} />
+          {code.error && (
             <p id="code-error" role="alert" className="form-error">
-              {actionData.error}
+              {code.error}
             </p>
           )}
           <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
@@ -239,7 +273,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
         <StickerHeading sticker="feedback" className="text-[2rem] leading-tight font-semibold tracking-[-0.02em] sm:text-[2.4rem]">Feedback</StickerHeading>
         <p className="text-ink-2">It goes on the list we work from.</p>
       </header>
-      <Form method="post" className="grid gap-5">
+      <Form method="post" action={action} className="grid gap-5">
         {about && <input type="hidden" name="about" value={about} />}
         <fieldset className="grid gap-2">
           <legend className="sr-only">What kind of feedback?</legend>
@@ -282,7 +316,7 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
             />
           </label>
         )}
-        {!signedIn && (
+        {askEmail && (
           <div className="field">
             <label htmlFor="feedback-email" className="label">
               Email
@@ -308,8 +342,8 @@ export default function Feedback({ loaderData, actionData }: Route.ComponentProp
             {error}
           </p>
         )}
-        <button className="btn btn-want w-full sm:w-fit" disabled={busy}>
-          {signedIn ? (busy ? "Sending…" : "Send") : busy ? "Sending code…" : "Send code"}
+        <button className="btn btn-want w-full sm:w-fit" disabled={sending}>
+          {!askEmail ? (sending ? "Sending…" : "Send") : sending ? "Sending code…" : "Send code"}
         </button>
       </Form>
     </div>
