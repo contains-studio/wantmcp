@@ -6,7 +6,9 @@ import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, works
 import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
 import { errorLine, newRef } from "../app/lib/telemetry";
 import { requestTrace } from "../app/lib/trace.server";
-import { recordVisit, sourceCookie, visitFor } from "../app/lib/visits.server";
+import { recordVisit, visitFor } from "../app/lib/visits.server";
+import { SOURCE_PREFERENCE } from "../app/lib/visits";
+import { sourcePreference } from "../app/lib/source-cookie";
 
 const requestHandler = createRequestHandler(() => import("virtual:react-router/server-build"), import.meta.env.MODE);
 
@@ -80,6 +82,9 @@ export default {
       return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
     }
     if (url.pathname === GUIDE_FRAME) return guideFrame(request, guideTagFor(request));
+    if (url.pathname === SOURCE_PREFERENCE) {
+      return sourcePreference(request, !!guideTagFor(request), env.API_BASE_URL === "mock");
+    }
     // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {
       const og = await import("./og");
@@ -137,17 +142,9 @@ export default {
     // Lets an open tab notice it is running an older build than the server (app/lib/build.ts).
     res.headers.set("X-Build-Id", __BUILD_ID__);
     applyCachePolicy(request, url, res);
-    // SPEC 23: count the page view after the response has gone; the first visit from outside notes its source for
-    // sign-up (a response that sets it is never stored by a shared cache).
+    // Aggregate visits set no cookies. Sign-up attribution is a separate choice in the browser.
     const visit = visitFor(request, url, res);
-    if (visit) {
-      ctx.waitUntil(recordVisit(visit));
-      const cookie = sourceCookie(request, url);
-      if (cookie) {
-        res.headers.append("set-cookie", cookie);
-        res.headers.set("cache-control", "private, no-store");
-      }
-    }
+    if (visit) ctx.waitUntil(recordVisit(visit));
     applyWorkspaceHeaders(url, res.headers);
     return res;
   },

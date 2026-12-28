@@ -1,77 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Link, useMatches, useRouteLoaderData } from "react-router";
-import { GUIDE_FRAME, GUIDE_PREF, assistantSource, guideView, isGuideAction, measurement, publicReferrer, type GuideAction, type GuideMode, type GuideView } from "~/lib/guide-analytics";
-
-type Permission = "allow" | "decline" | "ask" | "blocked" | "failed";
-const changed = "sl-guide-choice";
-// A write failure must also stop a previously enabled tag across client-side navigations.
-let failedWrite = false;
-function subscribe(update: () => void) {
-  window.addEventListener(changed, update);
-  window.addEventListener("storage", update);
-  window.addEventListener("pageshow", update);
-  return () => {
-    window.removeEventListener(changed, update);
-    window.removeEventListener("storage", update);
-    window.removeEventListener("pageshow", update);
-  };
-}
-function choice(): Permission {
-  if (failedWrite) return "failed";
-  if (navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return "blocked";
-  try {
-    const value = localStorage.getItem(GUIDE_PREF);
-    return value === "allow" || value === "decline" ? value : "ask";
-  } catch {
-    return "blocked";
-  }
-}
-
-function Consent({ id, permission, settings }: { id: string; permission: Permission | null; settings: boolean }) {
-  const [closed, setClosed] = useState(false);
-  function decide(next: "allow" | "decline") {
-    try {
-      localStorage.setItem(GUIDE_PREF, next);
-    } catch {
-      failedWrite = true;
-      // Removing an old opt-in can still succeed if storage is full.
-      try { localStorage.removeItem(GUIDE_PREF); } catch { /* The tab stays opted out. */ }
-    }
-    if (next === "decline" || failedWrite) {
-      // Delete only our own host-only analytics cookies at the frame's path.
-      try {
-        for (const key of ["slguide_ga", "slguide_ga_" + id.slice(2)]) {
-          document.cookie = `${key}=; Max-Age=0; Path=${GUIDE_FRAME}; SameSite=Strict; Secure`;
-        }
-      } catch { /* Browsers may disallow cookie access. Still notify the page. */ }
-    }
-    window.dispatchEvent(new Event(changed));
-  }
-  if (!settings && (closed || (permission && permission !== "ask" && permission !== "failed"))) return null;
-  const disabled = permission === "blocked" || permission === "failed";
-  return (
-    <aside className={settings ? "my-4 scroll-mt-24" : "cookie-choice"} aria-label="Analytics cookies" id="guide-analytics"
-      data-nosnippet="" hidden={permission === null}>
-      <div className="card grid items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="text-sm leading-normal">
-          {permission === "failed" ? <div role="status">We couldn’t save your choice. Analytics cookies are off on this page. Check your browser’s storage settings before trying again.</div> :
-            permission === "blocked" ? "Your browser’s privacy settings keep analytics cookies off." : settings ?
-            <div role="status" className="font-semibold">Analytics cookies are {permission === "allow" ? "on" : "off"} in this browser.</div> : <>
-            Help us improve the site by saving cookies.{" "}
-            <Link to="/privacy#guide-analytics" className="link" aria-label="Privacy choices">Privacy</Link>
-          </>}
-        </div>
-        {!settings && permission === "failed" && <button type="button" className="btn btn-sm min-h-11" onClick={() => setClosed(true)}>Close</button>}
-        {!disabled && <div className={settings ? "flex flex-wrap gap-2" : "grid grid-cols-2 gap-2"}>
-          <button type="button" className="btn btn-sm min-h-11" onClick={() => decide("decline")} disabled={permission === "decline"}>
-            {settings ? permission === "ask" ? "Keep off" : "Turn off" : "No thanks"}
-          </button>
-          <button type="button" className="btn btn-sm min-h-11" aria-label="Allow analytics cookies" onClick={() => decide("allow")} disabled={permission === "allow"}>Allow</button>
-        </div>}
-      </div>
-    </aside>
-  );
-}
+import { useEffect, useRef } from "react";
+import { useMatches, useRouteLoaderData } from "react-router";
+import { GUIDE_FRAME, assistantSource, guideView, isGuideAction, measurement, publicReferrer, type GuideAction, type GuideMode, type GuideView } from "~/lib/guide-analytics";
+import { choice, saveChoice, useCookieChoice, type CookieChoice } from "~/lib/cookie-choice";
+import { CookiePreferencesButton, CookiePrompt } from "./CookiePreferences";
 
 /** Runs only on opted-in public pages. The child document and its Google tag are discarded on private navigation. */
 function GuideTag({ view }: { view: GuideView }) {
@@ -138,16 +69,27 @@ function GuideTag({ view }: { view: GuideView }) {
   return <iframe ref={frame} title="Public guide analytics" src={GUIDE_FRAME} onLoad={flush} referrerPolicy="no-referrer" hidden aria-hidden="true" />;
 }
 
-export function GuideAnalytics({ settings = false }: { settings?: boolean }) {
+function useCookieControls() {
   const { guideTag } = (useRouteLoaderData("root") ?? {}) as { guideTag?: string };
+  const permission = useCookieChoice();
+  if (!guideTag || !permission) return null;
+  return { permission, onSave: (next: CookieChoice) => saveChoice(guideTag, next) };
+}
+
+export function FooterCookies() {
+  const controls = useCookieControls();
+  return controls && <CookiePreferencesButton className="link footer-link" {...controls} />;
+}
+
+export function GuideAnalytics({ settings = false }: { settings?: boolean }) {
+  const controls = useCookieControls();
   const leaf = useMatches().at(-1);
   const view = leaf && guideView(leaf.id, leaf.loaderData);
-  const preference = useSyncExternalStore(subscribe, choice, () => null);
-  if (!guideTag || (!settings && !view)) return null;
+  if (!controls || (!settings && !view)) return null;
   return (
     <>
-      <Consent id={guideTag} permission={preference} settings={settings} />
-      {!settings && view && preference === "allow" && <GuideTag view={view} />}
+      <CookiePrompt {...controls} settings={settings} />
+      {!settings && view && controls.permission === "allow" && <GuideTag view={view} />}
     </>
   );
 }

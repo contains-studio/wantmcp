@@ -1,38 +1,53 @@
-/**
- * Source tags (`?ref=share`, `?ref=newsletter`): the label from the landing URL is kept for the visit in
- * sessionStorage (no cookie) and sent with sign-up and list creation, so the server can count sign-ups per
- * channel. Only `[a-z0-9-]{1,24}` is ever kept or sent.
- */
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useMatches } from "react-router";
+import { choice, REF_KEY, updateSourceCookie, useCookieChoice } from "./cookie-choice";
+import { guideView, publicReferrer } from "./guide-analytics";
+import { useRootData } from "./hooks";
+import { sourceOf } from "./visits";
 
-const KEY = "wm_ref";
 export const REF_PATTERN = /^[a-z0-9-]{1,24}$/;
 
 export function cleanRef(value: unknown): string | null {
   return typeof value === "string" && REF_PATTERN.test(value) ? value : null;
 }
 
-/** Called once per page load: remembers a valid ?ref= for the rest of the visit. */
+/** A public landing page can remember its referral only after opt-in. Do not save the URL. */
 export function useRememberRef() {
+  const { guideTag } = useRootData();
+  const permission = useCookieChoice();
+  const leaf = useMatches().at(-1);
+  const eligible = !!guideTag && !!leaf && !!guideView(leaf.id, leaf.loaderData);
+  const saved = useRef(false);
   useEffect(() => {
-    try {
-      const ref = cleanRef(new URLSearchParams(window.location.search).get("ref"));
-      if (ref) sessionStorage.setItem(KEY, ref);
-    } catch {
-      // Storage blocked: the visit simply has no tag.
+    if (permission === null) return;
+    if (permission !== "allow") {
+      saved.current = false;
+      try { sessionStorage.removeItem(REF_KEY); } catch { /* Storage may be disabled. */ }
+      return;
     }
-  }, []);
+    if (!eligible || saved.current || choice() !== "allow") return;
+    saved.current = true;
+    const url = new URL(location.href);
+    const tag = cleanRef(url.searchParams.get("ref"));
+    if (tag) {
+      try { sessionStorage.setItem(REF_KEY, tag); } catch { /* No referral for this session. */ }
+    }
+    const src = sourceOf(url, new Headers({ referer: publicReferrer(document.referrer) }));
+    if (src) updateSourceCookie(src);
+  }, [permission, eligible]);
 }
 
-/** A hidden `ref` field for forms that sign people up or create lists. Empty without JavaScript. */
-export function RefField() {
-  const [ref, setRef] = useState("");
-  useEffect(() => {
-    try {
-      setRef(cleanRef(sessionStorage.getItem(KEY)) ?? "");
-    } catch {
-      // ignore
-    }
-  }, []);
-  return <input type="hidden" name="ref" value={ref} />;
+/** Do not attach an old referral to a new account if cookie removal failed offline. */
+export function RefField({ signUp = false }: { signUp?: boolean }) {
+  const { guideTag } = useRootData();
+  const permission = useCookieChoice();
+  if (!guideTag || permission !== "allow") return null;
+  let ref = "";
+  try {
+    ref = cleanRef(sessionStorage.getItem(REF_KEY)) ?? cleanRef(new URLSearchParams(location.search).get("ref")) ?? "";
+  } catch { /* Storage may be disabled. */ }
+  return <>
+    <input type="hidden" name="ref" value={ref} />
+    {signUp && <input type="hidden" name="allowSource" value="yes" />}
+  </>;
 }

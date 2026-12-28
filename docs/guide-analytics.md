@@ -1,6 +1,6 @@
 # Measuring public ShareList guides
 
-Google Analytics 4 is optional. Visitors decide whether to share analytics on the home page, the examples, indexed comparisons and the sharing guides. They can change their choice under [Privacy](https://sharelist.app/privacy#guide-analytics).
+Google Analytics 4 is optional. Visitors can choose **Essentials only** or **Accept all** on the home page, examples, indexed comparisons and sharing guides. **Cookie preferences** in the banner or footer opens the same controls. Visitors can also change their choice under [Privacy](https://sharelist.app/privacy#guide-analytics).
 
 ## Reading the reports
 
@@ -37,6 +37,10 @@ To compare examples, create a free-form exploration with the page path and event
 | Setup app | `setup_app` | App for a marked setup, installation or copy action |
 
 ## Privacy and verification
+
+The browser keeps the existing choice in local storage. The analytics switch starts off for new visitors. Changes only apply on **Save preferences**. Cancel, Escape, the close button and a click outside the panel discard unsaved changes. Other tabs pick up a saved choice through the storage event.
+
+ShareList’s page counts do not need cookies. With permission, a public page can send a short referral tag or a recognized referring host to `POST /cookie-preferences`. The server saves the first one in the HttpOnly cookie `wm_src` for up to 30 days. A short campaign tag can also live in `wm_ref` for the current tab. **Essentials only** clears those values and the two guide cookies. Sign-in requires permission to include a source even if a browser was offline during removal.
 
 The Google script runs in a separate same-origin document at `/telemetry/guides` only after consent. It uses host-only, session-length cookies at that path. The page discards the frame on navigation away from eligible content. ShareList omits list and account data, arbitrary URLs, search text, full referrers and clipboard contents. Global Privacy Control and Do Not Track keep the tag off.
 

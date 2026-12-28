@@ -114,9 +114,9 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
         </li>
       </ul>
 
-      <h2>Cookies</h2>
+      <h2 id="cookies" className="scroll-mt-24">Cookies</h2>
       <p>
-        One cookie keeps you signed in, and preferences remember your display mode, workspace palette and browser icon.{" "}
+        Essential cookies keep you signed in and help protect your account. We also remember settings you choose, like your display mode and browser icon.{" "}
         {guideTag ? "We use no advertising cookies." : "We use no tracking or advertising cookies."}
       </p>
       <p>
@@ -136,8 +136,13 @@ export default function Privacy({ loaderData }: Route.ComponentProps) {
           <p>
             This stays off your account pages, the sign-in page and your lists. We don’t send Google your account details,
             list names, list contents, invitation links or the text you copy. Advertising features are off.
-            This browser remembers your choice. You can change it here anytime.
+            You can change your choice here or under Cookie preferences in the footer.
             See <a className="link" href="https://policies.google.com/technologies/partner-sites" rel="noreferrer">how Google uses this information</a>.
+          </p>
+          <p>
+            If you accept analytics cookies, ShareList can remember which site or link brought you here for up to 30 days.
+            That helps us see which links lead to sign-ups. We also remember a link’s referral tag in this tab to count new lists.
+            Choosing Essentials only turns both off.
           </p>
           <GuideAnalytics settings />
         </>
