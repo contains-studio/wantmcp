@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { latestDate, THEMES_UPDATED_DATE } from "../app/lib/legal-dates";
-import { freshEmail, resetMock, signIn } from "./helpers";
+import { freshEmail, inTabs, resetMock, signIn, turn } from "./helpers";
 
 /** Account themes beside the cookie choice and Google Analytics. The analytics fixture works on the mock alone. */
 test.beforeAll(resetMock);
@@ -19,13 +19,14 @@ const themeCookies = async (c: BrowserContext) => (await c.cookies()).filter((k)
 const overlay = (page: Page) => page.locator(".cookie-choice");
 /** The page's own words, not the copy for screen readers. */
 const isOn = (page: Page) => page.getByRole("region", { name: "This theme is on" }).getByText("Midnight Garden is on.");
+const SCHEMES = ["light", "dark"] as const;
 const saved = (page: Page) => page.evaluate(() => localStorage.getItem("sl_guide_measurement_v1"));
 
 /** Everything the page asks of any address but this one, and everything the Google tag is told. Nothing leaves the machine. */
 async function watch(page: Page) {
   const outside: string[] = [];
   const told: string[] = [];
-  await page.exposeFunction("reportGuideTest", (name: string, params: unknown) => told.push(JSON.stringify([name, params])));
+  await page.context().exposeFunction("reportGuideTest", (name: string, params: unknown) => told.push(JSON.stringify([name, params])));
   await page.context().route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (["localhost", "127.0.0.1"].includes(url.hostname)) return route.continue();
@@ -48,10 +49,10 @@ test("a theme's cookie comes only from asking for the theme, and the analytics c
     await page.reload();
     await overlay(page).getByRole("button", { name: choice }).click();
     await expect(overlay(page)).toHaveCount(0);
-    for (const path of ["/themes/community", `/u/${HANDLE}`, GARDEN, "/t/thm_midnight_garden", "/login"]) {
-      await page.goto(path);
+    await inTabs(context, ["/themes/community", `/u/${HANDLE}`, GARDEN, "/t/thm_midnight_garden", "/login"], async (tab, path) => {
+      await tab.goto(path);
       expect(await themeCookies(context), `${choice}: ${path}`).toEqual([]);
-    }
+    });
   }
   await page.goto(GARDEN);
   await page.getByRole("button", { name: "Use this theme" }).click();
@@ -150,14 +151,12 @@ test("switched off again, themes leave no cookie behind, and nobody else's answe
 test("the themes pages send nothing outside, with or without permission, and a guide opened from one doesn't name it", async ({ page }) => {
   const { outside, told } = await watch(page);
   const pages = ["/themes/community", `/u/${HANDLE}`, GARDEN, "/t/thm_midnight_garden", "/app/customize?ask=secret-words"];
-  const visit = async () => {
-    for (const path of pages) {
-      await page.goto(path);
-      await expect(page.locator("h1")).toBeVisible();
-      await expect(overlay(page)).toHaveCount(0);
-      await expect(page.locator('iframe[title="Public guide analytics"]')).toHaveCount(0);
-    }
-  };
+  const visit = () => inTabs(page.context(), pages, async (tab, path) => {
+    await tab.goto(path);
+    await expect(tab.locator("h1")).toBeVisible();
+    await expect(overlay(tab)).toHaveCount(0);
+    await expect(tab.locator('iframe[title="Public guide analytics"]')).toHaveCount(0);
+  });
   await signIn(page, freshEmail("quiet"));
   await visit();
   await page.goto(GUIDE);
@@ -189,16 +188,21 @@ test("the cookie choice is readable and clear of everything under any theme, and
   const underType = async (type: string) => {
     const made = await agent.request.post("/__test/theme", { data: { email, agent: "Claude Code", name: `Cookie ${type}`, theme: { ...LISBON, type: { display: type, body: type } }, publish: true } });
     const { id } = (await made.json()) as { id: string };
-    for (const colorScheme of ["light", "dark"] as const) {
-      const ctx = await browser.newContext({ extraHTTPHeaders: ON, colorScheme, viewport: { width: 390, height: 844 } });
-      await ctx.addCookies([{ name: "sl_theme_id", value: id, url: baseURL! }]);
-      const page = await ctx.newPage();
-      // Home, a planner, a pair guide, a search page and a comparison: where the choice is offered.
-      for (const path of ["/", "/share", GUIDE, "/for/shared-grocery-list", "/compare/todoist"]) {
-        await page.goto(path);
-        await expect(page.locator("html")).toHaveAttribute("data-account-theme", "custom");
-        await expect(overlay(page)).toBeVisible();
-        await page.evaluate(() => document.fonts.ready);
+    const told = (seen: Awaited<ReturnType<AxeBuilder["analyze"]>>, colorScheme: string) => {
+      for (const v of seen.violations) wrong.push(`${type} ${colorScheme}: ${v.id} ${v.nodes.map((n) => n.target).join(" ")}`);
+    };
+    const ctx = await browser.newContext({ extraHTTPHeaders: ON, viewport: { width: 390, height: 844 } });
+    await ctx.addCookies([{ name: "sl_theme_id", value: id, url: baseURL! }]);
+    const page = await ctx.newPage();
+    // Home, a planner, a pair guide, a search page and a comparison: where the choice is offered. Each is opened once,
+    // then turned light and dark at every width.
+    for (const path of ["/", "/share", GUIDE, "/for/shared-grocery-list", "/compare/todoist"]) {
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("data-account-theme", "custom");
+      await expect(overlay(page)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const colorScheme of SCHEMES) {
+        await turn(page, colorScheme);
         for (const width of [320, 360, 390, 430, 1280]) {
           await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
           const at = `${type} ${colorScheme} ${path} ${width}`;
@@ -223,7 +227,11 @@ test("the cookie choice is readable and clear of everything under any theme, and
           if (seen.fromHeader < 0 || seen.fromFooter < 0 || seen.fromMenu < 0 || seen.tight.length || seen.hidden > 0 || seen.wide > 0 || !seen.face.includes("Bricolage")) wrong.push(`${at}: ${JSON.stringify(seen)}`);
         }
       }
-      // Colors: the bar and the details, by axe, and that the bar really is the theme's.
+    }
+    // Colors: the bar and the details, by axe, and that the bar really is the theme's.
+    const bars = new Set<string>();
+    for (const colorScheme of SCHEMES) {
+      await turn(page, colorScheme);
       const card = await page.evaluate(() => {
         const probe = document.createElement("i");
         probe.style.color = "var(--card)";
@@ -234,15 +242,20 @@ test("the cookie choice is readable and clear of everything under any theme, and
       });
       await expect(overlay(page).locator(".cookie-bar")).toHaveCSS("background-color", card);
       const bar = await new AxeBuilder({ page }).include(".cookie-choice").analyze();
-      await page.setViewportSize({ width: 320, height: 568 });
-      await overlay(page).getByRole("button", { name: "Cookie preferences" }).click();
-      await page.getByRole("switch", { name: "Analytics cookies" }).click();
-      const details = await new AxeBuilder({ page }).include(".cookie-dialog").analyze();
-      for (const v of [...bar.violations, ...details.violations]) wrong.push(`${type} ${colorScheme}: ${v.id} ${v.nodes.map((n) => n.target).join(" ")}`);
+      bars.add(card);
+      told(bar, colorScheme);
+    }
+    expect(bars.size, "the bar turns with the page").toBe(2);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await overlay(page).getByRole("button", { name: "Cookie preferences" }).click();
+    await page.getByRole("switch", { name: "Analytics cookies" }).click();
+    for (const colorScheme of SCHEMES) {
+      await turn(page, colorScheme);
+      told(await new AxeBuilder({ page }).include(".cookie-dialog").analyze(), colorScheme);
       const spill = await page.locator(".cookie-dialog").evaluate((el) => el.scrollWidth - el.clientWidth);
       if (spill > 0) wrong.push(`${type} ${colorScheme}: the details are ${spill}px too wide`);
-      await ctx.close();
     }
+    await ctx.close();
   };
   await Promise.all(["default", "serif", "rounded", "mono"].map(underType));
   await maker.close();

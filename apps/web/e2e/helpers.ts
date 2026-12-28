@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 /** The mock accepts any address and the code 123456. */
 export const MOCK_CODE = "123456";
@@ -89,4 +89,29 @@ export async function atTime(page: Page, iso = BLACK_FRIDAY_2026) {
 export async function resetMock() {
   const res = await fetch(`http://localhost:${process.env.E2E_PORT ?? 5190}/__test/reset`, { method: "POST", headers: { "x-sharelist-check": "1" } });
   if (res.status !== 204) throw new Error(`mock reset: ${res.status} (needs API_BASE_URL=mock)`);
+}
+
+/** Do the same to every one of these, four at a time: for checks that don't depend on one another. */
+export async function atOnce<T>(all: readonly T[], each: (one: T) => Promise<void>) {
+  const left = [...all];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (left.length) await each(left.shift()!);
+  }));
+}
+
+/** The same, with a tab for each address, all of one browser: they share its cookies and storage. */
+export const inTabs = (context: BrowserContext, paths: readonly string[], each: (page: Page, path: string) => Promise<void>) =>
+  atOnce(paths, async (path) => {
+    const page = await context.newPage();
+    await each(page, path);
+    await page.close();
+  });
+
+/** Light or dark on a page that is already open, with its colors at the end of any fade from one to the other. */
+export async function turn(page: Page, colorScheme: "light" | "dark") {
+  await page.emulateMedia({ colorScheme });
+  // Ended, not waited for: a tab behind another one draws no frames, so its fades never get there.
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
+  });
 }
