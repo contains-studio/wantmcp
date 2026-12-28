@@ -1,5 +1,6 @@
 import { ConnectionLinks, InstallLink } from "~/components/ConnectionLinks";
 import { ADDITIONAL, ADDITIONAL_IDS, CLIENT_IDS, CONNECTIONS, installLink, type AdditionalId, type ClientId, type Connection } from "~/lib/connections";
+import { appGuide, appId, appSlug } from "~/lib/share-paths";
 import { siteShareImage } from "~/lib/share-image";
 import { StickerHeading } from "~/components/Sticker";
 import { useEffect, useState } from "react";
@@ -40,7 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const selected = mine.find((l) => l.id === asked)?.id ?? mine[0]?.id ?? null;
   const base = apiBaseUrl();
   const forAgents = agentsText({ origin: siteOrigin(request), mcp: mcpUrl(), api: base === "mock" ? "https://api.sharelist.app/v1" : base });
-  const asked_app = new URL(request.url).searchParams.get("app");
+  const asked_app = appId(new URL(request.url).searchParams.get("app"));
   const app = CLIENTS.some((c) => c.id === asked_app) ? asked_app : null;
   return data(
     { origin: siteOrigin(request), signedIn, lists: mine, agentKeys, selected, forAgents, app },
@@ -81,7 +82,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const origin = loaderData?.origin ?? "https://sharelist.app";
-  const description = "Find the MCP server URL, sign-in instructions and provider links for ChatGPT, Claude, Codex, Cursor, Grok, Gemini CLI, Wabi and other AI apps.";
+  const description = "Find the MCP server URL, sign-in instructions and provider links for ChatGPT, Claude, Codex, Grok Build, Grok, Gemini CLI, Wabi and other AI apps.";
   return [
     { title: "Connect an agent · ShareList" },
     { name: "description", content: description },
@@ -145,7 +146,7 @@ function KeyPrompt({ ctx, agent, app }: { ctx: Ctx; agent: string; app: string }
     return (
       <div className="grid gap-2">
         <p className="text-[0.92rem] text-ink-2">
-          <Link to={`/login?next=${encodeURIComponent(`/connect?app=${app}`)}`} className="link tap-44 inline-block">
+          <Link to={`/login?next=${encodeURIComponent(`/connect?app=${appSlug(app)}`)}`} className="link tap-44 inline-block">
             Sign in to fill this in
           </Link>{" "}
           with your list and a key.
@@ -516,7 +517,7 @@ const CLIENT_STEPS = {
         <li>
           <InstallLink link={installLink("cursor", c.mcp)} />
         </li>
-        <li>Sign in when Cursor asks.</li>
+        <li>Sign in when Grok Build asks.</li>
       </Steps>
     ),
     more: (c) => (
@@ -937,7 +938,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
   // What to say next, in the chosen list's own terms (shopping until there is a list).
   const chosenFormat = ctx.lists.find((l) => l.id === ctx.selected)?.format ?? "shopping";
   const thenSay = (ASKS.find(([k]) => k.toLowerCase() === (chosenFormat === "tasks" ? "tasks" : chosenFormat === "research" ? "research" : "shopping")) ?? ASKS[0])[1];
-  const href = (id: string) => `/connect?${new URLSearchParams({ app: id, ...(listParam ? { list: listParam } : {}) })}#steps`;
+  const href = (id: string) => `/connect?${new URLSearchParams({ app: appSlug(id), ...(listParam ? { list: listParam } : {}) })}#steps`;
   return (
     <>
       <nav aria-label="Pick your app" className="border-y border-line py-3">
@@ -987,7 +988,7 @@ function AppPicker({ app, ctx, listParam }: { app: string; ctx: Ctx; listParam: 
           {status && !c.manual && <span className={`${status.cls} text-[0.75rem]`}>{statusLabel}</span>}
           {status?.note && !c.manual && <p className="text-[0.82rem] text-ink-3">{status.note}</p>}
           {c.id !== "msgblast" && (
-            <Link to={c.id === "other" ? "/share" : `/share/${c.id}`} className="link tap-44 text-sm">
+            <Link to={c.id === "other" ? "/share" : appGuide(c.id)} className="link tap-44 text-sm">
               {c.id === "other" ? "Share across apps" : "Share with a friend’s agent"}
             </Link>
           )}

@@ -3,8 +3,9 @@ import { Form, Link, redirect, useLocation, useNavigation } from "react-router";
 import type { Route } from "./+types/share";
 import { AppName, Setup } from "~/components/ShareSetup";
 import { PairGuide, pairMeta } from "~/components/PairGuide";
-import { findPair, pairFromSlug, pairPage, pairingLinks, pairPath } from "~/lib/pair-pages.server";
-import { startPairExample } from "~/lib/start-pair.server";
+import { findPair, pairFromSlug, pairPage, pairingLinks, pairOptions } from "~/lib/pair-pages.server";
+import { appGuide, appId, appSlug, pairPath } from "~/lib/share-paths";
+import { startPairList } from "~/lib/start-pair.server";
 import { CopyButton } from "~/components/CopyButton";
 import { guideFaq } from "~/components/Guide";
 import { formatSticker, Sticker, StickerHeading } from "~/components/Sticker";
@@ -17,16 +18,38 @@ import { EXAMPLES, EXAMPLE_IDS } from "~/lib/sharing-examples.server";
 import { GUIDES, HUB } from "~/lib/sharing-guides.server";
 import { buildRoles, connectionCard, DIRECTORY, examplePlan, handoffQuestion, planPath, readPlan } from "~/lib/sharing.server";
 
+function withTags(path: string, query: URLSearchParams) {
+  const tags = new URLSearchParams();
+  const ref = query.get("ref");
+  const source = query.get("utm_source");
+  if (ref && /^[a-z0-9_-]{1,32}$/.test(ref)) tags.set("ref", ref);
+  if (source && /^[a-z0-9.-]{1,64}$/i.test(source)) tags.set("utm_source", source);
+  return tags.size ? path + (path.includes("?") ? "&" : "?") + tags : path;
+}
+
 export function loader({ request, params }: Route.LoaderArgs) {
-  const app = params.app;
+  const app = appId(params.app ?? null) ?? undefined;
   const origin = siteOrigin(request);
   const mcp = mcpUrl();
   const query = new URL(request.url).searchParams;
   if (app !== undefined && !isNamedApp(app)) {
     const pair = pairFromSlug(app);
     if (!pair) throw new Response("Not found", { status: 404 });
-    if (app !== pair.slug) throw redirect(pairPath(pair, true, query.get("view") === "friend"), 301);
+    if (app !== pair.slug) {
+      const { swapped, mode, cli } = pairOptions(pair, app, query);
+      throw redirect(withTags(pairPath(pair, swapped, mode, cli), query), 301);
+    }
     return pairPage(pair, query, origin, mcp);
+  }
+  if (app && params.app !== appSlug(app)) {
+    const safe = new URLSearchParams();
+    const plan = readPlan(query, app);
+    if (query.has("mode")) safe.set("mode", plan.mode);
+    if (query.has("with")) safe.set("with", appSlug(plan.with));
+    if (plan.third !== "skip") safe.set("third", appSlug(plan.third));
+    if (query.has("list") && query.get("list") === plan.list) safe.set("list", plan.list);
+    if (query.get("view") === "friend") safe.set("view", "friend");
+    throw redirect(withTags(appGuide(app) + (safe.size ? "?" + safe : ""), query), 301);
   }
   const page = app ? GUIDES[app] : HUB;
   const plan = readPlan(query, app);
@@ -48,8 +71,8 @@ export function loader({ request, params }: Route.LoaderArgs) {
   return {
     kind: "planner" as const, origin, mcp, directory: DIRECTORY, examples, sample, roles, plan, presets,
     pairLinks: app ? pairingLinks(app) : [],
-    selectedPair: selected && { name: selected.name, to: pairPath(selected, selected.a !== plan.you, joining) + "#" + plan.mode },
-    path: app ? `/share/${app}` : "/share",
+    selectedPair: selected && { name: selected.name, to: pairPath(selected, selected.a !== plan.you, joining ? "guest" : plan.mode) },
+    path: app ? appGuide(app) : "/share",
     primary: app ? connectionCard(app, mcp) : null,
     title: page.title, answer: page.answer,
     questions: [handoffQuestion(plan, sample.title), ...page.questions.map(([q, a]) => ({ q, a }))],
@@ -66,7 +89,7 @@ export function clientAction({ serverAction }: Route.ClientActionArgs) {
 }
 
 export function action({ request, params }: Route.ActionArgs) {
-  return startPairExample(request, params.app);
+  return startPairList(request, params.app);
 }
 
 export function headers({ actionHeaders }: Route.HeadersArgs) {
@@ -141,10 +164,10 @@ function Picker({ data }: { data: Data }) {
                 <span className="share-mine">{name === "with" ? "My second app" : "My third app"}</span>
               </>
             )}
-            <select className="select min-w-0 font-normal" name={name} defaultValue={plan[name]}>
+            <select className="select min-w-0 font-normal" name={name} defaultValue={appSlug(plan[name])}>
               {name === "third" && <option value="skip">Skip this one</option>}
               <option value="none">No AI · browser only</option>
-              {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {apps.map((a) => <option key={a.id} value={appSlug(a.id)}>{a.name}</option>)}
               <option value="other">Other MCP app</option>
             </select>
           </label>
@@ -264,7 +287,7 @@ function Plan({ data }: { data: Data }) {
       <Roles data={data} />
       {data.selectedPair && (
         <Link to={data.selectedPair.to} className="link flex min-h-11 w-fit items-center">
-          More examples for {data.selectedPair.name}
+          Setup guide for {data.selectedPair.name}
         </Link>
       )}
       <div className="grid items-center gap-4 border-y border-line py-5 sm:grid-cols-[1fr_auto] sm:gap-8">
@@ -358,8 +381,7 @@ function Planner({ data }: { data: Data }) {
               <li key={p.path}>
                 <Link to={p.path} className="grid min-h-14 content-center gap-1 border-b border-line py-3 hover:underline">
                   <span className="font-semibold">{p.name}</span>
-                  <span className="text-sm text-ink-2">With a friend · {p.example}</span>
-                  <span className="text-sm text-ink-2">On my own · {p.personal}</span>
+                  <span className="text-sm text-ink-2">{p.summary}</span>
                 </Link>
               </li>
             ))}

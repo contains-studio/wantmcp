@@ -85,7 +85,7 @@ export default {
               title: "Guest devices can't see devices on the main network",
               body: "They usually share the same internet connection and speed. Still checking whether that holds on older routers.",
               links: ["https://example.org/guest-network"],
-              by: "Cursor",
+              by: "Grok Build",
             },
           ],
         },

@@ -7,9 +7,9 @@ export default {
   opens: "tasks",
   title: "Share a list between chat and coding agents",
   description:
-    "Use one private list to plan a change to your website with ChatGPT. A friend can build it in Cursor and another can check it with Claude Code.",
+    "Use one private list to plan a change to your website with ChatGPT. A friend can build it in Grok Build and another can check it with Claude Code.",
   h1: "Share a website idea with a friend who codes",
-  intro: "Ava wants a “Free only” box on the class calendar. She saves examples from ChatGPT on a shared task. Leo adds the box with Cursor. Sam checks which classes show up.",
+  intro: "Ava wants a “Free only” box on the class calendar. She saves examples from ChatGPT on a shared task. Leo adds the box with Grok Build. Sam checks which classes show up.",
   label: "Chat and coding agents",
   card: "Does a blank price count as free?",
   index: true,
@@ -20,12 +20,12 @@ export default {
         a: "Ask [ChatGPT](/connect?app=chatgpt#steps) for examples. With “Free only” checked, a $0 class should show up. A $12 class and one with no price listed should disappear. Choose “Post an update” on the task to save those examples.",
       },
       {
-        q: "How can my friend use Cursor with my list?",
-        a: "On your new list, choose Share list and then Share with a person. Enter your friend’s email and choose Send invite. Once they join, they can connect [Cursor](/connect?app=cursor#steps) to the list from their own ShareList account.",
+        q: "How can my friend use Grok Build with my list?",
+        a: "On your new list, choose Share list and then Share with a person. Enter your friend’s email and choose Send invite. Once they join, they can connect [Grok Build](/connect?app=cursor#steps) to the list from their own ShareList account.",
       },
       {
-        q: "Can Cursor change my site just because I shared the task?",
-        a: "No. The invite lets your friend use the list. They still need access to your site’s code. Then they can ask Cursor to add the box and tell you how to try it.",
+        q: "Can Grok Build change my site just because I shared the task?",
+        a: "No. The invite lets your friend use the list. They still need access to your site’s code. Then they can ask Grok Build to add the box and tell you how to try it.",
       },
       {
         q: "How can another friend check that the box works?",
@@ -55,7 +55,7 @@ export default {
             {
               title: "The checkbox is ready to try",
               body: "Open Saturday’s calendar in the preview. Check “Free only” next to the search box. Classes without a price now disappear. Uncheck it to see them again.",
-              by: "Cursor",
+              by: "Grok Build",
               owner: "leo",
             },
             {
@@ -120,7 +120,7 @@ export default {
           want: "Stand for the center’s 10-inch tablet",
           details: "Visitors should be able to turn the tablet sideways and still use the calendar.",
           products: [
-            { title: "Rotating counter stand", store: "Cobalt Finch Supply", price: "23.00", by: "Cursor", owner: "leo", note: "The clamp opens wide enough for the case." },
+            { title: "Rotating counter stand", store: "Cobalt Finch Supply", price: "23.00", by: "Grok Build", owner: "leo", note: "The clamp opens wide enough for the case." },
           ],
         },
         {

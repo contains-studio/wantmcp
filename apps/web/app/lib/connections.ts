@@ -78,10 +78,10 @@ const records = {
     ],
   },
   cursor: {
-    name: "Cursor", status: "confirmed",
-    setup: "On a computer with Cursor installed, click Add to Cursor. Check that the server URL matches the one here. Approve it and sign in when Cursor asks.",
+    name: "Grok Build", status: "confirmed",
+    setup: "Click Add to Grok Build on your computer. Check the server address, approve the connection and sign in to ShareList. Choose the list you want to use.",
     links: [
-      ["Cursor’s MCP setup guide in Grok Build", "https://docs.grok.com/build/agents-window/mcp#installing-mcp-servers"],
+      ["Set up a server in Grok Build", "https://docs.grok.com/build/agents-window/mcp#installing-mcp-servers"],
       ["How install links work", "https://docs.grok.com/build/agents-window/mcp/install-links#generate-install-link"],
     ],
   },
@@ -267,7 +267,7 @@ export const ADDITIONAL_IDS = Object.keys(ADDITIONAL) as AdditionalId[];
 
 /** The app must still show its install or authorization screen. Never put a list, account or credential in these URLs. */
 export function installLink(id: ClientId | AdditionalId | "none", mcp: string) {
-  if (id === "cursor") return { label: "Add to Cursor", href: cursorInstallUrl(mcp) };
+  if (id === "cursor") return { label: "Add to Grok Build", href: cursorInstallUrl(mcp) };
   if (id === "kiro") return { label: "Add to Kiro", href: `https://kiro.dev/launch/mcp/add/?name=sharelist&config=${encodeURIComponent(JSON.stringify({ url: mcp }))}` };
   if (id === "github-copilot") {
     const config = JSON.stringify({ name: "sharelist", type: "http", url: mcp });

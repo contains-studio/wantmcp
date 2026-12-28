@@ -3,6 +3,7 @@ import test from "node:test";
 import { CLIENT_IDS, CONNECTIONS, installLink } from "./connections.ts";
 import { buildSample } from "./samples.ts";
 import type { Persona } from "./personas.ts";
+import { appGuide, appSlug } from "./share-paths.ts";
 import { APP_IDS, connectionFor, isNamedApp, setupPath, SHARE_APPS, type Choice } from "./sharing-apps.server.ts";
 import { EXAMPLE_IDS, EXAMPLES } from "./sharing-examples.server.ts";
 import { GUIDES, HUB } from "./sharing-guides.server.ts";
@@ -13,7 +14,7 @@ const mcp = "https://mcp.sharelist.app/mcp";
 test("every named client has one editorial guide, an example, provider links and an honest status", () => {
   assert.equal(APP_IDS.length, 25);
   assert.deepEqual(Object.keys(GUIDES).sort(), [...APP_IDS].sort());
-  assert.deepEqual(DIRECTORY.map((a) => a.href), APP_IDS.map((id) => "/share/" + id));
+  assert.deepEqual(DIRECTORY.map((a) => a.href), APP_IDS.map(appGuide));
   for (const id of CLIENT_IDS) assert.equal(isNamedApp(id), !["other", "msgblast"].includes(id));
   for (const id of APP_IDS) {
     const a = SHARE_APPS[id];
@@ -25,7 +26,7 @@ test("every named client has one editorial guide, an example, provider links and
       assert.ok(label && !url.username && !url.password && !href.includes("wk_"), id);
       assert.ok(url.pathname !== "/" || a.manual || url.origin === "https://copilotstudio.microsoft.com", id);
     }
-    assert.equal(setupPath(id), `/connect?app=${id}#steps`);
+    assert.equal(setupPath(id), `/connect?app=${appSlug(id)}#steps`);
     assert.ok(isNamedApp(GUIDES[id].partner) || GUIDES[id].partner === "none");
     if (!Object.hasOwn(CONNECTIONS, id) || a.manual) assert.equal(a.status, "unchecked", id);
     const plan = readPlan(new URLSearchParams(), id);
@@ -77,6 +78,7 @@ test("only public choices enter a plan link or a desktop install link", () => {
     assert.ok(!planPath(readPlan(query)).includes(input));
   }
   assert.equal(readPlan(new URLSearchParams("you=grok"), "codex").you, "codex");
+  assert.equal(installLink("cursor", mcp)!.label, "Add to Grok Build");
   const cursor = new URL(installLink("cursor", mcp)!.href);
   assert.equal(cursor.protocol, "cursor:");
   assert.deepEqual(JSON.parse(atob(cursor.searchParams.get("config")!)), { url: mcp });

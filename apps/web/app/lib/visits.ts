@@ -85,6 +85,12 @@ export function skipVisit(headers: Headers): boolean {
   return !ua || BOT.test(ua);
 }
 
+export const SOURCE_PREFERENCE = "/cookie-preferences";
+
+export function privacySignal(headers: Headers) {
+  return headers.get("sec-gpc") === "1" || headers.get("dnt") === "1";
+}
+
 /** What the first visit came from, for the sign-up source cookie (wm_src): the tag, else the referrer's host. */
 export function sourceOf(url: URL, headers: Headers): string | null {
   const tag = visitTag(url);

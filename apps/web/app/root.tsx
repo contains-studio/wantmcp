@@ -1,6 +1,6 @@
-import { GuideAnalytics } from "./components/GuideAnalytics";
+import { FooterCookies, GuideAnalytics } from "./components/GuideAnalytics";
 import { useEffect, useState } from "react";
-import { useRememberRef } from "~/lib/ref";
+import { GuideArrival, useRememberRef } from "~/lib/ref";
 import {
   data,
   isRouteErrorResponse,
@@ -21,6 +21,7 @@ import {
 import type { Route } from "./+types/root";
 import "./app.css";
 import "./stickerbook.css";
+import "./cookie-preferences.css";
 import { accountPalette, accountStyle, isAppearanceMode, isAccountTheme, markPalette } from "./themes/account";
 import { StickerHeading } from "./components/Sticker";
 import { MarkPalettePicker } from "./components/MarkPalettePicker";
@@ -192,16 +193,17 @@ function Footer() {
     <footer className="mt-16 flex-1 border-t border-line bg-sunk">
       <div className="wrap flex flex-col gap-4 py-10 text-[0.88rem] text-ink-3 sm:flex-row sm:items-center sm:justify-between">
         <Wordmark />
-        {/* One wrapping row of short links on a phone; the trademark line small beneath. */}
+        {/* Keep the preference control reachable after the banner has gone. */}
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-3.5 gap-y-0 sm:gap-x-6">
           <Link to="/connect" className="link footer-link">Connect</Link>
           <Link to="/for" className="link footer-link">Ideas</Link>
           <Link to="/privacy" className="link footer-link">Privacy</Link>
           <Link to="/terms" className="link footer-link">Terms</Link>
           <Link to={about && about !== "/feedback" ? `/feedback?from=${encodeURIComponent(about)}` : "/feedback"} className="link footer-link">Feedback</Link>
+          <FooterCookies />
         </nav>
       </div>
-      {/* Five links keep one row on a 360px phone with any system font; the source link sits with the small print. */}
+      {/* The source link sits with the small print. */}
       <p className="wrap -mt-4 pb-8 text-[0.72rem] text-ink-3">
         <Link to="/about" className="link">
           About
@@ -261,16 +263,18 @@ function BuildGuard() {
 }
 
 export default function App() {
-  useRememberRef();
+  const arrival = useRememberRef();
   // Sign-in shows no navigation or footer: nothing to do there but sign in.
   const minimal = useMatches().at(-1)?.id === "routes/login";
   return (
     <>
       <Header minimal={minimal} />
-      <GuideAnalytics />
-      <main id="main" tabIndex={-1}>
-        <Outlet />
-      </main>
+      <GuideArrival.Provider value={arrival}>
+        <GuideAnalytics />
+        <main id="main" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </GuideArrival.Provider>
       {!minimal && <Footer />}
       <BuildGuard />
     </>

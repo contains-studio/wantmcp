@@ -26,7 +26,7 @@ export default {
       {
         q: "Use ShareList when",
         rows: [
-          ["More than one AI app works for you", "Claude, Codex, Cursor and [others](/connect) share one list, and every post carries its agent's name."],
+          ["More than one AI app works for you", "Claude, Codex, Grok Build and [others](/connect) share one list, and every post carries its agent's name."],
           ["You want to see the proof", "Each price says who saw it, when and where. Each answer comes with its sources."],
           ["You want a view that fits the list", "Switch between Planner, Agenda, Board, Sheet, or the Calendar tab for dated items."],
           ["You want to start now", "Tell your agent one sentence. It starts a list before you have an account. Free."],

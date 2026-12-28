@@ -1,3 +1,4 @@
+import { appGuide, appId, appSlug } from "./share-paths.ts";
 import { installLink, type Connection } from "./connections.ts";
 import { APP_IDS, connectionFor, isNamedApp, setupPath, SHARE_APPS, type Choice, type NamedApp } from "./sharing-apps.server.ts";
 import { EXAMPLES, EXAMPLE_IDS, type ExampleId } from "./sharing-examples.server.ts";
@@ -19,19 +20,19 @@ export function readPlan(query: URLSearchParams, app?: NamedApp): Plan {
   const requested = query.get("list");
   const list = requested && Object.hasOwn(EXAMPLES, requested) ? requested as ExampleId : guide?.example ?? "brunch";
   const [first, second] = EXAMPLES[list].apps;
-  const third = query.get("third");
+  const third = appId(query.get("third"));
   return {
     mode: query.get("mode") === "mine" ? "mine" : "friends",
-    you: app ?? choice(query.get("you"), first),
-    with: choice(query.get("with"), guide?.partner ?? second),
+    you: app ?? choice(appId(query.get("you")), first),
+    with: choice(appId(query.get("with")), guide?.partner ?? second),
     third: third === "other" || third === "none" || isNamedApp(third) ? third : "skip",
     list,
   };
 }
 
 export function planPath(plan: Plan, section = "plan", forFriend = false) {
-  const q = new URLSearchParams({ mode: plan.mode, you: plan.you, with: plan.with, list: plan.list });
-  if (plan.third !== "skip") q.set("third", plan.third);
+  const q = new URLSearchParams({ mode: plan.mode, you: appSlug(plan.you), with: appSlug(plan.with), list: plan.list });
+  if (plan.third !== "skip") q.set("third", appSlug(plan.third));
   if (forFriend && plan.mode === "friends") q.set("view", "friend");
   return `/share?${q}#${section}`;
 }
@@ -62,7 +63,7 @@ function status(app: Connection) {
 
 export const DIRECTORY = APP_IDS.map((id) => {
   const connection = SHARE_APPS[id];
-  return { id, name: connection.name, status: status(connection), link: connection.links[0], href: `/share/${id}` };
+  return { id, name: connection.name, status: status(connection), link: connection.links[0], href: appGuide(id) };
 });
 
 export function connectionCard(id: Choice, mcp: string) {
@@ -74,7 +75,7 @@ export function connectionCard(id: Choice, mcp: string) {
     label: status(app),
     install: installLink(id, mcp),
     steps: setupPath(id),
-    guide: isNamedApp(id) ? `/share/${id}` : null,
+    guide: isNamedApp(id) ? appGuide(id) : null,
   };
 }
 

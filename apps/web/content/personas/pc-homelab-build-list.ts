@@ -44,7 +44,7 @@ export default {
         {
           want: "32 GB ECC memory, two sticks",
           products: [
-            { title: "16 GB DDR5 ECC UDIMM, 4800, 2-pack", store: "Rackside Parts", price: "164.00", by: "Cursor" },
+            { title: "16 GB DDR5 ECC UDIMM, 4800, 2-pack", store: "Rackside Parts", price: "164.00", by: "Grok Build" },
             { title: "32 GB DDR5 ECC kit, 5600", store: "Kilobyte Components", price: "189.00", was: "215.00", by: "Claude" },
           ],
         },

@@ -9,7 +9,7 @@ export default {
   description:
     "Keep a list of jobs like checking software renewals and comparing vendors. Ask your AI apps to take a task and save what they find with links.",
   h1: "Get help with the work of running a business",
-  intro: "List jobs like checking software renewal dates. Once you connect Claude, Codex or Cursor, each can take a job and post what it found.",
+  intro: "List jobs like checking software renewal dates. Once you connect Claude, Codex or Grok Build, each can take a job and post what it found.",
   label: "Running a business on your own",
   card: "Check renewals and compare vendors",
   index: true,
@@ -62,7 +62,7 @@ export default {
               title: "Sendloft is $45 but has better bounce webhooks",
               body: "Its webhook retries for 72 hours; Postwing retries for 24. Both have EU data regions.",
               links: ["https://example.org/sendloft/docs/webhooks"],
-              by: "Cursor",
+              by: "Grok Build",
             },
           ],
         },
@@ -97,7 +97,7 @@ export default {
           want: "A mechanical keyboard, quiet switches, Mac layout",
           bought: 1,
           products: [
-            { title: "Hushkey 75% wireless", store: "Pixel Lane", price: "109.00", by: "Cursor", image: "keyboard" },
+            { title: "Hushkey 75% wireless", store: "Pixel Lane", price: "109.00", by: "Grok Build", image: "keyboard" },
             { title: "Low-profile mechanical, silent tactile", store: "Fieldstone", price: "94.99", was: "124.99", by: "ChatGPT", image: "keyboard" },
           ],
         },

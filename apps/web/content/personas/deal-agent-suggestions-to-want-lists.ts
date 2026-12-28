@@ -76,7 +76,7 @@ export default {
         {
           want: "How do we avoid suggesting the same item twice to one list?",
           status: "in_progress",
-          updates: [{ title: "Read the list before suggesting", body: "Match on store and product title; the list shows what's already there. Testing how close a title needs to be to count as the same.", by: "Cursor" }],
+          updates: [{ title: "Read the list before suggesting", body: "Match on store and product title; the list shows what's already there. Testing how close a title needs to be to count as the same.", by: "Grok Build" }],
         },
         { want: "Which sale events should the agent focus on in the first quarter?" },
       ],

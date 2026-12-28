@@ -1,3 +1,4 @@
+import { appGuide } from "~/lib/share-paths";
 import { guideEvent } from "~/lib/guide-analytics";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
@@ -84,7 +85,7 @@ export function ListExample({
               <h2 id="setup-h" className="serif text-xl">Set up the apps in this example</h2>
               {sharing.apps.map(({ id, name, link: [label, href] }) => (
                 <div className="flex flex-wrap items-center gap-x-4 border-b border-line text-sm" key={id}>
-                  <Link to={`/share/${id}`} className="link flex min-h-11 items-center font-semibold">{name} guide</Link>
+                  <Link to={appGuide(id)} className="link flex min-h-11 items-center font-semibold">{name} guide</Link>
                   <a data-guide-event="guide_setup" data-setup-app={id} href={href} className="link flex min-h-11 items-center" target="_blank" rel="noopener noreferrer">
                     {label}<span className="sr-only"> (opens in a new tab)</span>
                   </a>

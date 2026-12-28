@@ -118,7 +118,7 @@ export function clientKind(name: string): { kind: "chat" | "app"; pasteInto?: st
   const n = name.trim().toLowerCase();
   const b = BRANDS.find((x) => x.name.toLowerCase() === n);
   if (b) return { kind: b.kind ?? "chat", pasteInto: b.pasteInto };
-  // Existing Cursor connections still use the chat prompt after its logo was retired.
-  if (n === "cursor" || n in AGENT_MARKS) return { kind: "chat" };
+  // Use the chat prompt for Grok Build and for connections saved under its earlier name.
+  if (n === "grok build" || n === "cursor" || n in AGENT_MARKS) return { kind: "chat" };
   return { kind: "app" };
 }

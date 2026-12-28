@@ -1,5 +1,5 @@
 import { GUIDE_FRAME } from "./guide-analytics.ts";
-import { skipVisit } from "./visits.ts";
+import { privacySignal, skipVisit } from "./visits.ts";
 
 const FIXTURE_ID = "G-TEST123ABC";
 
@@ -30,7 +30,7 @@ export function guideFrame(request: Request, id: string | null): Response {
   });
   if (!id || !/^G-[A-Z0-9]{6,16}$/.test(id) || request.method !== "GET" || url.search || url.pathname !== GUIDE_FRAME ||
       request.headers.get("sec-fetch-dest") !== "iframe" || request.headers.get("sec-fetch-site") !== "same-origin" ||
-      request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1" ||
+      privacySignal(request.headers) ||
       (id !== FIXTURE_ID && skipVisit(request.headers))) {
     return new Response(null, { status: 404, headers });
   }
