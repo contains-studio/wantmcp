@@ -13,6 +13,7 @@ import { RemoveInTwoSteps } from "./AccessRow";
 import { Time } from "./Time";
 import { aboutHour, AT_ONCE_KINDS, AT_ONCE_SHORT, atOnceHint, browserTimeZone, keyCheckCost, routinesOn } from "~/lib/routines";
 import { useRootData } from "~/lib/hooks";
+import { SHOWN_ONCE, useKept } from "~/lib/shown-once";
 import type { AccountRoutineResult } from "~/lib/routines.server";
 import type { EmailPrefs, RoutineAgent, RoutineAgentProvider, RoutineEndpoint, ServiceKey } from "~/lib/types";
 import { CopyButton } from "./CopyButton";
@@ -825,6 +826,7 @@ export function UrlsSection({ urls, fullEnabled = false }: { urls: RoutineEndpoi
   // Without JavaScript the answer comes as the page's own action data.
   const page = useActionData() as AccountRoutineResult | undefined;
   const result = f.data ?? (page?.intent?.startsWith("url-") ? page : undefined);
+  const made = useKept(result?.secret ? result : undefined);
   const busy = f.state !== "idle";
   const max = 5;
   const [adding, setAdding] = useState(urls.length === 0 || (result?.intent === "url-add" && !!result.error));
@@ -846,16 +848,16 @@ export function UrlsSection({ urls, fullEnabled = false }: { urls: RoutineEndpoi
         </p>
       </div>
 
-      {result?.secret && (
-        <div className="grid gap-2 rounded-[10px] bg-sunk p-3">
+      {made?.secret && (
+        <div className="grid gap-2 rounded-[10px] bg-sunk p-3" {...SHOWN_ONCE}>
           <p className="font-medium" role="status">
-            {result.message}
+            {made.message}
           </p>
           <p className="text-[0.9rem] text-ink-2">Its signing secret. We won't show it again:</p>
           <pre className="codeblock break-all whitespace-pre-wrap text-[0.85rem]" tabIndex={0} aria-label="Signing secret">
-            {result.secret}
+            {made.secret}
           </pre>
-          <CopyButton text={result.secret} label="Copy" className="btn btn-sm w-fit" />
+          <CopyButton text={made.secret} label="Copy" className="btn btn-sm w-fit" />
         </div>
       )}
 

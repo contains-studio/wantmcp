@@ -6,9 +6,10 @@ import type { Route } from "./+types/login";
 import { api, ApiError, friendlyError } from "~/lib/api.server";
 import { isPluginWorkspace } from "~/lib/workspace.server";
 import { getUser } from "~/lib/auth.server";
-import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, getAttemptId, readCookie, sessionCookie } from "~/lib/session.server";
-import { mcpUrl, signinHandoffOn } from "~/lib/config.server";
+import { acceptStateCookie, assertSameOrigin, attemptCookie, clearAttemptCookie, clearCodeStepCookie, codeStepCookie, getAttemptId, readCodeStep, readCookie, sessionCookie } from "~/lib/session.server";
+import { signinHandoffOrigin } from "~/lib/config.server";
 import { cleanRef, RefField } from "~/lib/ref";
+import { useKept } from "~/lib/shown-once";
 import { privacySignal } from "~/lib/visits";
 import { safeNext } from "~/lib/url";
 import type { VerifyResult } from "~/lib/types";
@@ -28,14 +29,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   const next = safeNext(url.searchParams.get("next"));
   if (await getUser(request)) throw redirect(next);
   // Server SPEC 37.2: signed in through an app or the Chrome extension? The OAuth pages hand that over once, no code.
-  if (!isPluginWorkspace(url) && signinHandoffOn() && url.searchParams.get("wm_mcp") !== "0") {
+  const handoff = isPluginWorkspace(url) ? null : signinHandoffOrigin();
+  if (handoff && url.searchParams.get("wm_mcp") !== "0") {
     const state = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    throw redirect(`${new URL(mcpUrl()).origin}/web/continue?${new URLSearchParams({ state, next })}`, {
+    throw redirect(`${handoff}/web/continue?${new URLSearchParams({ state, next })}`, {
       headers: { "set-cookie": acceptStateCookie(request, state), "cache-control": "no-store" },
     });
   }
   // "Email me about new features" starts unticked everywhere (owner, 29 Nov 2026): the person ticks it if they want it.
-  return { optInDefault: false, occasion: occasionName(next) };
+  // `waiting` holds somebody's address: the worker keeps every answer from /login out of caches (ALWAYS_PRIVATE).
+  return { optInDefault: false, occasion: occasionName(next), waiting: readCodeStep(request, "login") };
 }
 
 /** Starting an occasion's list (/start?occasion=black-friday): the occasion's own name, so the title can say it. */
@@ -82,6 +85,7 @@ export async function action({ request }: Route.ActionArgs) {
       const headers = new Headers();
       headers.append("set-cookie", sessionCookie(request, res.token));
       headers.append("set-cookie", clearAttemptCookie(request));
+      headers.append("set-cookie", clearCodeStepCookie(request, "login"));
       return redirect(next, { headers });
     } catch (err) {
       if (err instanceof ApiError) return data<ActionResult>({ step: "code", email, optIn, error: loginError(err) }, err.status);
@@ -90,7 +94,9 @@ export async function action({ request }: Route.ActionArgs) {
     }
   }
 
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return data<ActionResult>({ step: "email", email, optIn, error: INVALID_EMAIL }, 400);
+  // No code went out: the email form shows, and a reload mustn't bring back the step for an earlier one.
+  const refused = (error: string, status: number) => data<ActionResult>({ step: "email", email, optIn, error }, { status, headers: { "set-cookie": clearCodeStepCookie(request, "login") } });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return refused(INVALID_EMAIL, 400);
   let devCode: string | undefined;
   let attemptId: string | null = null;
   try {
@@ -106,30 +112,41 @@ export async function action({ request }: Route.ActionArgs) {
     });
     attemptId = typeof res?.attempt_id === "string" ? res.attempt_id : null;
   } catch (err) {
-    if (err instanceof ApiError) return data<ActionResult>({ step: "email", email, optIn, error: loginError(err) }, err.status);
-    if (err instanceof TypeError) return data<ActionResult>({ step: "email", email, optIn, error: "Can't reach the server. Check your connection and try again." }, 503);
+    if (err instanceof ApiError) return refused(loginError(err), err.status);
+    if (err instanceof TypeError) return refused("Can't reach the server. Check your connection and try again.", 503);
     throw err;
   }
   const result: ActionResult = { step: "code", email, optIn, devCode };
-  return attemptId ? data(result, { headers: { "set-cookie": attemptCookie(request, attemptId) } }) : result;
+  const headers = new Headers({ "set-cookie": codeStepCookie(request, "login", email, optIn) });
+  if (attemptId) headers.append("set-cookie", attemptCookie(request, attemptId));
+  return data(result, { headers });
 }
 
 export default function Login({ loaderData }: Route.ComponentProps) {
-  const result = useActionData<typeof action>() as ActionResult | undefined;
-  // Re-shown after an error: the person's own choice; first time: the default for where they are.
-  const optInChecked = result ? result.optIn : (loaderData?.optInDefault ?? false);
-  const nav = useNavigation();
   const [params] = useSearchParams();
+  const nav = useNavigation();
   const next = safeNext(params.get("next"));
   const submitting = nav.state === "submitting";
   const isVerifyNav = nav.formData?.get("intent") === "verify";
   // Keep the code field read-only only while a verify POST is in flight or following its redirect off /login.
   // Post-action loader revalidation on /login (nav.state === "loading") must not eat digits typed into the new or refocused field.
   const verifying = isVerifyNav && (submitting || (nav.state === "loading" && nav.location?.pathname !== "/login"));
-  const sending = submitting && !isVerifyNav;
+  // Until the code step is there: through the post and the page data loaded after it.
+  const sending = nav.state !== "idle" && !!nav.formData && !isVerifyNav;
+  // The answer to the post just made, kept when React Router drops it; without one (a reload, a tab the phone had
+  // dropped) the step the cookie remembers. React Router has the answer a request before the address changes: until then
+  // the code step is held back, so whoever sees it can leave for their mail at once and find it again. Only then: an
+  // answer that came with the page shows at any address (a form from before the marker was added posts without it).
+  const answer = useKept(useActionData<typeof action>() as ActionResult | undefined);
+  const waiting: ActionResult | null | undefined = loaderData?.waiting;
+  const onItsWay = sending && params.get("step") !== "code";
+  const result = (answer?.step === "code" && onItsWay ? undefined : answer) ?? waiting ?? undefined;
+  // Re-shown after an error: the person's own choice; first time: the default for where they are.
+  const optInChecked = result ? result.optIn : (loaderData?.optInDefault ?? false);
   // An explicit action: left implicit, the server and the browser encode ?next= differently and hydration complains.
   // This page is shown once OAuth pages were asked; the loader reruns here after each post, so without this marker it asks again and loses the code step.
-  const action = `/login?next=${encodeURIComponent(next)}&wm_mcp=0`;
+  // step=code: a code was asked for from this address, so the loader may show its step again (readCodeStep).
+  const action = `/login?next=${encodeURIComponent(next)}&wm_mcp=0&step=code`;
   const onCode = result?.step === "code";
   // From a claim link: the list waits on the other side of sign-in. From a start action: a new list does.
   const claiming = next === "/claim";

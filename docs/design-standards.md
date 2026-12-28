@@ -245,6 +245,9 @@ Every control has five states and they look the same in every theme:
 - **error:** a red border, `aria-invalid`, and a message under the field linked with
   `aria-describedby`
 
+**Shown once.** Anything a page can't show again (a new key, a secret, a hand-over link) carries `SHOWN_ONCE` and, when
+it is the page's action data, is read through `useKept` (`app/lib/shown-once.ts`), so no reload or refresh drops it.
+
 ## Motion
 
 Nothing moves on its own. Transitions are 120ms colour changes; with reduced motion they are

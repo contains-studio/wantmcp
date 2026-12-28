@@ -90,6 +90,8 @@ function resolveCaller(req: Request): Caller {
     agent.last_used_at = nowIso();
     return { kind: "agent", agent, user: userById(agent.owner_id) };
   }
+  // Mock only: this session answers as if the API were down, to exercise what a page does then.
+  if (token === "session_fail_api") throw new HttpError(503, "internal", "Service unavailable");
   const uid = store.sessions.get(token);
   // A bearer the API doesn't know is a bad credential (401), as on the server, not an anonymous caller.
   if (!uid) throw unauthorized();

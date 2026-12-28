@@ -4,6 +4,7 @@ import { Link, useFetcher, type FetcherWithComponents } from "react-router";
 import { AGENT_PROMPT_WITH_KEY, fillPrompt, promptFacts } from "~/lib/agent-prompt";
 import { agentMark, clientKind } from "~/lib/brands";
 import { useRootData } from "~/lib/hooks";
+import { SHOWN_ONCE } from "~/lib/shown-once";
 import { CopyButton } from "./CopyButton";
 
 /** The owner's choice (25 Nov 2026): these four first, then "Other" (with Wabi after Instinct). */
@@ -95,7 +96,7 @@ export function AppKeyDone({
   const urlId = `url-${listId}`;
   const fieldId = `key-${listId}`;
   return (
-    <div ref={ref} className="grid scroll-mt-20 gap-3 p-1">
+    <div ref={ref} className="grid scroll-mt-20 gap-3 p-1" {...SHOWN_ONCE}>
       {isWabi && (
         <div className="grid gap-1.5">
           <label htmlFor={urlId} className="label">
@@ -195,7 +196,7 @@ export function AgentPromptDone({ prompt, who, listId, copied }: { prompt: strin
     ref.current?.scrollIntoView({ block: "start", behavior: "auto" });
   }, []);
   return (
-    <div ref={ref} className="grid scroll-mt-20 gap-3 p-1">
+    <div ref={ref} className="grid scroll-mt-20 gap-3 p-1" {...SHOWN_ONCE}>
       <p role="status" className="font-medium text-ink">
         {copied ? `Copied. Paste it to ${who}.` : `Copy this, then paste it to ${who}.`}
       </p>

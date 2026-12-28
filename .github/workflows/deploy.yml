@@ -53,7 +53,12 @@ jobs:
       - name: Build and deploy
         if: steps.current.outputs.skip != '1'
         working-directory: apps/web
+        env:
+          # Known before the build, so the smoke check can wait for this very version. Lowercase letters and digits only.
+          BUILD_ID: r${{ github.run_id }}x${{ github.run_attempt }}
         run: pnpm run deploy
       - name: Production smoke check
         if: steps.current.outputs.skip != '1'
+        env:
+          SMOKE_BUILD_ID: r${{ github.run_id }}x${{ github.run_attempt }}
         run: node .github/scripts/smoke.mjs

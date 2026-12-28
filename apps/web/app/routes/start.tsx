@@ -2,7 +2,7 @@ import { StickerHeading } from "~/components/Sticker";
 import { data, Form, Link, redirect } from "react-router";
 import { cleanRef, RefField } from "~/lib/ref";
 import type { Route } from "./+types/start";
-import { api } from "~/lib/api.server";
+import { api, rethrowStarterRedirect } from "~/lib/api.server";
 import { SEASON } from "~/lib/season";
 import { assertSameOrigin, getSessionToken } from "~/lib/session.server";
 import type { ListSummary } from "~/lib/types";
@@ -34,13 +34,20 @@ export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData();
   const occasion = occasionOf(String(form.get("occasion") ?? ""));
   if (!occasion) throw redirect("/");
-  if (!getSessionToken(request)) throw redirect(`/login?next=${encodeURIComponent(`/start?occasion=${occasion}`)}`);
+  const next = `/start?occasion=${occasion}`;
+  if (!getSessionToken(request)) throw redirect(`/login?next=${encodeURIComponent(next)}`);
+  let existing: string | undefined;
   try {
     // A gift list is private: it must never appear publicly (or on the home page) by default.
     const list = await api<ListSummary>(request, "/lists", { method: "POST", body: { title: SEASON.listTitle[occasion], format: "shopping", visibility: "private" }, ref: cleanRef(form.get("ref")) });
-    await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: resolveLook(`sheet--${occasion}`, "shopping").slug } }).catch(() => null);
+    existing = `/l/${list.id}`;
+    await api(request, `/lists/${list.id}`, { method: "PATCH", body: { theme: resolveLook(`sheet--${occasion}`, "shopping").slug } }).catch((error) => {
+      if (error instanceof Response) throw error;
+    });
     return redirect(`/l/${list.id}?new=1`);
-  } catch {
+  } catch (error) {
+    // The session has ended: to sign-in, then back to this step (or to the list, if it was made).
+    rethrowStarterRedirect(error, request, existing ?? next);
     return data({ error: "That didn't work. Try again in a moment." }, 502);
   }
 }

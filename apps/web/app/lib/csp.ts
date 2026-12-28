@@ -14,7 +14,7 @@ export function secretInAddress(pathname: string): boolean {
   return SECRET_IN_ADDRESS.test(pathname);
 }
 
-export function contentSecurityPolicy(nonce: string, secure: boolean, frameAncestors: "'none'" | "'self'" = "'none'", pathname = "/"): string {
+export function contentSecurityPolicy(nonce: string, secure: boolean, frameAncestors: "'none'" | "'self'" = "'none'", pathname = "/", signinHandoff: string | null = null): string {
   // Cloudflare Web Analytics (SPEC 23): the owner turns it on in the dashboard and Cloudflare injects its beacon (or
   // root.tsx adds it when a token is set), so its two hosts are allowed, and nothing wider; never on a page whose
   // address carries a secret.
@@ -30,7 +30,10 @@ export function contentSecurityPolicy(nonce: string, secure: boolean, frameAnces
     "font-src 'self' data:", // Vite inlines small font subsets as data: URIs
     `connect-src 'self'${analytics ? " https://cloudflareinsights.com" : ""}${mapList ? " https://tiles.openfreemap.org" : ""}`,
     ...(mapList ? ["worker-src 'self' blob:"] : []),
-    "form-action 'self'",
+    // A form posted by the browser itself (before JavaScript has loaded, or without it) can end at sign-in, and /login may
+    // redirect on to the OAuth pages. Chromium applies form-action to every redirect after the post, so without that one
+    // origin it cancels the navigation and the button does nothing.
+    `form-action 'self'${signinHandoff ? ` ${signinHandoff}` : ""}`,
     // No page may be framed. The one exception is an exhibit frame of an exploration, which this site alone may frame (lib/exhibits.ts).
     `frame-ancestors ${frameAncestors}`,
     "base-uri 'none'",

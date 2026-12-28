@@ -29,6 +29,14 @@ export function mcpUrl(): string {
   return (env as unknown as Record<string, string | undefined>).MCP_URL || "https://mcp.sharelist.app/mcp";
 }
 
+/**
+ * Where the sign-in page hands over to, when it does: the origin of the OAuth pages, else null. The /login loader
+ * redirects there and the page policy allows it (lib/csp.ts), both from here, so the two cannot drift apart.
+ */
+export function signinHandoffOrigin(): string | null {
+  return signinHandoffOn() ? new URL(mcpUrl()).origin : null;
+}
+
 /** Shared secret that lets the API trust our x-forwarded-for. Set with `wrangler secret put WEB_PROXY_SECRET`. */
 export function proxySecret(): string | null {
   return (env as unknown as Record<string, string | undefined>).WEB_PROXY_SECRET || null;

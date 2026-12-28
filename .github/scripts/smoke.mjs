@@ -1,6 +1,7 @@
 /**
  * Production smoke check: no credentials, no account changes. Exits 1 if anything is wrong.
  *   node .github/scripts/smoke.mjs [site] [api] [mcp]
+ * SMOKE_BUILD_ID: right after a deploy, the build to wait for before checking anything (deploy.yml sets it).
  */
 const SITE = (process.argv[2] ?? "https://sharelist.app").replace(/\/$/, "");
 const API = (process.argv[3] ?? "https://api.sharelist.app/v1").replace(/\/$/, "");
@@ -121,6 +122,25 @@ async function page(path, { status = 200, contains } = {}) {
   return res;
 }
 
+// ---------- The new build ----------
+// A deploy takes a moment to answer everywhere, and until then these checks would run against the old version. Wait for
+// the new one several times in a row: one answer can come from a place that has it while the next doesn't.
+const BUILD_ID = process.env.SMOKE_BUILD_ID;
+if (BUILD_ID) {
+  const IN_A_ROW = 4;
+  const started = Date.now();
+  let seen = 0;
+  let last = "nothing";
+  while (seen < IN_A_ROW && Date.now() - started < 90_000) {
+    if (last !== "nothing") await new Promise((r) => setTimeout(r, 2000));
+    // The sign-in page itself: never cached, so its build is the one answering now.
+    const { res, err } = await get(`${SITE}/login?wm_mcp=0`, "text/html", "build id");
+    last = res ? (res.headers.get("x-build-id") ?? `no build id (status ${res.status})`) : `no answer (${err?.message ?? err})`;
+    seen = last === BUILD_ID ? seen + 1 : 0;
+  }
+  check(seen >= IN_A_ROW, `build ${BUILD_ID} is live (last answer: ${last}, after ${Math.round((Date.now() - started) / 1000)} s)`);
+}
+
 // ---------- Web ----------
 const home = await page("/", { contains: "ShareList" });
 if (SITE === "https://sharelist.app") {
@@ -158,7 +178,16 @@ await page("/l/lst_smoke_check_missing", { status: 404 });
 
 if (home) checkSecurityHeaders("home", home, { requireScriptNonce: true });
 if (connect) checkSecurityHeaders("/connect", connect);
-if (loginPage) checkSecurityHeaders("/login?wm_mcp=0", loginPage);
+if (loginPage) {
+  checkSecurityHeaders("/login?wm_mcp=0", loginPage);
+  // Without it Chromium cancels a form post that ends at sign-in. The mock has no handoff, so only production shows this.
+  // The policy changes only with a deploy, and the scheduled run can be ahead of the site: looked at right after one only,
+  // on the sign-in page because it is never cached, so it carries the policy of the build just waited for.
+  if (BUILD_ID) {
+    const formAction = /(?:^|;)\s*form-action ([^;]*)/.exec(loginPage.headers.get("content-security-policy") ?? "")?.[1].trim().split(/\s+/) ?? [];
+    check(formAction.includes(MCP), `/login?wm_mcp=0: CSP form-action allows the sign-in handoff to ${MCP} (${formAction.join(" ") || "none"})`);
+  }
+}
 
 // ---------- REST API ----------
 {

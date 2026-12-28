@@ -49,6 +49,7 @@ import type {
 import { LookFrame } from "~/components/LookFrame";
 import { LookGlyph } from "~/components/LookGlyph";
 import { BUILD_ID } from "~/lib/build";
+import { SHOWN_ONCE, useKept } from "~/lib/shown-once";
 import { AccessRow, AgentMark, Email, PersonMark, RemoveInTwoSteps } from "~/components/AccessRow";
 import { KeyDone, ShareWithAgent } from "~/components/ShareWithAgent";
 import { RoutineCard } from "~/components/RoutineCard";
@@ -621,6 +622,7 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
   const agentsTotal = Math.max(list.access?.agents ?? 0, listAgents.length);
   const rootMcp = mcpUrlRoot;
   const result = useActionData<typeof action>() as ActionData | undefined;
+  const posted = useKept(result?.intent === "create-key" && result.key ? result : undefined);
   const nav = useNavigation();
   const busy = (intent: string) => nav.state === "submitting" && nav.formData?.get("intent") === intent;
   const err = (intent: string) => (result?.intent === intent && result.error ? <p className="form-error" role="alert">{result.error}</p> : null);
@@ -834,9 +836,9 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
           </p>
         )}
         {err("revoke-agent")}
-        {result?.intent === "create-key" && result.key && result.agent ? (
-          // Without JavaScript the step posts here: the same done state.
-          <KeyDone who={result.agent.name} keyText={result.key} prompt={fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl: rootMcp, listUrl: list.url, key: result.key })} listId={list.id} copied={false} />
+        {posted?.key && posted.agent ? (
+          // Without JavaScript, or before it has loaded, the step posts here: the same done state.
+          <KeyDone who={posted.agent.name} keyText={posted.key} prompt={fillPrompt(AGENT_PROMPT_WITH_KEY, { mcpUrl: rootMcp, listUrl: list.url, key: posted.key })} listId={list.id} copied={false} />
         ) : (
           // One element either way, so making the first agent doesn't remount the step (its done state stays put):
           // with agents it is "Add another agent", folded; with none it is open and its summary hidden.
@@ -1626,13 +1628,13 @@ function FormatControl({ list }: { list: Pick<ListSummary, "format" | "item_coun
 
 /** "Hand this list to someone": a claim link that makes them the owner; you stay on as a member. */
 function Handover({ result, busy }: { result: ActionData | undefined; busy: boolean }) {
-  const made = result?.intent === "handover" && result.ok ? result.handover : undefined;
+  const made = useKept(result?.intent === "handover" && result.ok ? result.handover : undefined);
   return (
     <div className="grid gap-2">
       <p className="label">Hand this list to someone</p>
       <p className="hint">They keep it with their own email and become its owner. You stay on the list and your agents keep working.</p>
       {made ? (
-        <div className="grid gap-2">
+        <div className="grid gap-2" {...SHOWN_ONCE}>
           <code className="input flex items-center break-all font-mono text-[0.8rem]">{made.claim_url}</code>
           <div className="flex flex-wrap items-center gap-3">
             <CopyButton text={made.claim_url} label="Copy link" className="btn btn-sm" />

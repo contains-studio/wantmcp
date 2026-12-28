@@ -54,7 +54,7 @@ export function clearSessionCookie(request: Request): string {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
 }
 
-export { safeNext } from "./url";
+export { safeNext } from "./url.ts";
 
 /**
  * Reject cross-site form posts. SameSite=Lax already keeps the cookie off them;
@@ -173,6 +173,31 @@ export function clearAttemptCookie(request: Request): string {
 export function getAttemptId(request: Request): string | null {
   const t = readCookie(request, ATTEMPT_COOKIE);
   return t && /^[A-Za-z0-9_-]{1,200}$/.test(t) ? t : null;
+}
+
+/**
+ * The step that takes an emailed code, on the sign-in page and on /feedback: which address the code went to (and the
+ * "email me" choice, sign-in only), so a reload, or a phone dropping the tab while its person is in their mail app, finds
+ * the step again. HttpOnly, as long as a code works, and read only at an address with `step=code`: a fresh visit always
+ * starts at the email form. The email address never goes in a URL.
+ */
+const CODE_STEP = { login: "wm_login_step", feedback: "wm_fb_step" } as const;
+type CodeStepPage = keyof typeof CODE_STEP;
+export type WaitingCode = { step: "code"; email: string; optIn: boolean };
+
+export function codeStepCookie(request: Request, page: CodeStepPage, email: string, optIn = false): string {
+  return `${CODE_STEP[page]}=${encodeURIComponent(`${optIn ? 1 : 0}${email}`)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag(request)}`;
+}
+
+export function clearCodeStepCookie(request: Request, page: CodeStepPage): string {
+  return `${CODE_STEP[page]}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(request)}`;
+}
+
+/** The step to show again, when this address asks for it and the cookie is one we would have written. */
+export function readCodeStep(request: Request, page: CodeStepPage): WaitingCode | null {
+  if (new URL(request.url).searchParams.get("step") !== "code") return null;
+  const m = /^([01])([^@\s\p{Cc}]+@[^@\s\p{Cc}]+\.[^@\s\p{Cc}]+)$/u.exec(readCookie(request, CODE_STEP[page]) ?? "");
+  return m && m[2]!.length <= 254 ? { step: "code", email: m[2]!, optIn: m[1] === "1" } : null;
 }
 
 /**
