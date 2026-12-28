@@ -1,6 +1,6 @@
 import { FooterCookies, GuideAnalytics } from "./components/GuideAnalytics";
 import { useEffect, useState } from "react";
-import { useRememberRef } from "~/lib/ref";
+import { GuideArrival, useRememberRef } from "~/lib/ref";
 import {
   data,
   isRouteErrorResponse,
@@ -263,16 +263,18 @@ function BuildGuard() {
 }
 
 export default function App() {
-  useRememberRef();
+  const arrival = useRememberRef();
   // Sign-in shows no navigation or footer: nothing to do there but sign in.
   const minimal = useMatches().at(-1)?.id === "routes/login";
   return (
     <>
       <Header minimal={minimal} />
-      <GuideAnalytics />
-      <main id="main" tabIndex={-1}>
-        <Outlet />
-      </main>
+      <GuideArrival.Provider value={arrival}>
+        <GuideAnalytics />
+        <main id="main" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </GuideArrival.Provider>
       {!minimal && <Footer />}
       <BuildGuard />
     </>

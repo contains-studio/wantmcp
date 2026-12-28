@@ -43,10 +43,12 @@ export function loader({ request, params }: Route.LoaderArgs) {
   }
   if (app && params.app !== appSlug(app)) {
     const safe = new URLSearchParams();
-    for (const key of ["mode", "with", "third", "list", "view"]) {
-      const value = query.get(key);
-      if (value && /^[a-z-]+$/.test(value)) safe.set(key, value);
-    }
+    const plan = readPlan(query, app);
+    if (query.has("mode")) safe.set("mode", plan.mode);
+    if (query.has("with")) safe.set("with", appSlug(plan.with));
+    if (plan.third !== "skip") safe.set("third", appSlug(plan.third));
+    if (query.has("list") && query.get("list") === plan.list) safe.set("list", plan.list);
+    if (query.get("view") === "friend") safe.set("view", "friend");
     throw redirect(withTags(appGuide(app) + (safe.size ? "?" + safe : ""), query), 301);
   }
   const page = app ? GUIDES[app] : HUB;

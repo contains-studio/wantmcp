@@ -1,11 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useMatches, useRouteLoaderData } from "react-router";
-import { GUIDE_FRAME, assistantSource, guideView, isGuideAction, measurement, publicReferrer, type GuideAction, type GuideMode, type GuideView } from "~/lib/guide-analytics";
+import { GuideArrival } from "~/lib/ref";
+import { GUIDE_FRAME, guideView, isGuideAction, measurement, publicReferrer, type GuideAction, type GuideMode, type GuideView } from "~/lib/guide-analytics";
 import { choice, saveChoice, useCookieChoice, type CookieChoice } from "~/lib/cookie-choice";
 import { CookiePreferencesButton, CookiePrompt } from "./CookiePreferences";
 
 /** Runs only on opted-in public pages. The child document and its Google tag are discarded on private navigation. */
 function GuideTag({ view }: { view: GuideView }) {
+  const campaign = useContext(GuideArrival)?.assistant;
   const frame = useRef<HTMLIFrameElement>(null);
   const queued = useRef<string[]>([]);
   const previous = useRef<string>("");
@@ -35,7 +37,7 @@ function GuideTag({ view }: { view: GuideView }) {
     }
     if (previous.current !== view.path) {
       source.current = previous.current ? "https://sharelist.app" + previous.current : publicReferrer(document.referrer);
-      assistant.current = !previous.current && !document.referrer ? assistantSource(location.search) : undefined;
+      assistant.current = !previous.current && !document.referrer ? campaign : undefined;
       previous.current = view.path;
       pending.current = undefined;
       wasFriend.current = false;
@@ -65,7 +67,7 @@ function GuideTag({ view }: { view: GuideView }) {
       document.removeEventListener("click", interaction, true);
       document.removeEventListener("submit", interaction, true);
     };
-  }, [view]);
+  }, [view, campaign]);
   return <iframe ref={frame} title="Public guide analytics" src={GUIDE_FRAME} onLoad={flush} referrerPolicy="no-referrer" hidden aria-hidden="true" />;
 }
 

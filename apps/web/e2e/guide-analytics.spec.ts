@@ -379,3 +379,58 @@ test("blocking Google does not interrupt a private copy", async ({ page }) => {
   await expect(page).toHaveURL(/\/l\/lst_/);
   await expect(page.locator(frame)).toHaveCount(0);
 });
+
+test("an old link keeps the campaign after navigation only when the visitor accepts", async ({ page, context }) => {
+  const { hits, frames, issues } = await watch(page);
+  const tag = "legacy-guide";
+  const query = "?ref=" + tag + "&utm_source=chatgpt.com&token=wk_private&list=lst_private";
+  await page.goto("/share/codex-and-cursor" + query);
+  await expect(page).toHaveURL(/codex-and-grok-build\?ref=legacy-guide&utm_source=chatgpt\.com$/);
+  await page.getByRole("link", { name: "With a friend", exact: true }).click();
+  await expect(page).toHaveURL(/grok-build\?mode=friends$/);
+  expect(await page.evaluate(() => sessionStorage.getItem("wm_ref"))).toBeNull();
+  expect((await context.cookies()).some((c) => c.name === "wm_src")).toBe(false);
+  expect(frames).toHaveLength(0);
+  await page.getByRole("button", { name: "Accept all" }).click();
+  await expect.poll(() => hits.length).toBe(1);
+  expect(hits[0].params).toMatchObject({ campaign_source: "chatgpt.com", page_location: "https://sharelist.app" + pair });
+  expect(JSON.stringify(hits)).not.toMatch(/legacy-guide|wk_private|lst_private/);
+  await expect.poll(async () => (await context.cookies()).find((c) => c.name === "wm_src")?.value).toBe(tag);
+  expect(await page.evaluate(() => sessionStorage.getItem("wm_ref"))).toBe(tag);
+  await expect(page.locator('form[data-guide-start] input[name="ref"]')).toHaveValue(tag);
+  await expect(page.getByRole("link", { name: "See your friend’s steps" })).toHaveAttribute("href", pair + "?view=friend");
+  expect(issues).toEqual([]);
+});
+
+test("a slow opt-in cannot restore a referral after another tab turns analytics off", async ({ page, context }) => {
+  test.setTimeout(90000);
+  const { issues } = await watch(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const actions: string[] = [];
+  await context.route("**/cookie-preferences", async (route) => {
+    const action = route.request().headers()["x-sharelist-cookies"];
+    actions.push(action);
+    if (action === "remember") await held;
+    await route.continue();
+  });
+  await page.goto(pair + "?ref=slow-request");
+  const privacy = await context.newPage();
+  await privacy.goto("/privacy#guide-analytics");
+  const cleared = privacy.waitForResponse("**/cookie-preferences", { timeout: 60000 });
+  try {
+    await page.getByRole("button", { name: "Accept all" }).click();
+    await expect.poll(() => actions).toEqual(["remember"]);
+    await privacy.getByRole("button", { name: "Turn off" }).click();
+    await expect(page.locator(frame)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("wm_ref"))).toBeNull();
+    expect(actions).toEqual(["remember"]);
+  } finally {
+    release();
+  }
+  expect((await cleared).status()).toBe(204);
+  expect(actions).toEqual(["remember", "clear"]);
+  await expect.poll(async () => (await context.cookies()).some((c) => c.name === "wm_src")).toBe(false);
+  expect(await page.evaluate((key) => localStorage.getItem(key), pref)).toBe("decline");
+  expect(issues).toEqual([]);
+});

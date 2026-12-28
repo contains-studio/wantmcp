@@ -36,13 +36,24 @@ export function useCookieChoice() {
 }
 
 // Only the server can remove the HttpOnly sign-up source. No page URL, list or account data is sent.
-// Requests run one at a time so the last choice is also the last Set-Cookie.
-let sourceUpdate: Promise<unknown> = Promise.resolve();
+// Serialize responses across open tabs. Fall back to an in-tab queue if Web Locks
+// aren't available. A delayed opt-in must not restore a source after withdrawal.
+let sourceUpdate = Promise.resolve();
 export function updateSourceCookie(source: string | null) {
-  sourceUpdate = sourceUpdate.then(() => fetch(SOURCE_PREFERENCE, {
-    method: "POST", credentials: "same-origin", referrerPolicy: "origin", keepalive: true,
-    headers: { "X-ShareList-Cookies": source ? "remember" : "clear", ...(source ? { "X-ShareList-Source": source } : {}) },
-  })).catch(() => { /* Never block the choice on a network request. Sign-in checks the saved permission too. */ });
+  async function write() {
+    if (source && choice() !== "allow") return;
+    try {
+      await fetch(SOURCE_PREFERENCE, {
+        method: "POST", credentials: "same-origin", referrerPolicy: "origin", keepalive: true,
+        headers: { "X-ShareList-Cookies": source ? "remember" : "clear", ...(source ? { "X-ShareList-Source": source } : {}) },
+      });
+    } catch { /* A network failure must not interfere with the choice. Sign-in checks permission too. */ }
+  }
+  function enqueue() {
+    sourceUpdate = sourceUpdate.then(write);
+  }
+  if (navigator.locks) void navigator.locks.request("sl-guide-source", write).catch(enqueue);
+  else enqueue();
 }
 
 export function saveChoice(id: string, next: CookieChoice) {

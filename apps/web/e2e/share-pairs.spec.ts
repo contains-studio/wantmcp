@@ -27,6 +27,7 @@ test("setup is first, old names and fragments still work, and a guest sees just 
   await expect(page.locator("main form")).toHaveCount(0);
   for (const [from, to] of [
     ["cursor", "grok-build"], ["two-cursor-agents", "two-grok-build-agents"],
+    ["cursor?ref=partner&utm_source=chatgpt.com&list=private&token=wk_private", "grok-build?ref=partner&utm_source=chatgpt.com"],
     ["codex-and-cursor?swap=1&view=friend&list=lst_private", "codex-and-grok-build?swap=1&view=friend"],
     ["cursor-and-codex?mode=friends", "codex-and-grok-build?swap=1&mode=friends"],
     ["grok-build-and-codex?codex=terminal", "codex-and-grok-build?swap=1&codex=terminal"],
@@ -139,6 +140,14 @@ test("a guide only creates blank private task lists and rejects invalid submissi
   expect(foreign.headers().location).toBeUndefined();
   const visitor = await page.request.post(pair + "?view=friend", { form: { mode: "friends" }, maxRedirects: 0 });
   expect(visitor.headers().location).toBe("/app");
+  // A form opened before the rename can still post to its original action.
+  const stale = await page.request.post("/share/codex-and-cursor?swap=1", {
+    form: { mode: "friends" }, maxRedirects: 0,
+  });
+  expect(stale.status()).toBe(303);
+  await page.goto(stale.headers().location);
+  await expect(page.locator("h1")).toHaveText("Codex and Grok Build");
+  await expect(page.locator(".list-meta")).toContainText("Private");
   const result = await page.request.post(pair, {
     form: { mode: "friends", visibility: "public", title: "Forged title", details: "Forged details", email: "someone@example.com" },
     maxRedirects: 0,
