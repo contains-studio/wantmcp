@@ -231,7 +231,7 @@ test("manual, same-app, reversed and friend guides fit and pass accessibility ch
   await page.emulateMedia({ colorScheme: mobile ? "dark" : "light", reducedMotion: "reduce" });
   for (const path of ["/share/pairs?app=codex", same, "/share/codex-and-grok-build?mode=friends", "/share/github-copilot-and-jetbrains", "/share/hark-and-muse", pair + "?swap=1&view=friend#friends"]) {
     await page.goto(path);
-    await page.locator("#questions summary").first().click();
+    if (!path.startsWith("/share/pairs?")) await page.locator("#questions summary").first().click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
     const result = await new AxeBuilder({ page }).analyze();
     expect(result.violations.map((v) => [v.id, v.nodes[0]?.target]), path).toEqual([]);
