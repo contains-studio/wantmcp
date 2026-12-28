@@ -16,7 +16,7 @@ export interface PairStartError {
 export async function startPairList(request: Request, slug?: string) {
   assertSameOrigin(request);
   const pair = pairFromSlug(slug);
-  if (!pair || slug !== pair.slug) throw new Response("Not found", { status: 404 });
+  if (!pair || !slug) throw new Response("Not found", { status: 404 });
   const options = pairOptions(pair, slug, new URL(request.url).searchParams);
   if (options.mode === "guest") return redirect("/app");
   const form = await request.formData();

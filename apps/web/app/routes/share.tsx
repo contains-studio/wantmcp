@@ -18,6 +18,15 @@ import { EXAMPLES, EXAMPLE_IDS } from "~/lib/sharing-examples.server";
 import { GUIDES, HUB } from "~/lib/sharing-guides.server";
 import { buildRoles, connectionCard, DIRECTORY, examplePlan, handoffQuestion, planPath, readPlan } from "~/lib/sharing.server";
 
+function withTags(path: string, query: URLSearchParams) {
+  const tags = new URLSearchParams();
+  const ref = query.get("ref");
+  const source = query.get("utm_source");
+  if (ref && /^[a-z0-9_-]{1,32}$/.test(ref)) tags.set("ref", ref);
+  if (source && /^[a-z0-9.-]{1,64}$/i.test(source)) tags.set("utm_source", source);
+  return tags.size ? path + (path.includes("?") ? "&" : "?") + tags : path;
+}
+
 export function loader({ request, params }: Route.LoaderArgs) {
   const app = appId(params.app ?? null) ?? undefined;
   const origin = siteOrigin(request);
@@ -28,7 +37,7 @@ export function loader({ request, params }: Route.LoaderArgs) {
     if (!pair) throw new Response("Not found", { status: 404 });
     if (app !== pair.slug) {
       const { swapped, mode, cli } = pairOptions(pair, app, query);
-      throw redirect(pairPath(pair, swapped, mode, cli), 301);
+      throw redirect(withTags(pairPath(pair, swapped, mode, cli), query), 301);
     }
     return pairPage(pair, query, origin, mcp);
   }
@@ -38,7 +47,7 @@ export function loader({ request, params }: Route.LoaderArgs) {
       const value = query.get(key);
       if (value && /^[a-z-]+$/.test(value)) safe.set(key, value);
     }
-    throw redirect(appGuide(app) + (safe.size ? "?" + safe : ""), 301);
+    throw redirect(withTags(appGuide(app) + (safe.size ? "?" + safe : ""), query), 301);
   }
   const page = app ? GUIDES[app] : HUB;
   const plan = readPlan(query, app);

@@ -36,11 +36,13 @@ export function useCookieChoice() {
 }
 
 // Only the server can remove the HttpOnly sign-up source. No page URL, list or account data is sent.
+// Requests run one at a time so the last choice is also the last Set-Cookie.
+let sourceUpdate: Promise<unknown> = Promise.resolve();
 export function updateSourceCookie(source: string | null) {
-  void fetch(SOURCE_PREFERENCE, {
+  sourceUpdate = sourceUpdate.then(() => fetch(SOURCE_PREFERENCE, {
     method: "POST", credentials: "same-origin", referrerPolicy: "origin", keepalive: true,
     headers: { "X-ShareList-Cookies": source ? "remember" : "clear", ...(source ? { "X-ShareList-Source": source } : {}) },
-  }).catch(() => { /* Never block the choice on a network request. Sign-in checks the saved permission too. */ });
+  })).catch(() => { /* Never block the choice on a network request. Sign-in checks the saved permission too. */ });
 }
 
 export function saveChoice(id: string, next: CookieChoice) {

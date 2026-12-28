@@ -18,7 +18,10 @@ export function useRememberRef() {
   const leaf = useMatches().at(-1);
   const eligible = !!guideTag && !!leaf && !!guideView(leaf.id, leaf.loaderData);
   const saved = useRef(false);
+  // Kept in memory only, so a later opt-in still credits the page the visitor arrived on.
+  const landing = useRef<URL | null>(null);
   useEffect(() => {
+    landing.current ??= new URL(location.href);
     if (permission === null) return;
     if (permission !== "allow") {
       saved.current = false;
@@ -27,7 +30,7 @@ export function useRememberRef() {
     }
     if (!eligible || saved.current || choice() !== "allow") return;
     saved.current = true;
-    const url = new URL(location.href);
+    const url = landing.current;
     const tag = cleanRef(url.searchParams.get("ref"));
     if (tag) {
       try { sessionStorage.setItem(REF_KEY, tag); } catch { /* No referral for this session. */ }
