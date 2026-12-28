@@ -176,17 +176,18 @@ if (check(!!action, "login email form action found")) {
 await page("/themes", { contains: "Layouts and themes · ShareList" });
 await page("/l/lst_smoke_check_missing", { status: 404 });
 
-if (home) {
-  checkSecurityHeaders("home", home, { requireScriptNonce: true });
+if (home) checkSecurityHeaders("home", home, { requireScriptNonce: true });
+if (connect) checkSecurityHeaders("/connect", connect);
+if (loginPage) {
+  checkSecurityHeaders("/login?wm_mcp=0", loginPage);
   // Without it Chromium cancels a form post that ends at sign-in. The mock has no handoff, so only production shows this.
-  // The policy changes only with a deploy, and the scheduled run can be ahead of the site: looked at right after one only.
+  // The policy changes only with a deploy, and the scheduled run can be ahead of the site: looked at right after one only,
+  // on the sign-in page because it is never cached, so it carries the policy of the build just waited for.
   if (BUILD_ID) {
-    const formAction = /(?:^|;)\s*form-action ([^;]*)/.exec(home.headers.get("content-security-policy") ?? "")?.[1].trim().split(/\s+/) ?? [];
-    check(formAction.includes(MCP), `home: CSP form-action allows the sign-in handoff to ${MCP} (${formAction.join(" ") || "none"})`);
+    const formAction = /(?:^|;)\s*form-action ([^;]*)/.exec(loginPage.headers.get("content-security-policy") ?? "")?.[1].trim().split(/\s+/) ?? [];
+    check(formAction.includes(MCP), `/login?wm_mcp=0: CSP form-action allows the sign-in handoff to ${MCP} (${formAction.join(" ") || "none"})`);
   }
 }
-if (connect) checkSecurityHeaders("/connect", connect);
-if (loginPage) checkSecurityHeaders("/login?wm_mcp=0", loginPage);
 
 // ---------- REST API ----------
 {
