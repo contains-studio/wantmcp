@@ -1,4 +1,4 @@
-import { guideTagFor } from "../app/lib/config.server";
+import { apiBaseUrl, guideTagFor } from "../app/lib/config.server";
 import { GUIDE_FRAME } from "../app/lib/guide-analytics";
 import { guideFrame } from "../app/lib/guide-frame";
 import { createRequestHandler } from "react-router";
@@ -83,7 +83,7 @@ export default {
     }
     if (url.pathname === GUIDE_FRAME) return guideFrame(request, guideTagFor(request));
     if (url.pathname === SOURCE_PREFERENCE) {
-      return sourcePreference(request, !!guideTagFor(request), env.API_BASE_URL === "mock");
+      return sourcePreference(request, !!guideTagFor(request), apiBaseUrl() === "mock");
     }
     // Share images (rendered lazily so ordinary pages never load the renderer).
     if (url.pathname.startsWith("/og/")) {

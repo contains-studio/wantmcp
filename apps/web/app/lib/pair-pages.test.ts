@@ -7,6 +7,9 @@ import { findPair, PAIRS, pairingLinks, pairFromSlug, pairPage, pairOptions } fr
 const site = "https://sharelist.app";
 const mcp = "https://mcp.sharelist.app/mcp";
 
+// A URL is either a line on its own or a (possibly quoted) command argument.
+const destinations = (text: string) => new Set(text.split(/[\s"]+/).filter((token) => /^https:\/\//.test(token)));
+
 test("all 625 orders lead to 325 unique setup guides, including 25 same-app guides", () => {
   assert.equal(PAIRS.length, APP_IDS.length * (APP_IDS.length + 1) / 2);
   assert.equal(PAIRS.filter((p) => p.same).length, APP_IDS.length);
@@ -74,11 +77,12 @@ test("all personal, owner and guest views preserve order, provider links and pri
         assert.equal(page.friendPath, pairPath(pair, swap, "guest"));
         assert.equal(!!page.invite, mode === "friends");
         if (page.invite) {
-          assert.ok(page.invite.includes(site + page.friendPath));
+          const urls = destinations(page.invite);
+          assert.ok(urls.has(site + page.friendPath));
           assert.ok(page.invite.includes(SHARE_APPS[ids[1]].name));
-          assert.ok(SHARE_APPS[ids[1]].links.some(([, href]) => page.invite!.includes(href)));
+          assert.ok(SHARE_APPS[ids[1]].links.some(([, href]) => urls.has(href)));
           assert.doesNotMatch(page.invite, /\*\*|undefined|\/l\/lst_|\/invite\//);
-          assert.equal(page.invite.includes(mcp), !SHARE_APPS[ids[1]].manual);
+          assert.equal(urls.has(mcp), !SHARE_APPS[ids[1]].manual);
         }
         for (const app of page.apps) {
           assert.equal(app.steps, "/connect?app=" + appSlug(app.id) + "#steps");
@@ -86,7 +90,7 @@ test("all personal, owner and guest views preserve order, provider links and pri
           const expected = SHARE_APPS[app.id].links.map(([, href]) => href);
           assert.ok(shown.length && shown.every((href) => expected.includes(href)));
           if (app.id !== "codex") assert.deepEqual(shown.sort(), expected.sort());
-          assert.equal(app.instructions.some((step) => step.value?.includes(mcp)), !app.manual);
+          assert.equal(app.instructions.some((step) => destinations(step.value ?? "").has(mcp)), !app.manual);
           assert.equal(!!app.caveat, !app.manual && app.status !== "confirmed");
           if (app.manual) assert.equal(app.install, null);
         }
@@ -101,8 +105,9 @@ test("terminal setup survives the friend link and copies commands only for the r
   const pair = findPair("codex", "cursor")!;
   const query = new URLSearchParams("mode=friends&swap=1&codex=terminal");
   const page = pairPage(pair, query, site, mcp);
-  assert.ok(page.invite?.includes("codex mcp add sharelist --url " + mcp));
-  assert.ok(page.invite?.includes("codex mcp login sharelist"));
+  const lines = new Set(page.invite?.split("\n"));
+  assert.ok(lines.has("codex mcp add sharelist --url " + mcp));
+  assert.ok(lines.has("codex mcp login sharelist"));
   assert.doesNotMatch(page.invite!, /cursor:\/\/|Grok Build/);
   const guest = pairPage(pair, new URL(page.friendPath, site).searchParams, site, mcp);
   assert.equal(guest.guest && guest.cli && guest.swapped, true);
