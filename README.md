@@ -1,6 +1,6 @@
 # ShareList guide and cookie review
 
-These screenshots and videos show the setup guide and cookie choices in [the release branch](https://github.com/contains-studio/wantmcp/commit/cc1f697ada242ed7d566a465da663e0a9e216ba7). The last change in that revision updates a browser test only.
+These screenshots and videos show the setup guide and cookie choices in [the release branch](https://github.com/contains-studio/wantmcp/commit/619ad7f489c4efb0ab4ac1fbda3bdfb7565be1dd).
 
 The two before screenshots show the previous live Codex and Cursor page. The remaining captures use the local production build with a simulated API, analytics tag and clipboard. The guides use the public ShareList server address and provider links. No external assistant was connected and no invitation was sent to a real person.
 
