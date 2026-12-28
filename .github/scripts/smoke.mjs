@@ -1,5 +1,5 @@
 /**
- * Production smoke check: no credentials, read-only. Exits 1 if anything is wrong.
+ * Production smoke check: no credentials, no account changes. Exits 1 if anything is wrong.
  *   node .github/scripts/smoke.mjs [site] [api] [mcp]
  */
 const SITE = (process.argv[2] ?? "https://sharelist.app").replace(/\/$/, "");
@@ -140,6 +140,19 @@ const connect = await page("/connect", { contains: "mcp.sharelist.app" });
 const login = await page("/login?next=%2Fapp", { status: 302 });
 if (login) check((login.headers.get("location") ?? "").startsWith("https://mcp.sharelist.app/web/continue?"), "/login: asks mcp.sharelist.app/web/continue first");
 const loginPage = await page("/login?wm_mcp=0", { contains: "Sign in" });
+const loginForm = await get(`${SITE}/login?wm_mcp=0`, "text/html", "web login form");
+const emailForm = [...loginForm.body.matchAll(/<form\b[^>]*>/gi)].find((form) => /\bmethod=(["'])post\1/i.test(form[0]) && /\baction=(["'])\/login[^"']*\1/i.test(form[0]));
+const action = /\baction=(["'])(\/login[^"']*)\1/i.exec(emailForm?.[0] ?? "")?.[2]?.replace(/&amp;/g, "&");
+if (check(!!action, "login email form action found")) {
+  const invalidEmail = await request("login invalid email", `${SITE}${action}`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", origin: SITE },
+    body: "next=/app&email=not-an-email",
+  });
+  const location = invalidEmail.res?.headers.get("location") ?? "none";
+  check(invalidEmail.res?.status === 400 && location === "none", `login invalid email: status ${invalidEmail.res?.status ?? invalidEmail.err?.message}, location ${location} (want 400, no redirect)`);
+  check(invalidEmail.body.includes("look like an email address"), "login invalid email: shows email validation");
+}
 await page("/themes", { contains: "Layouts and themes · ShareList" });
 await page("/l/lst_smoke_check_missing", { status: 404 });
 

@@ -128,7 +128,8 @@ export default function Login({ loaderData }: Route.ComponentProps) {
   const verifying = isVerifyNav && (submitting || (nav.state === "loading" && nav.location?.pathname !== "/login"));
   const sending = submitting && !isVerifyNav;
   // An explicit action: left implicit, the server and the browser encode ?next= differently and hydration complains.
-  const action = `/login?next=${encodeURIComponent(next)}`;
+  // This page is shown once OAuth pages were asked; the loader reruns here after each post, so without this marker it asks again and loses the code step.
+  const action = `/login?next=${encodeURIComponent(next)}&wm_mcp=0`;
   const onCode = result?.step === "code";
   // From a claim link: the list waits on the other side of sign-in. From a start action: a new list does.
   const claiming = next === "/claim";

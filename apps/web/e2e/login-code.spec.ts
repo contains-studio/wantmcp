@@ -73,6 +73,31 @@ test("a wrong code comes back empty with the cursor in it; six right digits then
   expect(sent).toHaveLength(2);
 });
 
+test("the code step keeps the OAuth handoff marker on every login request", async ({ page }) => {
+  const posts: string[] = [];
+  const revalidations: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "POST" && (url.pathname === "/login" || url.pathname === "/login.data")) posts.push(request.url());
+    if (request.method() === "GET" && url.pathname === "/login.data") revalidations.push(request.url());
+  });
+  // The mock leaves handoff off, so it cannot show the production bounce itself.
+  await toCodeStep(page);
+  const field = page.getByLabel("Code");
+  await field.pressSequentially("000000");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(field).toHaveValue("");
+  await field.pressSequentially(MOCK_CODE);
+  await expect(page).toHaveURL(/\/app$/);
+  expect(posts.length).toBeGreaterThanOrEqual(3);
+  expect(revalidations.length).toBeGreaterThanOrEqual(1);
+  for (const url of [...posts, ...revalidations]) {
+    const params = new URL(url).searchParams;
+    expect(params.get("wm_mcp")).toBe("0");
+    expect(params.get("next")).toBe("/app");
+  }
+});
+
 test("a value set by script (not the person) does not send", async ({ page }) => {
   await toCodeStep(page);
   const sent = countVerifies(page);
@@ -109,6 +134,11 @@ test("retyping immediately after a wrong code while revalidation is in flight dr
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+  test("the code step keeps the OAuth handoff marker", async ({ page }) => {
+    await toCodeStep(page);
+    expect(new URL(page.url()).searchParams.get("wm_mcp")).toBe("0");
+  });
+
   test("the button still signs in", async ({ page }) => {
     await toCodeStep(page);
     await page.getByLabel("Code").fill(MOCK_CODE);
