@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Time } from "./Time";
-import { actorName, runOutcome, runTrigger } from "~/lib/routines";
+import { actorName, runOutcome, runTimestamp, runTrigger } from "~/lib/routines";
 import type { RoutineAgentRun, RoutineRun } from "~/lib/types";
 
 export const AGENT_RUN_OUTCOME: Record<RoutineAgentRun["state"], string> = {
@@ -140,7 +140,7 @@ export function RoutineHistory({
               <li key={r.id} className="grid gap-0.5 border-t border-line py-2 text-[0.88rem] first:border-t-0">
                 <p className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-medium text-ink">
-                    <Time ts={r.finished_at ?? r.started_at ?? r.queued_at} />
+                    <Time ts={runTimestamp(r)} />
                   </span>
                   {runTrigger(r) && <span className="text-ink-3">{runTrigger(r)}</span>}
                 </p>

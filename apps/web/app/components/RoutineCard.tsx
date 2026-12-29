@@ -43,6 +43,8 @@ import {
   WEEKDAYS,
   namedBy,
   pausedForEveryone,
+  routineFieldTrigger,
+  routineSettingsOf,
   runsPer28,
   whoseKey,
   zoneCity,
@@ -50,15 +52,8 @@ import {
 } from "~/lib/routines";
 import { formatTriggerSummary, formatWakeOn } from "~/lib/field-triggers";
 import type {
-  AgentCheckSettings,
-  BackInStockSettings,
-  DueRemindersSettings,
   Field,
   FieldTrigger,
-  FieldWatchSettings,
-  ListWatchSettings,
-  NotionSyncSettings,
-  PriceDropSettings,
   Routine,
   RoutineKind,
   Schedule,
@@ -145,17 +140,14 @@ export function RoutineCard({
   const titleId = `rt-${r.id}-h`;
   const live = useHydrated();
   const fieldWatchOn = sw.field_watch === true;
-  const fwSettings = fieldWatchOn && r.kind === "field_watch" ? (r.settings as Partial<FieldWatchSettings>) : null;
-  const acSettings = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
+  const fwSettings = fieldWatchOn ? routineSettingsOf(r, "field_watch") : null;
+  const acSettings = routineSettingsOf(r, "agent_check");
   const acEventsSummary = acSettings ? formatAgentCheckEvents(acSettings.on_events) : null;
-  const drSettings = r.kind === "due_reminders" ? (r.settings as Partial<DueRemindersSettings>) : null;
-  const bisSettings = r.kind === "back_in_stock" ? (r.settings as Partial<BackInStockSettings>) : null;
-  const pdSettings = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
-  const lwSettings = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
-  const listFieldTrigger =
-    FIELD_TRIGGER_LIST_KINDS.has(r.kind)
-      ? ((r.settings as { field_trigger?: FieldTrigger | null } | undefined)?.field_trigger ?? null)
-      : null;
+  const drSettings = routineSettingsOf(r, "due_reminders");
+  const bisSettings = routineSettingsOf(r, "back_in_stock");
+  const pdSettings = routineSettingsOf(r, "price_drop");
+  const lwSettings = routineSettingsOf(r, "list_watch");
+  const listFieldTrigger = routineFieldTrigger(r);
   const canEditSettings =
     r.kind === "due_reminders" ||
     r.kind === "back_in_stock" ||
@@ -655,18 +647,16 @@ function ChangeSettings({
   live: boolean;
 }) {
   const label = r.kind === "agent_check" ? "Event triggers" : "Change settings";
-  const dr = r.kind === "due_reminders" ? (r.settings as Partial<DueRemindersSettings>) : null;
-  const bis = r.kind === "back_in_stock" ? (r.settings as Partial<BackInStockSettings>) : null;
-  const pd = r.kind === "price_drop" ? (r.settings as Partial<PriceDropSettings>) : null;
-  const lw = r.kind === "list_watch" ? (r.settings as Partial<ListWatchSettings>) : null;
-  const ac = r.kind === "agent_check" ? (r.settings as Partial<AgentCheckSettings>) : null;
-  const ns = r.kind === "notion_sync" ? (r.settings as Partial<NotionSyncSettings>) : null;
+  const dr = routineSettingsOf(r, "due_reminders");
+  const bis = routineSettingsOf(r, "back_in_stock");
+  const pd = routineSettingsOf(r, "price_drop");
+  const lw = routineSettingsOf(r, "list_watch");
+  const ac = routineSettingsOf(r, "agent_check");
+  const ns = routineSettingsOf(r, "notion_sync");
   const lwEvents = Array.isArray(lw?.events) && lw.events.length > 0 ? lw.events : DEFAULT_LIST_WATCH_EVENTS;
   const acEvents = Array.isArray(ac?.on_events) ? ac.on_events : [];
   const nsEvents = Array.isArray(ns?.types) && ns.types.length > 0 ? ns.types : DEFAULT_NOTION_SYNC_EVENTS;
-  const existingFt = FIELD_TRIGGER_LIST_KINDS.has(r.kind)
-    ? ((r.settings as { field_trigger?: FieldTrigger | null } | undefined)?.field_trigger ?? null)
-    : null;
+  const existingFt = routineFieldTrigger(r);
   const showFieldFilter = fieldWatch && FIELD_TRIGGER_LIST_KINDS.has(r.kind);
   return (
     <details className="rt-fold">

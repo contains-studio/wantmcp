@@ -20,7 +20,7 @@ import { Time } from "~/components/Time";
 import { fitLine, rawFieldParts } from "~/lib/fields";
 import { formatMoney } from "~/lib/format";
 import { noticePath } from "~/lib/routines";
-import type { FieldValue, NeedsYouCard, NeedsYouMedia } from "~/lib/types";
+import type { ActorRef, FieldValue, NeedsYouCard, NeedsYouMedia, NeedsYouQuestionCard } from "~/lib/types";
 
 /** A video page we can play in place once tapped (privacy-friendly forms); null for anything else. */
 export function embedUrl(url: string): string | null {
@@ -206,8 +206,8 @@ function Twice({ action, label, confirm, onAct }: { action: CardAction; label: s
   );
 }
 
-function Write({ card, onAct, open = false }: { card: NeedsYouCard; onAct: (a: CardAction) => void; open?: boolean }) {
-  const q = card.question!;
+function Write({ card, onAct, open = false }: { card: NeedsYouQuestionCard; onAct: (a: CardAction) => void; open?: boolean }) {
+  const q = card.question;
   const [text, setText] = useState("");
   const form = (
     <form
@@ -238,103 +238,136 @@ function Write({ card, onAct, open = false }: { card: NeedsYouCard; onAct: (a: C
 
 /** The card's answers, by kind (SPEC 32.1). */
 function Actions({ card, onAct }: { card: NeedsYouCard; onAct: (a: CardAction) => void }) {
-  if (card.question) {
-    const q = card.question;
-    const many = q.options.length > 4 || q.options.join("").length > 120;
-    return (
-      <div className={`ny-actions ${many ? "is-many" : ""}`}>
-        {q.options.map((o) => (
-          <Act key={o} action={{ fields: { intent: "answer-question", question_id: q.id, text: o }, done: `Answered “${o.slice(0, 40)}”` }} onAct={onAct} className="ny-option">
-            {o}
+  switch (card.kind) {
+    case "question": {
+      const q = card.question;
+      const many = q.options.length > 4 || q.options.join("").length > 120;
+      return (
+        <div className={`ny-actions ${many ? "is-many" : ""}`}>
+          {q.options.map((o) => (
+            <Act key={o} action={{ fields: { intent: "answer-question", question_id: q.id, text: o }, done: `Answered “${o.slice(0, 40)}”` }} onAct={onAct} className="ny-option">
+              {o}
+            </Act>
+          ))}
+          {q.options.length > 0 ? <Write card={card} onAct={onAct} /> : <Write card={card} onAct={onAct} open />}
+        </div>
+      );
+    }
+    case "suggestion": {
+      const id = card.suggestion.entry.id;
+      return (
+        <div className="ny-actions">
+          <Act action={{ fields: { intent: "promote", entry_id: id }, done: "Added to the list" }} onAct={onAct} className="ny-option is-main">
+            Add to the list
           </Act>
-        ))}
-        {q.options.length > 0 ? <Write card={card} onAct={onAct} /> : <Write card={card} onAct={onAct} open />}
-      </div>
-    );
-  }
-  if (card.suggestion) {
-    const id = card.suggestion.entry.id;
-    return (
-      <div className="ny-actions">
-        <Act action={{ fields: { intent: "promote", entry_id: id }, done: "Added to the list" }} onAct={onAct} className="ny-option is-main">
-          Add to the list
-        </Act>
-        <Twice action={{ fields: { intent: "reject", entry_id: id }, done: "Rejected" }} label="Reject" confirm="Reject it" onAct={onAct} />
-        <Act action={{ fields: { intent: "mark-spam-entry", entry_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
-          Mark as spam
-        </Act>
-      </div>
-    );
-  }
-  if (card.held_item && card.item) {
-    const id = card.item.id;
-    return (
-      <div className="ny-actions">
-        <Act action={{ fields: { intent: "accept-item", item_id: id }, done: "Added" }} onAct={onAct} className="ny-option is-main">
-          {card.held_item.proposed_by ? "Add it back" : "Accept"}
-        </Act>
-        <Twice action={{ fields: { intent: "delete-item", item_id: id }, done: "Removed" }} label="Not this time" confirm="Remove it" onAct={onAct} />
-        {!card.held_item.proposed_by && (
-          <Act action={{ fields: { intent: "mark-spam-item", item_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
+          <Twice action={{ fields: { intent: "reject", entry_id: id }, done: "Rejected" }} label="Reject" confirm="Reject it" onAct={onAct} />
+          <Act action={{ fields: { intent: "mark-spam-entry", entry_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
             Mark as spam
           </Act>
-        )}
-      </div>
-    );
+        </div>
+      );
+    }
+    case "held_item": {
+      if (!card.item) return null;
+      const id = card.item.id;
+      return (
+        <div className="ny-actions">
+          <Act action={{ fields: { intent: "accept-item", item_id: id }, done: "Added" }} onAct={onAct} className="ny-option is-main">
+            {card.held_item.proposed_by ? "Add it back" : "Accept"}
+          </Act>
+          <Twice action={{ fields: { intent: "delete-item", item_id: id }, done: "Removed" }} label="Not this time" confirm="Remove it" onAct={onAct} />
+          {!card.held_item.proposed_by && (
+            <Act action={{ fields: { intent: "mark-spam-item", item_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
+              Mark as spam
+            </Act>
+          )}
+        </div>
+      );
+    }
+    case "notice":
+      return (
+        <div className="ny-actions">
+          <a href={`/app/notices/${encodeURIComponent(card.notice.id)}/open?to=${encodeURIComponent(noticePath(card.notice.link))}`} className="ny-option is-main">
+            Open
+          </a>
+          <Act action={{ fields: { intent: "notice-seen", notice_id: card.notice.id }, done: "Dismissed" }} onAct={onAct} className="ny-option is-quiet">
+            Dismiss
+          </Act>
+        </div>
+      );
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
   }
-  if (card.notice) {
-    return (
-      <div className="ny-actions">
-        <a href={`/app/notices/${encodeURIComponent(card.notice.id)}/open?to=${encodeURIComponent(noticePath(card.notice.link))}`} className="ny-option is-main">
-          Open
-        </a>
-        <Act action={{ fields: { intent: "notice-seen", notice_id: card.notice.id }, done: "Dismissed" }} onAct={onAct} className="ny-option is-quiet">
-          Dismiss
-        </Act>
-      </div>
-    );
-  }
-  return null;
 }
 
 /** What is asked, by kind: the question; a suggestion from outside (its words are theirs); a held item; a notice. */
 function Ask({ card }: { card: NeedsYouCard }) {
-  if (card.question) return <p className="ny-ask">{card.question.text}</p>;
-  if (card.suggestion) {
-    const e = card.suggestion.entry;
-    const p = e.current_price;
-    return (
-      <div className="ny-ask">
-        <p className="ny-from">From outside</p>
-        <p>
-          {e.title}
-          {p ? <> · {formatMoney(p.price, p.currency)}</> : null}
-          {e.retailer ? ` at ${e.retailer}` : ""}
-        </p>
-        {e.product_url && (
-          <a href={e.product_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link ny-ask-link tap-44 inline-block">
-            {hostOf(e.product_url)}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-      </div>
-    );
+  switch (card.kind) {
+    case "question":
+      return <p className="ny-ask">{card.question.text}</p>;
+    case "suggestion": {
+      const e = card.suggestion.entry;
+      const p = e.current_price;
+      return (
+        <div className="ny-ask">
+          <p className="ny-from">From outside</p>
+          <p>
+            {e.title}
+            {p ? <> · {formatMoney(p.price, p.currency)}</> : null}
+            {e.retailer ? ` at ${e.retailer}` : ""}
+          </p>
+          {e.product_url && (
+            <a href={e.product_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link ny-ask-link tap-44 inline-block">
+              {hostOf(e.product_url)}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
+        </div>
+      );
+    }
+    case "held_item":
+      return (
+        <div className="ny-ask">
+          <p className="ny-from">{card.held_item.proposed_by ? card.held_item.proposed_by.note : "From outside, not on the list yet"}</p>
+        </div>
+      );
+    case "notice":
+      return (
+        <div className="ny-ask">
+          {card.notice.what === "field_matched" && <p className="ny-from">Field match</p>}
+          <p>{card.notice.text}</p>
+        </div>
+      );
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
   }
-  if (card.held_item)
-    return (
-      <div className="ny-ask">
-        <p className="ny-from">{card.held_item.proposed_by ? card.held_item.proposed_by.note : "From outside, not on the list yet"}</p>
-      </div>
-    );
-  if (card.notice) {
-    return (
-      <div className="ny-ask">
-        {card.notice.what === "field_matched" && <p className="ny-from">Field match</p>}
-        <p>{card.notice.text}</p>
-      </div>
-    );
+}
+
+function cardActor(card: NeedsYouCard): ActorRef | null {
+  switch (card.kind) {
+    case "question":
+      return card.question.asked_by;
+    case "suggestion":
+      return card.suggestion.entry.author;
+    case "held_item":
+      return card.held_item.created_by;
+    case "notice":
+      return null;
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
   }
-  return null;
+}
+
+function cardTitle(card: NeedsYouCard): string {
+  if (card.item) return card.item.text;
+  if (card.kind === "notice") return card.notice.text;
+  return card.list.title;
 }
 
 /** Compact muted `·`-joined field value line on a Needs you card, strictly bounded to one line. */
@@ -385,10 +418,10 @@ export function NeedsYouCardView({
     if (card.media_count > card.media.length && more.state === "idle" && !more.data) more.load(`/app/needs-you/card/${encodeURIComponent(card.id)}`);
   }, [card.id]);
   const media = more.data?.card?.media.length ? more.data.card.media : card.media;
-  const title = card.item?.text ?? card.notice?.text ?? card.list.title;
+  const title = cardTitle(card);
   const href = card.item?.url ? new URL(card.item.url).pathname + new URL(card.item.url).hash : `/l/${encodeURIComponent(card.list.id)}`;
   const nextImage = next?.media.find((m) => m.kind === "image");
-  const by = card.question?.asked_by ?? card.suggestion?.entry.author ?? card.held_item?.created_by ?? null;
+  const by = cardActor(card);
   return (
     <article className="ny-card" aria-labelledby={`${card.id}-h`}>
       <p className="ny-top">

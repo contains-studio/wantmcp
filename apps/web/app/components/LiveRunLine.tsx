@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
-import { runEnded, runOutcome } from "~/lib/routines";
+import { narrowRoutineRun, runEnded, runOutcome } from "~/lib/routines";
 import type { Routine, RoutineRun } from "~/lib/types";
 
 const POLL_MS = 1500;
@@ -20,22 +20,26 @@ const GIVE_UP_MS = 120_000;
 
 /** How far along a run is: later states rank higher, so an older answer never replaces a newer one. */
 function rank(r: RoutineRun | null): number {
-  if (!r || r.state === "queued") return 0;
-  if (r.state === "running") return 1 + r.wants_searched;
+  if (!r) return 0;
+  const typed = narrowRoutineRun(r);
+  if (typed.state === "queued") return 0;
+  if (typed.state === "running") return 1 + typed.wants_searched;
   return 10_000;
 }
 
 const short = (t: string) => (t.length > 48 ? `${t.slice(0, 46).trimEnd()}…` : t);
 
 export function liveText(r: RoutineRun | null, kind: Routine["kind"] = "exa_search"): string {
-  if (!r || r.state === "queued") return "Waiting to start…";
-  if (r.state === "running") {
+  if (!r) return "Waiting to start…";
+  const typed = narrowRoutineRun(r);
+  if (typed.state === "queued") return "Waiting to start…";
+  if (typed.state === "running") {
     if (kind !== "exa_search") return "Running…";
     // Several wants are searched at once: the text is an example of what it is on, not "the" want.
-    if (r.current && r.wants_total) return `Searching ${Math.min(r.wants_searched + 1, r.wants_total)} of ${r.wants_total} wants, including “${short(r.current.text)}”`;
+    if (typed.current && typed.wants_total) return `Searching ${Math.min(typed.wants_searched + 1, typed.wants_total)} of ${typed.wants_total} wants, including “${short(typed.current.text)}”`;
     return "Searching…";
   }
-  return runOutcome(r, false, kind);
+  return runOutcome(typed, false, kind);
 }
 
 export function LiveRunLine({

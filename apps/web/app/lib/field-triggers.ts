@@ -3,7 +3,13 @@
  * field-type-aware operator lists, form-to-trigger parsing (works with and without JS),
  * and human-readable predicate/trigger summaries.
  */
-import type { FieldPredicate, FieldTrigger, FieldTriggerOp, FieldType } from "./types";
+import type {
+  FieldPredicate,
+  FieldTrigger,
+  FieldTriggerOp,
+  FieldType,
+  TypedFieldPredicate,
+} from "./types";
 
 export type OpOption = { op: FieldTriggerOp; label: string };
 
@@ -84,33 +90,79 @@ export function opInputKind(op: FieldTriggerOp): OpInputKind {
   }
 }
 
+/**
+ * Narrow a wire FieldPredicate into a discriminated TypedFieldPredicate when its value/values/days match its operator.
+ * Returns null if the predicate is structurally malformed for its operator.
+ */
+export function toTypedPredicate(p: FieldPredicate): TypedFieldPredicate | null {
+  const base = p.field_id ? { field: p.field, field_id: p.field_id } : { field: p.field };
+  switch (p.op) {
+    case "lte":
+    case "gte":
+    case "lt":
+    case "gt":
+    case "eq":
+      return typeof p.value === "number" && Number.isFinite(p.value) ? { ...base, op: p.op, value: p.value } : null;
+    case "is":
+    case "is_not":
+      return typeof p.value === "string" && p.value.length > 0 ? { ...base, op: p.op, value: p.value } : null;
+    case "in":
+      return Array.isArray(p.values) && p.values.length >= 1 && p.values.length <= MAX_IN_VALUES && p.values.every((v) => typeof v === "string" && v.length > 0)
+        ? { ...base, op: p.op, values: p.values }
+        : null;
+    case "before":
+    case "after":
+      return typeof p.value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.value) ? { ...base, op: p.op, value: p.value } : null;
+    case "within_days":
+    case "overdue_days":
+    case "stale_days": {
+      const min = p.op === "stale_days" ? 1 : 0;
+      return typeof p.days === "number" && Number.isInteger(p.days) && p.days >= min && p.days <= 90 ? { ...base, op: p.op, days: p.days } : null;
+    }
+    case "present":
+    case "missing":
+      return { ...base, op: p.op };
+  }
+}
+
+export function isTypedFieldPredicate(p: FieldPredicate): p is TypedFieldPredicate {
+  return toTypedPredicate(p) !== null;
+}
+
 /** Why a predicate can never match its field (unknown field, wrong operator, bad value or label), or null when it can. */
 export function predicateProblem(p: FieldPredicate, field: { type: FieldType; options: string[] } | undefined): string | null {
   if (!field) return `Unknown field "${p.field ?? ""}" on this list`;
   if (!opsForFieldType(field.type).some((o) => o.op === p.op)) return `"${p.op}" doesn't work on ${p.field}, a ${field.type}`;
   const hasLabel = (v: unknown) => field.options.length === 0 || field.options.includes(String(v));
+  const typed = toTypedPredicate(p);
   switch (opInputKind(p.op)) {
     case "number":
-      return typeof p.value === "number" && Number.isFinite(p.value) ? null : `${p.field} needs a number`;
+      return typed && (typed.op === "lte" || typed.op === "gte" || typed.op === "lt" || typed.op === "gt" || typed.op === "eq")
+        ? null
+        : `${p.field} needs a number`;
     case "choice":
-      return typeof p.value === "string" && p.value && hasLabel(p.value) ? null : `${p.field} has no label "${p.value ?? ""}"`;
+      return typed && (typed.op === "is" || typed.op === "is_not") && hasLabel(typed.value)
+        ? null
+        : `${p.field} has no label "${p.value ?? ""}"`;
     case "choices": {
-      if (!Array.isArray(p.values) || p.values.length < 1 || p.values.length > MAX_IN_VALUES) return `Pick 1 to ${MAX_IN_VALUES} labels for 'is one of'`;
-      const bad = p.values.find((v) => !hasLabel(v));
+      if (!typed || typed.op !== "in") return `Pick 1 to ${MAX_IN_VALUES} labels for 'is one of'`;
+      const bad = typed.values.find((v) => !hasLabel(v));
       return bad === undefined ? null : `${p.field} has no label "${bad}"`;
     }
     case "date":
-      return typeof p.value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.value) ? null : `${p.field} needs a date`;
+      return typed && (typed.op === "before" || typed.op === "after") ? null : `${p.field} needs a date`;
     case "days": {
       const min = p.op === "stale_days" ? 1 : 0;
-      return Number.isInteger(p.days) && p.days! >= min && p.days! <= 90 ? null : `days: ${min} to 90`;
+      return typed && (typed.op === "within_days" || typed.op === "overdue_days" || typed.op === "stale_days")
+        ? null
+        : `days: ${min} to 90`;
     }
     case "none":
       return null;
   }
 }
 
-export function formatPredicate(p: FieldPredicate): string {
+export function formatPredicate(p: FieldPredicate | TypedFieldPredicate): string {
   switch (p.op) {
     case "lte":
       return `${p.field} <= ${p.value ?? ""}`.trim();
@@ -142,6 +194,10 @@ export function formatPredicate(p: FieldPredicate): string {
       return `${p.field} is missing`;
     case "stale_days":
       return `${p.field} stale ${p.days ?? 0}d`;
+    default: {
+      const _exhaustive: never = p;
+      return String(_exhaustive);
+    }
   }
 }
 

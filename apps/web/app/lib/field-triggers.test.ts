@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatPredicate, formatTriggerSummary, formatWakeOn, opInputKind, opsForFieldType, triggerFromForm } from "./field-triggers.ts";
+import {
+  formatPredicate,
+  formatTriggerSummary,
+  formatWakeOn,
+  isTypedFieldPredicate,
+  opInputKind,
+  opsForFieldType,
+  predicateProblem,
+  toTypedPredicate,
+  triggerFromForm,
+} from "./field-triggers.ts";
 import { rawFieldParts } from "./fields.ts";
 
 describe("field-triggers helpers", () => {
@@ -119,5 +129,33 @@ describe("field-triggers helpers", () => {
       parts.map((p) => p.text),
       ["Rent 2,750", "Touring", "Move in 15 Dec", "apartments.example.com"],
     );
+  });
+
+  it("narrows valid predicates to TypedFieldPredicate and rejects malformed variants", () => {
+    assert.deepEqual(toTypedPredicate({ field: "rent", op: "lte", value: 2500 }), { field: "rent", op: "lte", value: 2500 });
+    assert.equal(toTypedPredicate({ field: "rent", op: "lte", value: "not-a-number" }), null);
+    assert.deepEqual(toTypedPredicate({ field: "stage", op: "is", value: "Touring" }), { field: "stage", op: "is", value: "Touring" });
+    assert.deepEqual(toTypedPredicate({ field: "stage", op: "in", values: ["Touring", "Shortlist"] }), {
+      field: "stage",
+      op: "in",
+      values: ["Touring", "Shortlist"],
+    });
+    assert.equal(toTypedPredicate({ field: "stage", op: "in", values: [] }), null);
+    assert.deepEqual(toTypedPredicate({ field: "move_in", op: "before", value: "2026-12-31" }), {
+      field: "move_in",
+      op: "before",
+      value: "2026-12-31",
+    });
+    assert.equal(toTypedPredicate({ field: "move_in", op: "before", value: "tomorrow" }), null);
+    assert.deepEqual(toTypedPredicate({ field: "move_in", op: "within_days", days: 7 }), {
+      field: "move_in",
+      op: "within_days",
+      days: 7,
+    });
+    assert.equal(toTypedPredicate({ field: "stage", op: "stale_days", days: 0 }), null);
+    assert.deepEqual(toTypedPredicate({ field: "listing", op: "present" }), { field: "listing", op: "present" });
+    assert.equal(isTypedFieldPredicate({ field: "listing", op: "missing" }), true);
+    assert.equal(predicateProblem({ field: "move_in", op: "stale_days", days: 0 }, { type: "date", options: [] }), "days: 1 to 90");
+    assert.equal(predicateProblem({ field: "move_in", op: "stale_days", days: 5 }, { type: "date", options: [] }), null);
   });
 });

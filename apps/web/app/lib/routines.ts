@@ -8,21 +8,36 @@ import { triggerFromForm } from "./field-triggers.ts";
 import type {
   ActorRef,
   AgentCheckEvent,
+  AgentCheckSettings,
   BackInStockSettings,
+  CountdownSettings,
   DueRemindersSettings,
+  ExaSearchSettings,
+  FieldTrigger,
+  FieldTriggerListKind,
+  FieldWatchSettings,
+  ListChangesSettings,
   ListWatchEvent,
   ListWatchSettings,
+  NewItemsSettings,
   NotionSyncDirection,
   NotionSyncEventType,
+  NotionSyncSettings,
   NotionTargetKind,
   PriceDropSettings,
+  RestockSettings,
   Routine,
   RoutineKind,
   RoutineRun,
   RoutineRunState,
+  RoutineSettingsByKind,
   RoutineStateView,
   RoutineSystemState,
+  TargetPriceSettings,
+  TypedRoutine,
+  TypedRoutineRun,
   UserSelf,
+  WeeklySummarySettings,
 } from "./types";
 
 export type RoutinesSwitch = NonNullable<UserSelf["routines"]>;
@@ -127,11 +142,72 @@ export function runOutcome(r: RoutineRun, withSearches = false, kind: string = "
   return `${head}: searched ${count(r.wants_searched, "want")}, ${count(r.suggestions_posted, "suggestion")}${withSearches ? `, ${count(r.searches_used, "search", "searches")} used` : ""}`;
 }
 
+/** Narrow a routine's settings to a specific RoutineKind without casting Record<string, unknown> at call sites. */
+export function routineSettingsOf<K extends RoutineKind>(
+  r: Pick<Routine, "kind" | "settings">,
+  kind: K,
+): Partial<RoutineSettingsByKind[K]> | null {
+  if (r.kind !== kind) return null;
+  return (r.settings ?? {}) as Partial<RoutineSettingsByKind[K]>;
+}
+
+/** Type guard narrowing a Routine to TypedRoutine<K>. */
+export function isRoutineKind<K extends RoutineKind>(r: Routine, kind: K): r is TypedRoutine<K> {
+  return r.kind === kind;
+}
+
+/** View any Routine as the discriminated TypedRoutine union for exhaustive kind switches. */
+export function asTypedRoutine(r: Routine): TypedRoutine {
+  return r as TypedRoutine;
+}
+
+/** Narrow a RoutineRun into its state-machine union (queued -> running -> finished). */
+export function narrowRoutineRun(r: RoutineRun): TypedRoutineRun {
+  if (r.state === "queued") {
+    return {
+      ...r,
+      state: "queued",
+      started_at: null,
+      finished_at: null,
+      wants_total: null,
+      current: null,
+    };
+  }
+  if (r.state === "running") {
+    return {
+      ...r,
+      state: "running",
+      started_at: r.started_at ?? r.queued_at,
+      finished_at: null,
+    };
+  }
+  return {
+    ...r,
+    state: r.state,
+    finished_at: r.finished_at ?? r.started_at ?? r.queued_at,
+    current: null,
+  };
+}
+
+/** Primary display timestamp of a run: finished_at when finished, started_at when running, queued_at while queued. */
+export function runTimestamp(r: RoutineRun): string {
+  const typed = narrowRoutineRun(r);
+  switch (typed.state) {
+    case "queued":
+      return typed.queued_at;
+    case "running":
+      return typed.started_at;
+    default:
+      return typed.finished_at;
+  }
+}
+
 /** What started a run, in plain words; an unknown trigger says nothing rather than something wrong. */
 export function runTrigger(r: Pick<RoutineRun, "trigger" | "run_by">): string {
   if (r.trigger === "run_now") return `Run now${r.run_by ? ` by ${actorName(r.run_by)}` : ""}`;
   if (r.trigger === "schedule") return "On schedule";
   if (r.trigger === "event") return "After a change";
+  if (r.trigger === "field_trigger") return "When a field matched";
   return "";
 }
 
@@ -368,7 +444,7 @@ export const DUE_LEAD_DAY_CHIPS: ReadonlyArray<readonly [number, string]> = [
 ];
 
 /** The 8 list routine kinds that accept an optional `settings.field_trigger` filter. */
-export const FIELD_TRIGGER_LIST_KINDS: ReadonlySet<RoutineKind> = new Set([
+export const FIELD_TRIGGER_LIST_KINDS: ReadonlySet<RoutineKind> = new Set<FieldTriggerListKind>([
   "due_reminders",
   "exa_search",
   "new_items",
@@ -378,6 +454,30 @@ export const FIELD_TRIGGER_LIST_KINDS: ReadonlySet<RoutineKind> = new Set([
   "list_changes",
   "notion_sync",
 ]);
+
+/** Extract the optional field_trigger from a routine whose kind supports one. */
+export function routineFieldTrigger(r: Pick<Routine, "kind" | "settings">): FieldTrigger | null {
+  switch (r.kind) {
+    case "due_reminders":
+      return routineSettingsOf(r, "due_reminders")?.field_trigger ?? null;
+    case "exa_search":
+      return routineSettingsOf(r, "exa_search")?.field_trigger ?? null;
+    case "new_items":
+      return routineSettingsOf(r, "new_items")?.field_trigger ?? null;
+    case "list_watch":
+      return routineSettingsOf(r, "list_watch")?.field_trigger ?? null;
+    case "price_drop":
+      return routineSettingsOf(r, "price_drop")?.field_trigger ?? null;
+    case "back_in_stock":
+      return routineSettingsOf(r, "back_in_stock")?.field_trigger ?? null;
+    case "list_changes":
+      return routineSettingsOf(r, "list_changes")?.field_trigger ?? null;
+    case "notion_sync":
+      return routineSettingsOf(r, "notion_sync")?.field_trigger ?? null;
+    default:
+      return null;
+  }
+}
 
 /** Form input prefix for each list routine kind's optional field_trigger controls. */
 export const FIELD_TRIGGER_PREFIX: Partial<Record<RoutineKind, string>> = {
@@ -476,6 +576,8 @@ function patchFieldTriggerFromForm(
 }
 
 /** Parse and validate settings PATCH payload for `routine-settings` across editable routine kinds. */
+export function settingsPatchFromForm<K extends RoutineKind>(kind: K, form: FormData): { settings: Partial<RoutineSettingsByKind[K]> } | { error: string };
+export function settingsPatchFromForm(kind: string, form: FormData): { settings: Record<string, unknown> } | { error: string };
 export function settingsPatchFromForm(kind: string, form: FormData): { settings: Record<string, unknown> } | { error: string } {
   const ftPatch = patchFieldTriggerFromForm(kind, form);
   if ("error" in ftPatch) return ftPatch;
@@ -484,21 +586,23 @@ export function settingsPatchFromForm(kind: string, form: FormData): { settings:
   if (kind === "due_reminders") {
     const parsed = parseDueLeadDays(form.getAll("lead_days").map(String), String(form.get("lead_days_custom") ?? ""));
     if ("error" in parsed) return parsed;
-    const overdue = String(form.get("overdue") ?? "once");
-    return {
-      settings: {
-        lead_days: parsed.lead_days,
-        overdue: ["off", "once", "daily"].includes(overdue) ? overdue : "once",
-        ...ftObj,
-      },
+    const overdueRaw = String(form.get("overdue") ?? "once");
+    const overdue: DueRemindersSettings["overdue"] = overdueRaw === "off" || overdueRaw === "daily" ? overdueRaw : "once";
+    const settings: Partial<DueRemindersSettings> = {
+      lead_days: parsed.lead_days,
+      overdue,
+      ...ftObj,
     };
+    return { settings: settings as Record<string, unknown> };
   }
   if (kind === "exa_search" || kind === "new_items" || kind === "list_changes") {
     if (!ftPatch.present) return { error: "Settings cannot be changed for this routine." };
-    return { settings: { field_trigger: ftPatch.field_trigger } };
+    const settings: Partial<ExaSearchSettings | NewItemsSettings | ListChangesSettings> = { field_trigger: ftPatch.field_trigger };
+    return { settings: settings as Record<string, unknown> };
   }
   if (kind === "back_in_stock") {
-    return { settings: { unverified: form.get("bis_unverified") === "on", ...ftObj } };
+    const settings: Partial<BackInStockSettings> = { unverified: form.get("bis_unverified") === "on", ...ftObj };
+    return { settings: settings as Record<string, unknown> };
   }
   if (kind === "price_drop") {
     const parsed = parsePriceDropSettings(
@@ -507,75 +611,88 @@ export function settingsPatchFromForm(kind: string, form: FormData): { settings:
       form.get("pd_unverified") === "on",
     );
     if ("error" in parsed) return parsed;
-    return { settings: { ...parsed.settings, ...ftObj } };
+    const settings: Partial<PriceDropSettings> = { ...parsed.settings, ...ftObj };
+    return { settings: settings as Record<string, unknown> };
   }
   if (kind === "list_watch") {
-    const events = [...new Set(form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e)))];
+    const events = [...new Set(form.getAll("lw_events").map(String).filter((e): e is ListWatchEvent => LIST_WATCH_EVENT_SET.has(e)))];
     if (events.length === 0) return { error: "Choose at least one event to watch." };
-    return { settings: { events, ...ftObj } };
+    const settings: Partial<ListWatchSettings> = { events, ...ftObj };
+    return { settings: settings as Record<string, unknown> };
   }
   if (kind === "notion_sync") {
     const rawDir = String(form.get("ns_direction") ?? form.get("direction") ?? "push");
     const direction: NotionSyncDirection = rawDir === "pull" || rawDir === "two_way" ? rawDir : "push";
-    const types = [...new Set(form.getAll("ns_types").map(String).filter((e) => NOTION_SYNC_EVENT_SET.has(e)))];
+    const types = [...new Set(form.getAll("ns_types").map(String).filter((e): e is NotionSyncEventType => NOTION_SYNC_EVENT_SET.has(e)))];
     if (direction !== "pull" && types.length === 0) {
       return { error: "Choose at least one change to send to Notion." };
     }
-    return {
-      settings: {
-        direction,
-        ...(types.length > 0 ? { types } : {}),
-        write_findings_to_body: form.get("ns_write_findings") === "on",
-        ...ftObj,
-      },
+    const settings: Partial<NotionSyncSettings> = {
+      direction,
+      ...(types.length > 0 ? { types } : {}),
+      write_findings_to_body: form.get("ns_write_findings") === "on",
+      ...ftObj,
     };
+    return { settings: settings as Record<string, unknown> };
   }
   if (kind === "agent_check") {
-    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
+    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e): e is AgentCheckEvent => AGENT_CHECK_EVENT_SET.has(e)))];
     if (onEvents.length === 0 && !form.get("ac_has_schedule")) {
       return { error: "Choose at least one event: it has no schedule to wake it." };
     }
-    return { settings: { on_events: onEvents.length > 0 ? onEvents : null } };
+    const settings: Partial<AgentCheckSettings> = { on_events: onEvents.length > 0 ? onEvents : null };
+    return { settings: settings as Record<string, unknown> };
   }
   return { error: "Settings cannot be changed for this routine." };
 }
 
 /** A kind's own settings from its form (SPEC 26.6-26.8); the server checks them and answers in its own words. */
+export function kindSettings<K extends RoutineKind>(kind: K, form: FormData): Partial<RoutineSettingsByKind[K]>;
+export function kindSettings(kind: string, form: FormData): Record<string, unknown>;
 export function kindSettings(kind: string, form: FormData): Record<string, unknown> {
   const nums = (k: string) => form.getAll(k).map(Number).filter((n) => Number.isFinite(n));
   const fieldTrigger = optionalFieldTriggerFromForm(kind, form);
   const withFt = fieldTrigger ? { field_trigger: fieldTrigger } : {};
   if (kind === "exa_search" || kind === "new_items") {
-    return { ...withFt };
+    const settings: Partial<ExaSearchSettings | NewItemsSettings> = { ...withFt };
+    return settings as Record<string, unknown>;
   }
   if (kind === "target_price") {
     const currency = String(form.get("currency") ?? "").trim();
-    return { target: String(form.get("target") ?? "").trim(), ...(currency ? { currency } : {}), unverified: form.get("unverified") === "on" };
+    const settings: Partial<TargetPriceSettings> = {
+      target: String(form.get("target") ?? "").trim(),
+      ...(currency ? { currency } : {}),
+      unverified: form.get("unverified") === "on",
+    };
+    return settings as Record<string, unknown>;
   }
   if (kind === "countdown") {
     const occasion = String(form.get("occasion") ?? "");
     const date = String(form.get("date") ?? "");
     const date_end = String(form.get("date_end") ?? "");
-    return {
+    const settings: Partial<CountdownSettings> = {
       ...(occasion ? { occasion } : {}),
       ...(date ? { date } : {}),
       ...(date_end ? { date_end } : {}),
       milestones: nums("milestones"),
       order_by: { on: form.get("order_by") === "on", delivery_days: Number(form.get("delivery_days") ?? 5) || 5 },
     };
+    return settings as Record<string, unknown>;
   }
   if (kind === "restock") {
     const unit = form.get("after_unit") === "month" ? "month" : "week";
-    return { after: { unit, count: Number(form.get("after_count") ?? 4) || 4 } };
+    const settings: RestockSettings = { after: { unit, count: Number(form.get("after_count") ?? 4) || 4 } };
+    return settings as unknown as Record<string, unknown>;
   }
   if (kind === "list_changes") {
     // "in full" only when chosen (offered while routine.url.full is on, 26.21.7); ids otherwise.
-    return {
+    const settings: Partial<ListChangesSettings> = {
       endpoint_id: String(form.get("endpoint_id") ?? ""),
-      types: form.getAll("change_types").map(String),
+      types: form.getAll("change_types").map(String) as ListChangesSettings["types"],
       content: form.get("content") === "full" ? "full" : "ids",
       ...withFt,
     };
+    return settings as Record<string, unknown>;
   }
   if (kind === "notion_sync") {
     const packed = String(form.get("notion_target") ?? "");
@@ -585,8 +702,8 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
     const target_id = colon > 0 ? packed.slice(colon + 1) : String(form.get("target_id") ?? "");
     const rawDir = String(form.get("ns_direction") ?? form.get("direction") ?? "push");
     const direction: NotionSyncDirection = rawDir === "pull" || rawDir === "two_way" ? rawDir : "push";
-    const types = [...new Set(form.getAll("ns_types").map(String).filter((e) => NOTION_SYNC_EVENT_SET.has(e)))];
-    return {
+    const types = [...new Set(form.getAll("ns_types").map(String).filter((e): e is NotionSyncEventType => NOTION_SYNC_EVENT_SET.has(e)))];
+    const settings: Partial<NotionSyncSettings> = {
       target_kind,
       target_id,
       direction,
@@ -594,19 +711,22 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
       write_findings_to_body: form.get("ns_write_findings") === "on",
       ...withFt,
     };
+    return settings as Record<string, unknown>;
   }
   if (kind === "field_watch") {
     const trigger = triggerFromForm(form, "fw_");
     const asking = form.get("fw_asking") === "on";
-    const urgency_hint = form.get("follow") === "email" && form.get("at_once") === "on" ? "at_once" : "daily";
-    return {
+    const urgency_hint: FieldWatchSettings["urgency_hint"] = form.get("follow") === "email" && form.get("at_once") === "on" ? "at_once" : "daily";
+    const settings: Partial<FieldWatchSettings> = {
       ...(trigger ? { trigger } : {}),
       asking,
       urgency_hint,
     };
+    return settings as Record<string, unknown>;
   }
   if (kind === "back_in_stock") {
-    return { unverified: form.get("bis_unverified") === "on", ...withFt };
+    const settings: Partial<BackInStockSettings> = { unverified: form.get("bis_unverified") === "on", ...withFt };
+    return settings as Record<string, unknown>;
   }
   if (kind === "price_drop") {
     const parsed = parsePriceDropSettings(
@@ -614,14 +734,16 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
       String(form.get("pd_rise_percent") ?? ""),
       form.get("pd_unverified") === "on",
     );
-    return {
+    const settings: Partial<PriceDropSettings> = {
       ...("settings" in parsed ? parsed.settings : { unverified: form.get("pd_unverified") === "on" }),
       ...withFt,
     };
+    return settings as Record<string, unknown>;
   }
   if (kind === "list_watch") {
-    const events = [...new Set(form.getAll("lw_events").map(String).filter((e) => LIST_WATCH_EVENT_SET.has(e)))];
-    return { events, ...withFt };
+    const events = [...new Set(form.getAll("lw_events").map(String).filter((e): e is ListWatchEvent => LIST_WATCH_EVENT_SET.has(e)))];
+    const settings: Partial<ListWatchSettings> = { events, ...withFt };
+    return settings as Record<string, unknown>;
   }
   if (kind === "agent_check") {
     // Each check is on only with its tick; its days otherwise null (SPEC 26.9).
@@ -631,9 +753,10 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
     const useFieldTrigger = form.get("ac_use_field_trigger") === "on";
     const fieldTrigger = useFieldTrigger ? triggerFromForm(form, "ac_ft_") : null;
     const wakeRaw = String(form.get("ac_wake_on") ?? "both");
-    const wakeOn = wakeRaw === "field_trigger" || wakeRaw === "schedule" || wakeRaw === "both" ? wakeRaw : "both";
-    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e) => AGENT_CHECK_EVENT_SET.has(e)))];
-    return {
+    const wakeOn: NonNullable<AgentCheckSettings["wake_on"]> =
+      wakeRaw === "field_trigger" || wakeRaw === "schedule" || wakeRaw === "both" ? wakeRaw : "both";
+    const onEvents = [...new Set(form.getAll("ac_on_events").map(String).filter((e): e is AgentCheckEvent => AGENT_CHECK_EVENT_SET.has(e)))];
+    const settings: Partial<AgentCheckSettings> = {
       agent_id: String(form.get("agent_id") ?? ""),
       prices_older_than_days: days("check_prices", "prices_days"),
       stuck_after_days: days("check_stuck", "stuck_days"),
@@ -642,20 +765,24 @@ export function kindSettings(kind: string, form: FormData): Record<string, unkno
       ...(fieldTrigger ? { field_trigger: fieldTrigger, wake_on: wakeOn } : {}),
       ...(onEvents.length > 0 ? { on_events: onEvents } : {}),
     };
+    return settings as Record<string, unknown>;
   }
   if (kind === "weekly_summary") {
     const chosen = form.getAll("ws_lists").map(String).filter(Boolean);
-    return { lists: form.get("ws_which") === "some" ? chosen : "all" };
+    const settings: WeeklySummarySettings = { lists: form.get("ws_which") === "some" ? chosen : "all" };
+    return settings as unknown as Record<string, unknown>;
   }
   if (kind === "due_reminders") {
-    const overdue = String(form.get("overdue") ?? "once");
+    const overdueRaw = String(form.get("overdue") ?? "once");
+    const overdue: DueRemindersSettings["overdue"] = overdueRaw === "off" || overdueRaw === "daily" ? overdueRaw : "once";
     const parsed = parseDueLeadDays(form.getAll("lead_days").map(String), String(form.get("lead_days_custom") ?? ""));
     const lead_days = "lead_days" in parsed ? parsed.lead_days : nums("lead_days");
-    return {
+    const settings: Partial<DueRemindersSettings> = {
       lead_days,
-      overdue: ["off", "once", "daily"].includes(overdue) ? overdue : "once",
+      overdue,
       ...withFt,
     };
+    return settings as Record<string, unknown>;
   }
   return {};
 }
