@@ -108,6 +108,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
   const navigation = useNavigation();
   // Cards taken off (answered, held or sent) and cards skipped to the end, on this visit.
   const [gone, setGone] = useState<Set<string>>(() => new Set());
+  const goneRef = useRef<Set<string>>(new Set());
   const [skipped, setSkipped] = useState<string[]>([]);
   const [held, setHeld] = useState<PendingAction | null>(null);
   const [queue, setQueue] = useState<PendingAction[]>([]);
@@ -248,6 +249,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
         setError(sender.data.error);
         setDone((n) => Math.max(0, n - 1));
         setDoneByKind((prev) => ({ ...prev, [c.kind]: Math.max(0, prev[c.kind] - 1) }));
+        goneRef.current.delete(c.id);
         setGone((g) => {
           const n = new Set(g);
           n.delete(c.id);
@@ -266,6 +268,8 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
 
   const act = useCallback(
     (c: NeedsYouCard, action: CardAction) => {
+      if (goneRef.current.has(c.id)) return;
+      goneRef.current.add(c.id);
       setError(null);
       // A second answer sends the first at once.
       if (heldRef.current) {
@@ -298,6 +302,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
     clearTimeout(timer.current);
     timer.current = 0;
     heldRef.current = null;
+    goneRef.current.delete(h.card.id);
     setGone((g) => {
       const n = new Set(g);
       n.delete(h.card.id);

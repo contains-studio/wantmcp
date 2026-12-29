@@ -12,6 +12,7 @@ import {
   triggerFromForm,
 } from "./field-triggers.ts";
 import { rawFieldParts } from "./fields.ts";
+import type { FieldPredicate } from "./types.ts";
 
 describe("field-triggers helpers", () => {
   it("returns field-type-aware operators", () => {
@@ -155,6 +156,9 @@ describe("field-triggers helpers", () => {
     assert.equal(toTypedPredicate({ field: "stage", op: "stale_days", days: 0 }), null);
     assert.deepEqual(toTypedPredicate({ field: "listing", op: "present" }), { field: "listing", op: "present" });
     assert.equal(isTypedFieldPredicate({ field: "listing", op: "missing" }), true);
+    const unknownOp = { field: "stage", op: "bogus_op" as unknown as FieldPredicate["op"], value: "Touring" };
+    assert.equal(toTypedPredicate(unknownOp), null);
+    assert.equal(isTypedFieldPredicate(unknownOp), false);
     assert.equal(predicateProblem({ field: "move_in", op: "stale_days", days: 0 }, { type: "date", options: [] }), "days: 1 to 90");
     assert.equal(predicateProblem({ field: "move_in", op: "stale_days", days: 5 }, { type: "date", options: [] }), null);
   });

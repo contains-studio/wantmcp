@@ -221,8 +221,12 @@ test("desktop keyboard triage: 1–6, u/z undo, s skip, two-step r reject, a acc
   await page.keyboard.press("s");
   await expect(title(page)).toHaveText(/ergonomic office chair/i);
 
-  // r is two-step safe: first press opens confirm, Escape disarms, two presses reject.
+  // r is two-step safe: first press opens confirm, key auto-repeat never confirms, Escape disarms, two presses reject.
   await page.keyboard.press("r");
+  await expect(card(page).getByRole("button", { name: "Reject it", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", repeat: true, bubbles: true, cancelable: true }));
+  });
   await expect(card(page).getByRole("button", { name: "Reject it", exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
   await page.keyboard.press("Escape");
