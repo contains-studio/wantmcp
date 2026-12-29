@@ -5,7 +5,7 @@ import { createRequestHandler } from "react-router";
 import { applyWorkspaceHeaders, isPluginWorkspace, workspaceEntryDocument, workspaceRequestAllowed } from "../app/lib/workspace.server";
 import { canonicalRedirect, cleanMoveUrl, isOldSite, isPageNavigation } from "../app/lib/canonical";
 import { errorLine, newRef } from "../app/lib/telemetry";
-import { requestTrace } from "../app/lib/trace.server";
+import { createTrace, requestTrace, serverTimingHeader } from "../app/lib/trace.server";
 import { recordVisit, visitFor } from "../app/lib/visits.server";
 import { SOURCE_PREFERENCE } from "../app/lib/visits";
 import { sourcePreference } from "../app/lib/source-cookie";
@@ -124,10 +124,17 @@ export default {
       return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
     }
     // Every request gets a short reference; error pages show it and the log line carries it.
-    const trace = { ref: newRef(), upstreamRequestId: null as string | null };
+    const trace = createTrace({
+      ref: newRef(),
+      traceparent: request.headers.get("traceparent"),
+      waitUntil: (p) => ctx.waitUntil(p),
+    });
     const response = await requestTrace.run(trace, () => requestHandler(request));
     const res = new Response(response.body, response);
     res.headers.set("X-Request-Ref", trace.ref);
+    if (apiBaseUrl() === "mock" || import.meta.env.DEV) {
+      res.headers.set("Server-Timing", serverTimingHeader(trace));
+    }
     if (res.status >= 500) {
       console.error(
         errorLine({ kind: "server_error", ref: trace.ref, route: url.pathname, status: res.status, build: __BUILD_ID__, upstream_request_id: trace.upstreamRequestId }),

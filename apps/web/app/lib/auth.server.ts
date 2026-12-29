@@ -1,18 +1,24 @@
-import { clearSessionCookie } from "./session.server";
+import { clearSessionCookie, getSessionToken } from "./session.server";
 import { redirect } from "react-router";
 import { api, ApiError } from "./api.server";
-import { getSessionToken } from "./session.server";
+import { currentTrace } from "./trace.server";
 import type { UserSelf } from "./types";
 
-/** The signed-in user, or null. A stale cookie counts as signed out. */
+/** The signed-in user, or null. A stale cookie counts as signed out. Memoized per request trace and session token. */
 export async function getUser(request: Request): Promise<UserSelf | null> {
-  if (!getSessionToken(request)) return null;
-  try {
-    return await api<UserSelf>(request, "/me");
-  } catch (err) {
+  const token = getSessionToken(request);
+  if (!token) return null;
+  const trace = currentTrace();
+  if (trace?.mePromise && trace.meToken === token) return trace.mePromise;
+  const promise = api<UserSelf>(request, "/me").catch((err) => {
     if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return null;
     throw err;
+  });
+  if (trace && trace.meToken === undefined) {
+    trace.meToken = token;
+    trace.mePromise = promise;
   }
+  return promise;
 }
 
 export async function requireUser(request: Request): Promise<UserSelf> {

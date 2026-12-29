@@ -9,6 +9,7 @@ import { ListView, type ItemWithEntries } from "~/components/ListView";
 import { ListInvitation } from "~/components/InvitationCard";
 import { api, ApiError, apiOptional, toRouteError } from "~/lib/api.server";
 import { getUser } from "~/lib/auth.server";
+import { currentTrace } from "~/lib/trace.server";
 import { invitationFor, listNotFound } from "~/lib/invites.server";
 import { siteOrigin } from "~/lib/config.server";
 import { clip, plural } from "~/lib/format";
@@ -90,8 +91,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Not found", { status: 404 });
   }
   // SPEC 20.7: a person who writes the list opened it, so a routine's latest round counts as seen. Only when routines
-  // exist for them (the list carries `routines` only then); the server keeps at most one an hour. Never blocks the page.
-  const recordView = isWriter && Array.isArray(list.routines) ? api(request, `/lists/${encodeURIComponent(id)}/views`, { method: "POST" }).catch(() => null) : null;
+  // exist for them (the list carries `routines` only then); the server keeps at most one an hour. Never blocks SSR.
+  if (isWriter && Array.isArray(list.routines)) {
+    const recordView = api(request, `/lists/${encodeURIComponent(id)}/views`, { method: "POST" }).catch(() => null);
+    currentTrace()?.waitUntil?.(recordView);
+  }
 
   // Suggestions are writers-only. Never let one reach an anonymous page or a crawler,
   // even if the API were to return it.
@@ -109,15 +113,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
 
   const listedIds = new Set(items.flatMap((it) => it.entries.map((e) => e.id)));
-  const [{ comments, cursor: commentsCursor }, prices] = await Promise.all([
-    orFallback(loadComments(request, id), { comments: [] as Comment[], cursor: null as string | null }, "/l/:id"),
-    formatInfo(list).format === "shopping"
-      ? orFallback(loadPrices(request, id, items, isPrivate), {} as Record<string, PriceObservation[]>, "/l/:id")
-      : Promise.resolve({} as Record<string, PriceObservation[]>),
-  ]);
-  // Only listed entries' histories reach the page.
-  for (const key of Object.keys(prices)) if (!listedIds.has(key)) delete prices[key];
-
   const { items: _drop, ...summary } = list;
   const signedIn = Boolean(getSessionToken(request));
   const theme = getThemeView(summary.theme ?? formatInfo(summary).defaultTheme, formatOf(summary));
@@ -125,11 +120,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Just kept from a claim link: one line, once (the cookie is cleared with this response).
   const kept = role === "owner" ? readKept(request) : null;
   const keptHere = kept?.listId === list.id ? kept : null;
-  const [handoff, accessList, idleAgent, otherDetail, rawCollections, calendarReminders] = await Promise.all([
-    role === "owner" ? orFallback(handoffFor(request, list), null, "/l/:id") : Promise.resolve(null),
+  // Share a single /me/agents fetch if both handoffFor and idleAgentFor need it.
+  let myAgentsPromise: Promise<AgentInfo[]> | null = null;
+  const getMyAgents = () => (myAgentsPromise ??= api<AgentInfo[]>(request, "/me/agents").catch(() => [] as AgentInfo[]));
+
+  const [{ comments, cursor: commentsCursor }, prices, handoff, accessList, idleAgent, otherDetail, rawCollections, calendarReminders] = await Promise.all([
+    orFallback(loadComments(request, id), { comments: [] as Comment[], cursor: null as string | null }, "/l/:id"),
+    formatInfo(list).format === "shopping"
+      ? orFallback(loadPrices(request, id, items, isPrivate), {} as Record<string, PriceObservation[]>, "/l/:id")
+      : Promise.resolve({} as Record<string, PriceObservation[]>),
+    role === "owner" ? orFallback(handoffFor(request, list, getMyAgents), null, "/l/:id") : Promise.resolve(null),
     // Who can write it, for writers (older API builds don't have it: the header shows only the counts).
     isWriter ? apiOptional<ListAccess>(request, `/lists/${encodeURIComponent(id)}/access`).catch(() => null) : Promise.resolve(null),
-    isWriter ? idleAgentFor(request, list).catch(() => null) : Promise.resolve(null),
+    isWriter ? idleAgentFor(list, getMyAgents).catch(() => null) : Promise.resolve(null),
     // Planner sidebar shows live Archived count & instant Restore; fetch whichever of the archived and active sets
     // the main request did not.
     isPlanner
@@ -145,6 +148,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       : Promise.resolve(null),
     loadCalendarReminders(request, summary, theme.layout, isWriter),
   ]);
+  // Only listed entries' histories reach the page.
+  for (const key of Object.keys(prices)) if (!listedIds.has(key)) delete prices[key];
+
   const otherItems: ItemWithEntries[] = (otherDetail?.items ?? []).map((it) => ({
     ...it,
     entries: it.entries.filter((e) => e.status === "listed"),
@@ -160,7 +166,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           item_count: l.item_count,
         }))
       : null;
-  await recordView;
   return data(
     {
       list: summary,
@@ -293,9 +298,9 @@ function agentActive(items: ListDetail["items"]): boolean {
  * was never used hasn't connected (clean-eyes review A3). Only the person's own agents carry that (GET /me/agents);
  * someone else's is known by name only.
  */
-async function idleAgentFor(request: Request, list: ListDetail): Promise<{ name: string; used: boolean | null } | null> {
+async function idleAgentFor(list: ListDetail, getMyAgents: () => Promise<AgentInfo[]>): Promise<{ name: string; used: boolean | null } | null> {
   if ((list.access?.agents ?? 0) === 0 || agentActive(list.items)) return null;
-  const mine = (await api<AgentInfo[]>(request, "/me/agents").catch(() => [] as AgentInfo[])).filter((a) => a.list_ids.includes(list.id));
+  const mine = (await getMyAgents()).filter((a) => a.list_ids.includes(list.id));
   if (mine.length) {
     const used = mine.find((a) => a.last_used_at);
     return { name: (used ?? mine[0]!).name, used: !!used };
@@ -303,12 +308,12 @@ async function idleAgentFor(request: Request, list: ListDetail): Promise<{ name:
   return null;
 }
 
-async function handoffFor(request: Request, list: ListDetail): Promise<{ focus: boolean; connectedName: string | null } | null> {
+async function handoffFor(request: Request, list: ListDetail, getMyAgents: () => Promise<AgentInfo[]>): Promise<{ focus: boolean; connectedName: string | null } | null> {
   if (dismissedHandoffs(request).includes(list.id)) return null;
   if (agentActive(list.items)) return null;
   // Any agent that can write the list (anyone's), from the API's counts.
   if ((list.access?.agents ?? 0) > 0) return null;
-  const agents = await api<AgentInfo[]>(request, "/me/agents").catch(() => [] as AgentInfo[]);
+  const agents = await getMyAgents();
   if (agents.some((a) => a.list_ids.includes(list.id))) return null;
   const oauth = agents.find((a) => a.kind === "oauth");
   return { focus: new URL(request.url).searchParams.get("new") === "1", connectedName: oauth?.name ?? null };
