@@ -14,7 +14,7 @@ import { siteOrigin } from "~/lib/config.server";
 import { getListSpam, unmarkCommentSpam, unmarkEntrySpam, unmarkItemSpam } from "~/lib/spam.server";
 import { requireUser } from "~/lib/auth.server";
 import { moneyPlaceholder, useCurrency, useHydrated, useRootData } from "~/lib/hooks";
-import { assertSameOrigin, flashCookie } from "~/lib/session.server";
+import { assertSameOrigin, flashCookie, getSessionToken } from "~/lib/session.server";
 import type {
   Occasion,
   RoutineAgentProvider,
@@ -70,21 +70,72 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const me = await requireUser(request);
   const id = encodeURIComponent(params.id);
-  let list: ListDetail;
-  try {
-    list = await api<ListDetail>(request, `/lists/${id}`);
-  } catch (err) {
+  // Start /lists/:id and the caller's own Notion status concurrently with /me once a session cookie is present;
+  // signed-out callers redirect immediately with zero upstream calls, and non-members still 404/redirect before any
+  // list sub-resources are requested or returned.
+  const hasSession = Boolean(getSessionToken(request));
+  const listResultPromise = hasSession
+    ? api<ListDetail>(request, `/lists/${id}`).then(
+        (value) => ({ ok: true as const, value }),
+        (error) => ({ ok: false as const, error }),
+      )
+    : null;
+  const notionResultPromise = hasSession
+    ? getNotionStatus(request).then(
+        (value) => ({ ok: true as const, value }),
+        (error) => ({ ok: false as const, error }),
+      )
+    : null;
+
+  const me = await requireUser(request);
+  const listResult = await (listResultPromise ??
+    api<ListDetail>(request, `/lists/${id}`).then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error }),
+    ));
+  if (!listResult.ok) {
     // Shared with this person and not accepted yet: the list's own address shows the invitation (owner's report, 29 Nov).
-    if (listNotFound(err) && (await invitationFor(request, params.id))) throw redirect(`/l/${id}`);
-    toRouteError(err);
+    if (listNotFound(listResult.error) && (await invitationFor(request, params.id))) throw redirect(`/l/${id}`);
+    toRouteError(listResult.error);
   }
+  const list = listResult.value;
   if (!list.my_role) {
     if (await invitationFor(request, params.id)) throw redirect(`/l/${id}`);
     throw new Response("Not found", { status: 404 });
   }
-  const [members, agents, access, spam] = await Promise.all([
+  // SPEC 20.3: the list's routines and the viewer's key, once routines are launched for this person (20.14).
+  const sw = routinesOn(me);
+  const notionResult = notionResultPromise ??
+    getNotionStatus(request).then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error }),
+    );
+  const notionStatusPromise = notionResult.then((r) => {
+    if (!r.ok) throw r.error;
+    return r.value;
+  });
+  const notionSourcesPromise = notionResult.then((r) =>
+    r.ok && r.value?.connection?.status === "ok"
+      ? listNotionSourcesOptional(request)
+      : ([] as NotionSourceSummary[]),
+  );
+
+  const [
+    members,
+    agents,
+    access,
+    spam,
+    fieldList,
+    leave,
+    notionStatus,
+    notionSources,
+    routines,
+    exaKey,
+    occasions,
+    urls,
+    skills,
+  ] = await Promise.all([
     api<Member[]>(request, `/lists/${id}/members`).catch(() => [] as Member[]),
     // The owner sees every agent on the list, a member only their own. Older API servers
     // only have /me/agents, which lists the caller's own.
@@ -97,35 +148,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     list.my_role === "owner" ? apiOptional<ListAccess>(request, `/lists/${id}/access`).catch(() => null) : Promise.resolve(null),
     // Owner-only hidden spam listing; null for non-owners or older API builds.
     list.my_role === "owner" ? getListSpam(request, params.id).catch(() => null) : Promise.resolve(null),
-  ]);
-  // SPEC 30: the list's fields, who added each and how many items have a value. While fields are off the route is
-  // "not found": no Fields section.
-  const [fieldList, leave, notionStatus] = await Promise.all([
+    // SPEC 30: the list's fields, who added each and how many items have a value. While fields are off the route is
+    // "not found": no Fields section.
     apiOptional<FieldList>(request, `/lists/${id}/fields`).catch(() => null),
     apiOptional<LeavePreview>(request, `/lists/${id}/leave`).catch(() => null),
-    getNotionStatus(request),
+    notionStatusPromise,
+    notionSourcesPromise,
+    sw ? api<{ data: Routine[] }>(request, `/lists/${id}/routines`).then((r) => r.data).catch(() => [] as Routine[]) : Promise.resolve(null),
+    sw ? myExaKey(request, me) : Promise.resolve(null),
+    // SPEC 26.7: the days a countdown can start from, only when countdowns are launched for this person.
+    sw && kindFlag(sw.kinds_visible, "countdown")
+      ? api<{ data: Occasion[] }>(request, "/routine-occasions").then((r) => r.data).catch(() => [] as Occasion[])
+      : Promise.resolve([] as Occasion[]),
+    // SPEC 26.21.4: the person's own URLs, for "Send this list's changes to a URL" (only while it is launched for them).
+    sw && kindFlag(sw.kinds_visible, "list_changes") ? myEndpoints(request) : Promise.resolve([] as RoutineEndpoint[]),
+    // Personal skills for stateful agent_check routines (only fetched when stateful is enabled).
+    sw && sw.stateful === true
+      ? apiOptional<SkillList>(request, "/me/skills")
+          .then((res) => (res?.data ?? []).filter((s) => s.enabled).map((s) => ({ id: s.id, title: s.title, description: s.description })))
+          .catch(() => [] as Array<{ id: string; title: string; description: string }>)
+      : Promise.resolve([] as Array<{ id: string; title: string; description: string }>),
   ]);
-  const notionSources = notionStatus?.connection?.status === "ok"
-    ? await listNotionSourcesOptional(request)
-    : ([] as NotionSourceSummary[]);
-  // SPEC 20.3: the list's routines and the viewer's key, once routines are launched for this person (20.14).
-  const sw = routinesOn(me);
-  const [routines, exaKey, occasions, urls, skills] = sw
-    ? await Promise.all([
-        api<{ data: Routine[] }>(request, `/lists/${id}/routines`).then((r) => r.data).catch(() => [] as Routine[]),
-        myExaKey(request, me),
-        // SPEC 26.7: the days a countdown can start from, only when countdowns are launched for this person.
-        kindFlag(sw.kinds_visible, "countdown") ? api<{ data: Occasion[] }>(request, "/routine-occasions").then((r) => r.data).catch(() => [] as Occasion[]) : Promise.resolve([] as Occasion[]),
-        // SPEC 26.21.4: the person's own URLs, for "Send this list's changes to a URL" (only while it is launched for them).
-        kindFlag(sw.kinds_visible, "list_changes") ? myEndpoints(request) : Promise.resolve([] as RoutineEndpoint[]),
-        // Personal skills for stateful agent_check routines (only fetched when stateful is enabled).
-        sw.stateful === true
-          ? apiOptional<SkillList>(request, "/me/skills")
-              .then((res) => (res?.data ?? []).filter((s) => s.enabled).map((s) => ({ id: s.id, title: s.title, description: s.description })))
-              .catch(() => [] as Array<{ id: string; title: string; description: string }>)
-          : Promise.resolve([] as Array<{ id: string; title: string; description: string }>),
-      ])
-    : [null, null, [] as Occasion[], [] as RoutineEndpoint[], [] as Array<{ id: string; title: string; description: string }>];
   const { items: _items, ...summary } = list;
   // The owner's look gallery: every layout this format offers, each drawn in every offered occasion (plus the list's
   // own occasion if it is no longer offered), so tapping an occasion re-dresses all of them at once. Views are custom

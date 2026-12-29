@@ -30,17 +30,22 @@ export async function loader({ request }: Route.LoaderArgs) {
   // with its currency, without asking (review E2: "Save to keep them" on an account already in use). They can change it.
   const cf = (request as unknown as { cf?: { country?: string } }).cf?.country ?? request.headers.get("cf-ipcountry");
   const country = cf && COUNTRIES.some(([c]) => c === cf) ? cf : null;
-  let user = me;
-  if (!me.country && country) {
-    const currency = me.currency ?? COUNTRY_CURRENCY[country] ?? null;
-    const saved = await api<typeof me>(request, "/me", { method: "PATCH", body: { country, currency } }).catch(() => null);
-    user = { ...me, ...(saved ?? {}), country, currency };
-  }
+  const saveCountry = !me.country && country;
+  const autoCurrency = saveCountry ? (me.currency ?? COUNTRY_CURRENCY[country] ?? null) : null;
+  // SPEC 20: keys, notifications and time zone, only once routines are launched for this person (20.14).
+  const sw = routinesOn(me);
   // SPEC 13.6: account keys agents made with their own sign-up. Older API builds don't have the route: none.
-  const [agentKeys, notionStatus] = await Promise.all([
+  const [savedUser, agentKeys, notionStatus, exaKey, routineAgents, prefs, urls] = await Promise.all([
+    saveCountry ? api<typeof me>(request, "/me", { method: "PATCH", body: { country, currency: autoCurrency } }).catch(() => null) : Promise.resolve(null),
     apiOptional<AgentInfo[]>(request, "/me/agent-keys").catch(() => null).then((r) => r ?? []),
     getNotionStatus(request),
+    sw ? myExaKey(request, me) : Promise.resolve(null),
+    sw ? myRoutineAgents(request, me) : Promise.resolve([]),
+    sw ? myEmailPrefs(request) : Promise.resolve(null),
+    // SPEC 26.21.2: saved URLs, while sending a list's changes to a URL is launched for this person.
+    sw && kindFlag(sw.kinds_visible, "list_changes") ? myEndpoints(request) : Promise.resolve(null),
   ]);
+  const user = saveCountry ? { ...me, ...(savedUser ?? {}), country, currency: autoCurrency } : me;
   const reqUrl = new URL(request.url);
   const notionParam = reqUrl.searchParams.get("notion");
   const notionErrParam = reqUrl.searchParams.get("notion_error");
@@ -50,20 +55,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       : notionParam === "connected"
         ? { kind: "ok" as const, text: "Notion connected." }
         : null;
-  // SPEC 20: keys, notifications and time zone, only once routines are launched for this person (20.14).
-  const routines = routinesOn(me)
-    ? await Promise.all([
-        myExaKey(request, me),
-        myRoutineAgents(request, me),
-        myEmailPrefs(request),
-        // SPEC 26.21.2: saved URLs, while sending a list's changes to a URL is launched for this person.
-        kindFlag(routinesOn(me)?.kinds_visible, "list_changes") ? myEndpoints(request) : null,
-      ]).then(([exaKey, routineAgents, prefs, urls]) => ({
+  const routines = sw
+    ? {
         exaKey,
         routineAgents,
         prefs: prefs ?? { kinds: { routine_key: false, routine_unattended: true, routine_digest: true, routine_at_once: true }, email_hour: 8, follows: [] },
         urls,
-      }))
+      }
     : null;
   return data({ user, agentKeys, routines, notionStatus, oauthNotice, pluginWorkspace: isPluginWorkspace(reqUrl) }, { headers: { "Cache-Control": "private, no-store" } });
 }

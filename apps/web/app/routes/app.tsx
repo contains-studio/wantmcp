@@ -42,24 +42,35 @@ const FILTER_FROM = 6;
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
   const url = new URL(request.url);
-  const [invites, waiting, agents, needs] = await Promise.all([
+  // SPEC 12.1: only fetch open questions when the API lacks Needs you or list summaries.
+  let waitingPromise: Promise<{ questions: WaitingQuestion[]; count: number }> | null = null;
+  const getWaiting = () =>
+    (waitingPromise ??= waitingQuestions(request).catch(() => ({ questions: [] as WaitingQuestion[], count: 0 })));
+  // Never a 500 for the whole home page: if the lists can't be read, say so with the reference and keep the rest.
+  let listsError: string | null = null;
+  const [invites, agents, needs, rawCards] = await Promise.all([
     // Older API servers don't have pending invites yet: show none.
     apiOptional<PendingInvite[]>(request, "/me/invites").then((r) => r ?? []),
-    // SPEC 12.1: every open question across the person's lists comes first on this page.
-    waitingQuestions(request).catch(() => ({ questions: [] as WaitingQuestion[], count: 0 })),
     api<AgentInfo[]>(request, "/me/agents").catch(() => [] as AgentInfo[]),
     // SPEC 32: how much is waiting in Needs you (the tab's count, and the line that points there).
     apiOptional<NeedsYouCounts>(request, "/me/needs-you/count").catch(() => null),
-  ]);
-  // Never a 500 for the whole home page: if the lists can't be read, say so with the reference and keep the rest.
-  let listsError: string | null = null;
-  const cards = orderCards(
-    await loadCards(request, waiting.questions).catch((err) => {
+    loadCards(request, () => getWaiting().then((w) => w.questions)).catch((err) => {
       listsError = currentTrace()?.ref ?? "unknown";
-      console.error(errorLine({ kind: "server_error", ref: listsError, route: "/app", status: 502, build: __BUILD_ID__, name: err instanceof Error ? err.name : null }));
+      console.error(
+        errorLine({
+          kind: "server_error",
+          ref: listsError,
+          route: "/app",
+          status: 502,
+          build: typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev",
+          name: err instanceof Error ? err.name : null,
+        }),
+      );
       return [] as ListCard[];
     }),
-  );
+  ]);
+  const waiting = needs === null ? await getWaiting() : { questions: [] as WaitingQuestion[], count: 0 };
+  const cards = orderCards(rawCards);
   const q = (url.searchParams.get("q") ?? "").trim();
   const flash = readFlash(request);
   return data(

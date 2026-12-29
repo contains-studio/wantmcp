@@ -25,6 +25,47 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const cursor = url.searchParams.get("cursor");
   const viewAgent = url.searchParams.get("view") === "agent";
+  const query = cursor ? { cursor } : {};
+  const id = encodeURIComponent(params.id);
+
+  // When ?view=agent is already known with stateful routines enabled, fetch agent-runs in parallel with /me/routines.
+  if (sw.stateful === true && viewAgent) {
+    let mine: { data: Routine[] };
+    let page: Page<RoutineAgentRun>;
+    try {
+      [mine, page] = await Promise.all([
+        api<{ data: Routine[] }>(request, "/me/routines"),
+        api<Page<RoutineAgentRun>>(request, `/routines/${id}/agent-runs`, { query }),
+      ]);
+    } catch (err) {
+      toRouteError(err);
+    }
+    const routine = mine.data.find((r) => r.id === params.id);
+    return data(
+      { mode: "agent" as const, data: page.data, next_cursor: page.next_cursor, kind: routine?.kind ?? "agent_check", name: routine?.name ?? null },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  // Without stateful routines, standard runs are always loaded regardless of routine kind.
+  if (sw.stateful !== true) {
+    let mine: { data: Routine[] };
+    let page: Page<RoutineRun>;
+    try {
+      [mine, page] = await Promise.all([
+        api<{ data: Routine[] }>(request, "/me/routines"),
+        api<Page<RoutineRun>>(request, `/routines/${id}/runs`, { query }),
+      ]);
+    } catch (err) {
+      toRouteError(err);
+    }
+    const routine = mine.data.find((r) => r.id === params.id);
+    return data(
+      { mode: "standard" as const, data: page.data, next_cursor: page.next_cursor, kind: routine?.kind ?? null, name: routine?.name ?? null },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   let mine: { data: Routine[] };
   try {
     mine = await api<{ data: Routine[] }>(request, "/me/routines");
@@ -32,22 +73,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     toRouteError(err);
   }
   const routine = mine.data.find((r) => r.id === params.id);
-  const useAgentRuns = sw.stateful === true && (viewAgent || routine?.kind === "agent_check");
-  if (useAgentRuns) {
+  if (routine?.kind === "agent_check") {
     let page: Page<RoutineAgentRun>;
     try {
-      page = await api<Page<RoutineAgentRun>>(request, `/routines/${encodeURIComponent(params.id)}/agent-runs`, { query: cursor ? { cursor } : {} });
+      page = await api<Page<RoutineAgentRun>>(request, `/routines/${id}/agent-runs`, { query });
     } catch (err) {
       toRouteError(err);
     }
     return data(
-      { mode: "agent" as const, data: page.data, next_cursor: page.next_cursor, kind: routine?.kind ?? "agent_check", name: routine?.name ?? null },
+      { mode: "agent" as const, data: page.data, next_cursor: page.next_cursor, kind: routine.kind, name: routine.name ?? null },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   }
   let page: Page<RoutineRun>;
   try {
-    page = await api<Page<RoutineRun>>(request, `/routines/${encodeURIComponent(params.id)}/runs`, { query: cursor ? { cursor } : {} });
+    page = await api<Page<RoutineRun>>(request, `/routines/${id}/runs`, { query });
   } catch (err) {
     toRouteError(err);
   }

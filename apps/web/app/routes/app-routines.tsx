@@ -31,7 +31,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
   const sw = routinesOn(user);
   if (!sw) throw new Response("Not found", { status: 404 });
-  const [mine, key] = await Promise.all([api<{ data: Mine[] }>(request, "/me/routines"), myExaKey(request, user)]);
+  const weeklyVisible = kindFlag(sw.kinds_visible, "weekly_summary");
+  // Fetch the person's routines, Exa key, lists, and email prefs in parallel instead of waiting for /me/routines first.
+  const [mine, key, lists, prefs] = await Promise.all([
+    api<{ data: Mine[] }>(request, "/me/routines"),
+    myExaKey(request, user),
+    api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]),
+    weeklyVisible ? myEmailPrefs(request) : Promise.resolve(null),
+  ]);
   // The person's own (no list), then grouped by list, lists in the order their first routine appears.
   const own = mine.data.filter((r) => !r.list);
   const groups = new Map<string, { list: OnList["list"]; routines: OnList[] }>();
@@ -42,9 +49,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     groups.set(r.list.id, g);
   }
   // A weekly summary can be made here while it's launched for this person and they have none (one each).
-  const offerWeekly = kindFlag(sw.kinds_visible, "weekly_summary") && !own.some((r) => r.kind === "weekly_summary");
-  // The person's lists: for the weekly summary's choice, and which are private (adding an address says so).
-  const [lists, prefs] = await Promise.all([api<ListSummary[]>(request, "/me/lists").catch(() => [] as ListSummary[]), offerWeekly ? myEmailPrefs(request) : null]);
+  const offerWeekly = weeklyVisible && !own.some((r) => r.kind === "weekly_summary");
   const privateLists = lists.filter((l) => l.visibility === "private").map((l) => l.id);
   // With no routine on a list yet: the person's lists, newest activity first, each a way straight to New routine.
   const recent = [...lists].sort((a, b) => b.updated_at.localeCompare(a.updated_at));

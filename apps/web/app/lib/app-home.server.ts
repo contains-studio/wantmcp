@@ -118,15 +118,18 @@ const VERB: Record<string, (format: ListFormat) => string> = {
   question: () => "asked about",
 };
 
+type WaitingSource = WaitingQuestion[] | (() => Promise<WaitingQuestion[]>);
+
 /** The person's lists as /app cards, from GET /me/lists?include=summary, or the older way if the API doesn't have it. */
-export async function loadCards(request: Request, waiting: Parameters<typeof listCards>[2]): Promise<ListCard[]> {
+export async function loadCards(request: Request, waiting: WaitingSource): Promise<ListCard[]> {
   const res = await api<Page<ListWithSummary> | ListSummary[]>(request, "/me/lists", { query: { include: "summary", limit: 100 } });
+  const resolveWaiting = () => (typeof waiting === "function" ? waiting() : Promise.resolve(waiting));
   // An API without summaries ignores the parameter and returns the plain array.
-  if (Array.isArray(res)) return listCards(request, res, waiting);
+  if (Array.isArray(res)) return listCards(request, res, await resolveWaiting());
   // A shape this build can't read: the older way, one call per list, rather than a broken page.
   if (!res || !Array.isArray(res.data) || res.data.some((l) => !l?.summary)) {
-    const plain = await api<ListSummary[]>(request, "/me/lists");
-    return listCards(request, Array.isArray(plain) ? plain : [], waiting);
+    const [plain, questions] = await Promise.all([api<ListSummary[]>(request, "/me/lists"), resolveWaiting()]);
+    return listCards(request, Array.isArray(plain) ? plain : [], questions);
   }
   // The API pages its results as { data, next_cursor }, like every other list route.
   return res.data.map((l) => {
