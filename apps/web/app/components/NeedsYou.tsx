@@ -13,14 +13,14 @@ import { Sticker } from "~/components/Sticker";
  * placeholder until tapped (a file loads nothing first; YouTube, Vimeo and Loom get no frame until tapped); only the next
  * card's first picture is fetched ahead.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ActorTag } from "~/components/ActorTag";
 import { Time } from "~/components/Time";
 import { fitLine, rawFieldParts } from "~/lib/fields";
 import { formatMoney } from "~/lib/format";
 import { noticePath } from "~/lib/routines";
-import type { FieldValue, NeedsYouCard, NeedsYouMedia } from "~/lib/types";
+import type { ActorRef, FieldValue, NeedsYouCard, NeedsYouMedia, NeedsYouQuestionCard } from "~/lib/types";
 
 /** A video page we can play in place once tapped (privacy-friendly forms); null for anything else. */
 export function embedUrl(url: string): string | null {
@@ -48,6 +48,86 @@ const hostOf = (url: string) => {
   }
 };
 const imageSrc = (m: NeedsYouMedia) => m.src ?? m.url;
+
+/** What a tap sends: the form fields of an intent the page's action already handles. */
+export type CardAction = { fields: Record<string, string>; done: string };
+
+/** Imperative keyboard-triage hooks exposed by the active card. */
+export interface NeedsYouCardHandle {
+  /** First press opens the two-step reject/remove confirmation; second press submits it. */
+  triggerReject: () => void;
+  /** Disarms an open two-step reject/remove confirmation; returns true if one was open. */
+  disarmReject: () => boolean;
+  /** Opens (if folded) and focuses the free-text answer textarea on a question card. */
+  focusWrite: () => void;
+}
+
+/** Shared action builders so button clicks and keyboard shortcuts never drift. */
+export function questionOptionAction(card: NeedsYouQuestionCard, option: string): CardAction {
+  return {
+    fields: { intent: "answer-question", question_id: card.question.id, text: option },
+    done: `Answered “${option.slice(0, 40)}”`,
+  };
+}
+
+export function primaryAcceptAction(card: NeedsYouCard): CardAction | null {
+  switch (card.kind) {
+    case "suggestion":
+      return { fields: { intent: "promote", entry_id: card.suggestion.entry.id }, done: "Added to the list" };
+    case "held_item":
+      return card.item ? { fields: { intent: "accept-item", item_id: card.item.id }, done: "Added" } : null;
+    case "question":
+    case "notice":
+      return null;
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
+  }
+}
+
+export function rejectCardAction(card: NeedsYouCard): CardAction | null {
+  switch (card.kind) {
+    case "suggestion":
+      return { fields: { intent: "reject", entry_id: card.suggestion.entry.id }, done: "Rejected" };
+    case "held_item":
+      return card.item ? { fields: { intent: "delete-item", item_id: card.item.id }, done: "Removed" } : null;
+    case "question":
+    case "notice":
+      return null;
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
+  }
+}
+
+export function noticeDismissAction(card: NeedsYouCard): CardAction | null {
+  if (card.kind !== "notice") return null;
+  return { fields: { intent: "notice-seen", notice_id: card.notice.id }, done: "Dismissed" };
+}
+
+export function noticeOpenHref(card: Extract<NeedsYouCard, { kind: "notice" }>): string {
+  return `/app/notices/${encodeURIComponent(card.notice.id)}/open?to=${encodeURIComponent(noticePath(card.notice.link))}`;
+}
+
+export function cardOpenHref(card: NeedsYouCard): string {
+  if (card.kind === "notice") return noticeOpenHref(card);
+  return card.item?.url ? new URL(card.item.url).pathname + new URL(card.item.url).hash : `/l/${encodeURIComponent(card.list.id)}`;
+}
+
+/** True when a keyboard event originates from an editable control (never hijack typing). */
+export function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
+}
+
+function KeyHint({ k }: { k: string }) {
+  return <kbd className="ny-kbd" aria-hidden="true" data-kbd={k} />;
+}
 
 function Video({ m }: { m: NeedsYouMedia }) {
   const [on, setOn] = useState(false);
@@ -173,9 +253,6 @@ export function MediaStrip({ media, count, eager = 2 }: { media: NeedsYouMedia[]
   );
 }
 
-/** What a tap sends: the form fields of an intent the page's action already handles. */
-export type CardAction = { fields: Record<string, string>; done: string };
-
 function Act({ action, onAct, className, children }: { action: CardAction; onAct: (a: CardAction) => void; className: string; children: React.ReactNode }) {
   return (
     <form
@@ -195,19 +272,47 @@ function Act({ action, onAct, className, children }: { action: CardAction; onAct
 }
 
 /** A second tap for what can't be taken back (Reject, Not this time); without JavaScript, a fold with the confirm. */
-function Twice({ action, label, confirm, onAct }: { action: CardAction; label: string; confirm: string; onAct: (a: CardAction) => void }) {
+function Twice({
+  action,
+  label,
+  confirm,
+  onAct,
+  detailsRef,
+}: {
+  action: CardAction;
+  label: string;
+  confirm: string;
+  onAct: (a: CardAction) => void;
+  detailsRef: React.RefObject<HTMLDetailsElement | null>;
+}) {
   return (
-    <details className="ny-twice">
-      <summary className="ny-option is-quiet">{label}</summary>
+    <details ref={detailsRef} className="ny-twice">
+      <summary className="ny-option is-quiet">
+        <span>{label}</span>
+        <KeyHint k="R" />
+      </summary>
       <Act action={action} onAct={onAct} className="ny-option is-danger">
-        {confirm}
+        <span>{confirm}</span>
+        <KeyHint k="R" />
       </Act>
     </details>
   );
 }
 
-function Write({ card, onAct, open = false }: { card: NeedsYouCard; onAct: (a: CardAction) => void; open?: boolean }) {
-  const q = card.question!;
+function Write({
+  card,
+  onAct,
+  open = false,
+  detailsRef,
+  textareaRef,
+}: {
+  card: NeedsYouQuestionCard;
+  onAct: (a: CardAction) => void;
+  open?: boolean;
+  detailsRef: React.RefObject<HTMLDetailsElement | null>;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  const q = card.question;
   const [text, setText] = useState("");
   const form = (
     <form
@@ -223,118 +328,185 @@ function Write({ card, onAct, open = false }: { card: NeedsYouCard; onAct: (a: C
       <label className="sr-only" htmlFor={`${card.id}-a`}>
         Your answer
       </label>
-      <textarea id={`${card.id}-a`} name="text" required maxLength={2000} className="textarea" placeholder="Your answer…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea
+        ref={textareaRef}
+        id={`${card.id}-a`}
+        name="text"
+        required
+        maxLength={2000}
+        className="textarea"
+        placeholder="Your answer…"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
       <button className="btn btn-want w-fit">Send</button>
     </form>
   );
   if (open) return form;
   return (
-    <details className="ny-else">
-      <summary className="ny-option is-quiet">Something else…</summary>
+    <details ref={detailsRef} className="ny-else">
+      <summary className="ny-option is-quiet">
+        <span>Something else…</span>
+        <KeyHint k="W" />
+      </summary>
       {form}
     </details>
   );
 }
 
 /** The card's answers, by kind (SPEC 32.1). */
-function Actions({ card, onAct }: { card: NeedsYouCard; onAct: (a: CardAction) => void }) {
-  if (card.question) {
-    const q = card.question;
-    const many = q.options.length > 4 || q.options.join("").length > 120;
-    return (
-      <div className={`ny-actions ${many ? "is-many" : ""}`}>
-        {q.options.map((o) => (
-          <Act key={o} action={{ fields: { intent: "answer-question", question_id: q.id, text: o }, done: `Answered “${o.slice(0, 40)}”` }} onAct={onAct} className="ny-option">
-            {o}
+function Actions({
+  card,
+  onAct,
+  rejectDetailsRef,
+  writeDetailsRef,
+  textareaRef,
+}: {
+  card: NeedsYouCard;
+  onAct: (a: CardAction) => void;
+  rejectDetailsRef: React.RefObject<HTMLDetailsElement | null>;
+  writeDetailsRef: React.RefObject<HTMLDetailsElement | null>;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  switch (card.kind) {
+    case "question": {
+      const q = card.question;
+      const many = q.options.length > 4 || q.options.join("").length > 120;
+      return (
+        <div className={`ny-actions ${many ? "is-many" : ""}`}>
+          {q.options.map((o, idx) => (
+            <Act key={o} action={questionOptionAction(card, o)} onAct={onAct} className="ny-option">
+              {idx < 6 && <KeyHint k={String(idx + 1)} />}
+              <span>{o}</span>
+            </Act>
+          ))}
+          {q.options.length > 0 ? (
+            <Write card={card} onAct={onAct} detailsRef={writeDetailsRef} textareaRef={textareaRef} />
+          ) : (
+            <Write card={card} onAct={onAct} open detailsRef={writeDetailsRef} textareaRef={textareaRef} />
+          )}
+        </div>
+      );
+    }
+    case "suggestion": {
+      const id = card.suggestion.entry.id;
+      return (
+        <div className="ny-actions">
+          <Act action={primaryAcceptAction(card)!} onAct={onAct} className="ny-option is-main">
+            <span>Add to the list</span>
+            <KeyHint k="A" />
           </Act>
-        ))}
-        {q.options.length > 0 ? <Write card={card} onAct={onAct} /> : <Write card={card} onAct={onAct} open />}
-      </div>
-    );
-  }
-  if (card.suggestion) {
-    const id = card.suggestion.entry.id;
-    return (
-      <div className="ny-actions">
-        <Act action={{ fields: { intent: "promote", entry_id: id }, done: "Added to the list" }} onAct={onAct} className="ny-option is-main">
-          Add to the list
-        </Act>
-        <Twice action={{ fields: { intent: "reject", entry_id: id }, done: "Rejected" }} label="Reject" confirm="Reject it" onAct={onAct} />
-        <Act action={{ fields: { intent: "mark-spam-entry", entry_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
-          Mark as spam
-        </Act>
-      </div>
-    );
-  }
-  if (card.held_item && card.item) {
-    const id = card.item.id;
-    return (
-      <div className="ny-actions">
-        <Act action={{ fields: { intent: "accept-item", item_id: id }, done: "Added" }} onAct={onAct} className="ny-option is-main">
-          {card.held_item.proposed_by ? "Add it back" : "Accept"}
-        </Act>
-        <Twice action={{ fields: { intent: "delete-item", item_id: id }, done: "Removed" }} label="Not this time" confirm="Remove it" onAct={onAct} />
-        {!card.held_item.proposed_by && (
-          <Act action={{ fields: { intent: "mark-spam-item", item_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
+          <Twice action={rejectCardAction(card)!} label="Reject" confirm="Reject it" onAct={onAct} detailsRef={rejectDetailsRef} />
+          <Act action={{ fields: { intent: "mark-spam-entry", entry_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
             Mark as spam
           </Act>
-        )}
-      </div>
-    );
+        </div>
+      );
+    }
+    case "held_item": {
+      if (!card.item) return null;
+      const id = card.item.id;
+      return (
+        <div className="ny-actions">
+          <Act action={primaryAcceptAction(card)!} onAct={onAct} className="ny-option is-main">
+            <span>{card.held_item.proposed_by ? "Add it back" : "Accept"}</span>
+            <KeyHint k="A" />
+          </Act>
+          <Twice action={rejectCardAction(card)!} label="Not this time" confirm="Remove it" onAct={onAct} detailsRef={rejectDetailsRef} />
+          {!card.held_item.proposed_by && (
+            <Act action={{ fields: { intent: "mark-spam-item", item_id: id }, done: "Marked as spam" }} onAct={onAct} className="ny-option is-quiet">
+              Mark as spam
+            </Act>
+          )}
+        </div>
+      );
+    }
+    case "notice":
+      return (
+        <div className="ny-actions">
+          <a href={noticeOpenHref(card)} className="ny-option is-main">
+            <span>Open</span>
+            <KeyHint k="O" />
+          </a>
+          <Act action={noticeDismissAction(card)!} onAct={onAct} className="ny-option is-quiet">
+            <span>Dismiss</span>
+            <KeyHint k="D" />
+          </Act>
+        </div>
+      );
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
   }
-  if (card.notice) {
-    return (
-      <div className="ny-actions">
-        <a href={`/app/notices/${encodeURIComponent(card.notice.id)}/open?to=${encodeURIComponent(noticePath(card.notice.link))}`} className="ny-option is-main">
-          Open
-        </a>
-        <Act action={{ fields: { intent: "notice-seen", notice_id: card.notice.id }, done: "Dismissed" }} onAct={onAct} className="ny-option is-quiet">
-          Dismiss
-        </Act>
-      </div>
-    );
-  }
-  return null;
 }
 
 /** What is asked, by kind: the question; a suggestion from outside (its words are theirs); a held item; a notice. */
 function Ask({ card }: { card: NeedsYouCard }) {
-  if (card.question) return <p className="ny-ask">{card.question.text}</p>;
-  if (card.suggestion) {
-    const e = card.suggestion.entry;
-    const p = e.current_price;
-    return (
-      <div className="ny-ask">
-        <p className="ny-from">From outside</p>
-        <p>
-          {e.title}
-          {p ? <> · {formatMoney(p.price, p.currency)}</> : null}
-          {e.retailer ? ` at ${e.retailer}` : ""}
-        </p>
-        {e.product_url && (
-          <a href={e.product_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link ny-ask-link tap-44 inline-block">
-            {hostOf(e.product_url)}
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-      </div>
-    );
+  switch (card.kind) {
+    case "question":
+      return <p className="ny-ask">{card.question.text}</p>;
+    case "suggestion": {
+      const e = card.suggestion.entry;
+      const p = e.current_price;
+      return (
+        <div className="ny-ask">
+          <p className="ny-from">From outside</p>
+          <p>
+            {e.title}
+            {p ? <> · {formatMoney(p.price, p.currency)}</> : null}
+            {e.retailer ? ` at ${e.retailer}` : ""}
+          </p>
+          {e.product_url && (
+            <a href={e.product_url} target="_blank" rel="noopener noreferrer nofollow ugc" className="link ny-ask-link tap-44 inline-block">
+              {hostOf(e.product_url)}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
+        </div>
+      );
+    }
+    case "held_item":
+      return (
+        <div className="ny-ask">
+          <p className="ny-from">{card.held_item.proposed_by ? card.held_item.proposed_by.note : "From outside, not on the list yet"}</p>
+        </div>
+      );
+    case "notice":
+      return (
+        <div className="ny-ask">
+          {card.notice.what === "field_matched" && <p className="ny-from">Field match</p>}
+          <p>{card.notice.text}</p>
+        </div>
+      );
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
   }
-  if (card.held_item)
-    return (
-      <div className="ny-ask">
-        <p className="ny-from">{card.held_item.proposed_by ? card.held_item.proposed_by.note : "From outside, not on the list yet"}</p>
-      </div>
-    );
-  if (card.notice) {
-    return (
-      <div className="ny-ask">
-        {card.notice.what === "field_matched" && <p className="ny-from">Field match</p>}
-        <p>{card.notice.text}</p>
-      </div>
-    );
+}
+
+function cardActor(card: NeedsYouCard): ActorRef | null {
+  switch (card.kind) {
+    case "question":
+      return card.question.asked_by;
+    case "suggestion":
+      return card.suggestion.entry.author;
+    case "held_item":
+      return card.held_item.created_by;
+    case "notice":
+      return null;
+    default: {
+      const _exhaustive: never = card;
+      return _exhaustive;
+    }
   }
-  return null;
+}
+
+function cardTitle(card: NeedsYouCard): string {
+  if (card.item) return card.item.text;
+  if (card.kind === "notice") return card.notice.text;
+  return card.list.title;
 }
 
 /** Compact muted `·`-joined field value line on a Needs you card, strictly bounded to one line. */
@@ -370,6 +542,8 @@ export function NeedsYouCardView({
   onAct,
   skipHref,
   onSkip,
+  controlRef,
+  mediaManaged = false,
 }: {
   card: NeedsYouCard;
   position: number;
@@ -378,17 +552,57 @@ export function NeedsYouCardView({
   onAct: (a: CardAction) => void;
   skipHref?: string;
   onSkip?: () => void;
+  controlRef?: React.RefObject<NeedsYouCardHandle | null>;
+  /** True when the parent stack manages deduplicated full-card media loading/prefetching. */
+  mediaManaged?: boolean;
 }) {
-  // A card beyond a page's first 3 came with its first picture only: the rest are read when it comes up.
+  const rejectDetailsRef = useRef<HTMLDetailsElement>(null);
+  const writeDetailsRef = useRef<HTMLDetailsElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useImperativeHandle(
+    controlRef,
+    () => ({
+      triggerReject() {
+        const action = rejectCardAction(card);
+        const details = rejectDetailsRef.current;
+        if (!action || !details) return;
+        if (!details.open) {
+          details.open = true;
+          details.querySelector<HTMLButtonElement>("button")?.focus();
+          return;
+        }
+        onAct(action);
+      },
+      disarmReject() {
+        const details = rejectDetailsRef.current;
+        if (!details?.open) return false;
+        details.open = false;
+        return true;
+      },
+      focusWrite() {
+        if (card.kind !== "question") return;
+        if (writeDetailsRef.current && !writeDetailsRef.current.open) {
+          writeDetailsRef.current.open = true;
+        }
+        textareaRef.current?.focus();
+      },
+    }),
+    [card, onAct],
+  );
+
+  // Fallback for standalone callers: a card beyond a page's first 3 came with its first picture only.
   const more = useFetcher<{ card: NeedsYouCard | null }>();
   useEffect(() => {
-    if (card.media_count > card.media.length && more.state === "idle" && !more.data) more.load(`/app/needs-you/card/${encodeURIComponent(card.id)}`);
-  }, [card.id]);
+    if (!mediaManaged && card.media_count > card.media.length && more.state === "idle" && !more.data) {
+      more.load(`/app/needs-you/card/${encodeURIComponent(card.id)}`);
+    }
+  }, [mediaManaged, card.id, card.media.length, card.media_count]);
   const media = more.data?.card?.media.length ? more.data.card.media : card.media;
-  const title = card.item?.text ?? card.notice?.text ?? card.list.title;
+  const title = cardTitle(card);
   const href = card.item?.url ? new URL(card.item.url).pathname + new URL(card.item.url).hash : `/l/${encodeURIComponent(card.list.id)}`;
   const nextImage = next?.media.find((m) => m.kind === "image");
-  const by = card.question?.asked_by ?? card.suggestion?.entry.author ?? card.held_item?.created_by ?? null;
+  const by = cardActor(card);
   return (
     <article className="ny-card" aria-labelledby={`${card.id}-h`}>
       <p className="ny-top">
@@ -410,7 +624,8 @@ export function NeedsYouCardView({
               onSkip();
             }}
           >
-            Skip
+            <span>Skip</span>
+            <KeyHint k="S" />
           </a>
         )}
       </p>
@@ -435,7 +650,7 @@ export function NeedsYouCardView({
         </div>
       )}
       <Ask card={card} />
-      <Actions card={card} onAct={onAct} />
+      <Actions card={card} onAct={onAct} rejectDetailsRef={rejectDetailsRef} writeDetailsRef={writeDetailsRef} textareaRef={textareaRef} />
       {/* Only the next card's first picture is fetched ahead. */}
       {nextImage && <link rel="prefetch" as="image" href={imageSrc(nextImage)} />}
     </article>

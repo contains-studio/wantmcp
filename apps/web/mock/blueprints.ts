@@ -40,7 +40,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me before tour and application deadlines",
-        schedule: null,
         settings: { lead_days: [1, 3], overdue: "once" },
       },
     ],
@@ -118,7 +117,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me before quotes expire",
-        schedule: null,
         settings: { lead_days: [1, 7], overdue: "once" },
       },
     ],
@@ -192,7 +190,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "field_watch",
         name: "Alert when a watched item drops under $250",
-        schedule: null,
         settings: {
           trigger: {
             all: [{ field: "current_price", op: "lte", value: 250 }],
@@ -281,7 +278,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me before application deadlines",
-        schedule: null,
         settings: { lead_days: [1, 3], overdue: "once" },
       },
     ],
@@ -428,7 +424,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me before booking deadlines",
-        schedule: null,
         settings: { lead_days: [1, 7], overdue: "once" },
       },
     ],
@@ -502,7 +497,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me before occasion dates",
-        schedule: null,
         settings: { lead_days: [3, 14], overdue: "once" },
       },
       {
@@ -640,7 +634,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me before appointments",
-        schedule: null,
         settings: {
           lead_days: [7, 2],
           overdue: "once",
@@ -704,7 +697,6 @@ export const MOCK_BLUEPRINTS: readonly MiniappBlueprint[] = [
       {
         kind: "due_reminders",
         name: "Remind me to book places by their book-by dates",
-        schedule: null,
         settings: { lead_days: [7, 3, 0], overdue: "once" },
       },
     ],

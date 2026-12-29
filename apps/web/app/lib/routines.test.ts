@@ -13,12 +13,19 @@ import {
   formatPriceDropSummary,
   generatedHandle,
   instructionAuthorChip,
+  isRoutineKind,
   kindSettings,
+  narrowRoutineRun,
   parseDueLeadDays,
   parsePriceDropSettings,
+  routineFieldTrigger,
+  routineSettingsOf,
+  runTimestamp,
+  runTrigger,
   runsPer28,
   settingsPatchFromForm,
 } from "./routines.ts";
+import type { Routine, RoutineRun } from "./types.ts";
 
 test("a name is shown as an agent's only when the server says an agent wrote it (the default is the server's)", () => {
   assert.equal(agentWroteName({ name_by: "agent" }), true);
@@ -357,4 +364,80 @@ test("kindSettings and settingsPatchFromForm handle notion_sync cleanly", () => 
       write_findings_to_body: false,
     },
   });
+});
+
+test("routineSettingsOf, isRoutineKind, routineFieldTrigger, and narrowRoutineRun narrow wire state machines", () => {
+  const baseRoutine: Routine = {
+    id: "rtn_1",
+    list_id: "lst_1",
+    item_id: null,
+    kind: "price_drop",
+    settings: {
+      drop_percent: 15,
+      rise_percent: null,
+      unverified: false,
+      field_trigger: { all: [{ field: "stage", op: "is", value: "Shortlist" }] },
+    },
+    start: "event",
+    name: "Price drops",
+    name_by: "server",
+    schedule: null,
+    schedule_text: "Whenever a price is posted",
+    paused: null,
+    blocked: null,
+    next_run_at: null,
+    last_run: null,
+    live_run: null,
+    status_text: "Watching for price moves",
+    key_holder: null,
+    created: { by: { kind: "user", handle: "demo" }, at: "2026-12-01T00:00:00Z" },
+    changed: { by: { kind: "user", handle: "demo" }, at: "2026-12-01T00:00:00Z" },
+    uses_my_key: false,
+    run_now_left_today: 3,
+    followers: 1,
+    my_follow: { routine_id: "rtn_1", email: false, at_once: false },
+  };
+
+  assert.equal(routineSettingsOf(baseRoutine, "due_reminders"), null);
+  assert.equal(routineSettingsOf(baseRoutine, "price_drop")?.drop_percent, 15);
+  assert.equal(isRoutineKind(baseRoutine, "price_drop"), true);
+  assert.equal(isRoutineKind(baseRoutine, "agent_check"), false);
+  assert.deepEqual(routineFieldTrigger(baseRoutine), {
+    all: [{ field: "stage", op: "is", value: "Shortlist" }],
+  });
+
+  const baseRun: RoutineRun = {
+    id: "run_1",
+    trigger: "field_trigger",
+    run_by: null,
+    state: "queued",
+    attempts: 1,
+    queued_at: "2026-12-01T10:00:00Z",
+    started_at: null,
+    finished_at: null,
+    wants_searched: 0,
+    suggestions_posted: 0,
+    searches_used: 0,
+    wants_total: null,
+    current: null,
+    counts: {},
+    note: null,
+  };
+  const queued = narrowRoutineRun(baseRun);
+  assert.equal(queued.state, "queued");
+  assert.equal(queued.started_at, null);
+  assert.equal(runTimestamp(baseRun), "2026-12-01T10:00:00Z");
+  assert.equal(runTrigger(baseRun), "When a field matched");
+
+  const running = narrowRoutineRun({ ...baseRun, state: "running", started_at: "2026-12-01T10:01:00Z", wants_total: 3 });
+  assert.equal(running.state, "running");
+  assert.equal(running.started_at, "2026-12-01T10:01:00Z");
+  assert.equal(running.finished_at, null);
+  assert.equal(runTimestamp(running), "2026-12-01T10:01:00Z");
+
+  const finished = narrowRoutineRun({ ...baseRun, state: "ok", started_at: "2026-12-01T10:01:00Z", finished_at: "2026-12-01T10:02:00Z" });
+  assert.equal(finished.state, "ok");
+  assert.equal(finished.finished_at, "2026-12-01T10:02:00Z");
+  assert.equal(finished.current, null);
+  assert.equal(runTimestamp(finished), "2026-12-01T10:02:00Z");
 });

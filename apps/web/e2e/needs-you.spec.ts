@@ -165,4 +165,207 @@ test.describe("without JavaScript", () => {
     await expect(page).toHaveURL(/\/app\/needs-you$/);
     await expect(title(page)).toHaveText("Get three quotes from movers");
   });
+
+  test("kind filter pills and Skip preserve ?kind= without JavaScript", async ({ page }) => {
+    await signIn(page, DEMO);
+    await page.goto(NEEDS);
+    const filters = page.getByRole("navigation", { name: "Filter by kind" });
+    await filters.getByRole("link", { name: /Suggestions/ }).click();
+    await expect(page).toHaveURL(/\?kind=suggestion$/);
+    await expect(card(page)).toContainText("From outside");
+    await expect(title(page)).toHaveText(/ergonomic office chair/i);
+
+    await card(page).getByRole("link", { name: "Skip" }).click();
+    await expect(page).toHaveURL(/\?kind=suggestion&at=1$/);
+    await expect(title(page)).toHaveText(/27" 4K monitor/);
+
+    await card(page).getByRole("button", { name: "Add to the list", exact: true }).click();
+    await expect(page).toHaveURL(/\?kind=suggestion/);
+    await expect(title(page)).toHaveText(/ergonomic office chair/i);
+  });
+});
+
+test("desktop keyboard triage: 1–6, u/z undo, s skip, two-step r reject, a accept, d dismiss, o open, and ? legend", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(NEEDS);
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+
+  // Desktop shortcut hints render visually via CSS ::before without altering button textContent.
+  const firstOpt = card(page).getByRole("button", { name: "4K panel", exact: true });
+  await expect(firstOpt).toHaveText("4K panel");
+  await expect(firstOpt.locator(".ny-kbd")).toBeVisible();
+  expect(await firstOpt.locator(".ny-kbd").evaluate((el) => getComputedStyle(el, "::before").content)).toBe('"1"');
+
+  // ? toggles the shortcut legend; Escape closes it; axe passes with legend open in dark mode.
+  await page.keyboard.press("?");
+  const legend = page.getByRole("region", { name: "Keyboard shortcuts" });
+  await expect(legend).toBeVisible();
+  const axe = await new AxeBuilder({ page })
+    .include(".needs-page")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+    .analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(legend).toHaveCount(0);
+
+  // 1 picks option 1; z undoes it; 2 picks option 2; u undoes it.
+  await page.keyboard.press("1");
+  await expect(title(page)).toHaveText("Get three quotes from movers");
+  await expect(page.getByRole("status")).toContainText("Answered “4K panel”");
+  await page.keyboard.press("z");
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+
+  await page.keyboard.press("2");
+  await expect(page.getByRole("status")).toContainText("Answered “90W charging”");
+  await page.keyboard.press("u");
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+
+  // s skips to movers, then to the chair suggestion.
+  await page.keyboard.press("s");
+  await expect(title(page)).toHaveText("Get three quotes from movers");
+  await page.keyboard.press("s");
+  await expect(title(page)).toHaveText(/ergonomic office chair/i);
+
+  // r is two-step safe: first press opens confirm, key auto-repeat never confirms, Escape disarms, two presses reject.
+  await page.keyboard.press("r");
+  await expect(card(page).getByRole("button", { name: "Reject it", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", repeat: true, bubbles: true, cancelable: true }));
+  });
+  await expect(card(page).getByRole("button", { name: "Reject it", exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(card(page).getByRole("button", { name: "Reject it", exact: true })).toBeHidden();
+  await page.keyboard.press("r");
+  await expect(card(page).getByRole("button", { name: "Reject it", exact: true })).toBeVisible();
+  await page.keyboard.press("r");
+  await expect(page.getByRole("status")).toContainText("Rejected");
+
+  // a accepts the next suggestion (monitor suggestion).
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  await page.keyboard.press("a");
+  await expect(page.getByRole("status")).toContainText("Added to the list");
+
+  // o opens the underlying item in its list.
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  await page.keyboard.press("o");
+  await expect(page).toHaveURL(/\/l\/lst_desk2026#itm_monitor$/);
+});
+
+test("keyboard triage on notices: d dismisses, z undoes, and o opens the item", async ({ page }) => {
+  await signIn(page, "routines-fieldwatch@example.com");
+  await page.goto(NEEDS);
+  await expect(card(page).locator(".ny-top")).toContainText("1 of 2");
+  await page.keyboard.press("s");
+  await expect(title(page)).toHaveText("Cedar Court garden flat");
+
+  await page.keyboard.press("d");
+  await expect(page.getByRole("status")).toContainText("Dismissed");
+  await page.keyboard.press("z");
+  await expect(title(page)).toHaveText("Cedar Court garden flat");
+
+  await page.keyboard.press("o");
+  await expect(page).toHaveURL(/\/l\/lst_rt_fw_apts#itm_rt_fw_cedar$/);
+});
+
+test("w focuses free-text answer without inserting w, and typing in textarea never triggers shortcuts", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.goto(NEEDS);
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+
+  await page.keyboard.press("w");
+  const textarea = card(page).getByRole("textbox", { name: "Your answer" });
+  await expect(textarea).toBeFocused();
+  await expect(textarea).toHaveValue("");
+
+  await page.keyboard.type("1a r d s u z o ?");
+  await expect(textarea).toHaveValue("1a r d s u z o ?");
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  await expect(page.getByRole("region", { name: "Keyboard shortcuts" })).toHaveCount(0);
+
+  await card(page).getByRole("button", { name: "Send" }).click();
+  await expect(title(page)).toHaveText("Get three quotes from movers");
+});
+
+test("kind filter pills use page.counts, hide zero-count kinds, update live, and recover when a kind drains", async ({ page }) => {
+  await signIn(page, DEMO);
+  await page.goto(NEEDS);
+
+  const filters = page.getByRole("navigation", { name: "Filter by kind" });
+  await expect(filters.getByRole("link")).toHaveText([/^All\s*4$/, /^Questions\s*2$/, /^Suggestions\s*2$/]);
+  await expect(filters.getByRole("link", { name: /Held|Notices/ })).toHaveCount(0);
+
+  await filters.getByRole("link", { name: /Suggestions/ }).click();
+  await expect(page).toHaveURL(/\?kind=suggestion$/);
+  await expect(filters.getByRole("link", { name: /Suggestions/ })).toHaveAttribute("aria-current", "page");
+  await expect(card(page).locator(".ny-top")).toContainText("1 of 2");
+  await expect(title(page)).toHaveText(/ergonomic office chair/i);
+
+  // Accept both suggestions via keyboard -> live counts update and empty filter offers Show all.
+  await page.keyboard.press("a");
+  await expect(filters.getByRole("link", { name: /Suggestions/ })).toHaveText(/^Suggestions\s*1$/);
+  await expect(filters.getByRole("link", { name: /All/ })).toHaveText(/^All\s*3$/);
+  await expect(card(page).locator(".ny-top")).toContainText("2 of 2");
+
+  await page.keyboard.press("a");
+  await expect(page.getByText("No suggestions left.")).toBeVisible();
+  await page.getByRole("link", { name: "Show all (2)" }).click();
+  await expect(page).toHaveURL(/\/app\/needs-you$/);
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+});
+
+test("eagerly prefetches full media for left[at + 1] before card #4 appears with zero duplicate fetch", async ({ page }) => {
+  await signIn(page, DEMO);
+  const cardFetches: string[] = [];
+  page.on("request", (req) => {
+    const u = new URL(req.url());
+    if (u.pathname.startsWith("/app/needs-you/card/")) cardFetches.push(decodeURIComponent(u.pathname));
+  });
+
+  await page.goto(NEEDS);
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  expect(cardFetches).toEqual([]);
+
+  // Skip to card #2 (movers): card #4 is still two away.
+  await page.keyboard.press("s");
+  await expect(title(page)).toHaveText("Get three quotes from movers");
+  expect(cardFetches).toEqual([]);
+
+  // Skip to card #3 (chair): left[at + 1] is now card #4 (media_count=2, media.length=1) -> prefetched immediately.
+  const prefetched = page.waitForResponse(
+    (res) => decodeURIComponent(new URL(res.url()).pathname) === "/app/needs-you/card/suggestion:ent_sugg2" && res.status() === 200,
+  );
+  await page.keyboard.press("s");
+  await expect(title(page)).toHaveText(/ergonomic office chair/i);
+  await prefetched;
+  expect(cardFetches).toEqual(["/app/needs-you/card/suggestion:ent_sugg2"]);
+
+  // Advancing to card #4 renders both media slides immediately with zero duplicate fetch.
+  await page.keyboard.press("s");
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  await expect(card(page).locator(".ny-slide")).toHaveCount(2);
+  await expect(card(page).locator(".ny-more-count")).toHaveText("+1");
+  expect(cardFetches).toEqual(["/app/needs-you/card/suggestion:ent_sugg2"]);
+});
+
+test("on a 390×844 phone in dark mode, filter pills + full card + answers fit without scrolling and keyboard chrome stays hidden @phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await signIn(page, DEMO);
+  await page.goto(NEEDS);
+
+  await expect(page.getByRole("navigation", { name: "Filter by kind" })).toBeVisible();
+  await expect(title(page)).toHaveText(/27" 4K monitor/);
+  const bottom = await card(page).locator(".ny-actions").evaluate((a) => a.getBoundingClientRect().bottom);
+  expect(bottom).toBeLessThanOrEqual(844);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(page.locator(".ny-keys-wrap")).toBeHidden();
+  await expect(page.locator(".ny-kbd").first()).toBeHidden();
+
+  const axe = await new AxeBuilder({ page })
+    .include(".needs-page")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+    .analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });

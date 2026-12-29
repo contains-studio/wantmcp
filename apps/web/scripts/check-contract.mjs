@@ -1,393 +1,707 @@
 /**
- * Does the mock still answer in the real API's shapes? Fetches the API's OpenAPI document and, for the routes the web
- * app reads, compares each response's top-level keys with what the mock returns. Paged routes must be
- * { data, next_cursor }. Skips (exit 0) when the API can't be reached, so it never blocks an offline run.
+ * Differential mock-vs-OpenAPI contract gate.
  *
- *   node scripts/check-contract.mjs [https://api.sharelist.app/v1/openapi.json]
+ * 1. Loads the live public OpenAPI spec (`https://api.sharelist.app/v1/openapi.json`), falling back automatically
+ *    to the checked-in sanitized snapshot (`packages/api-types/openapi.snapshot.json`) when offline — never silently
+ *    skipping with exit 0.
+ * 2. Automatically discovers every `(METHOD, path)` called via `api(...)`, `apiOptional(...)`, and `apiFile(...)`
+ *    under `apps/web/app/` and `apps/web/workers/` and verifies each exists in the OpenAPI document.
+ * 3. Exercises the in-process mock across all major route families (core, items/entries/reactions, fields, needs-you,
+ *    routines/runs/state/endpoints/recipients/service-keys/agents, blueprints/templates, spam, feedback, claims,
+ *    notion) and validates full nested response schemas and 400/401/403/404/409 error envelopes against OpenAPI 3.1.
+ *
+ * Usage:
+ *   node scripts/check-contract.mjs [openapi-url]
+ *   node scripts/check-contract.mjs --snapshot
+ *   node scripts/check-contract.mjs --update-snapshot [openapi-url]
  */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { handleMockRequest, resetMockStore } from "../mock/api.ts";
+import {
+  DEFAULT_SNAPSHOT_PATH,
+  loadOpenApiSnapshot,
+  sanitizePublicOpenApi,
+  validateErrorEnvelope,
+  validateOperationResponse,
+} from "../mock/schema-validator.ts";
 
-const SPEC = process.argv[2] ?? "https://api.sharelist.app/v1/openapi.json";
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WEB_ROOT = path.resolve(HERE, "..");
+const DEFAULT_SPEC_URL = "https://api.sharelist.app/v1/openapi.json";
+
+const args = process.argv.slice(2);
+const forceSnapshot = args.includes("--snapshot");
+const updateSnapshot = args.includes("--update-snapshot");
+const customUrl = args.find((a) => !a.startsWith("--"));
+const specUrl = customUrl ?? DEFAULT_SPEC_URL;
 
 let spec;
-try {
-  const res = await fetch(SPEC, { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  spec = await res.json();
-} catch (err) {
-  console.log(`skip: can't read ${SPEC} (${err.message})`);
-  process.exit(0);
+let specSource;
+
+if (updateSnapshot) {
+  const res = await fetch(specUrl, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Failed to fetch ${specUrl}: HTTP ${res.status}`);
+  const raw = await res.json();
+  const sanitized = sanitizePublicOpenApi(raw);
+  fs.writeFileSync(DEFAULT_SNAPSHOT_PATH, JSON.stringify(sanitized, null, 2) + "\n");
+  console.log(
+    `Updated ${path.relative(process.cwd(), DEFAULT_SNAPSHOT_PATH)} (${Object.keys(sanitized.paths).length} paths, ${Object.keys(sanitized.components?.schemas ?? {}).length} schemas)`,
+  );
+  spec = sanitized;
+  specSource = `updated snapshot from ${specUrl}`;
+} else if (forceSnapshot) {
+  spec = loadOpenApiSnapshot();
+  specSource = `snapshot (${path.relative(WEB_ROOT, DEFAULT_SNAPSHOT_PATH)})`;
+} else {
+  try {
+    const res = await fetch(specUrl, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    spec = await res.json();
+    specSource = `live (${specUrl})`;
+  } catch (err) {
+    spec = loadOpenApiSnapshot();
+    specSource = `snapshot fallback (${err.message})`;
+  }
 }
 
-const ref = (s) => (s?.$ref ? ref(spec.components.schemas[s.$ref.split("/").pop()]) : s);
-/** The object variant of a response schema (an anyOf may also allow the older plain array). */
-function shapes(schema) {
-  const s = ref(schema);
-  if (!s) return [];
-  if (s.anyOf || s.oneOf) return (s.anyOf ?? s.oneOf).flatMap(shapes);
-  return [s];
-}
+console.log(`spec ${specSource} — OpenAPI ${spec.openapi}, ${Object.keys(spec.paths).length} paths`);
 
-const call = async (path, token) => {
-  const res = await handleMockRequest(new Request(`http://mock/v1${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }));
-  return res.status === 204 ? null : res.json();
-};
-
-resetMockStore();
-await handleMockRequest(new Request("http://mock/v1/auth/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "demo@example.com" }) }));
-const { token } = await (
-  await handleMockRequest(new Request("http://mock/v1/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "demo@example.com", code: "123456" }) }))
-).json();
-
-// Every route the web app calls, by method (grep api<…>(request, … in app/ and workers/). Each must exist in the API's
-// document, so a renamed or removed route is caught before a deploy.
-const CALLS = {
-  GET: ["/me/skills", "/me", "/me/invites", "/me/agent-keys", "/me/questions", "/me/lists", "/me/activity", "/me/traffic", "/me/agents", "/feed", "/lists", "/lists/{id}",
-    "/lists/{id}/members", "/lists/{id}/agents", "/lists/{id}/prices", "/lists/{id}/access", "/lists/{id}/comments", "/lists/{id}/suggestions",
-    "/entries/{id}/prices", "/attachments/{id}", "/invites/{token}", "/claims/{claim_token}", "/unsubscribe/{token}"],
-  POST: ["/auth/code", "/auth/verify", "/auth/logout", "/claims/lookup", "/claims/claim", "/invites/lookup", "/invites/accept", "/invites/{token}/accept",
-    "/claims/{claim_token}", "/me/invites/{list_id}/accept", "/lists", "/lists/{id}/handover", "/lists/{id}/invites", "/lists/{id}/members", "/lists/{id}/keys",
-    "/lists/{id}/items", "/lists/{id}/items/archive-done", "/items/{id}/entries", "/entries/{id}/attachments", "/items/{id}/purchase", "/items/{id}/status", "/entries/{id}/promote", "/entries/{id}/reject",
-    "/entries/{id}/prices", "/questions/{id}/answer", "/comments", "/reports", "/unsubscribe", "/me/skills", "/feedback", "/items/{id}/accept"],
-  PATCH: ["/me", "/lists/{id}", "/items/{id}", "/entries/{id}", "/me/skills/{id}"],
-  DELETE: ["/me", "/me/agent-keys/{id}", "/agents/{id}", "/lists/{id}", "/lists/{id}/members/{member_id}", "/items/{id}", "/items/{id}/purchase", "/entries/{id}", "/attachments/{id}", "/comments/{id}", "/me/skills/{id}"],
-};
-
-// Responses the web reads, called on the mock and compared with the document. Paged routes must be { data, next_cursor }.
-const entryId = (await call("/lists/lst_desk2026", token)).items.flatMap((i) => i.entries)[0].id;
-const ROUTES = [
-  ["/feed", "/feed", true],
-  ["/lists", "/lists", true],
-  ["/me/activity", "/me/activity", true],
-  ["/me/traffic", "/me/traffic", false],
-  ["/me/lists", "/me/lists?include=summary", true],
-  ["/lists/{id}/comments", "/lists/lst_desk2026/comments", true],
-  ["/lists/{id}/suggestions", "/lists/lst_desk2026/suggestions", true],
-  ["/me", "/me", false],
-  ["/me/questions", "/me/questions", false],
-  ["/lists/{id}", "/lists/lst_desk2026", false],
-  ["/lists/{id}/access", "/lists/lst_desk2026/access", false],
-  ["/lists/{id}/prices", "/lists/lst_desk2026/prices", false],
-  ["/invites/{token}", "/invites/inv_seed_from_agent", false],
-  ["/claims/{claim_token}", "/claims/clm_seed_unclaimed", false],
-  ["/unsubscribe/{token}", "/unsubscribe/unsub_check_contract", false],
-  ["/entries/{id}/prices", `/entries/${entryId}/prices`, false],
-  ["/me/skills", "/me/skills", false],
-];
 let failures = 0;
-for (const [method, paths] of Object.entries(CALLS)) {
-  for (const path of paths) {
-    if (!spec.paths[path]?.[method.toLowerCase()]) {
-      console.log(`FAIL ${method} ${path}: the web calls it, the API's document doesn't have it`);
-      failures++;
+
+// ── 0. Checked-in snapshot hygiene check (public repo: no /admin paths or admin auth) ─────────
+{
+  const snap = loadOpenApiSnapshot();
+  const adminPaths = Object.keys(snap.paths).filter((p) => p === "/admin" || p.startsWith("/admin/"));
+  const hasAdminAuth = Boolean(snap.components?.securitySchemes?.admin);
+  if (adminPaths.length > 0 || hasAdminAuth) {
+    console.log(`FAIL snapshot hygiene: found ${adminPaths.length} admin paths, admin securityScheme=${hasAdminAuth}`);
+    failures++;
+  } else {
+    console.log(`ok   snapshot hygiene: ${Object.keys(snap.paths).length} public paths, no admin routes or private security schemes`);
+  }
+}
+
+// ── 1. Automated endpoint discovery across apps/web/app/ and apps/web/workers/ ────────────────
+// Dark-launched client routes that intentionally land before server OpenAPI deployment.
+const UNDEPLOYED_ROUTES = new Set([
+  "PATCH /lists/{id}/members/{member_id}",
+]);
+
+function walkSourceFiles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkSourceFiles(full, out);
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.(ts|tsx)$/.test(entry.name)) {
+      out.push(full);
     }
   }
-}
-console.log(`ok   ${Object.values(CALLS).flat().length} routes the web calls all exist in the API's document`);
-
-
-
-for (const [specPath, mockPath, paged] of ROUTES) {
-  const op = spec.paths[specPath]?.get;
-  if (!op) {
-    console.log(`note ${specPath}: not in the API's document`);
-    continue;
-  }
-  const schema = op.responses?.["200"]?.content?.["application/json"]?.schema;
-  const objects = shapes(schema).filter((s) => s.type === "object" || s.properties);
-  const body = await call(mockPath, token);
-  const got = body && !Array.isArray(body) ? Object.keys(body).sort() : ["(array)"];
-  if (paged) {
-    const ok = objects.some((o) => o.properties?.data && o.properties?.next_cursor) && got.join(",") === "data,next_cursor";
-    console.log(`${ok ? "ok  " : "FAIL"} ${specPath}: paged { data, next_cursor } (mock: ${got.join(", ")})`);
-    if (!ok) failures++;
-    continue;
-  }
-  const known = new Set(objects.flatMap((o) => Object.keys(o.properties ?? {})));
-  const required = new Set(objects.flatMap((o) => o.required ?? []));
-  const extra = got.filter((k) => known.size && !known.has(k));
-  const missing = [...required].filter((k) => !got.includes(k));
-  // Lists of things ({ data: [...] }): each item's keys against the item schema too.
-  const itemSchema = objects.map((o) => ref(o.properties?.data?.items)).find(Boolean);
-  if (itemSchema && Array.isArray(body?.data) && body.data.length) {
-    const itemShapes = shapes(itemSchema).filter((x) => x.properties);
-    const itemRequired = [...new Set(itemShapes.flatMap((x) => x.required ?? []))];
-    const itemMissing = itemRequired.filter((k) => !(k in body.data[0]));
-    if (itemMissing.length) missing.push(...itemMissing.map((k) => `data[].${k}`));
-  }
-  const ok = !missing.length;
-  console.log(`${ok ? "ok  " : "FAIL"} ${specPath}${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${extra.length ? ` (mock-only keys: ${extra.join(", ")})` : ""}`);
-  if (!ok) failures++;
-}
-// The claim preview (SPEC 15.1), read through POST /claims/lookup: the preview, each item and each entry.
-{
-  const schema = ref(spec.paths["/claims/lookup"]?.post?.responses?.["200"]?.content?.["application/json"]?.schema);
-  if (!schema?.properties) console.log("note POST /claims/lookup: no ClaimPreview schema in the document yet");
-  else {
-    const res = await handleMockRequest(new Request("http://mock/v1/claims/lookup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: "clm_e2e_car_contract" }) }));
-    const preview = await res.json();
-    const need = (sch, obj, where) => (ref(sch)?.required ?? []).filter((k) => !(k in obj)).map((k) => `${where}${k}`);
-    const itemSchema = ref(schema.properties.items?.items);
-    const entrySchema = ref(itemSchema?.properties?.entries?.items);
-    const counts = ref(ref(schema.properties.list)?.properties?.counts);
-    const missing = [
-      ...need(schema, preview, ""),
-      ...need(counts, preview.list.counts, "list.counts."),
-      ...need(itemSchema, preview.items[0], "items[]."),
-      ...need(entrySchema, preview.items[0].entries[0], "items[].entries[]."),
-    ];
-    console.log(`${missing.length ? "FAIL" : "ok  "} POST /claims/lookup: ClaimPreview, its items and entries${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
-    if (missing.length) failures++;
-  }
+  return out;
 }
 
-// SPEC 16: feedback and accepting an outsider's item. Checked once the live document has them (until the server is
-// deployed they are notes, not failures); then the web's calls must exist and the mock must carry every required key.
-{
-  const mockPost = async (path, body, auth) => {
-    const res = await handleMockRequest(new Request(`http://mock/v1${path}`, { method: "POST", headers: { "content-type": "application/json", ...(auth ? { authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify(body ?? {}) }));
-    return { status: res.status, body: await res.json() };
-  };
-  const okSchema = (op) => ref(op?.responses?.["201"]?.content?.["application/json"]?.schema ?? op?.responses?.["200"]?.content?.["application/json"]?.schema);
-  await mockPost("/auth/code", { email: "team@example.com" });
-  const team = (await mockPost("/auth/verify", { email: "team@example.com", code: "123456" })).body.token;
-  const fb = spec.paths["/feedback"]?.post;
-  if (!fb) console.log("note POST /feedback: not in the API's document yet");
-  else {
-    const got = await mockPost("/feedback", { kind: "bug", text: "contract check" }, team);
-    const missing = (okSchema(fb)?.required ?? []).filter((k) => !(k in got.body));
-    const status = fb.responses?.["201"] ? 201 : 200;
-    const ok = !missing.length && got.status === status;
-    console.log(`${ok ? "ok  " : "FAIL"} POST /feedback: FeedbackResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${got.status !== status ? ` (mock answers ${got.status}, API ${status})` : ""}`);
-    if (!ok) failures++;
-  }
-  const fbStart = spec.paths["/feedback/start"]?.post;
-  const fbVerify = spec.paths["/feedback/verify"]?.post;
-  if (!fbStart) console.log("note POST /feedback/start: not in the API's document yet");
-  if (!fbVerify) console.log("note POST /feedback/verify: not in the API's document yet");
-  if (fbStart) {
-    const startSchema = ref(fbStart.responses?.["202"]?.content?.["application/json"]?.schema ?? fbStart.responses?.["200"]?.content?.["application/json"]?.schema);
-    const got = await mockPost("/feedback/start", { kind: "bug", text: "contract start check", email: "contract-fb@example.com" });
-    const missing = (startSchema?.required ?? []).filter((k) => !(k in got.body));
-    const status = fbStart.responses?.["202"] ? 202 : 200;
-    const ok = !missing.length && got.status === status;
-    console.log(`${ok ? "ok  " : "FAIL"} POST /feedback/start: FeedbackStartResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${got.status !== status ? ` (mock answers ${got.status}, API ${status})` : ""}`);
-    if (!ok) failures++;
-    if (fbVerify) {
-      const verified = await mockPost("/feedback/verify", { email: "contract-fb@example.com", code: "123456", attempt_id: got.body.attempt_id });
-      const vMissing = (okSchema(fbVerify)?.required ?? []).filter((k) => !(k in verified.body));
-      const vStatus = fbVerify.responses?.["201"] ? 201 : 200;
-      const vOk = !vMissing.length && verified.status === vStatus;
-      console.log(`${vOk ? "ok  " : "FAIL"} POST /feedback/verify: FeedbackResult${vMissing.length ? `: mock lacks ${vMissing.join(", ")}` : ""}${verified.status !== vStatus ? ` (mock answers ${verified.status}, API ${vStatus})` : ""}`);
-      if (!vOk) failures++;
+/** Expand balanced `${...}` expressions: literal string bindings expand into all variants; others become `{param}`. */
+function expandTemplatePath(expr, localStrings) {
+  let variants = [""];
+  let i = 0;
+  while (i < expr.length) {
+    if (expr[i] === "$" && expr[i + 1] === "{") {
+      let depth = 1;
+      const start = i + 2;
+      i += 2;
+      while (i < expr.length && depth > 0) {
+        if (expr[i] === "{") depth++;
+        else if (expr[i] === "}") depth--;
+        i++;
+      }
+      const inner = expr.slice(start, i - 1).trim();
+      const inlineChoices = extractStringChoices(inner, localStrings);
+      const replacements = inlineChoices.length > 0 ? inlineChoices : ["{param}"];
+      variants = variants.flatMap((prefix) => replacements.map((r) => prefix + r));
+    } else {
+      const ch = expr[i];
+      variants = variants.map((v) => v + ch);
+      i++;
     }
   }
-  const acc = spec.paths["/items/{id}/accept"]?.post;
-  if (!acc) console.log("note POST /items/{id}/accept: not in the API's document yet");
-  else {
-    const got = await mockPost("/items/itm_fb_held/accept", {}, team);
-    const missing = (okSchema(acc)?.required ?? []).filter((k) => !(k in got.body));
-    console.log(`${missing.length ? "FAIL" : "ok  "} POST /items/{id}/accept: Item${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
-    if (missing.length) failures++;
-  }
+  return variants.map((v) => v.split("?")[0]);
 }
 
-// SPEC 16.6: one report's status, by id, no credential. A note until the live document has it.
-{
-  const op = spec.paths["/feedback/{id}"]?.get;
-  if (!op) console.log("note GET /feedback/{id}: not in the API's document yet");
-  else {
-    const body = await call("/feedback/fbk_seed_done");
-    const schema = ref(op.responses?.["200"]?.content?.["application/json"]?.schema);
-    const missing = (schema?.required ?? []).filter((k) => !(k in body));
-    const extra = Object.keys(body).filter((k) => schema?.properties && !(k in schema.properties));
-    console.log(`${missing.length ? "FAIL" : "ok  "} GET /feedback/{id}: FeedbackStatus${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${extra.length ? ` (mock-only keys: ${extra.join(", ")})` : ""}`);
-    if (missing.length) failures++;
+function extractStringChoices(expr, localStrings) {
+  const trimmed = expr.trim();
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    return [trimmed.slice(1, -1)];
   }
+  if (localStrings.has(trimmed)) {
+    return localStrings.get(trimmed);
+  }
+  const qIdx = trimmed.indexOf("?");
+  if (qIdx !== -1) {
+    const colonIdx = trimmed.indexOf(":", qIdx + 1);
+    if (colonIdx !== -1) {
+      const a = extractStringChoices(trimmed.slice(qIdx + 1, colonIdx), localStrings);
+      const b = extractStringChoices(trimmed.slice(colonIdx + 1), localStrings);
+      if (a.length > 0 && b.length > 0) return [...a, ...b];
+    }
+  }
+  return [];
 }
 
-// POST /auth/verify: { token, user, created } (the choice applies only when the call creates the account).
-{
-  const schema = ref(spec.paths["/auth/verify"]?.post?.responses?.["200"]?.content?.["application/json"]?.schema);
-  if (!schema?.properties) console.log("note POST /auth/verify: no response schema in the document");
-  else {
-    await handleMockRequest(new Request("http://mock/v1/auth/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "contract-verify@example.com" }) }));
-    const res = await handleMockRequest(new Request("http://mock/v1/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "contract-verify@example.com", code: "123456" }) }));
-    const body = await res.json();
-    const missing = (schema.required ?? []).filter((k) => !(k in body));
-    const lacksCreated = schema.properties.created && !("created" in body);
-    const ok = !missing.length && !lacksCreated;
-    console.log(`${ok ? "ok  " : "FAIL"} POST /auth/verify: token, user, created${missing.length || lacksCreated ? `: mock lacks ${[...missing, ...(lacksCreated ? ["created"] : [])].join(", ")}` : ""}`);
-    if (!ok) failures++;
+function extractPathVariants(expr, localStrings) {
+  const trimmed = expr.trim();
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    return [trimmed.slice(1, -1).split("?")[0]];
   }
+  if (trimmed.startsWith("`") && trimmed.endsWith("`")) {
+    return expandTemplatePath(trimmed.slice(1, -1), localStrings);
+  }
+  const qIdx = trimmed.indexOf("?");
+  if (qIdx !== -1) {
+    const colonIdx = trimmed.indexOf(":", qIdx + 1);
+    if (colonIdx !== -1) {
+      return [
+        ...extractPathVariants(trimmed.slice(qIdx + 1, colonIdx), localStrings),
+        ...extractPathVariants(trimmed.slice(colonIdx + 1), localStrings),
+      ];
+    }
+  }
+  return [];
 }
 
-// /app's cards: each row of GET /me/lists?include=summary and its summary (SPEC 16.2 adds awaiting_review to both).
-{
-  const page = ref(spec.paths["/me/lists"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema);
-  // allOf [ListSummary, { summary }]: one object with every part's required keys and properties.
-  const merged = (x) => {
-    const r = ref(x);
-    if (!r?.allOf) return r;
-    const parts = r.allOf.map(merged);
-    return { required: parts.flatMap((q) => q?.required ?? []), properties: Object.assign({}, ...parts.map((q) => q?.properties ?? {})) };
+function readBalancedArg(src, startIdx) {
+  let i = startIdx;
+  let depth = 0;
+  let quote = null;
+  while (i < src.length) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === "\\") {
+        i += 2;
+        continue;
+      }
+      if (quote === "`" && ch === "$" && src[i + 1] === "{") {
+        let brace = 1;
+        i += 2;
+        while (i < src.length && brace > 0) {
+          if (src[i] === "{") brace++;
+          else if (src[i] === "}") brace--;
+          i++;
+        }
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    } else if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+    } else if (ch === ")" || ch === "]" || ch === "}") {
+      if (depth === 0) break;
+      depth--;
+    } else if (ch === "," && depth === 0) {
+      break;
+    }
+    i++;
+  }
+  return { text: src.slice(startIdx, i).trim(), nextIdx: i };
+}
+
+function discoverClientCalls() {
+  const dirs = [path.join(WEB_ROOT, "app"), path.join(WEB_ROOT, "workers")];
+  const files = dirs.flatMap((d) => (fs.existsSync(d) ? walkSourceFiles(d) : []));
+  const discovered = new Map(); // "METHOD /path" -> Set<file>
+
+  const record = (method, p, file) => {
+    if (!p || !p.startsWith("/")) return;
+    const key = `${method} ${p}`;
+    if (!discovered.has(key)) discovered.set(key, new Set());
+    discovered.get(key).add(path.relative(WEB_ROOT, file));
   };
-  const rowSchema = shapes(page).map((o) => merged(o.properties?.data?.items)).find((r) => r?.properties?.summary);
-  if (!rowSchema) console.log("note GET /me/lists: no ListWithSummary schema in the document");
-  else {
-    const res = await handleMockRequest(new Request("http://mock/v1/me/lists?include=summary", { headers: { authorization: `Bearer ${token}` } }));
-    const row = (await res.json()).data?.[0];
-    const missing = [
-      ...(rowSchema.required ?? []).filter((k) => !(k in row)),
-      ...(ref(rowSchema.properties.summary)?.required ?? []).filter((k) => !(k in row.summary)).map((k) => `summary.${k}`),
-    ];
-    console.log(`${missing.length ? "FAIL" : "ok  "} GET /me/lists?include=summary: each row and its summary${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
-    if (missing.length) failures++;
-  }
-}
 
-// Hidden spam endpoints: checked once the live OpenAPI document has them (notes until server PR lands).
-{
-  const spamListOp = spec.paths["/lists/{id}/spam"]?.get;
-  if (!spamListOp) console.log("note GET /lists/{id}/spam: not in the API's document yet");
-  else {
-    const schema = ref(spamListOp.responses?.["200"]?.content?.["application/json"]?.schema);
-    const body = await call("/lists/lst_desk2026/spam", token);
-    const missing = (schema?.required ?? []).filter((k) => !(k in body));
-    console.log(`${missing.length ? "FAIL" : "ok  "} GET /lists/{id}/spam: ListSpam${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
-    if (missing.length) failures++;
-  }
-  const spamItemOp = spec.paths["/items/{id}/spam"]?.post;
-  if (!spamItemOp) console.log("note POST /items/{id}/spam: not in the API's document yet");
-  else {
-    const schema = ref(spamItemOp.responses?.["200"]?.content?.["application/json"]?.schema);
-    const listDetail = await call("/lists/lst_desk2026", token);
-    const itemId = listDetail.items[0].id;
-    const postRes = await handleMockRequest(new Request(`http://mock/v1/items/${itemId}/spam`, { method: "POST", headers: { authorization: `Bearer ${token}` } }));
-    const postBody = await postRes.json();
-    const missing = (schema?.required ?? []).filter((k) => !(k in postBody));
-    await handleMockRequest(new Request(`http://mock/v1/items/${itemId}/spam`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } }));
-    console.log(`${missing.length ? "FAIL" : "ok  "} POST /items/{id}/spam: SpamResult${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}`);
-    if (missing.length) failures++;
-  }
-}
-
-// Non-destructive Clear done (archived status): checked once the live document has it (notes until deployed).
-{
-  const archiveOp = spec.paths["/lists/{id}/items/archive-done"]?.post;
-  if (!archiveOp) console.log("note POST /lists/{id}/items/archive-done: not in the API's document yet");
-  else {
-    const schema = ref(archiveOp.responses?.["200"]?.content?.["application/json"]?.schema);
-    const listRes = await handleMockRequest(new Request("http://mock/v1/lists", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ title: "Archive contract check", format: "tasks" }),
-    }));
-    const tmpList = await listRes.json();
-    const res = await handleMockRequest(new Request(`http://mock/v1/lists/${tmpList.id}/items/archive-done`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({}),
-    }));
-    const body = await res.json();
-    const expectedKeys = Object.keys(schema?.properties ?? {});
-    const missing = expectedKeys.filter((k) => !(k in body));
-    const extra = Object.keys(body).filter((k) => schema?.properties && !(k in schema.properties));
-    const ok = res.status === 200 && !missing.length && !extra.length;
-    console.log(`${ok ? "ok  " : "FAIL"} POST /lists/{id}/items/archive-done: archived, item_ids${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${extra.length ? ` (extra: ${extra.join(", ")})` : ""}${res.status !== 200 ? ` (HTTP ${res.status})` : ""}`);
-    if (!ok) failures++;
-  }
-}
-
-// Manual priority reorder: checked once the live document has it (notes until deployed).
-{
-  const reorderOp = spec.paths["/lists/{id}/items/reorder"]?.post;
-  if (!reorderOp) console.log("note POST /lists/{id}/items/reorder: not in the API's document yet");
-  else {
-    const schema = ref(reorderOp.responses?.["200"]?.content?.["application/json"]?.schema);
-    const listDetail = await call("/lists/lst_desk2026", token);
-    const ids = listDetail.items.filter((i) => i.status !== "archived").slice(0, 2).map((i) => i.id);
-    const res = await handleMockRequest(new Request("http://mock/v1/lists/lst_desk2026/items/reorder", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ item_ids: ids }),
-    }));
-    const body = await res.json();
-    const expectedKeys = Object.keys(schema?.properties ?? {});
-    const missing = expectedKeys.filter((k) => !(k in body));
-    const extra = Object.keys(body).filter((k) => schema?.properties && !(k in schema.properties));
-    const ok = res.status === 200 && !missing.length && !extra.length && body.reordered === ids.length && Array.isArray(body.item_ids);
-    console.log(`${ok ? "ok  " : "FAIL"} POST /lists/{id}/items/reorder: reordered, item_ids${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}${extra.length ? ` (extra: ${extra.join(", ")})` : ""}${res.status !== 200 ? ` (HTTP ${res.status})` : ""}`);
-    if (!ok) failures++;
-  }
-}
-
-// Notion connection, import, export & sync: checked once the live document has them (notes until deployed).
-{
-  const statusOp = spec.paths["/me/integrations/notion"]?.get;
-  if (!statusOp) console.log("note GET /me/integrations/notion: not in the API's document yet");
-  else {
-    const checkReq = async (method, path, body, expectedStatus, schemaOp) => {
-      const res = await handleMockRequest(new Request(`http://mock/v1${path}`, {
-        method,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(body !== undefined ? { "content-type": "application/json" } : {}),
-        },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      }));
-      const text = await res.text();
-      const parsed = text ? JSON.parse(text) : {};
-      const schema = ref(schemaOp?.responses?.[String(expectedStatus)]?.content?.["application/json"]?.schema);
-      const missing = (schema?.required ?? []).filter((k) => !(k in parsed));
-      const extra = Object.keys(parsed).filter((k) => schema?.properties && !(k in schema.properties));
-      const ok = res.status === expectedStatus && !missing.length && !extra.length;
-      console.log(
-        `${ok ? "ok  " : "FAIL"} ${method} ${path}: ${res.status} (expected ${expectedStatus})` +
-        `${missing.length ? `: mock lacks ${missing.join(", ")}` : ""}` +
-        `${extra.length ? ` (extra: ${extra.join(", ")})` : ""}`,
-      );
-      if (!ok) failures++;
-      return parsed;
-    };
-
-    await checkReq("GET", "/me/integrations/notion", undefined, 200, statusOp);
-    await checkReq("PUT", "/me/integrations/notion/token", { token: "ntn_contract_check_token_1234" }, 200, spec.paths["/me/integrations/notion/token"]?.put);
-    await checkReq("POST", "/me/integrations/notion/check", {}, 200, spec.paths["/me/integrations/notion/check"]?.post);
-    const sources = await checkReq("GET", "/me/integrations/notion/sources", undefined, 200, spec.paths["/me/integrations/notion/sources"]?.get);
-    const first = sources?.data?.[0];
-    if (first) {
-      await checkReq(
-        "GET",
-        `/me/integrations/notion/sources/${first.kind}/${first.id}/preview`,
-        undefined,
-        200,
-        spec.paths["/me/integrations/notion/sources/{kind}/{id}/preview"]?.get,
-      );
-      const imported = await checkReq(
-        "POST",
-        "/integrations/notion/import",
-        { source_kind: first.kind, source_id: first.id, title: "Contract Notion Import" },
-        201,
-        spec.paths["/integrations/notion/import"]?.post,
-      );
-      const parentPage = sources.data.find((s) => s.kind === "page");
-      if (imported?.list?.id && parentPage) {
-        await checkReq(
-          "POST",
-          `/lists/${imported.list.id}/notion/export`,
-          { parent_page_id: parentPage.id, title: "Contract Export" },
-          201,
-          spec.paths["/lists/{id}/notion/export"]?.post,
-        );
+  for (const file of files) {
+    const src = fs.readFileSync(file, "utf8");
+    const localStrings = new Map();
+    const localPaths = new Map();
+    for (const m of src.matchAll(/\bconst\s+([a-zA-Z_$][\w$]*)\s*=\s*([^;\n]+);/g)) {
+      const choices = extractStringChoices(m[2], localStrings);
+      if (choices.length > 0 && choices.every((v) => /^[a-z0-9_-]+$/i.test(v))) {
+        localStrings.set(m[1], choices);
+      }
+      const variants = extractPathVariants(m[2], localStrings);
+      if (variants.length > 0 && variants.every((v) => v.startsWith("/"))) {
+        localPaths.set(m[1], variants);
       }
     }
-    await checkReq("DELETE", "/me/integrations/notion", undefined, 200, spec.paths["/me/integrations/notion"]?.delete);
+
+    const callRe = /\b(api|apiOptional|apiFile)\s*(?:<[\s\S]*?>)?\s*\(/g;
+    for (const m of src.matchAll(callRe)) {
+      const fn = m[1];
+      const before = src.slice(Math.max(0, m.index - 24), m.index);
+      if (/\b(?:function|export|import)\b/.test(before)) continue;
+
+      const arg1 = readBalancedArg(src, m.index + m[0].length);
+      if (src[arg1.nextIdx] !== ",") continue;
+      const arg2 = readBalancedArg(src, arg1.nextIdx + 1);
+      let arg3Text = "";
+      if (src[arg2.nextIdx] === ",") {
+        arg3Text = readBalancedArg(src, arg2.nextIdx + 1).text;
+      }
+
+      let paths = extractPathVariants(arg2.text, localStrings);
+      if (paths.length === 0 && localPaths.has(arg2.text)) {
+        paths = localPaths.get(arg2.text);
+      }
+      if (paths.length === 0) continue;
+
+      let method = "GET";
+      if (fn === "apiFile") {
+        method = arg3Text ? "POST" : "GET";
+      } else {
+        const methodMatch = arg3Text.match(/\bmethod\s*:\s*["'](GET|POST|PUT|PATCH|DELETE)["']/);
+        if (methodMatch) {
+          method = methodMatch[1];
+        } else {
+          const ternaryMethod = arg3Text.match(
+            /\bmethod\s*:\s*[^,}\n]*\?\s*["'](GET|POST|PUT|PATCH|DELETE)["']\s*:\s*["'](GET|POST|PUT|PATCH|DELETE)["']/,
+          );
+          if (ternaryMethod) {
+            for (const p of paths) {
+              record(ternaryMethod[1], p, file);
+              record(ternaryMethod[2], p, file);
+            }
+            continue;
+          }
+        }
+      }
+
+      for (const p of paths) {
+        record(method, p, file);
+      }
+    }
+  }
+  return discovered;
+}
+
+function matchSpecPath(discoveredPath) {
+  if (spec.paths[discoveredPath]) return discoveredPath;
+  const segs = discoveredPath.split("/");
+  for (const candidate of Object.keys(spec.paths)) {
+    const cSegs = candidate.split("/");
+    if (cSegs.length !== segs.length) continue;
+    let ok = true;
+    for (let i = 0; i < segs.length; i++) {
+      const a = segs[i];
+      const b = cSegs[i];
+      const aParam = a.startsWith("{") && a.endsWith("}");
+      const bParam = b.startsWith("{") && b.endsWith("}");
+      if (a === b || (aParam && bParam)) continue;
+      ok = false;
+      break;
+    }
+    if (ok) return candidate;
+  }
+  return null;
+}
+
+{
+  const discovered = discoverClientCalls();
+  let matched = 0;
+  let noted = 0;
+  for (const [key, files] of [...discovered.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const space = key.indexOf(" ");
+    const method = key.slice(0, space);
+    const rawPath = key.slice(space + 1);
+    const specPath = matchSpecPath(rawPath);
+    if (specPath && spec.paths[specPath]?.[method.toLowerCase()]) {
+      matched++;
+      continue;
+    }
+    const normalizedKey = `${method} ${specPath ?? rawPath}`;
+    if (UNDEPLOYED_ROUTES.has(normalizedKey)) {
+      noted++;
+      console.log(`note ${normalizedKey} (${[...files].join(", ")}): dark-launched route not in OpenAPI doc yet`);
+      continue;
+    }
+    console.log(`FAIL ${method} ${rawPath} (${[...files].join(", ")}): web calls it, OpenAPI document does not declare it`);
+    failures++;
+  }
+  console.log(`ok   auto-discovered ${discovered.size} unique client routes (${matched} verified in OpenAPI${noted ? `, ${noted} dark-launched noted` : ""})`);
+}
+
+// ── Helper to invoke mock and validate nested response schema ─────────────────────────────────
+async function reqMock(method, mockPath, { token, body, headers } = {}) {
+  const h = new Headers(headers ?? {});
+  if (token) h.set("authorization", `Bearer ${token}`);
+  if (body !== undefined && !h.has("content-type")) h.set("content-type", "application/json");
+  const res = await handleMockRequest(
+    new Request(`http://mock/v1${mockPath}`, {
+      method,
+      headers: h,
+      body: body !== undefined ? (typeof body === "string" || body instanceof Uint8Array || body instanceof FormData ? body : JSON.stringify(body)) : undefined,
+    }),
+  );
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+  return { status: res.status, body: json, headers: res.headers };
+}
+
+async function signIn(email) {
+  await reqMock("POST", "/auth/code", { body: { email } });
+  const r = await reqMock("POST", "/auth/verify", { body: { email, code: "123456" } });
+  if (r.status !== 200 || !r.body?.token) throw new Error(`Mock sign-in failed for ${email}: HTTP ${r.status}`);
+  return r.body;
+}
+
+let checkedRoutes = 0;
+
+async function checkRoute(method, specPath, mockPath, opts = {}) {
+  const { expectedStatus, token, body, headers, paged, expectedErrorCode, label } = opts;
+  const op = spec.paths[specPath]?.[method.toLowerCase()];
+  if (!op) {
+    console.log(`note ${method} ${specPath}: not in OpenAPI document`);
+    return null;
+  }
+  const res = await reqMock(method, mockPath, { token, body, headers });
+  const errs = [];
+  if (expectedStatus !== undefined && res.status !== expectedStatus) {
+    errs.push(`HTTP ${res.status} (expected ${expectedStatus})`);
+  }
+  if (paged && res.status === 200) {
+    const keys = res.body && typeof res.body === "object" && !Array.isArray(res.body) ? Object.keys(res.body).sort().join(",") : "(not object)";
+    if (keys !== "data,next_cursor") errs.push(`expected paged {data,next_cursor}, got {${keys}}`);
+  }
+  errs.push(...validateOperationResponse(spec, method, specPath, res.status, res.body, expectedErrorCode));
+  checkedRoutes++;
+  const tag = label ?? `${method} ${specPath}`;
+  if (errs.length > 0) {
+    console.log(`FAIL ${tag}: ${errs.slice(0, 6).join("; ")}${errs.length > 6 ? ` (+${errs.length - 6} more)` : ""}`);
+    failures++;
+  } else {
+    console.log(`ok   ${tag} (${res.status})`);
+  }
+  return res;
+}
+
+// ── 2. Core, Lists, Items, Entries, Needs You, Reactions, Fields, Spam, Archive, Reorder ─────
+resetMockStore();
+const demoSession = await signIn("demo@example.com");
+const demoToken = demoSession.token;
+const demoList = (await checkRoute("GET", "/lists/{id}", "/lists/lst_desk2026", { expectedStatus: 200, token: demoToken }))?.body;
+const entryId = demoList.items.flatMap((i) => i.entries)[0].id;
+const firstItemId = demoList.items[0].id;
+
+await checkRoute("GET", "/health", "/health", { expectedStatus: 200 });
+await checkRoute("GET", "/me", "/me", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/lists", "/me/lists?include=summary", { expectedStatus: 200, token: demoToken, paged: true });
+await checkRoute("GET", "/me/activity", "/me/activity", { expectedStatus: 200, token: demoToken, paged: true });
+await checkRoute("GET", "/me/traffic", "/me/traffic", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/questions", "/me/questions", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/invites", "/me/invites", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/agent-keys", "/me/agent-keys", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/agents", "/me/agents", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/skills", "/me/skills", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/me/events", "/me/events?after=0", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/feed", "/feed", { expectedStatus: 200, paged: true });
+await checkRoute("GET", "/lists", "/lists", { expectedStatus: 200, paged: true });
+
+await checkRoute("GET", "/lists/{id}/summary", "/lists/lst_desk2026/summary", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/lists/{id}/access", "/lists/lst_desk2026/access", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/lists/{id}/prices", "/lists/lst_desk2026/prices", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/lists/{id}/comments", "/lists/lst_desk2026/comments", { expectedStatus: 200, token: demoToken, paged: true });
+await checkRoute("GET", "/lists/{id}/suggestions", "/lists/lst_desk2026/suggestions", { expectedStatus: 200, token: demoToken, paged: true });
+await checkRoute("GET", "/lists/{id}/members", "/lists/lst_desk2026/members", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/lists/{id}/agents", "/lists/lst_desk2026/agents", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/lists/{id}/events", "/lists/lst_desk2026/events?after=0", { expectedStatus: 200, token: demoToken });
+await checkRoute("GET", "/entries/{id}/prices", `/entries/${entryId}/prices`, { expectedStatus: 200, token: demoToken });
+
+await checkRoute("GET", "/invites/{token}", "/invites/inv_seed_from_agent", { expectedStatus: 200 });
+await checkRoute("GET", "/claims/{claim_token}", "/claims/clm_seed_unclaimed", { expectedStatus: 200 });
+await checkRoute("POST", "/claims/lookup", "/claims/lookup", { expectedStatus: 200, body: { token: "clm_e2e_car_contract" } });
+await checkRoute("GET", "/unsubscribe/{token}", "/unsubscribe/unsub_check_contract", { expectedStatus: 200 });
+
+// Needs you family (demo user has question, suggestion, held_item cards)
+const nyPage = (await checkRoute("GET", "/me/needs-you", "/me/needs-you", { expectedStatus: 200, token: demoToken }))?.body;
+await checkRoute("GET", "/me/needs-you/count", "/me/needs-you/count", { expectedStatus: 200, token: demoToken });
+if (nyPage?.cards?.[0]) {
+  await checkRoute("GET", "/me/needs-you/{card_id}", `/me/needs-you/${encodeURIComponent(nyPage.cards[0].id)}`, {
+    expectedStatus: 200,
+    token: demoToken,
+  });
+}
+
+// Auth verify (new user creates account with created: true)
+await reqMock("POST", "/auth/code", { body: { email: "contract-verify@example.com" } });
+await checkRoute("POST", "/auth/verify", "/auth/verify", {
+  expectedStatus: 200,
+  body: { email: "contract-verify@example.com", code: "123456" },
+});
+
+// Reactions (PUT /items/{id}/reaction and PUT /entries/{id}/reaction)
+await reqMock("PATCH", "/lists/lst_desk2026", { token: demoToken, body: { reactions: ["Love", "Maybe", "Pass"] } });
+await checkRoute("PUT", "/items/{id}/reaction", `/items/${firstItemId}/reaction`, {
+  expectedStatus: 200,
+  token: demoToken,
+  body: { choice: "Love" },
+});
+await checkRoute("PUT", "/entries/{id}/reaction", `/entries/${entryId}/reaction`, {
+  expectedStatus: 200,
+  token: demoToken,
+  body: { choice: "Maybe" },
+});
+
+// Spam
+await checkRoute("GET", "/lists/{id}/spam", "/lists/lst_desk2026/spam", { expectedStatus: 200, token: demoToken });
+await checkRoute("POST", "/items/{id}/spam", `/items/${firstItemId}/spam`, { expectedStatus: 200, token: demoToken });
+await checkRoute("DELETE", "/items/{id}/spam", `/items/${firstItemId}/spam`, { expectedStatus: 200, token: demoToken });
+
+// Archive-done & Reorder
+const tmpListRes = await checkRoute("POST", "/lists", "/lists", {
+  expectedStatus: 201,
+  token: demoToken,
+  body: { title: "Archive contract check", format: "tasks" },
+});
+if (tmpListRes?.body?.id) {
+  await checkRoute("POST", "/lists/{id}/items/archive-done", `/lists/${tmpListRes.body.id}/items/archive-done`, {
+    expectedStatus: 200,
+    token: demoToken,
+    body: {},
+  });
+}
+const reorderIds = demoList.items.filter((i) => i.status !== "archived").slice(0, 2).map((i) => i.id);
+await checkRoute("POST", "/lists/{id}/items/reorder", "/lists/lst_desk2026/items/reorder", {
+  expectedStatus: 200,
+  token: demoToken,
+  body: { item_ids: reorderIds },
+});
+
+// Feedback & accepting held item
+const teamToken = (await signIn("team@example.com")).token;
+await checkRoute("POST", "/feedback", "/feedback", {
+  expectedStatus: 201,
+  token: teamToken,
+  body: { kind: "bug", text: "contract check" },
+});
+const fbStart = await checkRoute("POST", "/feedback/start", "/feedback/start", {
+  expectedStatus: 202,
+  body: { kind: "bug", text: "contract start check", email: "contract-fb@example.com" },
+});
+if (fbStart?.body?.attempt_id) {
+  await checkRoute("POST", "/feedback/verify", "/feedback/verify", {
+    expectedStatus: 201,
+    body: { email: "contract-fb@example.com", code: "123456", attempt_id: fbStart.body.attempt_id },
+  });
+}
+await checkRoute("GET", "/feedback/{id}", "/feedback/fbk_seed_done", { expectedStatus: 200 });
+await checkRoute("POST", "/items/{id}/accept", "/items/itm_fb_held/accept", {
+  expectedStatus: 200,
+  token: teamToken,
+  body: {},
+});
+
+// ── 3. Routines, Runs, State, Endpoints, Recipients, Service Keys, Routine Agents, Notices ──
+const rtToken = (await signIn("routines@example.com")).token;
+await checkRoute("GET", "/lists/{id}/routines", "/lists/lst_rt_kitchen/routines", { expectedStatus: 200, token: rtToken });
+await checkRoute("GET", "/routines/{id}/runs", "/routines/rtn_kitchen/runs", { expectedStatus: 200, token: rtToken });
+const addedRecipient = (
+  await checkRoute("POST", "/routines/{id}/recipients", "/routines/rtn_garden_due/recipients", {
+    expectedStatus: 201,
+    token: rtToken,
+    body: { email: "contract-rcp@example.com", show_list_name: false },
+  })
+)?.body;
+if (addedRecipient?.id) {
+  await checkRoute("DELETE", "/routines/{id}/recipients/{rid}", `/routines/rtn_garden_due/recipients/${addedRecipient.id}`, {
+    expectedStatus: 204,
+    token: rtToken,
+  });
+}
+await checkRoute("GET", "/me/endpoints", "/me/endpoints", { expectedStatus: 200, token: rtToken });
+await checkRoute("GET", "/me/service-keys", "/me/service-keys", { expectedStatus: 200, token: rtToken });
+await checkRoute("GET", "/me/routine-agents", "/me/routine-agents", { expectedStatus: 200, token: rtToken });
+await checkRoute("GET", "/me/notices", "/me/notices", { expectedStatus: 200, token: rtToken });
+await checkRoute("POST", "/me/notices/{id}/seen", "/me/notices/ntc_price/seen", { expectedStatus: 200, token: rtToken, body: {} });
+
+const sfToken = (await signIn("routines-stateful@example.com")).token;
+await checkRoute("GET", "/me/routines", "/me/routines", { expectedStatus: 200, token: sfToken });
+await checkRoute("GET", "/routines/{id}/state", "/routines/rtn_sf_check/state", { expectedStatus: 200, token: sfToken });
+await checkRoute("GET", "/routines/{id}/state", "/routines/rtn_sf_exa/state", {
+  expectedStatus: 200,
+  token: sfToken,
+  label: "GET /routines/{id}/state (exa_search system_state)",
+});
+await checkRoute("GET", "/routines/{id}/agent-runs", "/routines/rtn_sf_check/agent-runs", { expectedStatus: 200, token: sfToken });
+
+// ── 4. Fields & Field Watch ──────────────────────────────────────────────────────────────────
+const fwToken = (await signIn("routines-fieldwatch@example.com")).token;
+await checkRoute("GET", "/lists/{id}/fields", "/lists/lst_rt_fw_apts/fields", { expectedStatus: 200, token: fwToken });
+await checkRoute("PUT", "/lists/{id}/fields/{key}", "/lists/lst_rt_fw_apts/fields/parking", {
+  expectedStatus: 201,
+  token: fwToken,
+  body: { type: "choice", options: ["Included", "Street", "Garage"] },
+});
+await checkRoute("PATCH", "/lists/{id}/fields/{key}", "/lists/lst_rt_fw_apts/fields/parking", {
+  expectedStatus: 200,
+  token: fwToken,
+  body: { add_options: ["Driveway"] },
+});
+await checkRoute("PATCH", "/items/{id}", "/items/itm_rt_fw_oak", {
+  expectedStatus: 200,
+  token: fwToken,
+  body: { fields: { parking: "Garage" } },
+  label: "PATCH /items/{id} (item field update)",
+});
+await checkRoute("DELETE", "/lists/{id}/fields/{key}", "/lists/lst_rt_fw_apts/fields/parking", {
+  expectedStatus: 200,
+  token: fwToken,
+});
+await checkRoute("POST", "/lists/{id}/fields/{key}/restore", "/lists/lst_rt_fw_apts/fields/parking/restore", {
+  expectedStatus: 200,
+  token: fwToken,
+  body: {},
+});
+await checkRoute("GET", "/me/needs-you", "/me/needs-you", {
+  expectedStatus: 200,
+  token: fwToken,
+  label: "GET /me/needs-you (with field_matched notice + item.fields)",
+});
+
+// ── 5. Blueprints & Custom Templates ─────────────────────────────────────────────────────────
+const bpToken = (await signIn("blueprints@example.com")).token;
+await checkRoute("GET", "/blueprints", "/blueprints", { expectedStatus: 200, token: bpToken });
+await checkRoute("GET", "/blueprints/{slug}", "/blueprints/apartment-hunt", { expectedStatus: 200, token: bpToken });
+const bpList = (
+  await checkRoute("POST", "/lists", "/lists", {
+    expectedStatus: 201,
+    token: bpToken,
+    body: {
+      title: "Contract Blueprint Install",
+      blueprint: "apartment-hunt",
+      blueprint_options: { follow: { email: false } },
+    },
+    label: "POST /lists (blueprint install)",
+  })
+)?.body;
+if (bpList?.id) {
+  await checkRoute("POST", "/lists/{id}/template", `/lists/${bpList.id}/template`, {
+    expectedStatus: 201,
+    token: bpToken,
+    body: { name: "Contract Custom Template", tagline: "Saved from list" },
+  });
+}
+
+// ── 6. Notion integration ────────────────────────────────────────────────────────────────────
+await checkRoute("GET", "/me/integrations/notion", "/me/integrations/notion", { expectedStatus: 200, token: demoToken });
+await checkRoute("PUT", "/me/integrations/notion/token", "/me/integrations/notion/token", {
+  expectedStatus: 200,
+  token: demoToken,
+  body: { token: "ntn_contract_check_token_1234" },
+});
+await checkRoute("POST", "/me/integrations/notion/check", "/me/integrations/notion/check", {
+  expectedStatus: 200,
+  token: demoToken,
+  body: {},
+});
+const notionSources = (
+  await checkRoute("GET", "/me/integrations/notion/sources", "/me/integrations/notion/sources", { expectedStatus: 200, token: demoToken })
+)?.body;
+const firstSource = notionSources?.data?.[0];
+if (firstSource) {
+  await checkRoute(
+    "GET",
+    "/me/integrations/notion/sources/{kind}/{id}/preview",
+    `/me/integrations/notion/sources/${firstSource.kind}/${firstSource.id}/preview`,
+    { expectedStatus: 200, token: demoToken },
+  );
+  const imported = (
+    await checkRoute("POST", "/integrations/notion/import", "/integrations/notion/import", {
+      expectedStatus: 201,
+      token: demoToken,
+      body: { source_kind: firstSource.kind, source_id: firstSource.id, title: "Contract Notion Import" },
+    })
+  )?.body;
+  const parentPage = notionSources.data.find((s) => s.kind === "page");
+  if (imported?.list?.id && parentPage) {
+    await checkRoute("POST", "/lists/{id}/notion/export", `/lists/${imported.list.id}/notion/export`, {
+      expectedStatus: 201,
+      token: demoToken,
+      body: { parent_page_id: parentPage.id, title: "Contract Export" },
+    });
+  }
+}
+await checkRoute("DELETE", "/me/integrations/notion", "/me/integrations/notion", { expectedStatus: 200, token: demoToken });
+
+// ── 7. Error Envelope Checks (400 / 401 / 403 / 404 / 409) ───────────────────────────────────
+{
+  const errorChecks = [
+    {
+      label: "400 invalid (empty list title)",
+      method: "POST",
+      path: "/lists",
+      token: demoToken,
+      body: { title: "" },
+      expectedStatus: 400,
+      expectedCode: "invalid",
+    },
+    {
+      label: "401 unauthorized (unauthenticated /me)",
+      method: "GET",
+      path: "/me",
+      expectedStatus: 401,
+      expectedCode: "unauthorized",
+    },
+    {
+      label: "403 forbidden (non-owner settings patch on shared list)",
+      method: "PATCH",
+      path: "/lists/lst_rt_ana",
+      token: rtToken,
+      body: { title: "Hijacked" },
+      expectedStatus: 403,
+      expectedCode: "forbidden",
+    },
+    {
+      label: "404 not_found (private list isolation for outsider)",
+      method: "GET",
+      path: "/lists/lst_rt_kitchen",
+      token: demoToken,
+      expectedStatus: 404,
+      expectedCode: "not_found",
+    },
+    {
+      label: "409 conflict (mismatched field type on existing field key)",
+      method: "PUT",
+      path: "/lists/lst_rt_fw_apts/fields/rent",
+      token: fwToken,
+      body: { type: "choice", options: ["Low", "High"] },
+      expectedStatus: 409,
+      expectedCode: "conflict",
+    },
+  ];
+
+  for (const ec of errorChecks) {
+    const res = await reqMock(ec.method, ec.path, { token: ec.token, body: ec.body });
+    const errs = [];
+    if (res.status !== ec.expectedStatus) errs.push(`HTTP ${res.status} (expected ${ec.expectedStatus})`);
+    errs.push(...validateErrorEnvelope(spec, res.body, ec.expectedCode, ec.label));
+    checkedRoutes++;
+    if (errs.length > 0) {
+      console.log(`FAIL ${ec.label}: ${errs.join("; ")}`);
+      failures++;
+    } else {
+      console.log(`ok   ${ec.label}`);
+    }
   }
 }
 
-if (failures) {
-  console.log(`\n${failures} route(s) differ from the API.`);
+if (failures > 0) {
+  console.log(`\n${failures} contract check(s) failed (${checkedRoutes} route checks run).`);
   process.exit(1);
 }
-console.log("\nThe mock matches the API's shapes for every route checked.");
+console.log(`\nAll ${checkedRoutes} nested contract & error checks passed against ${specSource}.`);

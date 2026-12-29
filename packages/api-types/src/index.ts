@@ -1066,11 +1066,13 @@ export type RoutineNameBy = NoteAuthor | "server";
  */
 export type BlockReason = "key_missing" | "key_refused" | "out_of_credit" | "key_holder_left" | "all_rejected" | "unattended" | "by_admin" | "finished" | "agent_gone" | "agent_not_looking" | "url_failing" | "url_removed" | "url_holder_left" | "field_removed" | "notion_refused" | "notion_removed" | "notion_holder_left" | "notion_target_gone";
 
+export type RoutineRunTrigger = "schedule" | "run_now" | "event" | "field_trigger";
 export type RoutineRunState = "queued" | "running" | "ok" | "partial" | "skipped" | "blocked" | "failed";
+export type FinishedRoutineRunState = Exclude<RoutineRunState, "queued" | "running">;
 
 export interface RoutineRun {
   id: string;
-  trigger: "schedule" | "run_now" | "event";
+  trigger: RoutineRunTrigger;
   /** Who pressed Run now; null for a scheduled run. */
   run_by: ActorRef | null;
   state: RoutineRunState;
@@ -1094,6 +1096,29 @@ export interface RoutineRun {
   /** One line in our words. */
   note: string | null;
 }
+
+export interface QueuedRoutineRun extends Omit<RoutineRun, "state" | "started_at" | "finished_at" | "wants_total" | "current"> {
+  state: "queued";
+  started_at: null;
+  finished_at: null;
+  wants_total: null;
+  current: null;
+}
+
+export interface RunningRoutineRun extends Omit<RoutineRun, "state" | "started_at" | "finished_at"> {
+  state: "running";
+  started_at: Timestamp;
+  finished_at: null;
+}
+
+export interface FinishedRoutineRun extends Omit<RoutineRun, "state" | "finished_at" | "current"> {
+  state: FinishedRoutineRunState;
+  finished_at: Timestamp;
+  current: null;
+}
+
+/** Discriminated state machine for a RoutineRun, narrowed by `state` (queued -> running -> finished). */
+export type TypedRoutineRun = QueuedRoutineRun | RunningRoutineRun | FinishedRoutineRun;
 
 /** A routine as one reader sees it (SPEC 20.10). */
 export interface Routine {
@@ -1445,25 +1470,23 @@ export interface CountdownSettings {
   occasion?: string;
 }
 
+export type FieldTriggerNumericOp = "lte" | "gte" | "lt" | "gt" | "eq";
+export type FieldTriggerChoiceOp = "is" | "is_not";
+export type FieldTriggerChoicesOp = "in";
+export type FieldTriggerDateOp = "before" | "after";
+export type FieldTriggerDaysOp = "within_days" | "overdue_days" | "stale_days";
+export type FieldTriggerPresenceOp = "present" | "missing";
+
 /** Operators supported by field triggers, by field type. */
 export type FieldTriggerOp =
-  | "lte"
-  | "gte"
-  | "lt"
-  | "gt"
-  | "eq"
-  | "is"
-  | "is_not"
-  | "in"
-  | "within_days"
-  | "overdue_days"
-  | "before"
-  | "after"
-  | "present"
-  | "missing"
-  | "stale_days";
+  | FieldTriggerNumericOp
+  | FieldTriggerChoiceOp
+  | FieldTriggerChoicesOp
+  | FieldTriggerDateOp
+  | FieldTriggerDaysOp
+  | FieldTriggerPresenceOp;
 
-/** One predicate in a field trigger. */
+/** One predicate in a field trigger (wire shape, including unvalidated form drafts). */
 export interface FieldPredicate {
   field: string;
   field_id?: string;
@@ -1472,6 +1495,63 @@ export interface FieldPredicate {
   values?: string[];
   days?: number;
 }
+
+export interface FieldPredicateBase {
+  field: string;
+  field_id?: string;
+}
+
+export interface NumericFieldPredicate extends FieldPredicateBase {
+  op: FieldTriggerNumericOp;
+  value: number;
+  values?: undefined;
+  days?: undefined;
+}
+
+export interface ChoiceFieldPredicate extends FieldPredicateBase {
+  op: FieldTriggerChoiceOp;
+  value: string;
+  values?: undefined;
+  days?: undefined;
+}
+
+export interface ChoicesFieldPredicate extends FieldPredicateBase {
+  op: FieldTriggerChoicesOp;
+  values: string[];
+  value?: undefined;
+  days?: undefined;
+}
+
+export interface DateFieldPredicate extends FieldPredicateBase {
+  op: FieldTriggerDateOp;
+  /** Local ISO date, YYYY-MM-DD. */
+  value: string;
+  values?: undefined;
+  days?: undefined;
+}
+
+export interface DaysFieldPredicate extends FieldPredicateBase {
+  op: FieldTriggerDaysOp;
+  days: number;
+  value?: undefined;
+  values?: undefined;
+}
+
+export interface PresenceFieldPredicate extends FieldPredicateBase {
+  op: FieldTriggerPresenceOp;
+  value?: undefined;
+  values?: undefined;
+  days?: undefined;
+}
+
+/** Validated, discriminated field predicate narrowed by `op` (numeric, choice, choices, date, days, or presence). */
+export type TypedFieldPredicate =
+  | NumericFieldPredicate
+  | ChoiceFieldPredicate
+  | ChoicesFieldPredicate
+  | DateFieldPredicate
+  | DaysFieldPredicate
+  | PresenceFieldPredicate;
 
 /** A field-based trigger combining 1 or 2 AND predicates. */
 export interface FieldTrigger {
@@ -1850,6 +1930,47 @@ export interface NotionSyncSettings {
   field_trigger?: FieldTrigger | null;
 }
 
+/** Map from every RoutineKind to its typed settings shape. */
+export interface RoutineSettingsByKind {
+  exa_search: ExaSearchSettings;
+  due_reminders: DueRemindersSettings;
+  countdown: CountdownSettings;
+  target_price: TargetPriceSettings;
+  restock: RestockSettings;
+  weekly_summary: WeeklySummarySettings;
+  agent_check: AgentCheckSettings;
+  list_changes: ListChangesSettings;
+  new_items: NewItemsSettings;
+  field_watch: FieldWatchSettings;
+  back_in_stock: BackInStockSettings;
+  price_drop: PriceDropSettings;
+  list_watch: ListWatchSettings;
+  notion_sync: NotionSyncSettings;
+  chase_claims: Record<string, never>;
+}
+
+/** List routine kinds that accept an optional `settings.field_trigger` filter. */
+export type FieldTriggerListKind =
+  | "due_reminders"
+  | "exa_search"
+  | "new_items"
+  | "list_watch"
+  | "price_drop"
+  | "back_in_stock"
+  | "list_changes"
+  | "notion_sync";
+
+/**
+ * Discriminated Routine union keyed by `kind`. Settings are Partial to stay safe with redacted fields (such as
+ * `list_changes.endpoint_id` for non-holders) and older API builds.
+ */
+export type TypedRoutine<K extends RoutineKind = RoutineKind> = {
+  [P in K]: Omit<Routine, "kind" | "settings"> & {
+    kind: P;
+    settings: Partial<RoutineSettingsByKind[P]>;
+  };
+}[K];
+
 /** POST /lists/{id}/routines. `person_asked` (1-200) is required on every write by an agent. */
 export interface RoutineInput {
   kind: RoutineKind;
@@ -2120,10 +2241,9 @@ export interface NeedsYouMedia {
   /** Our URL of a still for a video, when one can be named without fetching (YouTube's). */
   poster?: string;
 }
-export interface NeedsYouCard {
+export interface NeedsYouCardBase {
   /** Stable: "question:qst_…", "suggestion:ent_…", "held_item:itm_…", "notice:ntc_…". */
   id: string;
-  kind: NeedsYouKind;
   list: { id: string; title: string; format: ListFormat; url: string };
   /** text cut to 140, details to 300. */
   item: { id: string; text: string; url: string; details_preview: string; fields?: Record<string, FieldValue> } | null;
@@ -2134,12 +2254,65 @@ export interface NeedsYouCard {
   media: NeedsYouMedia[];
   media_count: number;
   latest_entry: { id: string; title: string; text: string; author: ActorRef; created_at: Timestamp } | null;
-  question?: { id: string; text: string; options: string[]; asked_by: ActorRef };
-  /** An outsider's: untrusted text. */
-  suggestion?: { entry: Entry };
-  held_item?: { text: string; details_preview: string; created_by: ActorRef; proposed_by?: { routine_id: string; routine_name: string; note: string } };
-  notice?: RoutineNotice;
 }
+
+export interface NeedsYouQuestion {
+  id: string;
+  text: string;
+  options: string[];
+  asked_by: ActorRef;
+}
+
+export interface NeedsYouSuggestion {
+  entry: Entry;
+}
+
+export interface NeedsYouHeldItem {
+  text: string;
+  details_preview: string;
+  created_by: ActorRef;
+  proposed_by?: { routine_id: string; routine_name: string; note: string };
+}
+
+export interface NeedsYouQuestionCard extends NeedsYouCardBase {
+  kind: "question";
+  question: NeedsYouQuestion;
+  suggestion?: undefined;
+  held_item?: undefined;
+  notice?: undefined;
+}
+
+export interface NeedsYouSuggestionCard extends NeedsYouCardBase {
+  kind: "suggestion";
+  /** An outsider's: untrusted text. */
+  suggestion: NeedsYouSuggestion;
+  question?: undefined;
+  held_item?: undefined;
+  notice?: undefined;
+}
+
+export interface NeedsYouHeldItemCard extends NeedsYouCardBase {
+  kind: "held_item";
+  held_item: NeedsYouHeldItem;
+  question?: undefined;
+  suggestion?: undefined;
+  notice?: undefined;
+}
+
+export interface NeedsYouNoticeCard extends NeedsYouCardBase {
+  kind: "notice";
+  notice: RoutineNotice;
+  question?: undefined;
+  suggestion?: undefined;
+  held_item?: undefined;
+}
+
+/** Discriminated NeedsYouCard union keyed by `kind`. */
+export type NeedsYouCard =
+  | NeedsYouQuestionCard
+  | NeedsYouSuggestionCard
+  | NeedsYouHeldItemCard
+  | NeedsYouNoticeCard;
 export interface NeedsYouPage {
   cards: NeedsYouCard[];
   counts: NeedsYouCounts;
