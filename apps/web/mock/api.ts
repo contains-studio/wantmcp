@@ -1582,7 +1582,7 @@ function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null 
     return {
       kind: "exa_search",
       name: r.name,
-      schedule,
+      ...(schedule ? { schedule } : {}),
       settings: ft ? { field_trigger: structuredClone(ft) } : {},
       default_paused: true,
     };
@@ -1602,7 +1602,7 @@ function snapshotPortableRoutine(r: RoutineRow): MiniappBlueprintRoutine | null 
   return {
     kind: r.kind,
     name: r.name,
-    schedule,
+    ...(schedule ? { schedule } : {}),
     settings: raw,
   };
 }
