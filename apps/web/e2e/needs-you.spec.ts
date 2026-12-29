@@ -191,6 +191,12 @@ test("desktop keyboard triage: 1–6, u/z undo, s skip, two-step r reject, a acc
   await page.goto(NEEDS);
   await expect(title(page)).toHaveText(/27" 4K monitor/);
 
+  // Desktop shortcut hints render visually via CSS ::before without altering button textContent.
+  const firstOpt = card(page).getByRole("button", { name: "4K panel", exact: true });
+  await expect(firstOpt).toHaveText("4K panel");
+  await expect(firstOpt.locator(".ny-kbd")).toBeVisible();
+  expect(await firstOpt.locator(".ny-kbd").evaluate((el) => getComputedStyle(el, "::before").content)).toBe('"1"');
+
   // ? toggles the shortcut legend; Escape closes it; axe passes with legend open in dark mode.
   await page.keyboard.press("?");
   const legend = page.getByRole("region", { name: "Keyboard shortcuts" });

@@ -126,11 +126,7 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 function KeyHint({ k }: { k: string }) {
-  return (
-    <kbd className="ny-kbd" aria-hidden="true">
-      {k}
-    </kbd>
-  );
+  return <kbd className="ny-kbd" aria-hidden="true" data-kbd={k} />;
 }
 
 function Video({ m }: { m: NeedsYouMedia }) {

@@ -511,9 +511,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
               aria-controls="ny-shortcuts-panel"
               onClick={() => setShowShortcuts((v) => !v)}
             >
-              <kbd className="ny-kbd" aria-hidden="true">
-                ?
-              </kbd>
+              <kbd className="ny-kbd" aria-hidden="true" data-kbd="?" />
               <span>Shortcuts</span>
             </button>
             {showShortcuts && (
@@ -550,9 +548,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
             <span>{held.action.done}.</span>
             <button type="button" className="btn btn-sm" onClick={undo}>
               <span>Undo</span>
-              <kbd className="ny-kbd" aria-hidden="true">
-                Z
-              </kbd>
+              <kbd className="ny-kbd" aria-hidden="true" data-kbd="Z" />
             </button>
           </div>
         )}
