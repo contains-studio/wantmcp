@@ -122,6 +122,8 @@ export function toTypedPredicate(p: FieldPredicate): TypedFieldPredicate | null 
     case "present":
     case "missing":
       return { ...base, op: p.op };
+    default:
+      return null;
   }
 }
 

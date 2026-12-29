@@ -316,7 +316,7 @@ export default function NeedsYou({ loaderData }: Route.ComponentProps) {
   // Desktop keyboard triage: ignored while typing in inputs/textareas/selects/contenteditable, with modifiers, or in a modal dialog.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isEditableTarget(event.target) || isEditableTarget(document.activeElement)) return;
       if (document.querySelector("dialog[open]")) return;
