@@ -2,8 +2,12 @@ import { redirect } from "react-router";
 import { apiBaseUrl, proxySecret } from "./config.server";
 import { clearSessionCookie, getSessionToken } from "./session.server";
 import type { ApiError as ApiErrorBody, ErrorCode } from "./types";
-import { errorLine } from "./telemetry";
+import { apiPathPattern, errorLine } from "./telemetry";
 import { currentTrace } from "./trace.server";
+
+function buildId(): string {
+  return typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev";
+}
 
 export class ApiError extends Error {
   status: number;
@@ -41,7 +45,9 @@ export async function send(req: Request): Promise<Response> {
   const base = apiBaseUrl();
   if (base === "mock") {
     mockModule ??= import("../../mock/api");
-    return (await mockModule).handleMockRequest(req);
+    const run = async (r: Request) => (await mockModule!).handleMockRequest(r);
+    const hook = currentTrace()?.mockSend;
+    return hook ? hook(req, run) : run(req);
   }
   return fetch(req);
 }
@@ -53,6 +59,8 @@ function callerHeaders(request: Request, token: string | null, ref?: string | nu
   if (apiBaseUrl() === "mock" && request.headers.get("x-sharelist-routines")) headers.set("x-sharelist-routines", request.headers.get("x-sharelist-routines")!);
   if (apiBaseUrl() === "mock" && request.headers.get("x-wantmcp-fields")) headers.set("x-wantmcp-fields", request.headers.get("x-wantmcp-fields")!);
   if (token) headers.set("authorization", `Bearer ${token}`);
+  const traceparent = currentTrace()?.traceparent;
+  if (traceparent) headers.set("traceparent", traceparent);
   // The API trusts the forwarded client address (for rate limits) only alongside the
   // proxy secret, which is a Worker secret and never reaches the browser.
   const ip = request.headers.get("cf-connecting-ip");
@@ -72,11 +80,34 @@ function callerHeaders(request: Request, token: string | null, ref?: string | nu
  */
 export async function apiFile(request: Request, path: string, upload?: { body: ReadableStream<Uint8Array>; contentType: string }): Promise<Response> {
   const base = apiBaseUrl();
-  const call = (token: string | null) => {
+  const url = new URL((base === "mock" ? "http://mock/v1" : base) + path);
+  const method = upload ? "POST" : "GET";
+  const call = async (token: string | null) => {
     const headers = callerHeaders(request, token);
     if (upload) headers.set("content-type", upload.contentType);
     const init: RequestInit & { duplex?: "half" } = upload ? { method: "POST", body: upload.body, duplex: "half" } : {};
-    return send(new Request((base === "mock" ? "http://mock/v1" : base) + path, { ...init, headers }));
+    const trace = currentTrace();
+    const startMs = trace ? performance.now() - trace.startedAt : 0;
+    try {
+      const response = await send(new Request(url, { ...init, headers }));
+      trace?.apiCalls.push({
+        path: apiPathPattern(url.pathname),
+        method,
+        startMs,
+        endMs: performance.now() - trace.startedAt,
+        status: response.status,
+      });
+      return response;
+    } catch (err) {
+      trace?.apiCalls.push({
+        path: apiPathPattern(url.pathname),
+        method,
+        startMs,
+        endMs: performance.now() - trace.startedAt,
+        status: 503,
+      });
+      throw err;
+    }
   };
   const token = getSessionToken(request);
   let res: Response;
@@ -106,23 +137,44 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
   headers.set("accept", "application/json");
   if (init.body !== undefined) headers.set("content-type", "application/json");
 
+  const method = init.method ?? "GET";
+  const trace = currentTrace();
+  const startMs = trace ? performance.now() - trace.startedAt : 0;
   let res: Response;
   try {
     res = await send(
       new Request(url, {
-        method: init.method ?? "GET",
+        method,
         headers,
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       }),
     );
-  } catch (err) {
-    console.error(errorLine({ kind: "upstream_error", ref: currentTrace()?.ref ?? "", route: url.pathname, status: 503, build: __BUILD_ID__, code: "network" }));
+  } catch {
+    trace?.apiCalls.push({
+      path: apiPathPattern(url.pathname),
+      method,
+      startMs,
+      endMs: performance.now() - trace.startedAt,
+      status: 503,
+    });
+    console.error(errorLine({ kind: "upstream_error", ref: trace?.ref ?? "", route: url.pathname, status: 503, build: buildId(), code: "network" }));
     throw new ApiError(503, "network", "We couldn't reach ShareList API. Try again in a moment.");
+  }
+  trace?.apiCalls.push({
+    path: apiPathPattern(url.pathname),
+    method,
+    startMs,
+    endMs: performance.now() - trace.startedAt,
+    status: res.status,
+  });
+  if (trace && method !== "GET" && (path === "/me" || path === "/auth/logout" || path === "/auth/verify")) {
+    trace.mePromise = undefined;
+    trace.meToken = undefined;
   }
   // A stale session cookie (expired, signed out elsewhere, account deleted) must not break
   // public pages: retry reads anonymously. The root loader clears the dead cookie.
   const cookieToken = !init.anonymous && init.token === undefined && token;
-  if (res.status === 401 && cookieToken && (init.method ?? "GET") === "GET") {
+  if (res.status === 401 && cookieToken && method === "GET") {
     return api<T>(request, path, { ...init, anonymous: true });
   }
   // The session ended mid-action (bug audit, 27 Nov 2026): sign in again and come back to the page the person was on,
@@ -131,12 +183,11 @@ export async function api<T>(request: Request, path: string, init: ApiInit = {})
   init.onHeaders?.(res.headers);
   if (!res.ok && res.status !== 401) {
     // One line per upstream failure, with the API's own request id so the two logs can be joined.
-    const trace = currentTrace();
     const upstream = res.headers.get("x-request-id");
     if (trace && upstream) trace.upstreamRequestId = upstream;
     if (res.status >= 500 || res.status === 429) {
       console.error(
-        errorLine({ kind: "upstream_error", ref: trace?.ref ?? "", route: url.pathname, status: res.status, build: __BUILD_ID__, upstream_request_id: upstream }),
+        errorLine({ kind: "upstream_error", ref: trace?.ref ?? "", route: url.pathname, status: res.status, build: buildId(), upstream_request_id: upstream }),
       );
     }
   }
